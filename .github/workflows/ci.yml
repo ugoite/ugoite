@@ -253,8 +253,6 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
-      UGOITE_S3_TEST_ENDPOINT: http://127.0.0.1:9000
-      UGOITE_S3_TEST_BUCKET: ugoite-test
       UGOITE_S3_TEST_REQUIRED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -267,27 +265,8 @@ jobs:
           install: true
           cache: true
 
-      - name: Start pinned Silo S3 test service (MinIO fork)
-        env:
-          MINIO_IMAGE: pgsty/minio@sha256:2b36182f3479c58b5cba920f20479738ee85ce218de0596a244f9a1368268db9
-        run: |
-          docker run --detach --rm --name ugoite-minio \
-            --publish 9000:9000 \
-            --env MINIO_ROOT_USER --env MINIO_ROOT_PASSWORD \
-            "$MINIO_IMAGE" server /data --address 0.0.0.0:9000
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent "$UGOITE_S3_TEST_ENDPOINT/minio/health/live" >/dev/null; then
-              exit 0
-            fi
-            sleep 1
-          done
-          exit 1
-
-      - name: Create isolated S3 test bucket
-        run: aws --endpoint-url "$UGOITE_S3_TEST_ENDPOINT" s3 mb "s3://$UGOITE_S3_TEST_BUCKET"
-
       - name: Run configured-backend publication acceptance
-        run: mise run test:s3-storage
+        run: mise run ci:lane:s3-shared-authorization
 
   web:
     name: ci-web

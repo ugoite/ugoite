@@ -57,8 +57,11 @@ layout, cache arrangement, or task ordering. Hosted lanes may package task
 execution for their runners, but repository validation remains owned by the
 root Mise tasks.
 
-Use focused crate/package tests while developing, then run `mise run ci` or the
-merge/release gates as appropriate.
+Use focused crate/package tests while developing, then run `mise run ci` for the
+ordinary repository checks or `mise run ci:merge` for the full hosted merge
+evidence. The merge entry also runs frontend coverage, the released older-CLI
+preservation check, isolated S3 acceptance, CP1 acceptance, and all required
+artifact-backed E2E groups, including Composition pagination and source ACL.
 
 Changes that can affect Space ownership, authority, publication reachability,
 history reconstruction, or adapter authority must also carry the Knowledge
