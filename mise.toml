@@ -692,6 +692,8 @@ run = [
   { task = "test:e2e:navigation" },
   { task = "test:e2e:mobile-ui" },
   { task = "test:e2e:composition-studio" },
+  { task = "test:e2e:composition-table-pagination" },
+  { task = "test:e2e:composition-source-acl-isolation" },
   { task = "test:e2e:owner-recovery" },
   { task = "test:e2e:portable-space", env = { UGOITE_PORTABLE_CLI_BINARY = "target/rust/release/ugoite" } },
 ]
@@ -748,6 +750,10 @@ run = [
   { task = "ci:artifacts:e2e" },
 ]
 
+[tasks."ci:lane:s3-shared-authorization"]
+description = "Run S3 publication and recovery acceptance against an isolated pinned Silo service"
+run = "bash scripts/run-s3-storage-ci.sh"
+
 [tasks."ci:lane:rust-check"]
 description = "Run Rust and repository checks for hosted CI"
 run = [
@@ -780,9 +786,13 @@ run = [
 ]
 
 [tasks."ci:merge"]
-description = "Run the complete merge gate locally"
+description = "Run every required repository, storage, coverage, CP1, and artifact-backed E2E check locally"
 run = [
   { task = "ci" },
+  { task = "test:frontend:coverage" },
+  { task = "test:older-cli-knowledge-preservation" },
+  { task = "ci:lane:s3-shared-authorization" },
+  { task = "ci:lane:cp1-acceptance" },
   { task = "ci:artifacts" },
 ]
 

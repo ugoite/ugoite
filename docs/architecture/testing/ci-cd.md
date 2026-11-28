@@ -48,7 +48,14 @@ Root task composition:
   `ci:lane:e2e-owner-composition`, and
   `ci:lane:e2e-portable`: separate hosted E2E groups that consume the prepared
   build artifact;
-- `ci:merge`: `ci` plus `ci:artifacts`;
+- `ci:merge`: the complete local reproduction of hosted merge evidence. It
+  includes `ci`, frontend coverage, released older-CLI Knowledge preservation,
+  the isolated S3 publication/recovery lane, the integrated CP1 acceptance
+  entry, and artifact-backed E2E lanes. The E2E groups include smoke/mobile,
+  Composition Studio, Table pagination, source ACL isolation, owner recovery,
+  and portable Space onboarding. The S3 lane starts the same pinned Silo image
+  used by Hosted CI when no explicit endpoint is configured; configured
+  endpoints remain caller-owned.
 - `ci:cp1:fixtures`: hosted fixtures entry that builds the fixture seeder
   once, prepares one run-scoped bundle per fixture set, and stages a seeder
   copy without debug sections for consumer download. Query and export bundles
