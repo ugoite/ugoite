@@ -15,6 +15,21 @@ on:
         description: Root mise task that runs the E2E lane
         required: true
         type: string
+      artifact_selection:
+        description: Runtime image only, or runtime image with the Linux CLI
+        required: false
+        default: runtime
+        type: string
+      save_browser_cache:
+        description: Save the restored browser cache after successful main runs
+        required: false
+        default: false
+        type: boolean
+      measurement_label:
+        description: Existing stable timing label for this lane
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -27,7 +42,7 @@ jobs:
     env:
       UGOITE_SOURCE_SHA: ${{ github.sha }}
       UGOITE_CI_RUN_ID: ${{ github.run_id }}
-      UGOITE_ARTIFACT_SELECTION: runtime
+      UGOITE_ARTIFACT_SELECTION: ${{ inputs.artifact_selection }}
       UGOITE_IMAGE_TAG: ugoite:e2e
       UGOITE_IMAGE_PLATFORM: linux/amd64
       UGOITE_SKIP_PLAYWRIGHT_DEPS: "1"
@@ -59,6 +74,7 @@ jobs:
           restore-keys: deno-v1-${{ runner.os }}-${{ runner.arch }}-
 
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache-restore
         with:
           path: ${{ runner.temp }}/playwright-browsers
           key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/deno.json', 'deno.lock') }}
@@ -76,10 +92,18 @@ jobs:
         with:
           name: ugoite-artifact-manifest
           path: target/artifacts
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ugoite-runtime-image
           path: target/artifacts/image
+
+      - name: Download verified Linux CLI
+        if: inputs.artifact_selection == 'both'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ugoite-cli-linux
+          path: target/artifacts/cli
 
       - name: Record artifact transfer measurement
         id: transfer
@@ -95,7 +119,14 @@ jobs:
 
       - name: Run E2E lane
         id: e2e
-        run: scripts/measure-step.sh "${{ inputs.lane_name }}" mise run "${{ inputs.lane_task }}"
+        run: scripts/measure-step.sh "${{ inputs.measurement_label || inputs.lane_name }}" mise run "${{ inputs.lane_task }}"
+
+      - name: Save Playwright browser cache
+        if: inputs.save_browser_cache && success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/playwright-browsers
+          key: ${{ steps.playwright-cache-restore.outputs.cache-primary-key }}
 
       - name: Upload E2E evidence
         if: always()
@@ -119,6 +150,8 @@ jobs:
           IMAGE_LOAD_SECONDS: ${{ steps.load-artifacts.outputs.image_load_seconds }}
           E2E_SECONDS: ${{ steps.e2e.outputs.duration_seconds }}
           BROWSER_DEPS_SECONDS: ${{ steps.browser-deps.outputs.duration_seconds }}
+          PORTABLE_SEED_SECONDS: ${{ steps.e2e.outputs.portable_seed_duration_seconds }}
+          PORTABLE_SEED_EXIT_CODE: ${{ steps.e2e.outputs.portable_seed_exit_code }}
         run: |
           {
             echo "## ${{ inputs.job_name }} timing"
@@ -130,4 +163,7 @@ jobs:
             echo "- Total artifact load step: ${LOAD_SECONDS:-n/a}s"
             echo "- E2E lane: ${E2E_SECONDS:-n/a}s"
             echo "- Browser setup: ${BROWSER_DEPS_SECONDS:-n/a}s"
+            if [[ -n "${PORTABLE_SEED_SECONDS:-}" ]]; then
+              echo "- Portable fixture seed: ${PORTABLE_SEED_SECONDS}s (exit ${PORTABLE_SEED_EXIT_CODE:-n/a})"
+            fi
           } >>"$GITHUB_STEP_SUMMARY"
