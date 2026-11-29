@@ -501,15 +501,15 @@ features:
                 criterion: REQ-COMP-010#criterion.table-text-input-components
                 covers: [FEAT-COMP-010#binding.backend/target.evaluation-response-query-projection]
                 runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::composition_evaluate_route_executes_the_selected_saved_graph } }
-          - id: save-rest-route-receipt
+          - id: save-rest-route-idempotency
             adapter: rust
             path: crates/ugoite-server/src/lib.rs
-            selector: { kind: test, name: authentication_regression_tests::composition_save_route_concurrent_same_key_returns_one_publication_and_receipt }
+            selector: { kind: test, name: authentication_regression_tests::composition_save_route_idempotency_race_replay_and_conflict_preserve_one_publication }
             claims:
               - kind: verifies
                 criterion: REQ-COMP-010#criterion.append-only-save-history
                 covers: [FEAT-COMP-010#binding.service/target.append-only-save]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: composition_save_route_concurrent_same_key_returns_one_publication_and_receipt } }
+                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: composition_save_route_idempotency_race_replay_and_conflict_preserve_one_publication } }
           - id: cli-response-projection
             adapter: rust
             path: crates/ugoite-cli/src/commands/composition.rs

@@ -14836,7 +14836,7 @@ spec:
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn composition_save_route_concurrent_same_key_returns_one_publication_and_receipt(
+    async fn composition_save_route_idempotency_race_replay_and_conflict_preserve_one_publication(
     ) -> anyhow::Result<()> {
         let state = AppState::new_for_tests(format!(
             "memory://server-composition-save-concurrent-{}",
@@ -14901,6 +14901,22 @@ spec:
             json!([revision_id])
         );
         assert_eq!(first_body["receipt"], second_body["receipt"]);
+
+        let (replay_status, replay_body) = route_json(owner_route.clone(), request()?).await?;
+        assert_eq!(replay_status, first_status, "{replay_body}");
+        assert_eq!(replay_body, first_body);
+
+        let changed_yaml = fixture.replace("Monthly expenses", "Monthly expenses renamed");
+        let changed_request = Request::post(format!("/spaces/{space_id}/compositions"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("idempotency-key", key)
+            .body(Body::from(serde_json::to_vec(
+                &json!({"yaml": changed_yaml}),
+            )?))?;
+        let (conflict_status, conflict_body) =
+            route_json(owner_route.clone(), changed_request).await?;
+        assert_eq!(conflict_status, StatusCode::CONFLICT, "{conflict_body}");
+        assert_eq!(conflict_body["code"], "IDEMPOTENCY_CONFLICT");
 
         let (list_status, list) = route_json(
             owner_route.clone(),
