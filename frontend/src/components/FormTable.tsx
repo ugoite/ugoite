@@ -147,33 +147,48 @@ function formatCsvValues(entry: EntryRecord, headers: string[]) {
  */
 export const CSV_EXPORT_WASM_JSON_LIMIT_BYTES = 256 * 1024;
 
+/**
+ * Split rows while accounting for the exact UTF-8 JSON size incrementally.
+ * The empty request establishes the fixed action/envelope/array overhead;
+ * each serialized row and (after the first row) its comma are additive.
+ */
+function chunkCsvRows(
+  dataRows: readonly (readonly string[])[],
+  initialRows: readonly (readonly string[])[],
+  limitBytes: number,
+): readonly (readonly (readonly string[])[])[] {
+  const chunks: (readonly (readonly string[])[])[] = [];
+  let current: (readonly string[])[] = [];
+  const initialBytes = spreadsheetCsvRequestBytes(initialRows);
+  const emptyBytes = spreadsheetCsvRequestBytes([]);
+  let currentBytes = initialBytes;
+  let currentRowCount = initialRows.length;
+  const encoder = new TextEncoder();
+  for (const row of dataRows) {
+    const rowBytes = encoder.encode(JSON.stringify(row)).length;
+    const additionBytes = rowBytes + (currentRowCount > 0 ? 1 : 0);
+    if (current.length > 0 && currentBytes + additionBytes > limitBytes) {
+      chunks.push(current);
+      current = [row];
+      currentBytes = emptyBytes + rowBytes;
+      currentRowCount = 1;
+      continue;
+    }
+    current.push(row);
+    currentBytes += additionBytes;
+    currentRowCount++;
+  }
+  if (current.length > 0 || initialRows.length > 0) chunks.push(current);
+  return chunks;
+}
+
 /** Split data rows into chunks that each fit one WASM encode request. */
 export function chunkCsvRowsForExport(
   headers: readonly string[],
   dataRows: readonly (readonly string[])[],
   limitBytes: number = CSV_EXPORT_WASM_JSON_LIMIT_BYTES,
 ): readonly (readonly (readonly string[])[])[] {
-  const chunks: (readonly (readonly string[])[])[] = [];
-  let current: (readonly string[])[] = [];
-  for (const row of dataRows) {
-    const candidate = [...current, row];
-    // First invocation carries headers; later ones carry data rows only.
-    // Measure the exact envelope that will be sent for this chunk.
-    const invocationRows = chunks.length === 0
-      ? [headers, ...candidate]
-      : candidate;
-    if (
-      current.length > 0 &&
-      spreadsheetCsvRequestBytes(invocationRows) > limitBytes
-    ) {
-      chunks.push(current);
-      current = [row];
-      continue;
-    }
-    current = candidate;
-  }
-  chunks.push(current);
-  return chunks;
+  return chunkCsvRows(dataRows, [headers], limitBytes);
 }
 
 /** Split data-only rows into bounded WASM requests (without a repeated header). */
@@ -181,22 +196,7 @@ export function chunkCsvDataRowsForExport(
   dataRows: readonly (readonly string[])[],
   limitBytes: number = CSV_EXPORT_WASM_JSON_LIMIT_BYTES,
 ): readonly (readonly (readonly string[])[])[] {
-  const chunks: (readonly (readonly string[])[])[] = [];
-  let current: (readonly string[])[] = [];
-  for (const row of dataRows) {
-    const candidate = [...current, row];
-    if (
-      current.length > 0 &&
-      spreadsheetCsvRequestBytes(candidate) > limitBytes
-    ) {
-      chunks.push(current);
-      current = [row];
-      continue;
-    }
-    current = candidate;
-  }
-  if (current.length > 0) chunks.push(current);
-  return chunks;
+  return chunkCsvRows(dataRows, [], limitBytes);
 }
 
 /** Encode all rows in bounded WASM requests and join with CRLF. */
