@@ -867,6 +867,30 @@ describe("FormTable", () => {
     }
   });
 
+  it("accounts exactly for escaped JSON and multibyte rows incrementally", () => {
+    const headers = ['quoted"header'];
+    const first: readonly string[] = ['quote " slash \\ newline\n'];
+    const second: readonly string[] = ["日本語 🐈"];
+    const rows = [first, second];
+    const exactLimit = spreadsheetCsvRequestBytes([headers, ...rows]);
+
+    expect(chunkCsvRowsForExport(headers, rows, exactLimit)).toEqual([rows]);
+    const chunks = chunkCsvRowsForExport(headers, rows, exactLimit - 1);
+    expect(chunks).toEqual([[first], [second]]);
+    for (const [index, chunk] of chunks.entries()) {
+      const invocation = index === 0 ? [headers, ...chunk] : chunk;
+      expect(spreadsheetCsvRequestBytes(invocation)).toBeLessThanOrEqual(
+        exactLimit - 1,
+      );
+    }
+    const exactDataLimit = spreadsheetCsvRequestBytes(rows);
+    expect(chunkCsvDataRowsForExport(rows, exactDataLimit)).toEqual([rows]);
+    expect(chunkCsvDataRowsForExport(rows, exactDataLimit - 1)).toEqual([
+      [first],
+      [second],
+    ]);
+  });
+
   it("keeps every invocation within 256KiB under exact accounting", async () => {
     const headers = ["id", "body"];
     const rows = Array.from(
