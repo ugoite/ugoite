@@ -273,6 +273,73 @@ async fn repeated_sort_key_pages_by_hidden_stable_identity() -> Result<()> {
     Ok(())
 }
 
+/// Cross-Form hydration groups by ascending Form ID, while the SQL candidate
+/// order can request the reverse Form order. Hydration must restore that order.
+#[tokio::test]
+async fn all_forms_descending_form_sort_preserves_candidate_order() -> Result<()> {
+    let (service, space_id) =
+        setup_space("memory://entry-traversal-cross-form-order", "cross-form").await?;
+    upsert_task_form(&service, &space_id).await?;
+    service
+        .upsert_form(
+            &space_id,
+            &json!({"name": "Note", "fields": {"Body": {"type": "string"}}}),
+        )
+        .await?;
+    let task_form = form_id(&service, &space_id, "Task").await?;
+    let note_form = form_id(&service, &space_id, "Note").await?;
+    create_task(
+        &service,
+        &space_id,
+        "task-row",
+        task_fields(Some("open"), Some(1), None),
+    )
+    .await?;
+    service
+        .create_structured_entry_with_receipt(
+            &space_id,
+            "note-row",
+            "Note".to_string(),
+            Vec::new(),
+            BTreeMap::from([("Body".to_string(), json!("hello"))]),
+            BTreeMap::new(),
+            "owner",
+        )
+        .await?;
+
+    let page = service
+        .query_entry_page(
+            &space_id,
+            page_request(
+                EntryQuery {
+                    scope: EntryQueryScope::All,
+                    text: None,
+                    filters: Vec::new(),
+                    sort: vec![EntrySort {
+                        field: EntryFieldRef::Form,
+                        direction: EntrySortDirection::Desc,
+                    }],
+                },
+                10,
+                None,
+            ),
+        )
+        .await?;
+    let expected = if note_form > task_form {
+        ["note-row", "task-row"]
+    } else {
+        ["task-row", "note-row"]
+    };
+    assert_eq!(
+        page.rows
+            .iter()
+            .map(|row| row.id.as_str())
+            .collect::<Vec<_>>(),
+        expected
+    );
+    Ok(())
+}
+
 /// Null sort values order `NULLS LAST` and the cursor continuation must resume
 /// inside and after the null group without duplicate or skip.
 #[tokio::test]

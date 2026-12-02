@@ -422,13 +422,15 @@ pub(crate) async fn query_entry_page_at_checkpoint(
         return Ok((Vec::new(), has_more));
     }
 
-    let mut hydrated = Vec::with_capacity(candidates.len());
-    let mut by_form = BTreeMap::<FormId, Vec<&CanonicalEntryCandidate>>::new();
-    for candidate in &candidates {
+    let mut ordered_rows = std::iter::repeat_with(|| None)
+        .take(candidates.len())
+        .collect::<Vec<Option<CanonicalEntryRow>>>();
+    let mut by_form = BTreeMap::<FormId, Vec<(usize, CanonicalEntryCandidate)>>::new();
+    for (rank, candidate) in candidates.into_iter().enumerate() {
         by_form
             .entry(candidate.form_id)
             .or_default()
-            .push(candidate);
+            .push((rank, candidate));
     }
     for (form_id, form_candidates) in by_form {
         let form = forms
@@ -439,7 +441,7 @@ pub(crate) async fn query_entry_page_at_checkpoint(
         let hydration = canonical_hydration_projection(form, projection)?;
         let ids = form_candidates
             .iter()
-            .map(|candidate| lit(candidate.external_id.as_str()))
+            .map(|(_, candidate)| lit(candidate.external_id.as_str()))
             .collect::<Vec<_>>();
         let batches = context
             .execute_relation_plan(
@@ -459,25 +461,13 @@ pub(crate) async fn query_entry_page_at_checkpoint(
             .into_iter()
             .map(|row| (row.entry_id.clone(), row))
             .collect::<BTreeMap<_, _>>();
-        for candidate in form_candidates {
+        for (rank, candidate) in form_candidates {
             if let Some(row) = by_external.remove(&candidate.external_id) {
-                hydrated.push(CanonicalEntryRow {
-                    candidate: candidate.clone(),
-                    row,
-                });
+                ordered_rows[rank] = Some(CanonicalEntryRow { candidate, row });
             }
         }
     }
-    let order = candidates
-        .iter()
-        .map(|candidate| (candidate.form_id, candidate.external_id.as_str()))
-        .collect::<Vec<_>>();
-    hydrated.sort_by_key(|row| {
-        order
-            .iter()
-            .position(|key| *key == (row.candidate.form_id, row.row.entry_id.as_str()))
-            .unwrap_or(order.len())
-    });
+    let hydrated = ordered_rows.into_iter().flatten().collect();
     Ok((hydrated, has_more))
 }
 
