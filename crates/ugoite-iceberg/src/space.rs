@@ -835,7 +835,7 @@ pub(crate) async fn ensure_existing_space_version(
     )
     .await
     .map_err(|_| anyhow!("timed out reading Space metadata at {meta_path}"))??;
-    let metadata: serde_json::Value = serde_json::from_slice(&metadata_bytes.to_vec())?;
+    let metadata: serde_json::Value = serde_json::from_slice(metadata_bytes.to_bytes().as_ref())?;
     classify_space_version(&metadata).map_err(|_| unsupported_space_version_error(&metadata))?;
     Ok(())
 }
@@ -1038,7 +1038,10 @@ async fn read_space_json_exact(
         None if matches!(op.info().scheme(), "memory" | "fs" | "file") => op.read(path).await?,
         None => bail!("exact read requires an ETag: {path}"),
     };
-    Ok(Some((serde_json::from_slice(&bytes.to_vec())?, etag)))
+    Ok(Some((
+        serde_json::from_slice(bytes.to_bytes().as_ref())?,
+        etag,
+    )))
 }
 
 async fn write_space_patch_value(
@@ -1559,7 +1562,7 @@ async fn patch_space_with_operator(
             ))
         }
     };
-    let mut meta: serde_json::Value = serde_json::from_slice(&metadata_bytes.to_vec())?;
+    let mut meta: serde_json::Value = serde_json::from_slice(metadata_bytes.to_bytes().as_ref())?;
     validate_current_space_metadata(space_id, &meta)?;
     let current_slug = meta
         .get("slug")
