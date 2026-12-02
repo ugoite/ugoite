@@ -1,6 +1,7 @@
 //! Compact, role-aware table rendering for human-facing CLI output.
 
 use super::style::{stdout_style, Role, StylePolicy};
+use std::borrow::Cow;
 
 /// Print a list of string IDs as a single-column table.
 pub fn print_list_table(header: &str, items: &[impl std::fmt::Display]) {
@@ -30,7 +31,7 @@ fn render_json_table(
     style: &StylePolicy,
 ) -> String {
     let mut widths: Vec<usize> = columns.iter().map(|(header, _)| header.len()).collect();
-    let cell_matrix: Vec<Vec<String>> = rows
+    let cell_matrix: Vec<Vec<Cow<'_, str>>> = rows
         .iter()
         .map(|row| {
             columns
@@ -38,9 +39,9 @@ fn render_json_table(
                 .enumerate()
                 .map(|(index, (_, key))| {
                     let cell = match &row[key] {
-                        serde_json::Value::String(value) => value.clone(),
-                        serde_json::Value::Null => String::new(),
-                        other => other.to_string(),
+                        serde_json::Value::String(value) => Cow::Borrowed(value.as_str()),
+                        serde_json::Value::Null => Cow::Borrowed(""),
+                        other => Cow::Owned(other.to_string()),
                     };
                     widths[index] = widths[index].max(cell.len());
                     cell
@@ -49,38 +50,29 @@ fn render_json_table(
         })
         .collect();
 
-    let header = columns
-        .iter()
-        .enumerate()
-        .map(|(index, (value, _))| {
+    let mut output = String::new();
+    for (index, (value, _)) in columns.iter().enumerate() {
+        if index > 0 {
+            output.push_str("  ");
+        }
+        let padded = pad_cell(value, widths[index], index + 1 == columns.len());
+        output.push_str(&style.paint(Role::Muted, padded));
+    }
+    for cells in &cell_matrix {
+        output.push('\n');
+        for (index, value) in cells.iter().enumerate() {
+            if index > 0 {
+                output.push_str("  ");
+            }
             let padded = pad_cell(value, widths[index], index + 1 == columns.len());
-            style.paint(Role::Muted, padded)
-        })
-        .collect::<Vec<_>>()
-        .join("  ");
-    let rows = cell_matrix
-        .iter()
-        .map(|cells| {
-            cells
-                .iter()
-                .enumerate()
-                .map(|(index, value)| {
-                    let padded = pad_cell(value, widths[index], index + 1 == columns.len());
-                    if index == 0 {
-                        style.paint(Role::Primary, padded)
-                    } else {
-                        padded
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("  ")
-        })
-        .collect::<Vec<_>>();
-
-    std::iter::once(header)
-        .chain(rows)
-        .collect::<Vec<_>>()
-        .join("\n")
+            if index == 0 {
+                output.push_str(&style.paint(Role::Primary, padded));
+            } else {
+                output.push_str(&padded);
+            }
+        }
+    }
+    output
 }
 
 fn pad_cell(value: &str, width: usize, last: bool) -> String {
@@ -143,5 +135,36 @@ mod tests {
         assert!(styled.contains("\u{1b}[36mnote-1\u{1b}[0m"));
         assert!(styled.contains("  Planning"));
         assert!(!styled.contains('-'.to_string().repeat(2).as_str()));
+    }
+
+    #[test]
+    fn json_tables_preserve_unicode_and_json_cell_rendering() {
+        let rows = [serde_json::json!({
+            "text": "東京",
+            "null": null,
+            "number": 12,
+            "object": {"ok": true}
+        })];
+        let columns = [
+            ("TEXT", "text"),
+            ("NULL", "null"),
+            ("NUMBER", "number"),
+            ("OBJECT", "object"),
+            ("MISSING", "missing"),
+        ];
+
+        assert_eq!(
+            render_json_table(&rows, &columns, &StylePolicy::new(false)),
+            "TEXT    NULL  NUMBER  OBJECT       MISSING\n東京            12      {\"ok\":true}  "
+        );
+    }
+
+    #[test]
+    fn json_tables_preserve_empty_column_rows() {
+        let rows = [serde_json::json!({}), serde_json::json!({})];
+        assert_eq!(
+            render_json_table(&rows, &[], &StylePolicy::new(false)),
+            "\n\n"
+        );
     }
 }
