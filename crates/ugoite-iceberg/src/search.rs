@@ -39,6 +39,7 @@ const ASSET_TEXT_SEARCH_PAGE_SIZE: usize = 2_048;
 const ASSET_TEXT_SEARCH_MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 const ASSET_TEXT_SEARCH_TIMEOUT: Duration = Duration::from_secs(30);
 
+// Keys are (id, form), matching response order; values retain only timestamps.
 type OrderedSearchResults = BTreeMap<(String, String), (f64, f64)>;
 
 #[derive(Clone)]
@@ -537,8 +538,7 @@ async fn asset_text_search_authorized_inner(
             .await;
         }
     };
-    let results = matches;
-    Ok(Some(consume_ordered_results(results)))
+    Ok(Some(consume_ordered_results(matches)))
 }
 
 fn merge_asset_search_batch(
@@ -548,44 +548,42 @@ fn merge_asset_search_batch(
     budget: &crate::index::AssetTextSearchBudget,
     limit: usize,
 ) -> Result<()> {
-    {
-        let form = batch
-            .column_by_name("form")
-            .context("asset search join omitted form")?
-            .as_any()
-            .downcast_ref::<StringArray>()
-            .context("asset search form has invalid type")?;
-        let entry_id = batch
-            .column_by_name("entry_id")
-            .context("asset search join omitted entry_id")?
-            .as_any()
-            .downcast_ref::<StringArray>()
-            .context("asset search entry_id has invalid type")?;
-        let created = batch
-            .column_by_name("created_at")
-            .context("asset search join omitted created_at")?
-            .as_any()
-            .downcast_ref::<Float64Array>()
-            .context("asset search created_at has invalid type")?;
-        let updated = batch
-            .column_by_name("updated_at")
-            .context("asset search join omitted updated_at")?
-            .as_any()
-            .downcast_ref::<Float64Array>()
-            .context("asset search updated_at has invalid type")?;
-        for index in 0..batch.num_rows() {
-            let id = entry_id.value(index);
-            let form = form.value(index);
-            budget.reserve(id.len() + form.len())?;
-            let result = KeywordSearchResult {
-                id: id.to_string(),
-                form: form.to_string(),
-                created_at: created.value(index),
-                updated_at: updated.value(index),
-            };
-            if is_after_cursor(&result, after) {
-                insert_bounded_result(results, result, limit);
-            }
+    let form = batch
+        .column_by_name("form")
+        .context("asset search join omitted form")?
+        .as_any()
+        .downcast_ref::<StringArray>()
+        .context("asset search form has invalid type")?;
+    let entry_id = batch
+        .column_by_name("entry_id")
+        .context("asset search join omitted entry_id")?
+        .as_any()
+        .downcast_ref::<StringArray>()
+        .context("asset search entry_id has invalid type")?;
+    let created = batch
+        .column_by_name("created_at")
+        .context("asset search join omitted created_at")?
+        .as_any()
+        .downcast_ref::<Float64Array>()
+        .context("asset search created_at has invalid type")?;
+    let updated = batch
+        .column_by_name("updated_at")
+        .context("asset search join omitted updated_at")?
+        .as_any()
+        .downcast_ref::<Float64Array>()
+        .context("asset search updated_at has invalid type")?;
+    for index in 0..batch.num_rows() {
+        let id = entry_id.value(index);
+        let form = form.value(index);
+        budget.reserve(id.len() + form.len())?;
+        let result = KeywordSearchResult {
+            id: id.to_string(),
+            form: form.to_string(),
+            created_at: created.value(index),
+            updated_at: updated.value(index),
+        };
+        if is_after_cursor(&result, after) {
+            insert_bounded_result(results, result, limit);
         }
     }
     Ok(())
@@ -673,7 +671,7 @@ async fn fallback_asset_text_search(
                     created_at: row.created_at,
                     updated_at: row.updated_at,
                 };
-                let key = (result.form.clone(), result.id.clone());
+                let key = (result.id.clone(), result.form.clone());
                 if seen.insert(key) {
                     budget.reserve(result.id.len() + result.form.len())?;
                     insert_bounded_result(&mut results, result, limit);
