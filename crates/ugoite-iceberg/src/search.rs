@@ -39,6 +39,9 @@ const ASSET_TEXT_SEARCH_PAGE_SIZE: usize = 2_048;
 const ASSET_TEXT_SEARCH_MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 const ASSET_TEXT_SEARCH_TIMEOUT: Duration = Duration::from_secs(30);
 
+// Keys are (id, form), matching response order; values retain only timestamps.
+type OrderedSearchResults = BTreeMap<(String, String), (f64, f64)>;
+
 #[derive(Clone)]
 pub(crate) struct AssetAuthorization {
     state: Arc<AuthorizationState>,
@@ -205,7 +208,7 @@ pub(crate) async fn search_entries_with_scopes_after_authorized(
             updated_at: candidate.updated_at,
         };
         result_budget.reserve(result.id.len() + result.form.len())?;
-        results.insert((result.form.clone(), result.id.clone()), result);
+        insert_bounded_result(&mut results, result, limit);
     }
 
     // AssetText is joined only after the provider-side authorized current
@@ -227,20 +230,41 @@ pub(crate) async fn search_entries_with_scopes_after_authorized(
         {
             for result in asset_results {
                 if is_after_cursor(&result, after) {
-                    results.insert((result.form.clone(), result.id.clone()), result);
+                    insert_bounded_result(&mut results, result, limit);
                 }
             }
         }
     }
 
-    let mut results = results.into_values().collect::<Vec<_>>();
-    results.sort_by(|left, right| {
-        left.id
-            .cmp(&right.id)
-            .then_with(|| left.form.cmp(&right.form))
-    });
-    results.truncate(limit);
-    Ok(results)
+    Ok(consume_ordered_results(results))
+}
+
+fn insert_bounded_result(
+    results: &mut OrderedSearchResults,
+    result: KeywordSearchResult,
+    limit: usize,
+) {
+    results.insert(
+        (result.id, result.form),
+        (result.created_at, result.updated_at),
+    );
+    if results.len() > limit {
+        results.pop_last();
+    }
+}
+
+fn consume_ordered_results(results: OrderedSearchResults) -> Vec<KeywordSearchResult> {
+    results
+        .into_iter()
+        .map(
+            |((id, form), (created_at, updated_at))| KeywordSearchResult {
+                id,
+                form,
+                created_at,
+                updated_at,
+            },
+        )
+        .collect()
 }
 
 pub(crate) async fn search_entries_with_scopes_paged_authorized(
@@ -482,7 +506,7 @@ async fn asset_text_search_authorized_inner(
                     "AssetText search batch exceeds the byte limit"
                 ));
             }
-            merge_asset_search_batches(&mut results, vec![batch], after, &budget)?;
+            merge_asset_search_batch(&mut results, &batch, after, &budget, limit)?;
         }
         Ok::<_, anyhow::Error>(results)
     })
@@ -514,61 +538,52 @@ async fn asset_text_search_authorized_inner(
             .await;
         }
     };
-    let results = matches;
-    let mut results = results.into_values().collect::<Vec<_>>();
-    results.sort_by(|left, right| {
-        left.id
-            .cmp(&right.id)
-            .then_with(|| left.form.cmp(&right.form))
-    });
-    results.truncate(limit);
-    Ok(Some(results))
+    Ok(Some(consume_ordered_results(matches)))
 }
 
-fn merge_asset_search_batches(
-    results: &mut BTreeMap<(String, String), KeywordSearchResult>,
-    batches: Vec<RecordBatch>,
+fn merge_asset_search_batch(
+    results: &mut OrderedSearchResults,
+    batch: &RecordBatch,
     after: Option<(&str, &str)>,
     budget: &crate::index::AssetTextSearchBudget,
+    limit: usize,
 ) -> Result<()> {
-    for batch in batches {
-        let form = batch
-            .column_by_name("form")
-            .context("asset search join omitted form")?
-            .as_any()
-            .downcast_ref::<StringArray>()
-            .context("asset search form has invalid type")?;
-        let entry_id = batch
-            .column_by_name("entry_id")
-            .context("asset search join omitted entry_id")?
-            .as_any()
-            .downcast_ref::<StringArray>()
-            .context("asset search entry_id has invalid type")?;
-        let created = batch
-            .column_by_name("created_at")
-            .context("asset search join omitted created_at")?
-            .as_any()
-            .downcast_ref::<Float64Array>()
-            .context("asset search created_at has invalid type")?;
-        let updated = batch
-            .column_by_name("updated_at")
-            .context("asset search join omitted updated_at")?
-            .as_any()
-            .downcast_ref::<Float64Array>()
-            .context("asset search updated_at has invalid type")?;
-        for index in 0..batch.num_rows() {
-            let id = entry_id.value(index);
-            let form = form.value(index);
-            budget.reserve(id.len() + form.len())?;
-            let result = KeywordSearchResult {
-                id: id.to_string(),
-                form: form.to_string(),
-                created_at: created.value(index),
-                updated_at: updated.value(index),
-            };
-            if is_after_cursor(&result, after) {
-                results.insert((result.form.clone(), result.id.clone()), result);
-            }
+    let form = batch
+        .column_by_name("form")
+        .context("asset search join omitted form")?
+        .as_any()
+        .downcast_ref::<StringArray>()
+        .context("asset search form has invalid type")?;
+    let entry_id = batch
+        .column_by_name("entry_id")
+        .context("asset search join omitted entry_id")?
+        .as_any()
+        .downcast_ref::<StringArray>()
+        .context("asset search entry_id has invalid type")?;
+    let created = batch
+        .column_by_name("created_at")
+        .context("asset search join omitted created_at")?
+        .as_any()
+        .downcast_ref::<Float64Array>()
+        .context("asset search created_at has invalid type")?;
+    let updated = batch
+        .column_by_name("updated_at")
+        .context("asset search join omitted updated_at")?
+        .as_any()
+        .downcast_ref::<Float64Array>()
+        .context("asset search updated_at has invalid type")?;
+    for index in 0..batch.num_rows() {
+        let id = entry_id.value(index);
+        let form = form.value(index);
+        budget.reserve(id.len() + form.len())?;
+        let result = KeywordSearchResult {
+            id: id.to_string(),
+            form: form.to_string(),
+            created_at: created.value(index),
+            updated_at: updated.value(index),
+        };
+        if is_after_cursor(&result, after) {
+            insert_bounded_result(results, result, limit);
         }
     }
     Ok(())
@@ -596,7 +611,7 @@ async fn fallback_asset_text_search(
     if matching_assets.is_empty() {
         return Ok(None);
     }
-    let mut results = Vec::new();
+    let mut results = BTreeMap::new();
     let mut seen = HashSet::new();
     for form_name in form_names {
         let field_names = asset_reference_fields
@@ -656,16 +671,10 @@ async fn fallback_asset_text_search(
                     created_at: row.created_at,
                     updated_at: row.updated_at,
                 };
-                let key = (result.form.clone(), result.id.clone());
+                let key = (result.id.clone(), result.form.clone());
                 if seen.insert(key) {
                     budget.reserve(result.id.len() + result.form.len())?;
-                    results.push(result);
-                    results.sort_by(|left, right| {
-                        left.id
-                            .cmp(&right.id)
-                            .then_with(|| left.form.cmp(&right.form))
-                    });
-                    results.truncate(limit);
+                    insert_bounded_result(&mut results, result, limit);
                 }
             }
             if page_complete {
@@ -673,7 +682,7 @@ async fn fallback_asset_text_search(
             }
         }
     }
-    Ok(Some(results))
+    Ok(Some(consume_ordered_results(results)))
 }
 
 fn row_references_matching_asset<'a>(
@@ -1251,5 +1260,35 @@ mod tests {
             .reserve(1)
             .expect_err("result bytes beyond the limit must fail");
         assert!(error.to_string().contains("byte limit"));
+    }
+
+    #[test]
+    fn bounded_search_results_keep_id_form_order_and_last_duplicate() {
+        let mut results = BTreeMap::new();
+        for (id, form, updated_at) in [
+            ("b", "a", 1.0),
+            ("a", "z", 2.0),
+            ("a", "b", 3.0),
+            ("a", "b", 4.0),
+        ] {
+            insert_bounded_result(
+                &mut results,
+                KeywordSearchResult {
+                    id: id.to_string(),
+                    form: form.to_string(),
+                    created_at: 0.0,
+                    updated_at,
+                },
+                2,
+            );
+        }
+        let results = consume_ordered_results(results);
+        assert_eq!(
+            results
+                .iter()
+                .map(|result| (result.id.as_str(), result.form.as_str(), result.updated_at))
+                .collect::<Vec<_>>(),
+            [("a", "b", 4.0), ("a", "z", 2.0)]
+        );
     }
 }
