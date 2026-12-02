@@ -10,7 +10,7 @@
   },
   "dependencyDashboardApproval": false,
   "prCreation": "immediate",
-  "automerge": false,
+  "automerge": true,
   "separateMajorMinor": false,
   "separateMinorPatch": false,
   "groupSingleUpdates": true,
