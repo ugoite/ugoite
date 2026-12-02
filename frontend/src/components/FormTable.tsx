@@ -382,12 +382,22 @@ export function FormTable(props: FormTableProps) {
       sameField(candidate.field, field)
     );
 
+  const capabilityByFormField = createMemo(() => {
+    const byName = new Map<string, EntryFieldCapability>();
+    for (const capability of capabilities().fields) {
+      if (
+        capability.field.kind === "property" &&
+        !byName.has(capability.name)
+      ) {
+        byName.set(capability.name, capability);
+      }
+    }
+    return byName;
+  });
+
   const capabilityForFormField = (
     field: string,
-  ): EntryFieldCapability | undefined =>
-    capabilities().fields.find((candidate) =>
-      candidate.field.kind === "property" && candidate.name === field
-    );
+  ): EntryFieldCapability | undefined => capabilityByFormField().get(field);
 
   const queryKeyForFormField = (field: string) => {
     const capability = capabilityForFormField(field);
