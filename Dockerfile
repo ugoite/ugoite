@@ -41,7 +41,7 @@ COPY vendor ./vendor
 RUN cargo build -p ugoite-server --release --locked
 RUN cargo build -p ugoite-cli --release --locked
 
-FROM ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49 AS runtime-base
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS runtime-base
 WORKDIR /app
 ARG UGOITE_SOURCE_SHA=unknown
 ENV UGOITE_SOURCE_SHA=${UGOITE_SOURCE_SHA}
