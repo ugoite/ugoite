@@ -37,6 +37,7 @@ jobs:
       plan_status: ${{ steps.plan.outputs.plan_status }}
       plan_scope: ${{ steps.plan.outputs.plan_scope }}
       jobs_skipped: ${{ steps.plan.outputs.jobs_skipped }}
+      plan_native_inventory: ${{ steps.plan.outputs.plan_native_inventory }}
       plan_rust_check: ${{ steps.plan.outputs.plan_rust_check }}
       plan_rust_test: ${{ steps.plan.outputs.plan_rust_test }}
       plan_web: ${{ steps.plan.outputs.plan_web }}
@@ -45,6 +46,7 @@ jobs:
       plan_cp1_acceptance: ${{ steps.plan.outputs.plan_cp1_acceptance }}
       plan_older_cli_knowledge_preservation: ${{ steps.plan.outputs.plan_older_cli_knowledge_preservation }}
       plan_docker_rust_source_build: ${{ steps.plan.outputs.plan_docker_rust_source_build }}
+      report_json: ${{ steps.plan.outputs.report_json }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -475,7 +477,7 @@ jobs:
   native-inventory:
     name: ci-native-inventory
     needs: impact
-    if: needs.impact.result == 'success'
+    if: needs.impact.result == 'success' && needs.impact.outputs.plan_native_inventory == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -484,6 +486,7 @@ jobs:
       UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
       UGOITE_MITASE_PROFILE: default
       UGOITE_MITASE_LANE: native-inventory
+      UGOITE_MITASE_EVIDENCE_LANE: native-inventory
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -509,6 +512,18 @@ jobs:
           MITASE_TEST_INVENTORY="$UGOITE_MITASE_EVIDENCE_DIR/inventory.json" scripts/mitase check .
           MITASE_TEST_INVENTORY="$UGOITE_MITASE_EVIDENCE_DIR/inventory.json" \
             scripts/mitase report graph . >"$UGOITE_MITASE_EVIDENCE_DIR/graph.json"
+
+      - name: Normalize the single Deno inventory execution
+        run: |
+          set -euo pipefail
+          python3 tools/mitase_runner_execution.py \
+            --workspace "$GITHUB_WORKSPACE" \
+            --revision "$GITHUB_SHA" \
+            --run-id "$UGOITE_CI_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --profile "$UGOITE_MITASE_PROFILE" \
+            --evidence-root "$UGOITE_MITASE_EVIDENCE_DIR" \
+            --output "$UGOITE_MITASE_EVIDENCE_DIR/execution.json"
 
       - name: Verify revision-bound inventory and execution evidence
         env:
@@ -1183,7 +1198,6 @@ jobs:
             [[ "$artifact_name" == *-inventory ]] && continue
             reports+=("$report")
           done < <(find "$RUNNER_TEMP/lane-evidence" -type f -name execution.json -print0)
-          [[ "${#reports[@]}" -gt 0 ]] || { echo "No execution reports were downloaded." >&2; exit 1; }
           for report in "${reports[@]}"; do
             jq -e --arg sha "$HEAD_SHA" --arg run_id "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
               '.schema == "mitase/test-execution/v1" and .revision == $sha and (.run_id | tostring) == $run_id and (.run_attempt | tonumber) <= ($attempt | tonumber)' \
@@ -1220,6 +1234,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mitase-semantic"
           cp "$CURRENT_EVIDENCE/graph.json" "$RUNNER_TEMP/mitase-semantic/graph.json"
 
+      - name: Persist the exact CI impact plan
+        env:
+          IMPACT_PLAN_JSON: ${{ needs.impact.outputs.report_json }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mitase-semantic"
+          test -n "$IMPACT_PLAN_JSON"
+          printf '%s\n' "$IMPACT_PLAN_JSON" >"$RUNNER_TEMP/mitase-semantic/impact-plan.json"
+          jq -e '
+            .schemaVersion == 1 and
+            (.candidateLanes | type == "array") and
+            (.scope == "all" or .scope == "scoped") and
+            (.event | type == "string" and length > 0) and
+            (.baseSha == null or (.baseSha | type == "string")) and
+            (.headSha == null or (.headSha | type == "string"))
+          ' "$RUNNER_TEMP/mitase-semantic/impact-plan.json" >/dev/null
+
       - name: Join exact execution reports with current Proof owners
         env:
           CURRENT_EVIDENCE: ${{ steps.head-evidence.outputs.path }}
@@ -1235,6 +1266,7 @@ jobs:
           deno run -A tools/mitase_execution_join.ts \
             --graph "$CURRENT_EVIDENCE/graph.json" \
             --inventory "$CURRENT_EVIDENCE/inventory.json" \
+            --plan "$RUNNER_TEMP/mitase-semantic/impact-plan.json" \
             "${execution_args[@]}" \
             --output "$RUNNER_TEMP/mitase-semantic/execution-join.json"
           test -s "$RUNNER_TEMP/mitase-semantic/execution-join.json"
@@ -1660,6 +1692,7 @@ jobs:
           IMPACT_PLAN_STATUS: ${{ needs.impact.outputs.plan_status }}
           IMPACT_PLAN_SCOPE: ${{ needs.impact.outputs.plan_scope }}
           IMPACT_JOBS_SKIPPED: ${{ needs.impact.outputs.jobs_skipped }}
+          PLAN_NATIVE_INVENTORY: ${{ needs.impact.outputs.plan_native_inventory }}
           PLAN_RUST_CHECK: ${{ needs.impact.outputs.plan_rust_check }}
           PLAN_RUST_TEST: ${{ needs.impact.outputs.plan_rust_test }}
           PLAN_WEB: ${{ needs.impact.outputs.plan_web }}

@@ -46,7 +46,12 @@ Deno.test("CP1 query and export paths select the acceptance lane", () => {
     paths: ["frontend/src/lib/entry-query.ts"],
   });
   assertEquals(report.categories.cp1Acceptance, true);
-  assertEquals(report.candidateLanes, ["artifacts", "cp1-acceptance", "web"]);
+  assertEquals(report.candidateLanes, [
+    "artifacts",
+    "cp1-acceptance",
+    "native-inventory",
+    "web",
+  ]);
 
   const queryE2e = makeImpactReport({
     event: "pull_request",
@@ -117,7 +122,12 @@ Deno.test("docs and frontend diffs select only their required lanes", () => {
     global: false,
     cp1Acceptance: false,
   });
-  assertEquals(report.candidateLanes, ["artifacts", "docsite-nav", "web"]);
+  assertEquals(report.candidateLanes, [
+    "artifacts",
+    "docsite-nav",
+    "native-inventory",
+    "web",
+  ]);
   assertEquals(report.executionMode, "selective-pr");
   assertEquals(report.jobsSkipped, true);
 
@@ -127,7 +137,11 @@ Deno.test("docs and frontend diffs select only their required lanes", () => {
     headSha,
     paths: ["docs/guide.md"],
   });
-  assertEquals(docsOnly.candidateLanes, ["docsite-nav", "web"]);
+  assertEquals(docsOnly.candidateLanes, [
+    "docsite-nav",
+    "native-inventory",
+    "web",
+  ]);
 
   const frontendOnly = makeImpactReport({
     event: "pull_request",
@@ -135,7 +149,11 @@ Deno.test("docs and frontend diffs select only their required lanes", () => {
     headSha,
     paths: ["frontend/src/page.tsx"],
   });
-  assertEquals(frontendOnly.candidateLanes, ["artifacts", "web"]);
+  assertEquals(frontendOnly.candidateLanes, [
+    "artifacts",
+    "native-inventory",
+    "web",
+  ]);
 });
 
 Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () => {
@@ -152,7 +170,11 @@ Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () =
       paths: [path],
     });
     assertEquals(report.scope, "scoped", path);
-    assertEquals(report.candidateLanes, ["rust-check", "rust-test"], path);
+    assertEquals(
+      report.candidateLanes,
+      ["native-inventory", "rust-check", "rust-test"],
+      path,
+    );
   }
 
   const mixedRust = makeImpactReport({
@@ -166,6 +188,7 @@ Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () =
   });
   assertEquals(mixedRust.candidateLanes, [
     "artifacts",
+    "native-inventory",
     "rust-check",
     "rust-test",
     "web",
@@ -188,7 +211,7 @@ Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () =
     });
     assertEquals(
       report.candidateLanes,
-      ["artifacts", "rust-check", "rust-test", "web"],
+      ["artifacts", "native-inventory", "rust-check", "rust-test", "web"],
       path,
     );
   }
@@ -202,6 +225,7 @@ Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () =
   assertEquals(cp1Acceptance.candidateLanes, [
     "artifacts",
     "cp1-acceptance",
+    "native-inventory",
     "rust-check",
     "rust-test",
     "web",
@@ -220,6 +244,7 @@ Deno.test("main pushes retain every lane and merge groups remain unconditional",
     "artifacts",
     "cp1-acceptance",
     "docsite-nav",
+    "native-inventory",
     "rust-check",
     "rust-test",
     "web",
@@ -367,6 +392,7 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
     "artifacts",
     "cp1-acceptance",
     "docsite-nav",
+    "native-inventory",
     "rust-check",
     "rust-test",
     "web",
@@ -529,6 +555,7 @@ Deno.test("merge groups, uncertain inputs, large diffs, and global paths plan al
       "artifacts",
       "cp1-acceptance",
       "docsite-nav",
+      "native-inventory",
       "rust-check",
       "rust-test",
       "web",
@@ -542,6 +569,7 @@ Deno.test("dependency and toolchain paths retain their required CI lanes", () =>
     "artifacts",
     "cp1-acceptance",
     "docsite-nav",
+    "native-inventory",
     "rust-check",
     "rust-test",
     "web",
@@ -578,7 +606,7 @@ Deno.test("dependency and toolchain paths retain their required CI lanes", () =>
         cp1Acceptance: false,
       },
       scope: "scoped",
-      lanes: ["artifacts", "web"],
+      lanes: ["artifacts", "native-inventory", "web"],
       jobsSkipped: true,
     },
     {
@@ -591,7 +619,7 @@ Deno.test("dependency and toolchain paths retain their required CI lanes", () =>
         cp1Acceptance: false,
       },
       scope: "scoped",
-      lanes: ["docsite-nav", "web"],
+      lanes: ["docsite-nav", "native-inventory", "web"],
       jobsSkipped: true,
     },
     // These manifests currently use the conservative unclassified-path fallback.
@@ -626,7 +654,7 @@ Deno.test("dependency and toolchain paths retain their required CI lanes", () =>
         cp1Acceptance: false,
       },
       scope: "scoped",
-      lanes: ["artifacts", "rust-check", "rust-test", "web"],
+      lanes: ["artifacts", "native-inventory", "rust-check", "rust-test", "web"],
       jobsSkipped: true,
     },
   ] as const;

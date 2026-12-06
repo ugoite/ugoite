@@ -11,6 +11,7 @@ function environment(
     IMPACT_PLAN_STATUS: "ok",
     IMPACT_PLAN_SCOPE: "all",
     IMPACT_JOBS_SKIPPED: "false",
+    PLAN_NATIVE_INVENTORY: "true",
     RUST_CHECK_RESULT: "success",
     RUST_TEST_RESULT: "success",
     S3_SHARED_AUTHORIZATION_RESULT: "success",
@@ -81,6 +82,39 @@ Deno.test("required gate accepts only the lanes planned for a docs-only pull req
       PR_CONTEXT_RESULT: "success",
     })),
     true,
+  );
+});
+
+Deno.test("required gate rejects a scoped plan that skips native inventory", async () => {
+  assertEquals(
+    await check(environment({
+      EVENT_NAME: "pull_request",
+      IMPACT_PLAN_SCOPE: "scoped",
+      IMPACT_JOBS_SKIPPED: "true",
+      PLAN_NATIVE_INVENTORY: "false",
+      NATIVE_INVENTORY_RESULT: "skipped",
+      RUST_CHECK_RESULT: "skipped",
+      RUST_TEST_RESULT: "skipped",
+      S3_SHARED_AUTHORIZATION_RESULT: "skipped",
+      WEB_RESULT: "skipped",
+      ARTIFACT_BUILD_RESULT: "skipped",
+      E2E_SMOKE_MOBILE_RESULT: "skipped",
+      E2E_COMPOSITION_STUDIO_RESULT: "skipped",
+      E2E_OWNER_COMPOSITION_RESULT: "skipped",
+      E2E_PORTABLE_RESULT: "skipped",
+      DOCSITE_NAV_RESULT: "skipped",
+      CP1_FIXTURES_RESULT: "skipped",
+      CP1_QUERY_RESULT: "skipped",
+      CP1_EXPORT_RESULT: "skipped",
+      PLAN_RUST_CHECK: "false",
+      PLAN_RUST_TEST: "false",
+      PLAN_WEB: "false",
+      PLAN_ARTIFACTS: "false",
+      PLAN_DOCSITE_NAV: "false",
+      PLAN_CP1_ACCEPTANCE: "false",
+      PR_CONTEXT_RESULT: "success",
+    })),
+    false,
   );
 });
 
@@ -254,10 +288,12 @@ Deno.test("required gate rejects lane failures, cancellation, and invalid plans"
     { IMPACT_PLAN_STATUS: "" },
     { IMPACT_PLAN_SCOPE: "unknown" },
     { IMPACT_JOBS_SKIPPED: "true" },
+    { PLAN_NATIVE_INVENTORY: "false", NATIVE_INVENTORY_RESULT: "skipped" },
     { PLAN_RUST_CHECK: "false" },
     { PLAN_ARTIFACTS: "maybe" },
     { PLAN_CP1_ACCEPTANCE: "maybe" },
     { PLAN_WEB: "false", IMPACT_JOBS_SKIPPED: "true" },
+    { PLAN_NATIVE_INVENTORY: "maybe" },
     { EVENT_NAME: "merge_group", IMPACT_PLAN_SCOPE: "scoped" },
     {
       EVENT_NAME: "push",

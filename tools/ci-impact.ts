@@ -23,6 +23,7 @@ export type ImpactReport = {
 };
 
 const ALL_LANES = [
+  "native-inventory",
   "rust-check",
   "rust-test",
   "web",
@@ -209,7 +210,9 @@ export function makeImpactReport(input: {
     scope = "all";
   }
 
-  const candidateLanes = new Set<string>();
+  // Native inventory is the input to Mitase's strict graph assessment. It is
+  // required for every repository validation event, including scoped PRs.
+  const candidateLanes = new Set<string>(["native-inventory"]);
   if (scope !== "all" && event === "pull_request") {
     if (categories.docs) {
       candidateLanes.add("docsite-nav");

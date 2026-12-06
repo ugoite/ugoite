@@ -46,6 +46,7 @@ validate_lane() {
 
 any_skipped=false
 for planned in \
+  "${PLAN_NATIVE_INVENTORY:-missing}" \
   "${PLAN_RUST_CHECK:-missing}" "${PLAN_RUST_TEST:-missing}" \
   "${PLAN_WEB:-missing}" "${PLAN_ARTIFACTS:-missing}" \
   "${PLAN_DOCSITE_NAV:-missing}" "${PLAN_CP1_ACCEPTANCE:-missing}"; do
@@ -69,6 +70,7 @@ if [[ "${EVENT_NAME:-}" == "pull_request" && "${IMPACT_PLAN_SCOPE:-}" == "all" ]
 fi
 
 validate_lane "rust-check" "${PLAN_RUST_CHECK:-missing}" "${RUST_CHECK_RESULT:-missing}"
+validate_lane "native-inventory" "${PLAN_NATIVE_INVENTORY:-missing}" "${NATIVE_INVENTORY_RESULT:-missing}"
 validate_lane "rust-test" "${PLAN_RUST_TEST:-missing}" "${RUST_TEST_RESULT:-missing}"
 validate_lane "s3-shared-authorization" "${PLAN_RUST_TEST:-missing}" "${S3_SHARED_AUTHORIZATION_RESULT:-missing}"
 validate_lane "web" "${PLAN_WEB:-missing}" "${WEB_RESULT:-missing}"
@@ -115,6 +117,7 @@ else
 fi
 
 if [[ "${EVENT_NAME:-}" == "pull_request" || "${EVENT_NAME:-}" == "merge_group" || "${EVENT_NAME:-}" == "push" ]]; then
+  [[ "${PLAN_NATIVE_INVENTORY:-}" == "true" ]] || fail "native-inventory must be planned for ${EVENT_NAME}"
   require_success "native-inventory" "${NATIVE_INVENTORY_RESULT:-missing}"
   require_success "mitase-validation" "${MITASE_VALIDATION_RESULT:-missing}"
 else
