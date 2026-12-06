@@ -50,14 +50,15 @@ preflight scope locates Criterion, implementation-target, and Proof-owner
 projections for the planned capability set across each configured profile.
 Both reports show the graph snapshot, active profile, per-profile completeness
 and scope statuses, and an explicit `not-run` execution status. A source path
-or selector is a locator, not evidence that a check ran; exact execution
-results belong to a separate report for the relevant pull request or Actions
-run. A partial graph, incomplete profile or scope, or unresolved required
-projection is printed with its missing references and exits nonzero so release
-qualification fails closed.
+or selector is a locator, not evidence that a check ran. E2E targets are an
+optional boundary view; a resolved graph Proof owner can be a Rust Unit test
+or another native test. Exact execution results belong to a separate report
+for the relevant pull request or Actions run. A partial graph, incomplete
+profile or scope, or unresolved required projection is printed with its missing
+references and exits nonzero so release qualification fails closed.
 
 Report states distinguish resolved declarations from unresolved graph input,
 surface gaps, and missing evidence. `verified` means the projected surface and
-declared locators are present; it does not mean a test passed. These states are
-projections of the declarations and observations the report reads, not a second
-specification.
+graph-declared Proof owner are present; it does not mean a test passed or
+require an E2E selector. These states are projections of the declarations and
+observations the report reads, not a second specification.

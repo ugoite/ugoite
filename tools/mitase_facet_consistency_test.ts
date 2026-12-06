@@ -192,13 +192,9 @@ features:
       journeyEntryCreate?.mitaseEvidenceFound[0].includes("/proof.default"),
       true,
     );
-    assertEquals(journeyEntryCreate?.e2eEvidenceFound, []);
-    assertEquals(
-      journeyEntryCreate?.e2eEvidenceMissing.some((entry) =>
-        entry.includes("E2E selector")
-      ),
-      true,
-    );
+    assertEquals(journeyEntryCreate?.e2eEvidenceTargets, []);
+    assertEquals(journeyEntryCreate?.state, "surface-gap");
+    assertEquals(journeyEntryCreate?.mitaseEvidenceFound.length, 1);
 
     const facetsResult = await mitase([
       "report",

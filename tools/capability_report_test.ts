@@ -50,13 +50,16 @@ function syntheticGraphReport(
   overrides: {
     status?: "complete" | "partial";
     missingCriteria?: string[];
-    inactiveOnlyProofs?: string[];
+    ownerlessCriteria?: string[];
+    unitOwnerCriteria?: string[];
+    dropActiveNativeTests?: boolean;
     secondaryInventoryCompleteness?: string;
     secondaryScopeStatus?: string;
   } = {},
 ): MitaseGraphReport {
   const missingCriteria = new Set(overrides.missingCriteria ?? []);
-  const inactiveOnlyProofs = new Set(overrides.inactiveOnlyProofs ?? []);
+  const ownerlessCriteria = new Set(overrides.ownerlessCriteria ?? []);
+  const unitOwnerCriteria = new Set(overrides.unitOwnerCriteria ?? []);
   const items: Array<Record<string, unknown>> = [];
   const obligations: Array<Record<string, unknown>> = [];
   const nativeTests: Array<Record<string, unknown>> = [];
@@ -72,11 +75,15 @@ function syntheticGraphReport(
     const proofTarget = `${requirementId}#target.proof-${criterionId}`;
     const proof = { criterion, id: "default" };
     const e2eName = JOURNEY_E2E_NAMES[criterionId];
-    const proofPath = e2eName
+    const proofPath = unitOwnerCriteria.has(criterion)
+      ? "crates/ugoite-cli/tests/test_journey_core.rs"
+      : e2eName
       ? "e2e/knowledge-journey.test.ts"
       : "crates/ugoite-cli/tests/test_journey_core.rs";
-    const proofName = e2eName ??
-      `synthetic_${requirementId.toLowerCase()}_${criterionId}`;
+    const proofName = unitOwnerCriteria.has(criterion)
+      ? `unit_owner_${criterionId}`
+      : e2eName ??
+        `synthetic_${requirementId.toLowerCase()}_${criterionId}`;
     const ownerIdentity = `rust:${proofPath}::test::${proofName}`;
     const owner = {
       identity: ownerIdentity,
@@ -119,7 +126,7 @@ function syntheticGraphReport(
     });
     const proofAssessment = {
       proof,
-      owners: inactiveOnlyProofs.has(criterion) ? [] : [owner],
+      owners: ownerlessCriteria.has(criterion) ? [] : [owner],
     };
     obligations.push({
       source: "docs/mitase/requirements/synthetic.yaml",
@@ -129,7 +136,7 @@ function syntheticGraphReport(
         proofs: [proofAssessment],
       },
     });
-    if (inactiveOnlyProofs.has(criterion)) {
+    if (ownerlessCriteria.has(criterion)) {
       decoyObligations.push({
         source: "docs/mitase/requirements/synthetic.yaml",
         assessment: {
@@ -211,9 +218,12 @@ function syntheticGraphReport(
             obligations: obligations as NonNullable<
               MitaseGraphReport["data"]["profiles"][number]["proofs"]
             >["obligations"],
-            native_tests: nativeTests as NonNullable<
-              MitaseGraphReport["data"]["profiles"][number]["proofs"]
-            >["native_tests"],
+            native_tests:
+              (overrides.dropActiveNativeTests
+                ? []
+                : nativeTests) as NonNullable<
+                  MitaseGraphReport["data"]["profiles"][number]["proofs"]
+                >["native_tests"],
           },
           target_assessments:
             targetAssessments as MitaseGraphReport["data"]["profiles"][number][
@@ -362,13 +372,19 @@ Deno.test("preflight reports partial graphs and missing Criterion or Proof owner
   assertEquals(report.issues.length > 0, true);
 
   const ownerMissing = await buildReport(syntheticGraphReport({
-    inactiveOnlyProofs: [
-      `REQ-JOURNEY-001#criterion.${JOURNEY_CAPABILITIES[0].id}`,
+    ownerlessCriteria: [
+      `REQ-JOURNEY-001#criterion.${JOURNEY_CAPABILITIES[1].id}`,
     ],
   }));
-  const row = ownerMissing.capabilities[0];
-  assertEquals(row.state, "unresolved");
+  const row = ownerMissing.capabilities[1];
+  assertEquals(row.state, "evidence-gap");
   assertEquals(row.mitaseEvidenceFound.length, 0);
+  assertEquals(
+    row.mitaseEvidenceMissing.some((issue) =>
+      issue.includes("no graph Proof owner")
+    ),
+    true,
+  );
   assertEquals(ownerMissing.status, "partial");
 });
 
@@ -401,7 +417,7 @@ Deno.test("capability seed covers JOURNEY-KNOWLEDGE-001 checkpoints", () => {
   ]);
 });
 
-Deno.test("graph capability report preserves journey rows and exact owner selectors", async () => {
+Deno.test("graph capability report preserves journey rows and optional E2E targets", async () => {
   const report = await buildReport(syntheticGraphReport());
   assertEquals(report.journey, JOURNEY_ID);
   assertEquals(report.inventorySize > 0, true);
@@ -437,13 +453,12 @@ Deno.test("graph capability report preserves journey rows and exact owner select
       true,
       row.id,
     );
-    assertEquals(row.e2eEvidenceFound.length, 1, row.id);
+    assertEquals(row.e2eEvidenceTargets.length, 1, row.id);
     assertEquals(
-      row.e2eEvidenceFound[0].includes(JOURNEY_E2E_NAMES[row.id]),
+      row.e2eEvidenceTargets[0].includes(JOURNEY_E2E_NAMES[row.id]),
       true,
       row.id,
     );
-    assertEquals(row.e2eEvidenceMissing, [], row.id);
   }
   const byId = new Map(report.capabilities.map((row) => [row.id, row]));
   assertEquals(byId.get("form-establish")?.frontend, true);
@@ -457,6 +472,7 @@ Deno.test("graph capability report preserves journey rows and exact owner select
   assertEquals(markdown.includes("Execution result: not-run"), true);
   assertEquals(markdown.includes("Declared Proof owners"), true);
   assertEquals(markdown.includes("Profile secondary: applicable"), true);
+  assertEquals(markdown.includes("Optional E2E owner targets"), true);
 });
 
 Deno.test("secondary profile completeness and scope statuses affect the projection", async () => {
@@ -491,12 +507,12 @@ Deno.test("secondary profile completeness and scope statuses affect the projecti
 });
 
 Deno.test("active presentation evidence is not unioned with secondary profile owners", async () => {
-  const criterion = `REQ-JOURNEY-001#criterion.${JOURNEY_CAPABILITIES[0].id}`;
+  const criterion = `REQ-JOURNEY-001#criterion.${JOURNEY_CAPABILITIES[1].id}`;
   const report = await buildReport(syntheticGraphReport({
-    inactiveOnlyProofs: [criterion],
+    ownerlessCriteria: [criterion],
   }));
-  const row = report.capabilities[0];
-  assertEquals(row.state, "unresolved");
+  const row = report.capabilities[1];
+  assertEquals(row.state, "evidence-gap");
   assertEquals(row.mitaseEvidenceFound.length, 0);
   assertEquals(
     row.profileEvidence.find((profile) => profile.profile === "default")
@@ -510,19 +526,28 @@ Deno.test("active presentation evidence is not unioned with secondary profile ow
   );
 });
 
-// Mitase declares test locators; the report checks source presence but never
-// treats a locator as an execution result.
-Deno.test("Journey graph selectors match exact Playwright test names", async () => {
-  const report = await buildReport(syntheticGraphReport());
-  for (const row of report.capabilities) {
-    const [file, name] = row.e2eEvidenceFound[0].split(" :: ", 2);
-    const testSource = await Deno.readTextFile(file);
-    assertEquals(
-      testSource.includes(`test(${JSON.stringify(name)}`),
-      true,
-      name,
-    );
-  }
+Deno.test("graph owner stays valid without an E2E target or reverse owner row", async () => {
+  const criterion = "REQ-JOURNEY-001#criterion.form-establish";
+  const report = await buildReport(syntheticGraphReport({
+    unitOwnerCriteria: [criterion],
+    dropActiveNativeTests: true,
+  }));
+  const row = report.capabilities.find((candidate) =>
+    candidate.id === "form-establish"
+  )!;
+  assertEquals(row.state, "verified", row.note);
+  assertEquals(row.e2eEvidenceTargets, []);
+  assertEquals(row.mitaseEvidenceFound.length, 1);
+  assertEquals(
+    row.mitaseEvidenceFound[0].includes("unit_owner_form-establish"),
+    true,
+  );
+  assertEquals(
+    row.mitaseEvidenceFound[0].includes("test_journey_core.rs"),
+    true,
+  );
+  assertEquals(row.mitaseEvidenceMissing, []);
+  assertEquals(report.executionStatus, "not-run");
 });
 
 Deno.test("preflight rejects malformed seeds and records no execution", () => {
@@ -563,7 +588,8 @@ Deno.test("preflight rejects malformed seeds and records no execution", () => {
   assertEquals(
     PREFLIGHT_ROWS.every((row) =>
       !Object.hasOwn(row, "feature_binding_refs") &&
-      !Object.hasOwn(row, "verification_claim_refs")
+      !Object.hasOwn(row, "verification_claim_refs") &&
+      !Object.hasOwn(row, "test_selectors")
     ),
     true,
   );
@@ -573,22 +599,20 @@ Deno.test("capability states separate semantic, surface, evidence, and graph gap
   const verified = classify(
     { frontend: true, cliCore: true, cliRemote: true },
     true,
-    [],
     ["graph resolves proof.default"],
   );
   assertEquals(verified.state, "verified");
   const surfaceGap = classify(
     { frontend: false, cliCore: true, cliRemote: true },
     true,
-    [],
     ["graph resolves proof.default"],
   );
   assertEquals(surfaceGap.state, "surface-gap");
   const evidenceGap = classify(
     { frontend: true, cliCore: true, cliRemote: true },
     true,
-    ["e2e target missing"],
     [],
+    ["proof.default has no graph Proof owner"],
   );
   assertEquals(evidenceGap.state, "evidence-gap");
   const unresolved = classify(
