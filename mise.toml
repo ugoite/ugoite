@@ -395,8 +395,8 @@ run = [{ task = "test:rust:core" }]
 [tasks."test:rust:core"]
 description = "Run workspace Rust tests with nextest and Cargo doctests"
 run = [
-  "cargo nextest run --workspace --locked",
-  "cargo test --workspace --doc --locked",
+  "bash scripts/run-nextest-with-evidence.sh cargo nextest run --workspace --locked",
+  "bash scripts/run-cargo-doctests-with-evidence.sh cargo test --workspace --doc --locked",
 ]
 
 [tasks."test:older-cli-knowledge-preservation"]
@@ -413,21 +413,21 @@ run = { task = "test:frontend:after-wasm" }
 [tasks."test:frontend:after-wasm"]
 run = [
   "bash scripts/activate-ugoite-wasm.sh debug",
-  "deno task frontend:test",
+  "bash scripts/run-vitest-with-evidence.sh frontend deno task frontend:test",
 ]
 
 [tasks."test:frontend:coverage"]
 depends = ["build:wasm:debug"]
 run = [
   "bash scripts/activate-ugoite-wasm.sh debug",
-  "deno task frontend:coverage",
+  "bash scripts/run-vitest-with-evidence.sh frontend deno task frontend:coverage",
 ]
 
 [tasks."test:docsite"]
-run = "deno task docsite:test"
+run = "bash scripts/run-vitest-with-evidence.sh docsite deno task docsite:test"
 
 [tasks."test:docsite:coverage"]
-run = "deno task docsite:coverage"
+run = "bash scripts/run-vitest-with-evidence.sh docsite deno task docsite:coverage"
 
 [tasks."test:docsite:e2e:navigation"]
 run = "deno task docsite:e2e:navigation"

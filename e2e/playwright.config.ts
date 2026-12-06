@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { defineConfig, type ReporterDescription } from "@playwright/test";
 
 const frontendUrl = process.env.FRONTEND_URL ?? "http://localhost:3000";
@@ -12,8 +14,14 @@ const e2eTestTimeoutMs =
     ? Number(e2eTestTimeoutEnv)
     : 60_000;
 
-const reporter: "list" | ReporterDescription[] = ciReporter === "junit"
+const jsonOutputFile = process.env.PLAYWRIGHT_JSON_OUTPUT_FILE;
+if (jsonOutputFile) mkdirSync(dirname(jsonOutputFile), { recursive: true });
+const reporters: ReporterDescription[] = ciReporter === "junit"
   ? [["list"], ["junit", { outputFile: junitOutputFile }]]
+  : [["list"]];
+if (jsonOutputFile) reporters.push(["json", { outputFile: jsonOutputFile }]);
+const reporter: "list" | ReporterDescription[] = ciReporter === "junit" || jsonOutputFile
+  ? reporters
   : "list";
 
 export default defineConfig({
