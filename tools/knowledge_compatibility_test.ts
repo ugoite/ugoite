@@ -132,24 +132,18 @@ Deno.test("Knowledge Compatibility Review is a checked PR gate", () => {
   requireText(ciWorkflow, "  pr-context-report:", "PR Context Report CI job");
   requireText(
     ciWorkflow,
-    "ref: ${{ github.event.pull_request.head.sha }}",
-    "PR Context Report head checkout",
+    '--base "$BASE_SHA" --head "$HEAD_SHA" --format json --gate',
+    "canonical PR gate report inputs",
   );
-  requireText(
-    ciWorkflow,
-    '--base "$BASE_SHA" --head "$HEAD_SHA"',
-    "PR Context Report revisions",
-  );
-  requireText(ciWorkflow, "--format json", "PR Context Report JSON output");
-  requireText(
-    ciWorkflow,
-    "--format markdown",
-    "PR Context Report Markdown output",
+  assertEquals(
+    ciWorkflow.includes("--format markdown"),
+    false,
+    "CI must not re-evaluate Mitase just to render a second report format",
   );
   requireText(
     ciWorkflow,
     "name: pr-context-report",
-    "PR Context Report artifact",
+    "canonical PR Context Report artifact",
   );
   const webJobStart = ciWorkflow.indexOf("  web:\n");
   const artifactsJobStart = ciWorkflow.indexOf(

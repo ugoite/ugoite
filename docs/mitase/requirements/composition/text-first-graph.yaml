@@ -197,6 +197,15 @@ requirements:
         - POL-004#rule.default
         implements: spec:FEAT-COMP-010#target.restore-composition
         verifies: crates/ugoite-iceberg/tests/test_composition.rs#test=composition_restore_appends_exact_historical_revision_with_receipt
+      restore-replay-rechecks-current-authorization:
+        statement: Replaying a previously authorized Composition restore after the editor is revoked is forbidden
+          and leaves the publication history unchanged.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        - POL-011#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=restore_composition_handler
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Acomposition_restore_route_rechecks_current_authorization_after_revocation
       raw-history-remains-readable:
         statement: Authorized raw Composition reads and bounded history pages preserve stored fields and exact
           revision metadata for documents that cannot be executed, without requiring migration or falling back to the

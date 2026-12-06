@@ -37,17 +37,19 @@ Deno.test("root quality entrypoints retain required validation suites", async ()
   assertContainsAll(
     taskBlock(mise, "ci"),
     [
-      '{ task = "fmt:check" }',
-      '{ task = "lint" }',
-      '{ task = "check" }',
-      '{ task = "test" }',
+      "mise run fmt:check",
+      "mise run lint",
+      "mise run check:leaves",
+      "mise run test:without-tools",
+      "scripts/mitase check .",
+      "tools/mitase_deno_execution_status.ts",
     ],
     "root CI entrypoint",
   );
-  assertContainsAll(
-    taskBlock(mise, "check:repo"),
-    ['{ task = "mitase:check" }'],
-    "repository check entrypoint",
+  assertEquals(
+    taskBlock(mise, "check:repo").includes('task = "mitase:check"'),
+    false,
+    "strict Mitase validation must consume the full native inventory",
   );
   assertEquals(mise.includes("mitase:quality-gate"), false);
   assertEquals(mise.includes("mitase_quality_gate.ts"), false);
@@ -61,7 +63,7 @@ Deno.test("root quality entrypoints retain required validation suites", async ()
 Deno.test("required CI aggregator waits for every required lane", async () => {
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
   assertEquals(
-    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-composition-studio,\s*e2e-owner-composition,\s*e2e-portable,\s*docsite-nav,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,\s*pr-context-report,?\s*\]/
+    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-composition-studio,\s*e2e-owner-composition,\s*e2e-portable,\s*docsite-nav,\s*native-inventory,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,\s*pr-context-report,?\s*\]/
       .test(workflow),
     true,
     "required CI aggregator must wait for every required lane",
@@ -88,7 +90,8 @@ Deno.test("required CI aggregator waits for every required lane", async () => {
       "CP1_FIXTURES_RESULT: ${{ needs.cp1-fixtures.result }}",
       "CP1_QUERY_RESULT: ${{ needs.cp1-query.result }}",
       "CP1_EXPORT_RESULT: ${{ needs.cp1-export.result }}",
-      "PR_CONTEXT_RESULT: ${{ needs.pr-context-report.result }}",
+      "PR_CONTEXT_RESULT: ${{ github.event_name == 'pull_request' && needs.pr-context-report.result || 'skipped' }}",
+      "NATIVE_INVENTORY_RESULT: ${{ needs.native-inventory.result }}",
       "run: scripts/ci-gate-check.sh",
     ],
     "required CI job invokes the fail-closed gate with CI and plan results",
@@ -99,7 +102,7 @@ Deno.test("Rust quality gate retains workspace checks and tests", async () => {
   const mise = await Deno.readTextFile("mise.toml");
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
   assertContainsAll(
-    taskBlock(mise, "check"),
+    taskBlock(mise, "check:leaves"),
     ['{ task = "check:rust" }'],
     "root check entrypoint",
   );
@@ -110,7 +113,7 @@ Deno.test("Rust quality gate retains workspace checks and tests", async () => {
   );
   assertContainsAll(
     taskBlock(mise, "ci"),
-    ['{ task = "check" }', '{ task = "test" }'],
+    ["mise run check:leaves", "mise run test:without-tools"],
     "root quality entrypoint",
   );
   assertContainsAll(
@@ -164,7 +167,7 @@ Deno.test("portable WASM crates remain in the Rust check gate", async () => {
   const mise = await Deno.readTextFile("mise.toml");
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
   assertContainsAll(
-    taskBlock(mise, "check"),
+    taskBlock(mise, "check:leaves"),
     ['{ task = "check:rust" }'],
     "root check entrypoint",
   );
@@ -216,8 +219,9 @@ Deno.test("base-ref edits remain in required validation workflows", async () => 
     [
       "github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'metadata' || 'validation'",
       "github.event_name != 'pull_request' ||\n      github.event.action != 'edited' ||\n      github.event.changes.base != null",
-      "github.event_name == 'pull_request' &&\n      (github.event.action != 'edited' || github.event.changes.base != null)",
       "PR_BASE_CHANGED: ${{ github.event.changes.base != null }}",
+      "BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}",
+      "needs.impact.result == 'success'",
     ],
     "CI base-ref and metadata event routing",
   );
@@ -295,13 +299,22 @@ Deno.test("REQ-OPS-021: frontend coverage remains a required hosted test gate", 
 
   const merge = taskBlock(mise, "ci:merge");
   assertContainsAll(
-    merge,
+    taskBlock(mise, "ci:merge:checks"),
     [
       '{ tasks = ["ci:lane:rust-check", "ci:lane:rust-test", "ci:lane:web"] }',
       '{ task = "ci:merge:artifacts-cp1" }',
       '{ task = "ci:artifacts:e2e" }',
     ],
     "local merge gate shared hosted lanes",
+  );
+  assertContainsAll(
+    merge,
+    [
+      "mise run ci:merge:checks",
+      "mise run mitase:inventory",
+      "tools/mitase_execution_join.ts",
+    ],
+    "local merge evidence and shared checks",
   );
   assertEquals(
     merge.includes('{ task = "ci" }') ||
@@ -318,7 +331,7 @@ Deno.test("local CP1 merge consumers reuse one verified artifact and fixture run
   );
   assertContainsAll(
     taskBlock(mise, "ci:merge:artifacts-cp1"),
-    ['bash scripts/run-local-ci-artifacts-cp1.sh'],
+    ["bash scripts/run-local-ci-artifacts-cp1.sh"],
     "local merge artifact and CP1 task",
   );
   assertContainsAll(
@@ -331,7 +344,7 @@ Deno.test("local CP1 merge consumers reuse one verified artifact and fixture run
       "UGOITE_ARTIFACT_SELECTION=cli mise run ci:artifacts:load",
       "UGOITE_SQL_EXPORT_CLI_BINARY=target/rust/release/ugoite",
       "mise run ci:lane:cp1-export",
-      'local-$SOURCE_SHA',
+      "local-$SOURCE_SHA",
     ],
     "local merge CP1 consumers reuse the verified artifact and fixture run",
   );

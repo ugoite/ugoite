@@ -126,12 +126,17 @@ authorization, and recovery checks while sharing one hosted artifact consumer
 and verified runtime image load. Rust test sharding remains out of scope until
 runtime, compile/link, cache, and shard-comparison data show a clear improvement.
 
-Pull requests also run a separate `ci-pr-context-report` job. It checks out
-the exact PR base and head commits, writes Mitase PR-context JSON and Markdown
-reports, and uploads both as an artifact. This report job is an additional
-PR-only lane; `ci-required` validates its success (or skip for non-PR events).
-The report keeps Binding-derived direct impact and upstream specifications
-separate from the path-triggered `review.always` context. The latter covers
+Pull requests run the `ci-pr-context-report` semantic gate after their planned
+product lanes complete. It reuses the head revision's native inventory, graph,
+and exact runner reports, then loads inventory from the successful `main` run
+for the exact base SHA. The job joins native Proof owners to observed execution,
+runs strict validation and change ownership validation, and produces one
+canonical Mitase PR-gate JSON report. It uploads that JSON as the
+`pr-context-report` artifact and the related semantic evidence together;
+Markdown or summary rendering does not rerun Mitase. `ci-required` requires
+this job on pull requests and validates its skip on other events. The report
+keeps Binding-derived direct impact and upstream specifications separate from
+the path-triggered `review.always` context. The latter covers
 frontend implementation/configuration and `docs/spec/ui/**` with POL-006 and
 PHIL-INTERACTION-001, and bounded Knowledge authority/compatibility surfaces
 with PHIL-000, POL-000, POL-016, and POL-017. These are reviewer prompts; they

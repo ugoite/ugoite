@@ -222,6 +222,8 @@ requirements:
         - POL-002#rule.default
         - POL-004#rule.default
         - POL-008#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=list_spaces
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aspace_listing_fails_closed_for_corrupt_form_definition
   REQ-STO-010:
     description: When endpoint routing is backend or API, Space commands accept immutable Space UIDs without misleading
       local-root positional arguments. When endpoint routing is core, commands that access local storage require
