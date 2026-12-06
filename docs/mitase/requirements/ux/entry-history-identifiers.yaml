@@ -1,19 +1,30 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Entry History identity presentation
 requirements:
-  - id: REQ-UX-ENTRY-HISTORY-001
-    title: Human-Readable Entry History Identities
-    description: Entry History and Revision surfaces use member names or a localized neutral actor label in primary content, and keep exact revision and actor identifiers in collapsed technical details.
-    priority: high
-    status: implemented
+  REQ-UX-ENTRY-HISTORY-001:
+    description: Entry History and Revision surfaces use member names or a localized neutral actor label in primary
+      content, and keep exact revision and actor identifiers in collapsed technical details.
     criteria:
-      - id: actor-labels
-        kind: behavior
-        statement: Entry History row labels and the Revision actor label use the current Space member display name when available and a localized neutral label otherwise; raw or shortened actor identifiers never appear in ordinary visible content or accessible names.
-        governed_by: [POL-UI-005#rule.governance]
-      - id: revision-identifiers
-        kind: behavior
-        statement: Exact revision and actor identifiers appear only in the initially collapsed, localized technical disclosure on the Revision page, with a copy action for each available value; primary content and its accessible names do not contain either identifier.
-        governed_by: [POL-UI-005#rule.governance]
+      actor-labels:
+        statement: Entry History row labels and the Revision actor label use the current Space member display name
+          when available and a localized neutral label otherwise; raw or shortened actor identifiers never appear
+          in ordinary visible content or accessible names.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements:
+        - spec:FEAT-UX-006#target.history-route
+        - spec:FEAT-UX-006#target.restore-route
+        - spec:FEAT-UX-019#target.actor-label-view-model
+        verifies:
+        - frontend/src/lib/entry-history.test.ts#test=entry%20history%20actor%20view%20model%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20resolves%20an%20actor%20ID%20to%20the%20member%20display%20name
+        - frontend/src/lib/entry-history.test.ts#test=entry%20history%20actor%20view%20model%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20uses%20a%20neutral%20label%20for%20unresolved%20actor%20IDs
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx#test=entry%20revision%20review%20route%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20keeps%20exact%20revision%20and%20actor%20IDs%20in%20collapsed%20details%20and%20copies%20them
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20hides%20member%20names%20that%20echo%20actor%20IDs%20in%20rows
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20resolves%20actor%20IDs%20to%20member%20names%20without%20showing%20IDs%20in%20rows
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20uses%20a%20neutral%20label%20when%20the%20directory%20cannot%20resolve%20an%20actor
+      revision-identifiers:
+        statement: Exact revision and actor identifiers appear only in the initially collapsed, localized technical
+          disclosure on the Revision page, with a copy action for each available value; primary content and its
+          accessible names do not contain either identifier.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-UX-006#target.restore-route
+        verifies: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx#test=entry%20revision%20review%20route%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20keeps%20exact%20revision%20and%20actor%20IDs%20in%20collapsed%20details%20and%20copies%20them

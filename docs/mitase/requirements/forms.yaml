@@ -1,347 +1,264 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: forms
-category: Form structure, validation, and lifecycle
 requirements:
-  - id: REQ-FORM-001
-    title: List column types
+  REQ-FORM-001:
     description: CLI and Server expose available column types for Form creation.
-    priority: medium
-    status: implemented
     criteria:
-      - id: cli-exposes-column-types
-        kind: behavior
+      cli-exposes-column-types:
         statement: The CLI exposes the available column types for Form creation.
-        governed_by: [POL-005#rule.governance, POL-007#rule.governance]
-      - id: server-exposes-column-types
-        kind: behavior
+        governed_by:
+        - POL-005#rule.default
+        - POL-007#rule.default
+      server-exposes-column-types:
         statement: The Server exposes the available column types for Form creation.
-        governed_by: [POL-004#rule.governance, POL-007#rule.governance]
-  - id: REQ-FORM-002
-    title: Form evolution boundary
-    description: Before v1, Form updates MUST preserve existing physical field types and IDs. Breaking changes MUST be rejected with an explicit error; callers can add a new field instead of migrating existing values.
-    priority: medium
-    status: implemented
+        governed_by:
+        - POL-004#rule.default
+        - POL-007#rule.default
+        implements:
+        - spec:FEAT-FORM-001#target.form-api
+        - spec:FEAT-FORM-001#target.form-command
+        - spec:FEAT-FORM-001#target.form-types
+        contract: spec:FEAT-FORM-001#contract.types
+  REQ-FORM-002:
+    description: Before v1, Form updates MUST preserve existing physical field types and IDs. Breaking changes MUST
+      be rejected with an explicit error; callers can add a new field instead of migrating existing values.
     criteria:
-      - id: preserve-physical-fields
-        kind: behavior
+      preserve-physical-fields:
         statement: Before v1, Form updates preserve existing physical field types and IDs.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: reject-breaking-change
-        kind: behavior
-        statement: Breaking Form changes are rejected with an explicit error rather than silently migrating existing values.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: compatible-field-addition
-        kind: behavior
-        statement: Callers can add a new field instead of migrating existing values when the schema evolution is compatible.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: evolution-test
-        role: verification
-        facet: verification
-        responsibility: Verify the pre-v1 Form evolution boundary through the exact Iceberg integration test.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_form.rs
-            selector: { kind: test, name: sql_columns_remain_stable_when_pre_v1_renames_are_rejected }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-002#criterion.preserve-physical-fields
-                covers: [FEAT-FORM-001#binding.core/target.upsert-form]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: sql_columns_remain_stable_when_pre_v1_renames_are_rejected } }
-              - kind: verifies
-                criterion: REQ-FORM-002#criterion.reject-breaking-change
-                covers: [FEAT-FORM-001#binding.core/target.upsert-form]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: sql_columns_remain_stable_when_pre_v1_renames_are_rejected } }
-          - id: compatible-addition-case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_form.rs
-            selector: { kind: test, name: existing_form_accepts_a_time_column }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-002#criterion.compatible-field-addition
-                covers: [FEAT-FORM-001#binding.core/target.upsert-form]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: existing_form_accepts_a_time_column } }
-  - id: REQ-FORM-003
-    title: Form CRUD via API
-    description: The server allows creating, listing, and retrieving Form definitions and validates Entry updates against missing definitions.
-    priority: medium
-    status: implemented
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FORM-001#target.upsert-form
+        verifies: crates/ugoite-iceberg/tests/test_form.rs#test=sql_columns_remain_stable_when_pre_v1_renames_are_rejected
+      reject-breaking-change:
+        statement: Breaking Form changes are rejected with an explicit error rather than silently migrating existing
+          values.
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FORM-001#target.upsert-form
+        verifies: crates/ugoite-iceberg/tests/test_form.rs#test=sql_columns_remain_stable_when_pre_v1_renames_are_rejected
+      compatible-field-addition:
+        statement: Callers can add a new field instead of migrating existing values when the schema evolution is
+          compatible.
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FORM-001#target.upsert-form
+        verifies: crates/ugoite-iceberg/tests/test_form.rs#test=existing_form_accepts_a_time_column
+  REQ-FORM-003:
+    description: The server allows creating, listing, and retrieving Form definitions and validates Entry updates
+      against missing definitions.
     criteria:
-      - id: create-form
-        kind: behavior
+      create-form:
         statement: The server accepts creation of a Form definition.
-        governed_by: [POL-004#rule.governance, POL-007#rule.governance]
-      - id: list-forms
-        kind: behavior
+        governed_by:
+        - POL-004#rule.default
+        - POL-007#rule.default
+      list-forms:
         statement: The server lists Form definitions.
-        governed_by: [POL-004#rule.governance, POL-007#rule.governance]
-      - id: retrieve-form
-        kind: behavior
+        governed_by:
+        - POL-004#rule.default
+        - POL-007#rule.default
+      retrieve-form:
         statement: The server retrieves an individual Form definition.
-        governed_by: [POL-004#rule.governance, POL-007#rule.governance]
-      - id: reject-entry-update-with-missing-form
-        kind: behavior
+        governed_by:
+        - POL-004#rule.default
+        - POL-007#rule.default
+      reject-entry-update-with-missing-form:
         statement: Entry updates are rejected when the referenced Form definition is missing.
-        governed_by: [POL-004#rule.governance, POL-007#rule.governance]
-  - id: REQ-FORM-004
-    title: Extra attributes policy
-    description: Form definitions declare how extra Markdown attributes are handled and the policy is enforced on Entry creation and update.
-    priority: medium
-    status: implemented
+        governed_by:
+        - POL-004#rule.default
+        - POL-007#rule.default
+  REQ-FORM-004:
+    description: Form definitions declare how extra Markdown attributes are handled and the policy is enforced on
+      Entry creation and update.
     criteria:
-      - id: extra-attributes
-        kind: behavior
+      extra-attributes:
         statement: Form extra-attribute policy is enforced when an Entry is written.
-        governed_by: [POL-007#rule.governance]
-      - id: policy-declaration
-        kind: behavior
+        governed_by:
+        - POL-007#rule.default
+        implements:
+        - spec:FEAT-ENTRY-001#target.create-entry
+        - spec:FEAT-ENTRY-001#target.update-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=test_entry_req_form_004_deny_extra_attributes
+      policy-declaration:
         statement: A Form definition declares how extra Markdown attributes are handled.
-        governed_by: [POL-007#rule.governance]
-    bindings:
-      - id: extra-attributes-test
-        role: verification
-        facet: verification
-        responsibility: Verify rejection of disallowed extra attributes on Entry creation and update through the exact Iceberg integration test.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_entry.rs
-            selector: { kind: test, name: test_entry_req_form_004_deny_extra_attributes }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-004#criterion.extra-attributes
-                covers:
-                  - FEAT-ENTRY-001#binding.core/target.create-entry
-                  - FEAT-ENTRY-001#binding.core/target.update-entry
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: test_entry_req_form_004_deny_extra_attributes } }
-  - id: REQ-FORM-005
-    title: Reserved metadata columns
+        governed_by:
+        - POL-007#rule.default
+  REQ-FORM-005:
     description: Form definitions reject field names colliding with system-owned metadata columns.
-    priority: high
-    status: implemented
-    criteria:
-      - id: reserved-columns
-        kind: behavior
-        statement: Form definitions reject system-owned metadata column names.
-        governed_by: [POL-007#rule.governance]
-    bindings:
-      - id: reserved-columns-test
-        role: verification
-        facet: verification
-        responsibility: Verify reserved metadata column rejection through the exact Iceberg integration test.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_form.rs
-            selector: { kind: test, name: test_form_req_form_005_reject_reserved_metadata_columns }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-005#criterion.reserved-columns
-                covers: [FEAT-FORM-001#binding.core/target.upsert-form]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: test_form_req_form_005_reject_reserved_metadata_columns } }
-  - id: REQ-FORM-006
-    title: Reserved metadata Forms
+    statement: Form definitions reject system-owned metadata column names.
+    governed_by:
+    - POL-007#rule.default
+    implements: spec:FEAT-FORM-001#target.upsert-form
+    verifies: crates/ugoite-iceberg/tests/test_form.rs#test=test_form_req_form_005_reject_reserved_metadata_columns
+  REQ-FORM-006:
     description: System-owned metadata Form names are reserved and rejected for user-authored Forms.
-    priority: high
-    status: implemented
-    criteria:
-      - id: reserved-forms
-        kind: behavior
-        statement: Form definitions reject system-owned metadata Form names.
-        governed_by: [POL-007#rule.governance]
-    bindings:
-      - id: reserved-forms-test
-        role: verification
-        facet: verification
-        responsibility: Verify reserved metadata Form rejection through the exact Iceberg integration test.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_form.rs
-            selector: { kind: test, name: test_form_req_form_006_reject_reserved_metadata_form }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-006#criterion.reserved-forms
-                covers: [FEAT-FORM-001#binding.core/target.upsert-form]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: test_form_req_form_006_reject_reserved_metadata_form } }
-  - id: REQ-FORM-007
-    title: Row reference field targets
+    statement: Form definitions reject system-owned metadata Form names.
+    governed_by:
+    - POL-007#rule.default
+    implements: spec:FEAT-FORM-001#target.upsert-form
+    verifies: crates/ugoite-iceberg/tests/test_form.rs#test=test_form_req_form_006_reject_reserved_metadata_form
+  REQ-FORM-007:
     description: A row_reference field declares a target Form that resolves to an existing Form or the current Form.
-    priority: high
-    status: implemented
-    criteria:
-      - id: row-reference
-        kind: behavior
-        statement: Row reference fields resolve their declared target Form before a Form definition is accepted.
-        governed_by: [POL-007#rule.governance]
-    bindings:
-      - id: row-reference-test
-        role: verification
-        facet: verification
-        responsibility: Verify row reference target resolution through the exact Iceberg integration test.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_form.rs
-            selector: { kind: test, name: test_form_req_form_007_row_reference_requires_target }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-007#criterion.row-reference
-                covers: [FEAT-FORM-001#binding.core/target.upsert-form]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: test_form_req_form_007_row_reference_requires_target } }
-  - id: REQ-FORM-008
-    title: Reserved identity metadata Forms
+    statement: Row reference fields resolve their declared target Form before a Form definition is accepted.
+    governed_by:
+    - POL-007#rule.default
+    implements: spec:FEAT-FORM-001#target.upsert-form
+    verifies: crates/ugoite-iceberg/tests/test_form.rs#test=test_form_req_form_007_row_reference_requires_target
+  REQ-FORM-008:
     description: System reserves User and UserGroup metadata Form names in addition to existing metadata Forms.
-    priority: high
-    status: planned
     criteria:
-      - id: reserved-identity-forms
-        kind: behavior
+      reserved-identity-forms:
         statement: User and UserGroup are reserved metadata Form names when the identity metadata contract is implemented.
-        governed_by: [POL-007#rule.governance]
-      - id: reject-identity-collision
-        kind: behavior
-        statement: User-authored Forms colliding with User or UserGroup are rejected when the identity metadata contract is implemented.
-        governed_by: [POL-007#rule.governance]
-  - id: REQ-FORM-009
-    title: Mandatory attribution metadata
-    description: All Form-backed rows MUST persist system-managed attribution metadata. author is the principal that created the Entry and remains stable for its lifetime. updated_by is the principal that authored the latest revision, including create, update, delete, and restore. deleted_by is the principal that authored the current delete tombstone; it is cleared by restore while historical delete revisions retain its value.
-    priority: high
-    status: implemented
+        status: planned
+        governed_by:
+        - POL-007#rule.default
+      reject-identity-collision:
+        statement: User-authored Forms colliding with User or UserGroup are rejected when the identity metadata
+          contract is implemented.
+        status: planned
+        governed_by:
+        - POL-007#rule.default
+  REQ-FORM-009:
+    description: All Form-backed rows MUST persist system-managed attribution metadata. author is the principal
+      that created the Entry and remains stable for its lifetime. updated_by is the principal that authored the
+      latest revision, including create, update, delete, and restore. deleted_by is the principal that authored
+      the current delete tombstone; it is cleared by restore while historical delete revisions retain its value.
     criteria:
-      - id: stable-author
-        kind: behavior
-        statement: The author of an Entry is the creating principal and remains stable across every later revision and restore.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: updated-by-create
-        kind: behavior
+      stable-author:
+        statement: The author of an Entry is the creating principal and remains stable across every later revision
+          and restore.
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.create-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+      updated-by-create:
         statement: Entry creation initializes updated_by to the creating principal.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: updated-by-update
-        kind: behavior
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.create-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+      updated-by-update:
         statement: An Entry update records the updating principal as updated_by on the latest revision.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: updated-by-delete
-        kind: behavior
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.update-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+      updated-by-delete:
         statement: An Entry delete records the deleting principal as updated_by on the delete revision.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: updated-by-restore
-        kind: behavior
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.delete-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+      updated-by-restore:
         statement: An Entry restore records the restoring principal as updated_by on the restored revision.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: deleted-by-tombstone
-        kind: behavior
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.restore-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+      deleted-by-tombstone:
         statement: A current delete tombstone records the deleting principal as deleted_by.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: restore-clears-deleted-by
-        kind: behavior
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.delete-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+      restore-clears-deleted-by:
         statement: Restoring an Entry clears deleted_by on the current revision.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-      - id: historical-delete-attribution
-        kind: behavior
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.restore-entry
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+      historical-delete-attribution:
         statement: Historical delete revisions retain their deleted_by attribution after restore.
-        governed_by: [POL-007#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: attribution-lifecycle-test
-        role: verification
-        facet: verification
-        responsibility: Verify update, delete, restore, and historical attribution metadata through the exact Iceberg lifecycle integration test.
-        targets:
-          - id: lifecycle-case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_entry.rs
-            selector: { kind: test, name: entry_attribution_is_consistent_across_lifecycle }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.stable-author
-                covers: [FEAT-ENTRY-001#binding.core/target.create-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.updated-by-create
-                covers: [FEAT-ENTRY-001#binding.core/target.create-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.updated-by-update
-                covers: [FEAT-ENTRY-001#binding.core/target.update-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.updated-by-delete
-                covers: [FEAT-ENTRY-001#binding.core/target.delete-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.updated-by-restore
-                covers: [FEAT-ENTRY-001#binding.core/target.restore-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.deleted-by-tombstone
-                covers: [FEAT-ENTRY-001#binding.core/target.delete-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.restore-clears-deleted-by
-                covers: [FEAT-ENTRY-001#binding.core/target.restore-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-              - kind: verifies
-                criterion: REQ-FORM-009#criterion.historical-delete-attribution
-                covers: [FEAT-ENTRY-001#binding.core/target.entry-history]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry, test: entry_attribution_is_consistent_across_lifecycle } }
-  - id: REQ-FORM-010
-    title: Form management operations
-    description: Operators can list, create, update, discover types for, and retrieve Form definitions through the supported Ugoite interfaces.
-    priority: medium
-    status: implemented
+        governed_by:
+        - POL-007#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-ENTRY-001#target.entry-history
+        verifies: crates/ugoite-iceberg/tests/test_entry.rs#test=entry_attribution_is_consistent_across_lifecycle
+  REQ-FORM-010:
+    description: Operators can list, create, update, discover types for, and retrieve Form definitions through the
+      supported Ugoite interfaces.
     criteria:
-      - id: core-types
-        kind: behavior
-        statement: The Form implementation exposes the supported typed column definitions used when constructing a Form.
-        governed_by: [POL-002#rule.governance, POL-007#rule.governance]
-      - id: list-operation
-        kind: behavior
+      core-types:
+        statement: The Form implementation exposes the supported typed column definitions used when constructing
+          a Form.
+        governed_by:
+        - POL-002#rule.default
+        - POL-007#rule.default
+        implements: spec:FEAT-FORM-001#target.list-column-types
+        verifies: crates/ugoite-iceberg/tests/test_form.rs#test=test_form_req_form_001_list_column_types
+      list-operation:
         statement: Form definitions can be listed through the service and operator surfaces.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-005#rule.governance, POL-006#rule.governance, POL-013#rule.governance]
-      - id: upsert-operation
-        kind: behavior
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-005#rule.default
+        - POL-006#rule.default
+        - POL-013#rule.default
+        implements:
+        - spec:FEAT-FORM-001#target.form-api
+        - spec:FEAT-FORM-001#target.form-command
+        - spec:FEAT-FORM-001#target.list-forms
+        - spec:FEAT-FORM-001#target.list-forms-2
+        contract: spec:FEAT-FORM-001#contract.list
+      upsert-operation:
         statement: Form definitions can be created or updated through the service and operator surfaces.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-005#rule.governance, POL-006#rule.governance, POL-007#rule.governance]
-      - id: upsert-receipt
-        kind: behavior
-        statement: A Form save result identifies the persisted immutable Form ID and version, whether the operation applied a change, and the exact committed Change ID when it did; a no-op identifies the existing Form and version without claiming a Change.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-005#rule.governance, POL-006#rule.governance, POL-007#rule.governance]
-      - id: types-operation
-        kind: behavior
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-005#rule.default
+        - POL-006#rule.default
+        - POL-007#rule.default
+        implements:
+        - spec:FEAT-FORM-001#target.form-api
+        - spec:FEAT-FORM-001#target.form-command
+        - spec:FEAT-FORM-001#target.upsert-form-2
+        - spec:FEAT-FORM-001#target.upsert-form-3
+        contract: spec:FEAT-FORM-001#contract.upsert
+      upsert-receipt:
+        statement: A Form save result identifies the persisted immutable Form ID and version, whether the operation
+          applied a change, and the exact committed Change ID when it did; a no-op identifies the existing Form
+          and version without claiming a Change.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-005#rule.default
+        - POL-006#rule.default
+        - POL-007#rule.default
+        implements:
+        - spec:FEAT-FORM-001#target.form-api
+        - spec:FEAT-FORM-001#target.form-command
+        - spec:FEAT-FORM-001#target.upsert-form
+        - spec:FEAT-FORM-001#target.upsert-form-2
+        - spec:FEAT-FORM-001#target.upsert-form-3
+        verifies: crates/ugoite-iceberg/tests/test_form.rs#test=form_upsert_receipt_tracks_create_evolve_noop_and_concurrent_writers
+        contract: spec:FEAT-FORM-001#contract.upsert
+      types-operation:
         statement: Available Form column types can be discovered through the service and operator surfaces.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-005#rule.governance, POL-006#rule.governance, POL-007#rule.governance]
-      - id: get-operation
-        kind: behavior
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-005#rule.default
+        - POL-006#rule.default
+        - POL-007#rule.default
+      get-operation:
         statement: An individual Form definition can be retrieved through the service and operator surfaces.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-005#rule.governance, POL-006#rule.governance, POL-013#rule.governance]
-    bindings:
-      - id: core-types-test
-        role: verification
-        facet: verification
-        responsibility: Verify the Form implementation's supported column types through the existing exact Iceberg integration test.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_form.rs
-            selector: { kind: test, name: test_form_req_form_001_list_column_types }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-010#criterion.core-types
-                covers: [FEAT-FORM-001#binding.core/target.list-column-types]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: test_form_req_form_001_list_column_types } }
-      - id: upsert-receipt-test
-        role: verification
-        facet: verification
-        responsibility: Verify that Form create, evolution, no-op, and concurrent writers report the actual committed publication identity.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_form.rs
-            selector: { kind: test, name: form_upsert_receipt_tracks_create_evolve_noop_and_concurrent_writers }
-            claims:
-              - kind: verifies
-                criterion: REQ-FORM-010#criterion.upsert-receipt
-                covers: [FEAT-FORM-001#binding.core/target.upsert-form]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_form, test: form_upsert_receipt_tracks_create_evolve_noop_and_concurrent_writers } }
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-005#rule.default
+        - POL-006#rule.default
+        - POL-013#rule.default
+        implements:
+        - spec:FEAT-FORM-001#target.form-api
+        - spec:FEAT-FORM-001#target.form-command
+        - spec:FEAT-FORM-001#target.get-form
+        - spec:FEAT-FORM-001#target.get-form-2
+        contract: spec:FEAT-FORM-001#contract.get

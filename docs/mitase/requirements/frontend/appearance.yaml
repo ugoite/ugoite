@@ -1,259 +1,110 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Frontend route, component, and interaction requirements
 requirements:
-  - id: REQ-FE-044
-    title: Frontend multilingual dictionary and locale switching
-    description: Frontend UI labels use the shared English and Japanese dictionary, allow locale switching, and persist the selected locale through portable preferences with localStorage only as fallback or migration state.
-    priority: medium
-    status: implemented
+  REQ-FE-044:
+    description: Frontend UI labels use the shared English and Japanese dictionary, allow locale switching, and
+      persist the selected locale through portable preferences with localStorage only as fallback or migration state.
     criteria:
-      - id: dictionary-localization
-        kind: behavior
-        statement: Shared frontend surfaces render dictionary-backed English and Japanese labels and update their visible copy when the active locale changes.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-      - id: portable-locale
-        kind: behavior
-        statement: The selected locale is loaded from and persisted through portable user preferences, while localStorage remains a fallback or migration layer.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: localization-verification
-        role: verification
-        facet: verification
-        responsibility: Verify shared dictionary rendering, locale switching, and portable locale preference hydration through exact frontend tests.
-        targets:
-          - id: dictionary-switch
-            adapter: typescript
-            path: frontend/src/lib/i18n.test.ts
-            selector: { kind: test, name: "REQ-FE-044: initializeLocale refreshes locale from stored preferences" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.dictionary-localization
-                covers: [FEAT-FE-004#binding.frontend/target.locale-dictionary]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/i18n.test.ts, test: "REQ-FE-044: initializeLocale refreshes locale from stored preferences" } }
-          - id: dictionary-completeness
-            adapter: typescript
-            path: frontend/src/lib/i18n.test.ts
-            selector: { kind: test, name: "REQ-FE-044: keeps the English and Japanese key sets identical" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.dictionary-localization
-                covers: [FEAT-FE-004#binding.frontend/target.locale-dictionary]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/i18n.test.ts, test: "REQ-FE-044: keeps the English and Japanese key sets identical" } }
-          - id: portable-locale-hydration
-            adapter: typescript
-            path: frontend/src/lib/preferences-store.test.ts
-            selector: { kind: test, name: "REQ-FE-044: initializes locale from portable preferences and refreshes local fallback" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.portable-locale
-                covers: [FEAT-FE-001#binding.frontend/target.portable-preferences-store]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/preferences-store.test.ts, test: "REQ-FE-044: initializes locale from portable preferences and refreshes local fallback" } }
-          - id: localized-entry-browser
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "REQ-FE-044: localizes EntryBrowser controls and empty state in Japanese" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.dictionary-localization
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "REQ-FE-044: localizes EntryBrowser controls and empty state in Japanese" } }
-          - id: localized-search
-            adapter: typescript
-            path: frontend/src/components/SearchBar.test.tsx
-            selector: { kind: test, name: "REQ-FE-044: renders localized zero-result fallback when count is nullish" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.dictionary-localization
-                covers: [FEAT-FE-004#binding.frontend/target.search-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SearchBar.test.tsx, test: "REQ-FE-044: renders localized zero-result fallback when count is nullish" } }
-          - id: localized-create-form
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-FE-044: localizes create-form dialog copy in Japanese" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.dictionary-localization
-                covers: [FEAT-FE-004#binding.frontend/target.create-dialogs]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-FE-044: localizes create-form dialog copy in Japanese" } }
-          - id: localized-create-entry
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-FE-044: localizes create-entry dialog copy in Japanese" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.dictionary-localization
-                covers: [FEAT-FE-004#binding.frontend/target.entry-dialog]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-FE-044: localizes create-entry dialog copy in Japanese" } }
-          - id: localized-step-up
-            adapter: typescript
-            path: frontend/src/routes/step-up.test.tsx
-            selector: { kind: test, name: "REQ-FE-044: localizes the step-up approval task in Japanese" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-044#criterion.dictionary-localization
-                covers: [FEAT-FE-004#binding.frontend/target.step-up-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/step-up.test.tsx, test: "REQ-FE-044: localizes the step-up approval task in Japanese" } }
-
-  - id: REQ-FE-041
-    title: Fixed Surface Palette
-    description: The frontend uses one approved v5 surface palette with responsive shell tokens and dark-mode surfaces, without reintroducing retired theme or accent variants.
-    priority: medium
-    status: implemented
+      dictionary-localization:
+        statement: Shared frontend surfaces render dictionary-backed English and Japanese labels and update their
+          visible copy when the active locale changes.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-FE-002#target.form-entry-browser
+        - spec:FEAT-FE-004#target.create-dialogs
+        - spec:FEAT-FE-004#target.entry-dialog
+        - spec:FEAT-FE-004#target.locale-dictionary
+        - spec:FEAT-FE-004#target.search-bar
+        - spec:FEAT-FE-004#target.step-up-route
+        verifies:
+        - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20REQ-FE-044%3A%20localizes%20EntryBrowser%20controls%20and%20empty%20state%20in%20Japanese
+        - frontend/src/components/SearchBar.test.tsx#test=SearchBar%20%3E%20REQ-FE-044%3A%20renders%20localized%20zero-result%20fallback%20when%20count%20is%20nullish
+        - frontend/src/components/create-dialogs.test.tsx#test=CreateEntryDialog%20%3E%20REQ-FE-044%3A%20localizes%20create-entry%20dialog%20copy%20in%20Japanese
+        - frontend/src/components/create-dialogs.test.tsx#test=CreateFormDialog%20%3E%20REQ-FE-044%3A%20localizes%20create-form%20dialog%20copy%20in%20Japanese
+        - frontend/src/lib/i18n.test.ts#test=i18n%20%3E%20REQ-FE-044%3A%20initializeLocale%20refreshes%20locale%20from%20stored%20preferences
+        - frontend/src/lib/i18n.test.ts#test=i18n%20%3E%20REQ-FE-044%3A%20keeps%20the%20English%20and%20Japanese%20key%20sets%20identical
+        - frontend/src/routes/step-up.test.tsx#test=%2Fstep-up%20%3E%20REQ-FE-044%3A%20localizes%20the%20step-up%20approval%20task%20in%20Japanese
+      portable-locale:
+        statement: The selected locale is loaded from and persisted through portable user preferences, while localStorage
+          remains a fallback or migration layer.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-001#target.portable-preferences-store
+        verifies: frontend/src/lib/preferences-store.test.ts#test=preferencesStore%20%3E%20REQ-FE-044%3A%20initializes%20locale%20from%20portable%20preferences%20and%20refreshes%20local%20fallback
+  REQ-FE-041:
+    description: The frontend uses one approved v5 surface palette with responsive shell tokens and dark-mode surfaces,
+      without reintroducing retired theme or accent variants.
     criteria:
-      - id: fixed-palette
-        kind: behavior
-        statement: The frontend stylesheet defines the approved v5 palette, shell dimensions, and responsive breakpoint, and does not import retired theme stylesheets.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-      - id: system-appearance
-        kind: behavior
-        statement: Dark mode swaps the approved surfaces and foregrounds while retaining the fixed palette and omitting product-specific theme or accent variants.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: fixed-palette-verification
-        role: verification
-        facet: verification
-        responsibility: Verify fixed palette, responsive shell, and dark-mode stylesheet invariants through exact frontend tests.
-        targets:
-          - id: palette-contract
-            adapter: typescript
-            path: frontend/src/themes/registry.test.ts
-            selector: { kind: test, name: "uses the approved concept palette" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-041#criterion.fixed-palette
-                covers: [FEAT-FE-011#binding.frontend/target.surface-contract]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/registry.test.ts, test: "uses the approved concept palette" } }
-          - id: shell-contract
-            adapter: typescript
-            path: frontend/src/themes/registry.test.ts
-            selector: { kind: test, name: "uses the approved shell dimensions and responsive breakpoint" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-041#criterion.fixed-palette
-                covers: [FEAT-FE-011#binding.frontend/target.surface-contract]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/registry.test.ts, test: "uses the approved shell dimensions and responsive breakpoint" } }
-          - id: retired-themes
-            adapter: typescript
-            path: frontend/src/themes/registry.test.ts
-            selector: { kind: test, name: "does not import the retired theme stylesheets" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-041#criterion.fixed-palette
-                covers: [FEAT-FE-011#binding.frontend/target.surface-contract]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/registry.test.ts, test: "does not import the retired theme stylesheets" } }
-          - id: dark-surfaces
-            adapter: typescript
-            path: frontend/src/themes/registry.test.ts
-            selector: { kind: test, name: "keeps dark-mode surfaces readable without theme or accent variants" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-041#criterion.system-appearance
-                covers: [FEAT-FE-011#binding.frontend/target.surface-contract]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/registry.test.ts, test: "keeps dark-mode surfaces readable without theme or accent variants" } }
-              - kind: verifies
-                criterion: REQ-FE-059#criterion.system-appearance
-                covers: [FEAT-FE-011#binding.frontend/target.surface-contract]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/registry.test.ts, test: "keeps dark-mode surfaces readable without theme or accent variants" } }
-  - id: REQ-FE-042
-    title: Surface Token Coverage Enforcement
+      fixed-palette:
+        statement: The frontend stylesheet defines the approved v5 palette, shell dimensions, and responsive breakpoint,
+          and does not import retired theme stylesheets.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-E2E-002#target.fixed-palette
+        verifies:
+        - frontend/src/themes/registry.test.ts#test=v5%20design%20system%20%3E%20does%20not%20import%20the%20retired%20theme%20stylesheets
+        - frontend/src/themes/registry.test.ts#test=v5%20design%20system%20%3E%20uses%20the%20approved%20concept%20palette
+        - frontend/src/themes/registry.test.ts#test=v5%20design%20system%20%3E%20uses%20the%20approved%20shell%20dimensions%20and%20responsive%20breakpoint
+      system-appearance:
+        statement: Dark mode swaps the approved surfaces and foregrounds while retaining the fixed palette and omitting
+          product-specific theme or accent variants.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-E2E-002#target.fixed-palette
+        verifies: frontend/src/themes/registry.test.ts#test=v5%20design%20system%20%3E%20keeps%20dark-mode%20surfaces%20readable%20without%20theme%20or%20accent%20variants
+  REQ-FE-042:
     description: Surface-aware components use shared UI tokens instead of raw color utilities or inline color styles.
-    priority: medium
-    status: implemented
-    criteria:
-      - id: surface-tokens
-        kind: quality
-        statement: Surface-aware frontend components contain no raw Tailwind color utilities or inline color styles, so the fixed palette remains centrally governed.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: surface-token-verification
-        role: verification
-        facet: verification
-        responsibility: Verify token-only surface styling through the exact frontend source scan tests.
-        targets:
-          - id: raw-color-utilities
-            adapter: typescript
-            path: frontend/src/themes/usage.test.ts
-            selector: { kind: test, name: "REQ-FE-042: avoids raw color utilities in surface-aware components" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-042#criterion.surface-tokens
-                covers: [FEAT-FE-011#binding.frontend/target.surface-usage-contract]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/usage.test.ts, test: "REQ-FE-042: avoids raw color utilities in surface-aware components" } }
-          - id: inline-color-styles
-            adapter: typescript
-            path: frontend/src/themes/usage.test.ts
-            selector: { kind: test, name: "REQ-FE-042: avoids inline color styles in surface-aware components" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-042#criterion.surface-tokens
-                covers: [FEAT-FE-011#binding.frontend/target.surface-usage-contract]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/usage.test.ts, test: "REQ-FE-042: avoids inline color styles in surface-aware components" } }
-  - id: REQ-FE-059
-    title: System Appearance
-    description: The frontend follows the operating-system color preference for its fixed surface palette and does not expose product-specific appearance, theme, accent, or content-width controls.
-    priority: medium
-    status: implemented
-    criteria:
-      - id: system-appearance
-        kind: behavior
-        statement: The frontend initializes and updates the document color mode from the operating-system preference while retaining the fixed surface palette and without product-specific appearance controls.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: system-appearance-verification
-        role: verification
-        facet: verification
-        responsibility: Verify operating-system color preference hydration and live updates through exact frontend tests.
-        targets:
-          - id: color-mode-updates
-            adapter: typescript
-            path: frontend/src/lib/color-mode.test.ts
-            selector: { kind: test, name: "updates the document when the operating system preference changes" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-059#criterion.system-appearance
-                covers: [FEAT-FE-011#binding.frontend/target.color-mode]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/color-mode.test.ts, test: "updates the document when the operating system preference changes" } }
-  - id: REQ-FE-058
-    title: Calm Space Shell Loading Treatment
-    description: The Space shell keeps navigation usable while Spaces load and shows human-readable labels without exposing a Space UID.
-    priority: medium
-    status: implemented
-    criteria:
-      - id: calm-loading
-        kind: behavior
-        statement: While the authorized Space list loads, the current selection has a localized loading label without a persistent banner; after loading, known Spaces use their name, slug, or localized neutral label, and an unavailable current UID is not shown.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance, POL-UI-005#rule.governance]
-    bindings:
-      - id: calm-space-shell-verification
-        role: verification
-        facet: verification
-        responsibility: Verify usable Space navigation and human-readable labels while the authorized Space list loads and after it resolves.
-        targets:
-          - id: metadata-fallback
-            adapter: typescript
-            path: frontend/src/components/SpaceShell.test.tsx
-            selector: { kind: test, name: "REQ-FE-058: keeps Space navigation usable while Spaces load without showing IDs" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-058#criterion.calm-loading
-                covers: [FEAT-FE-009#binding.frontend/target.space-shell]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/SpaceShell.test.tsx", test: "REQ-FE-058: keeps Space navigation usable while Spaces load without showing IDs" } }
-              - kind: verifies
-                criterion: REQ-FE-001#criterion.human-readable-labels
-                covers: [FEAT-FE-009#binding.frontend/target.space-shell]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/SpaceShell.test.tsx", test: "REQ-FE-058: keeps Space navigation usable while Spaces load without showing IDs" } }
-          - id: unavailable-current-space
-            adapter: typescript
-            path: frontend/src/components/SpaceShell.test.tsx
-            selector: { kind: test, name: "REQ-FE-058: hides a missing Space UID after the authorized list finishes loading" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-058#criterion.calm-loading
-                covers: [FEAT-FE-009#binding.frontend/target.space-shell]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/SpaceShell.test.tsx", test: "REQ-FE-058: hides a missing Space UID after the authorized list finishes loading" } }
-              - kind: verifies
-                criterion: REQ-FE-001#criterion.human-readable-labels
-                covers: [FEAT-FE-009#binding.frontend/target.space-shell]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/SpaceShell.test.tsx", test: "REQ-FE-058: hides a missing Space UID after the authorized list finishes loading" } }
+    statement: Surface-aware frontend components contain no raw Tailwind color utilities or inline color styles,
+      so the fixed palette remains centrally governed.
+    governed_by:
+    - POL-006#rule.default
+    - POL-009#rule.default
+    - POL-013#rule.default
+    - POL-014#rule.default
+    implements: spec:FEAT-FE-011#target.surface-usage-contract
+    verifies:
+    - frontend/src/themes/usage.test.ts#test=Surface%20usage%20%3E%20REQ-FE-042%3A%20avoids%20inline%20color%20styles%20in%20surface-aware%20components
+    - frontend/src/themes/usage.test.ts#test=Surface%20usage%20%3E%20REQ-FE-042%3A%20avoids%20raw%20color%20utilities%20in%20surface-aware%20components
+  REQ-FE-059:
+    description: The frontend follows the operating-system color preference for its fixed surface palette and does
+      not expose product-specific appearance, theme, accent, or content-width controls.
+    statement: The frontend initializes and updates the document color mode from the operating-system preference
+      while retaining the fixed surface palette and without product-specific appearance controls.
+    governed_by:
+    - POL-006#rule.default
+    - POL-009#rule.default
+    - POL-013#rule.default
+    - POL-014#rule.default
+    implements:
+    - spec:FEAT-E2E-002#target.fixed-palette
+    - spec:FEAT-FE-011#target.color-mode
+    verifies:
+    - frontend/src/lib/color-mode.test.ts#test=system%20color%20mode%20%3E%20updates%20the%20document%20when%20the%20operating%20system%20preference%20changes
+    - frontend/src/themes/registry.test.ts#test=v5%20design%20system%20%3E%20keeps%20dark-mode%20surfaces%20readable%20without%20theme%20or%20accent%20variants
+  REQ-FE-058:
+    description: The Space shell keeps navigation usable while Spaces load and shows human-readable labels without
+      exposing a Space UID.
+    statement: While the authorized Space list loads, the current selection has a localized loading label without
+      a persistent banner; after loading, known Spaces use their name, slug, or localized neutral label, and an
+      unavailable current UID is not shown.
+    governed_by:
+    - POL-006#rule.default
+    - POL-009#rule.default
+    - POL-013#rule.default
+    - POL-014#rule.default
+    - POL-UI-005#rule.default
+    implements: spec:FEAT-FE-009#target.space-shell
+    verifies:
+    - frontend/src/components/SpaceShell.test.tsx#test=v5%20SpaceShell%20%3E%20REQ-FE-058%3A%20hides%20a%20missing%20Space%20UID%20after%20the%20authorized%20list%20finishes%20loading
+    - frontend/src/components/SpaceShell.test.tsx#test=v5%20SpaceShell%20%3E%20REQ-FE-058%3A%20keeps%20Space%20navigation%20usable%20while%20Spaces%20load%20without%20showing%20IDs

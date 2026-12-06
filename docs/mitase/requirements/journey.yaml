@@ -1,591 +1,314 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: journey
-category: Cross-surface Golden Knowledge Journey outcome semantics
 requirements:
-  - id: REQ-JOURNEY-001
-    title: Golden Knowledge Journey outcome
-    description: 'JOURNEY-KNOWLEDGE-001 carries one Knowledge outcome across Space create, Form establish, Entry create, Entry edit, Search, History, Restore, and Reopen. Criteria state durable postconditions, never surface interaction steps; every surface must reach the same outcome with equivalent meaning.'
-    priority: high
-    status: implemented
+  REQ-JOURNEY-001:
+    description: JOURNEY-KNOWLEDGE-001 carries one Knowledge outcome across Space create, Form establish, Entry
+      create, Entry edit, Search, History, Restore, and Reopen. Criteria state durable postconditions, never surface
+      interaction steps; every surface must reach the same outcome with equivalent meaning.
     criteria:
-      - id: space-establish
-        kind: behavior
-        statement: Given an empty usable Space request, a durable Space comes into existence and reopens with identical compatibility semantics regardless of surface.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: form-establish
-        kind: behavior
-        statement: The user can establish a Form defining the schema used by a subsequent Entry, and the persisted Form carries equivalent schema semantics regardless of surface.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: entry-create
-        kind: behavior
+      space-establish:
+        statement: Given an empty usable Space request, a durable Space comes into existence and reopens with identical
+          compatibility semantics regardless of surface.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-operator-list-spaces
+        - spec:FEAT-JOURNEY-001#target.space-api
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20Space%20create%20is%20durable%20and%20reopenable
+      form-establish:
+        statement: The user can establish a Form defining the schema used by a subsequent Entry, and the persisted
+          Form carries equivalent schema semantics regardless of surface.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-FORM-001#target.form-command
+        - spec:FEAT-JOURNEY-001#target.form-api
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20Form%20establish%20carries%20equivalent%20schema%20semantics
+      entry-create:
         statement: Creating an Entry produces an equivalent Knowledge object and appends exactly one revision.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: entry-edit
-        kind: behavior
-        statement: Editing an Entry appends a new revision under identical optimistic-concurrency and validation semantics, and a stale parent revision conflicts instead of overwriting.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: search-keyword
-        kind: behavior
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-API-001#target.entry-command
+        - spec:FEAT-API-001#target.participant-client-create-entry
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20Entry%20create%20appends%20exactly%20one%20revision
+        contract: spec:FEAT-JOURNEY-001#contract.journey-entry-create
+      entry-edit:
+        statement: Editing an Entry appends a new revision under identical optimistic-concurrency and validation
+          semantics, and a stale parent revision conflicts instead of overwriting.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-API-001#target.entry-command
+        - spec:FEAT-API-001#target.participant-client-create-entry
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_cli_core_entry_update_parent_revision_matrix
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_reaches_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=test_cli_remote_entry_update_parent_revision_matrix
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20Entry%20edit%20enforces%20optimistic%20concurrency
+        contract: spec:FEAT-JOURNEY-001#contract.journey-entry-update
+      search-keyword:
         statement: The updated durable Entry is discoverable under identical keyword conditions regardless of surface.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: entry-history
-        kind: behavior
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-ENTRY-001#target.entry-query-controller
+        - spec:FEAT-JOURNEY-001#target.entry-list-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20Search%20finds%20the%20updated%20durable%20entry
+        contract: spec:FEAT-JOURNEY-001#contract.journey-search
+      entry-history:
         statement: Create and edit remain observable as append-only history without rewriting prior revisions.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: entry-restore
-        kind: behavior
-        statement: Restoring a historical revision appends a new revision replaying that content instead of destructively rolling back, and history never shortens.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: reopen
-        kind: behavior
-        statement: Across process and session boundaries the same durable Space, history, and search outcome read back identically.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: journey-frontend-verification
-        role: verification
-        facet: verification
-        responsibility: Verify every journey postcondition through the exact server-backed browser journey cases. CLI core and CLI remote evidence verify the same criteria in their own bindings without duplicating the criteria.
-        targets:
-          - id: space-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: Space create is durable and reopenable' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.space-establish
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.space-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: Space create is durable and reopenable' } }
-          - id: form-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: Form establish carries equivalent schema semantics' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.form-establish
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.form-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: Form establish carries equivalent schema semantics' } }
-          - id: entry-create-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: Entry create appends exactly one revision' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-create
-                covers:
-                  - FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: Entry create appends exactly one revision' } }
-          - id: entry-edit-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: Entry edit enforces optimistic concurrency' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-edit
-                covers:
-                  - FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: Entry edit enforces optimistic concurrency' } }
-          - id: search-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: Search finds the updated durable entry' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.search-keyword
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.entry-query
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: Search finds the updated durable entry' } }
-          - id: history-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: History stays append-only across create and edit' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-history
-                covers:
-                  - FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: History stays append-only across create and edit' } }
-          - id: restore-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: Restore appends a new revision without shortening history' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-restore
-                covers:
-                  - FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: Restore appends a new revision without shortening history' } }
-          - id: reopen-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-KNOWLEDGE-001: Reopen reads identical durable state' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.reopen
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.space-api
-                  - FEAT-JOURNEY-001#binding.frontend/target.entry-query
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-KNOWLEDGE-001: Reopen reads identical durable state' } }
-      - id: journey-cli-core-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the same journey postconditions through the local/core CLI with explicit surface=cli transport=core/local evidence identity. CLI remote evidence attaches separately without duplicating these criteria.
-        targets:
-          - id: core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_journey_cli_core_local_durable_outcome }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.space-establish
-                covers: [FEAT-STO-001#binding.routing/target.space-command-routing]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.form-establish
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.form-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-create
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-edit
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.search-keyword
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-history
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-restore
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.reopen
-                covers:
-                  - FEAT-STO-001#binding.routing/target.space-command-routing
-                  - FEAT-API-001#binding.cli-implementation/target.entry-command
-                  - FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-ENTRY-001#criterion.creation
-                covers: [FEAT-ENTRY-001#binding.cli-core/target.create-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-ENTRY-003#criterion.update
-                covers: [FEAT-ENTRY-001#binding.cli-core/target.update-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-ENTRY-005#criterion.history
-                covers:
-                  - FEAT-ENTRY-001#binding.cli-core/target.entry-history
-                  - FEAT-ENTRY-001#binding.cli-core/target.restore-entry
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_journey_cli_core_local_durable_outcome } }
-          - id: parent-revision-matrix-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_cli_core_entry_update_parent_revision_matrix }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-edit
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_cli_core_entry_update_parent_revision_matrix } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.stale-revision
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_cli_core_entry_update_parent_revision_matrix } }
-      - id: journey-cli-remote-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the journey postconditions through the server-backed CLI with explicit surface=cli transport=remote evidence identity. Remote Space creation is unreachable for token identities by product design, so space-establish carries core evidence only and the remote journey provisions its Space as fixture setup.
-        targets:
-          - id: remote-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_remote.rs
-            selector: { kind: test, name: journey_cli_remote_reaches_durable_outcome }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.form-establish
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.form-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-create
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-edit
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.search-keyword
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-history
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-restore
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.reopen
-                covers:
-                  - FEAT-STO-001#binding.routing/target.space-command-routing
-                  - FEAT-API-001#binding.cli-implementation/target.entry-command
-                  - FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-ENTRY-001#criterion.creation
-                covers: [FEAT-ENTRY-001#binding.cli-remote/target.create-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-ENTRY-005#criterion.history
-                covers:
-                  - FEAT-ENTRY-001#binding.cli-remote/target.entry-history
-                  - FEAT-ENTRY-001#binding.cli-remote/target.restore-entry
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: journey_cli_remote_reaches_durable_outcome } }
-          - id: parent-revision-matrix-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_remote.rs
-            selector: { kind: test, name: test_cli_remote_entry_update_parent_revision_matrix }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-001#criterion.entry-edit
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: test_cli_remote_entry_update_parent_revision_matrix } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.stale-revision
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: test_cli_remote_entry_update_parent_revision_matrix } }
-              - kind: verifies
-                criterion: REQ-ENTRY-003#criterion.update
-                covers: [FEAT-ENTRY-001#binding.cli-remote/target.update-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: test_cli_remote_entry_update_parent_revision_matrix } }
-
-  - id: REQ-JOURNEY-002
-    title: Mutation semantic parity
-    description: 'Failed mutations carry identical error classification and durable meaning on every surface that reaches them. Presentation wording may differ; codes, classification, conflict meaning, and the unchanged durable state must not.'
-    priority: high
-    status: implemented
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-API-001#target.entry-command
+        - spec:FEAT-API-001#target.participant-client-create-entry
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20History%20stays%20append-only%20across%20create%20and%20edit
+      entry-restore:
+        statement: Restoring a historical revision appends a new revision replaying that content instead of destructively
+          rolling back, and history never shortens.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-API-001#target.entry-command
+        - spec:FEAT-API-001#target.participant-client-create-entry
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20Restore%20appends%20a%20new%20revision%20without%20shortening%20history
+      reopen:
+        statement: Across process and session boundaries the same durable Space, history, and search outcome read
+          back identically.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-API-001#target.entry-command
+        - spec:FEAT-API-001#target.participant-client-create-entry
+        - spec:FEAT-API-001#target.participant-operator-list-spaces
+        - spec:FEAT-ENTRY-001#target.entry-query-controller
+        - spec:FEAT-JOURNEY-001#target.entry-list-command
+        - spec:FEAT-JOURNEY-001#target.space-api
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_journey_cli_core_local_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-KNOWLEDGE-001%3A%20Reopen%20reads%20identical%20durable%20state
+  REQ-JOURNEY-002:
+    description: Failed mutations carry identical error classification and durable meaning on every surface that
+      reaches them. Presentation wording may differ; codes, classification, conflict meaning, and the unchanged
+      durable state must not.
     criteria:
-      - id: invalid-field
-        kind: behavior
-        statement: Entries with mistyped field values are rejected with field-identifying validation semantics and persist nothing.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: missing-required
-        kind: behavior
-        statement: Entries omitting required fields are rejected with field-identifying validation semantics and persist nothing.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: stale-revision
-        kind: behavior
-        statement: Mutations against a stale parent revision conflict with 409-equivalent semantics and persist nothing.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: restore-unknown-revision
-        kind: behavior
+      invalid-field:
+        statement: Entries with mistyped field values are rejected with field-identifying validation semantics and
+          persist nothing.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-API-001#target.entry-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_parity_core_invalid_field_rejected_without_mutation
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=remote_entry_create_surfaces_validation_diagnostics
+      missing-required:
+        statement: Entries omitting required fields are rejected with field-identifying validation semantics and
+          persist nothing.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-API-001#target.entry-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_parity_core_missing_required_rejected_without_mutation
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=remote_entry_create_surfaces_validation_diagnostics
+      stale-revision:
+        statement: Mutations against a stale parent revision conflict with 409-equivalent semantics and persist
+          nothing.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-API-001#target.entry-command
+        - spec:FEAT-API-001#target.participant-client-create-entry
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_cli_core_entry_update_parent_revision_matrix
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_parity_core_stale_revision_conflicts_without_mutation
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=test_cli_remote_entry_update_parent_revision_matrix
+        - e2e/entries.test.ts#test=PUT%20with%20stale%20revision_id%20should%20return%20409%20conflict
+        contract: spec:FEAT-JOURNEY-001#contract.journey-stale-revision
+      restore-unknown-revision:
         statement: Restoring a nonexistent revision is rejected as not-found and leaves history unchanged.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: missing-form
-        kind: behavior
-        statement: Entries referencing an unknown Form are rejected with form-identifying classification and persist nothing.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: remote-authorization
-        kind: behavior
-        statement: Unauthenticated remote mutations are rejected with 401-equivalent semantics and persist nothing. Local core has no auth boundary by design.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: entry-delete
-        kind: behavior
-        statement: Deleting an Entry records a tombstone that excludes it from current reads and listings while retaining every revision in history.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: delete-requires-approval
-        kind: behavior
-        statement: Remote deletes without a single-use human approval are rejected with approval-required semantics and mutate nothing. The approval ceremony stays a browser session concern.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: journey-parity-core-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the parity corpus through the local/core CLI with explicit surface=cli transport=core/local evidence identity.
-        targets:
-          - id: invalid-field-core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_parity_core_invalid_field_rejected_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.invalid-field
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_parity_core_invalid_field_rejected_without_mutation } }
-          - id: missing-required-core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_parity_core_missing_required_rejected_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.missing-required
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_parity_core_missing_required_rejected_without_mutation } }
-          - id: stale-revision-core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_parity_core_stale_revision_conflicts_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.stale-revision
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_parity_core_stale_revision_conflicts_without_mutation } }
-          - id: restore-unknown-core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_parity_core_restore_unknown_revision_rejected_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.restore-unknown-revision
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_parity_core_restore_unknown_revision_rejected_without_mutation } }
-          - id: missing-form-core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_parity_core_missing_form_rejected_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.missing-form
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_parity_core_missing_form_rejected_without_mutation } }
-          - id: entry-delete-core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_core.rs
-            selector: { kind: test, name: test_parity_core_delete_tombstone_keeps_history }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.entry-delete
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_parity_core_delete_tombstone_keeps_history } }
-              - kind: verifies
-                criterion: REQ-ENTRY-004#criterion.tombstone
-                covers: [FEAT-ENTRY-001#binding.cli-core/target.delete-entry]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_core, test: test_parity_core_delete_tombstone_keeps_history } }
-      - id: journey-parity-remote-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the parity corpus through the server-backed CLI with explicit surface=cli transport=remote evidence identity.
-        targets:
-          - id: entry-create-diagnostics-remote-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_remote.rs
-            selector: { kind: test, name: remote_entry_create_surfaces_validation_diagnostics }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.invalid-field
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: remote_entry_create_surfaces_validation_diagnostics } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.missing-required
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: remote_entry_create_surfaces_validation_diagnostics } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.missing-form
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: remote_entry_create_surfaces_validation_diagnostics } }
-          - id: restore-unknown-remote-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_remote.rs
-            selector: { kind: test, name: test_parity_remote_restore_unknown_revision_rejected_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.restore-unknown-revision
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: test_parity_remote_restore_unknown_revision_rejected_without_mutation } }
-          - id: remote-authorization-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_remote.rs
-            selector: { kind: test, name: test_parity_remote_unauthenticated_mutation_rejected_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.remote-authorization
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: test_parity_remote_unauthenticated_mutation_rejected_without_mutation } }
-          - id: delete-approval-remote-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_remote.rs
-            selector: { kind: test, name: test_parity_remote_delete_without_approval_rejected_without_mutation }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.delete-requires-approval
-                covers: [FEAT-API-001#binding.cli-implementation/target.entry-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_remote, test: test_parity_remote_delete_without_approval_rejected_without_mutation } }
-      - id: journey-parity-frontend-verification
-        role: verification
-        facet: verification
-        responsibility: Verify stale-revision conflict semantics through the exact server-backed browser case. Remaining corpus criteria carry CLI evidence only until dedicated Frontend cases exist.
-        targets:
-          - id: stale-revision-frontend-case
-            adapter: typescript
-            path: e2e/entries.test.ts
-            selector: { kind: test, name: 'PUT with stale revision_id should return 409 conflict' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-002#criterion.stale-revision
-                covers: [FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entries.test.ts, test: 'PUT with stale revision_id should return 409 conflict' } }
-
-  - id: REQ-JOURNEY-003
-    title: Journey Frontend-only usability
-    description: 'Browser-only usability obligations for the journey workflow. These criteria deliberately carry no CLI counterpart: keyboard, focus, and recovery guidance have no meaningful CLI parity, and inventing one would be false evidence.'
-    priority: medium
-    status: implemented
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-API-001#target.entry-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_parity_core_restore_unknown_revision_rejected_without_mutation
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=test_parity_remote_restore_unknown_revision_rejected_without_mutation
+      missing-form:
+        statement: Entries referencing an unknown Form are rejected with form-identifying classification and persist
+          nothing.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-API-001#target.entry-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_core.rs#test=test_parity_core_missing_form_rejected_without_mutation
+        - crates/ugoite-cli/tests/test_journey_remote.rs#test=remote_entry_create_surfaces_validation_diagnostics
+      remote-authorization:
+        statement: Unauthenticated remote mutations are rejected with 401-equivalent semantics and persist nothing.
+          Local core has no auth boundary by design.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-API-001#target.entry-command
+        verifies: crates/ugoite-cli/tests/test_journey_remote.rs#test=test_parity_remote_unauthenticated_mutation_rejected_without_mutation
+      entry-delete:
+        statement: Deleting an Entry records a tombstone that excludes it from current reads and listings while
+          retaining every revision in history.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-API-001#target.entry-command
+        verifies: crates/ugoite-cli/tests/test_journey_core.rs#test=test_parity_core_delete_tombstone_keeps_history
+      delete-requires-approval:
+        statement: Remote deletes without a single-use human approval are rejected with approval-required semantics
+          and mutate nothing. The approval ceremony stays a browser session concern.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-API-001#target.entry-command
+        verifies: crates/ugoite-cli/tests/test_journey_remote.rs#test=test_parity_remote_delete_without_approval_rejected_without_mutation
+  REQ-JOURNEY-003:
+    description: 'Browser-only usability obligations for the journey workflow. These criteria deliberately carry
+      no CLI counterpart: keyboard, focus, and recovery guidance have no meaningful CLI parity, and inventing one
+      would be false evidence.'
     criteria:
-      - id: conflict-recovery-guidance
-        kind: behavior
-        statement: After a revision conflict the browser shows refresh and recovery guidance while preserving the edited draft instead of losing it.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: validation-focus
-        kind: behavior
-        statement: Failed creation validation moves browser focus to the offending field, marks it invalid, and blocks the mutation without discarding input.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: journey-ux-frontend-verification
-        role: verification
-        facet: verification
-        responsibility: Verify browser-only usability through exact Frontend component tests. No CLI evidence is required or accepted for these criteria.
-        targets:
-          - id: validation-focus-case
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: 'REQ-FE-037: requires form selection before creating an entry' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-003#criterion.validation-focus
-                covers: [FEAT-JOURNEY-002#binding.frontend/target.entry-detail-pane]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: 'REQ-FE-037: requires form selection before creating an entry' } }
-
-  - id: REQ-JOURNEY-004
-    title: Locate and recover durable Knowledge
-    description: 'JOURNEY-LOCATE-RECOVER-001 carries one locate-and-recover outcome across typed structured Search narrowing, Space Change history, Change revert, recovered search, and reopen. Criteria state durable postconditions, never surface interaction steps; every surface must reach the same outcome with equivalent meaning.'
-    priority: high
-    status: implemented
+      conflict-recovery-guidance:
+        statement: After a revision conflict the browser shows refresh and recovery guidance while preserving the
+          edited draft instead of losing it.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-JOURNEY-002#target.entry-detail-pane
+        verifies: frontend/src/components/EntryDetailPane.safety.test.tsx#test=EntryDetailPane%20safety%2Frecovery%20%3E%20keeps%20the%20user%20draft%20on%20409%2C%20gives%20ID-free%20conflict%20guidance%2C%20and%20re-saves%20on%20the%20adopted%20base
+      validation-focus:
+        statement: Failed creation validation moves browser focus to the offending field, marks it invalid, and
+          blocks the mutation without discarding input.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-JOURNEY-002#target.entry-detail-pane
+        verifies: frontend/src/components/create-dialogs.test.tsx#test=CreateEntryDialog%20%3E%20REQ-FE-037%3A%20requires%20form%20selection%20before%20creating%20an%20entry
+  REQ-JOURNEY-004:
+    description: JOURNEY-LOCATE-RECOVER-001 carries one locate-and-recover outcome across typed structured Search
+      narrowing, Space Change history, Change revert, recovered search, and reopen. Criteria state durable postconditions,
+      never surface interaction steps; every surface must reach the same outcome with equivalent meaning.
     criteria:
-      - id: structured-search-narrow
-        kind: behavior
+      structured-search-narrow:
         statement: Typed structured Search narrows keyword discovery to the same intended Entry set on every surface.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: space-change-history
-        kind: behavior
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-ENTRY-001#target.entry-query-controller
+        - spec:FEAT-JOURNEY-001#target.entry-list-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_locate_recover.rs#test=test_journey_cli_core_locate_recover_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_locate_recover_remote.rs#test=journey_cli_remote_locate_recover_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-LOCATE-RECOVER-001%3A%20EntryQuery%20filters%20narrow%20keyword%20discovery
+      space-change-history:
         statement: Entry mutations remain observable as append-only Space Change history on every surface.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: change-revert-append
-        kind: behavior
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-JOURNEY-001#target.change-api
+        - spec:FEAT-JOURNEY-001#target.change-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_locate_recover.rs#test=test_journey_cli_core_locate_recover_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_locate_recover_remote.rs#test=journey_cli_remote_locate_recover_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-LOCATE-RECOVER-001%3A%20Space%20history%20observes%20the%20timeline
+      change-revert-append:
         statement: Reverting a Change appends a new Change preserving all prior revisions and Changes on every surface.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: recovered-search-reopen
-        kind: behavior
-        statement: Post-recovery search reflects the recovered state, and reopen reads identical durable history and search outcomes on every surface.
-        governed_by: [POL-002#rule.governance, POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: locate-recover-frontend-verification
-        role: verification
-        facet: verification
-        responsibility: Verify every locate-and-recover postcondition through the exact server-backed browser journey cases. CLI core and CLI remote evidence attach to the same criteria without duplicating them.
-        targets:
-          - id: narrow-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-LOCATE-RECOVER-001: EntryQuery filters narrow keyword discovery' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.structured-search-narrow
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.entry-query
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-LOCATE-RECOVER-001: EntryQuery filters narrow keyword discovery' } }
-          - id: timeline-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-LOCATE-RECOVER-001: Space history observes the timeline' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.space-change-history
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.change-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-LOCATE-RECOVER-001: Space history observes the timeline' } }
-          - id: revert-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-LOCATE-RECOVER-001: Change revert appends without shortening history' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.change-revert-append
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.change-api
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-LOCATE-RECOVER-001: Change revert appends without shortening history' } }
-          - id: recovered-case
-            adapter: typescript
-            path: e2e/knowledge-journey.test.ts
-            selector: { kind: test, name: 'JOURNEY-LOCATE-RECOVER-001: Recovered search reflects recovered state on reopen' }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.recovered-search-reopen
-                covers:
-                  - FEAT-JOURNEY-001#binding.frontend/target.entry-query
-                runner: { runner: e2e-playwright, arguments: { file: e2e/knowledge-journey.test.ts, test: 'JOURNEY-LOCATE-RECOVER-001: Recovered search reflects recovered state on reopen' } }
-      - id: locate-recover-cli-core-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the same locate-and-recover postconditions through the local/core CLI with explicit surface=cli transport=core/local evidence identity.
-        targets:
-          - id: core-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_locate_recover.rs
-            selector: { kind: test, name: test_journey_cli_core_locate_recover_durable_outcome }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.structured-search-narrow
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover, test: test_journey_cli_core_locate_recover_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.space-change-history
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.change-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover, test: test_journey_cli_core_locate_recover_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.change-revert-append
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.change-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover, test: test_journey_cli_core_locate_recover_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.recovered-search-reopen
-                covers:
-                  - FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command
-                  - FEAT-JOURNEY-001#binding.cli-core/target.change-command
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover, test: test_journey_cli_core_locate_recover_durable_outcome } }
-      - id: locate-recover-cli-remote-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the same locate-and-recover postconditions through the server-backed CLI with explicit surface=cli transport=remote evidence identity.
-        targets:
-          - id: remote-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_journey_locate_recover_remote.rs
-            selector: { kind: test, name: journey_cli_remote_locate_recover_reaches_durable_outcome }
-            claims:
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.structured-search-narrow
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover_remote, test: journey_cli_remote_locate_recover_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.space-change-history
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.change-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover_remote, test: journey_cli_remote_locate_recover_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.change-revert-append
-                covers: [FEAT-JOURNEY-001#binding.cli-core/target.change-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover_remote, test: journey_cli_remote_locate_recover_reaches_durable_outcome } }
-              - kind: verifies
-                criterion: REQ-JOURNEY-004#criterion.recovered-search-reopen
-                covers:
-                  - FEAT-JOURNEY-001#binding.cli-core/target.entry-list-command
-                  - FEAT-JOURNEY-001#binding.cli-core/target.change-command
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_journey_locate_recover_remote, test: journey_cli_remote_locate_recover_reaches_durable_outcome } }
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-JOURNEY-001#target.change-api
+        - spec:FEAT-JOURNEY-001#target.change-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_locate_recover.rs#test=test_journey_cli_core_locate_recover_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_locate_recover_remote.rs#test=journey_cli_remote_locate_recover_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-LOCATE-RECOVER-001%3A%20Change%20revert%20appends%20without%20shortening%20history
+      recovered-search-reopen:
+        statement: Post-recovery search reflects the recovered state, and reopen reads identical durable history
+          and search outcomes on every surface.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-ENTRY-001#target.entry-query-controller
+        - spec:FEAT-JOURNEY-001#target.change-command
+        - spec:FEAT-JOURNEY-001#target.entry-list-command
+        verifies:
+        - crates/ugoite-cli/tests/test_journey_locate_recover.rs#test=test_journey_cli_core_locate_recover_durable_outcome
+        - crates/ugoite-cli/tests/test_journey_locate_recover_remote.rs#test=journey_cli_remote_locate_recover_reaches_durable_outcome
+        - e2e/knowledge-journey.test.ts#test=JOURNEY-LOCATE-RECOVER-001%3A%20Recovered%20search%20reflects%20recovered%20state%20on%20reopen

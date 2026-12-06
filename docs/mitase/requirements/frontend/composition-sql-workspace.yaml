@@ -1,40 +1,49 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Typed variable graph Composition Studio
 requirements:
-  - id: REQ-FE-082
-    title: Composition SQL templates and Form seeds
-    description: >-
-      Composition SQL source uses Rust-owned template normalization and typed
-      bindings. Form-derived SQL uses explicit projectable user-data columns;
-      the browser does not add metadata or wildcard fallbacks.
-    priority: high
-    status: implemented
+  REQ-FE-082:
+    description: Composition SQL source uses Rust-owned template normalization and typed bindings. Form-derived
+      SQL uses explicit projectable user-data columns; the browser does not add metadata or wildcard fallbacks.
     criteria:
-      - id: inline-template-parameters
-        kind: behavior
-        statement: >-
-          Composition inline SQL stores its authored source with `{{name}}`
-          references. Rust derives the execution SQL before graph validation
-          and request compilation, and preserves marker-like text in strings,
-          quoted identifiers, and comments. Every discovered parameter has one
-          explicit binding to a compatible scalar graph variable; malformed,
-          missing, unused, or incompatible bindings fail before query
-          execution.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: form-seed-projectable-columns
-        kind: behavior
-        statement: >-
-          A SQL Form seed explicitly projects every supplied
-          projectable user-data column in source order, uses quoted identifiers
-          and unique aliases, and excludes metadata fields from the projection.
-          The generated SQL contains no `SELECT *` or synthetic `LIMIT`.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-006#rule.governance]
-      - id: form-seed-without-projectable-columns
-        kind: behavior
-        statement: >-
-          A Form with no projectable user-data columns returns the typed Rust
-          diagnostic. The SQL editor applies no partial seed, and metadata
-          such as `_ugoite_id` is not added as a fallback projection.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-006#rule.governance]
+      inline-template-parameters:
+        statement: Composition inline SQL stores its authored source with `{{name}}` references. Rust derives the
+          execution SQL before graph validation and request compilation, and preserves marker-like text in strings,
+          quoted identifiers, and comments. Every discovered parameter has one explicit binding to a compatible
+          scalar graph variable; malformed, missing, unused, or incompatible bindings fail before query execution.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements:
+        - spec:FEAT-COMP-010#target.inline-query-graph
+        - spec:FEAT-COMP-010#target.inline-sql-variable-workspace
+        - spec:FEAT-COMP-015#target.composition-query-template-normalization
+        verifies:
+        - crates/ugoite-core/src/composition_query.rs#test=tests%3A%3Ainline_sql_templates_normalize_for_execution_and_result_source_validation
+        - crates/ugoite-domain/src/composition/variable_graph.rs#test=tests%3A%3Ainline_template_markers_validate_bindings
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20writes%20inline%20SQL%20template%20source%20back%20to%20the%20graph%20node
+        contract: spec:FEAT-COMP-015#contract.sql-template-normalization
+      form-seed-projectable-columns:
+        statement: A SQL Form seed explicitly projects every supplied projectable user-data column in source order,
+          uses quoted identifiers and unique aliases, and excludes metadata fields from the projection. The generated
+          SQL contains no `SELECT *` or synthetic `LIMIT`.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-006#rule.default
+        implements:
+        - spec:FEAT-COMP-015#target.composition-form-query-seed
+        - spec:FEAT-COMP-015#target.sql-form-seed-control
+        verifies:
+        - crates/ugoite-domain/src/composition/form_query.rs#test=tests%3A%3Aform_seed_projects_fields_with_unique_aliases
+        - frontend/src/components/SqlFormSourceControl.test.tsx#test=SQL%20Form%20source%20control%20%3E%20seeds%20explicit%20projectable%20columns%20and%20retains%20the%20selected%20Form%20identity
+        contract: spec:FEAT-COMP-015#contract.form-seed-projection
+      form-seed-without-projectable-columns:
+        statement: A Form with no projectable user-data columns returns the typed Rust diagnostic. The SQL editor
+          applies no partial seed, and metadata such as `_ugoite_id` is not added as a fallback projection.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-006#rule.default
+        implements:
+        - spec:FEAT-COMP-015#target.composition-form-query-seed
+        - spec:FEAT-COMP-015#target.sql-form-seed-control
+        verifies:
+        - crates/ugoite-domain/src/composition/form_query.rs#test=tests%3A%3Aform_seed_rejects_empty_projectable_fields
+        - frontend/src/components/SqlFormSourceControl.test.tsx#test=SQL%20Form%20source%20control%20%3E%20shows%20the%20Rust%20validation%20when%20a%20Form%20has%20no%20projectable%20fields
+        contract: spec:FEAT-COMP-015#contract.form-seed-projection

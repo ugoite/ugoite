@@ -1,48 +1,21 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Browser Konase Entry choice identity and presentation
 requirements:
-  - id: REQ-UX-LIST-003
-    title: Distinguishable Browser Konase Entry Choices
-    description: Browser Konase keeps Entries with the same preview distinguishable across loaded pages of the active search and selected resources without exposing technical identifiers. Starting a new search drops ordinals contributed only by unselected candidates from earlier searches while preserving selected Entry labels and exact resource identity.
-    priority: high
-    status: implemented
-    criteria:
-      - id: same-preview-entry-choices
-        kind: behavior
-        statement: Browser Konase gives Entries with repeated previews distinct localized visible and accessible labels across loaded pages of the active search, falls back to unique candidate ordinals if a literal preview collides with a generated label, reuses those labels in selected-resource rows and remove actions, and preserves each exact stable Entry URI for selection and Context preview without showing IDs or URIs in ordinary choices. A new search excludes unselected candidates from prior searches when assigning ordinals and preserves the labels of selected Entries.
-        governed_by: [POL-UI-005#rule.governance]
-    bindings:
-      - id: same-preview-entry-choice-verification
-        role: verification
-        facet: verification
-        responsibility: Verify repeated Entry preview labels remain distinct across candidate pages and selected-resource rows, contain no IDs, and send the exact selected URIs to the Context host.
-        targets:
-          - id: repeated-entry-previews-across-pages
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-003: disambiguates repeated Entry previews across pages" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-003#criterion.same-preview-entry-choices
-                covers: [FEAT-UX-015#binding.konase-entry-choice-implementation/target.konase-panel-surface, FEAT-UX-015#binding.konase-entry-choice-implementation/target.konase-panel-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/konase/KonasePanel.test.tsx, test: "REQ-UX-LIST-003: disambiguates repeated Entry previews across pages" } }
-          - id: entry-preview-ordinals-scope-to-current-search
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-003: scopes Entry ordinals to the active search and preserves selected labels" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-003#criterion.same-preview-entry-choices
-                covers: [FEAT-UX-015#binding.konase-entry-choice-implementation/target.konase-panel-surface, FEAT-UX-015#binding.konase-entry-choice-implementation/target.konase-panel-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/konase/KonasePanel.test.tsx, test: "REQ-UX-LIST-003: scopes Entry ordinals to the active search and preserves selected labels" } }
-          - id: selected-entry-uri-survives-search-for-context-preview
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-003: preserves the selected Entry URI for Context preview after a new search" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-003#criterion.same-preview-entry-choices
-                covers: [FEAT-UX-015#binding.konase-entry-choice-implementation/target.konase-panel-surface, FEAT-UX-015#binding.konase-entry-choice-implementation/target.konase-panel-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/konase/KonasePanel.test.tsx, test: "REQ-UX-LIST-003: preserves the selected Entry URI for Context preview after a new search" } }
+  REQ-UX-LIST-003:
+    description: Browser Konase keeps Entries with the same preview distinguishable across loaded pages of the active
+      search and selected resources without exposing technical identifiers. Starting a new search drops ordinals
+      contributed only by unselected candidates from earlier searches while preserving selected Entry labels and
+      exact resource identity.
+    statement: Browser Konase gives Entries with repeated previews distinct localized visible and accessible labels
+      across loaded pages of the active search, falls back to unique candidate ordinals if a literal preview collides
+      with a generated label, reuses those labels in selected-resource rows and remove actions, and preserves each
+      exact stable Entry URI for selection and Context preview without showing IDs or URIs in ordinary choices.
+      A new search excludes unselected candidates from prior searches when assigning ordinals and preserves the
+      labels of selected Entries.
+    governed_by:
+    - POL-UI-005#rule.default
+    implements:
+    - spec:FEAT-API-001#target.browser-panel
+    - spec:FEAT-UX-003#target.konase-panel-specification
+    verifies:
+    - frontend/src/components/konase/KonasePanel.test.tsx#test=KonasePanel%20Space%20authority%20%3E%20REQ-UX-LIST-003%3A%20disambiguates%20repeated%20Entry%20previews%20across%20pages
+    - frontend/src/components/konase/KonasePanel.test.tsx#test=KonasePanel%20Space%20authority%20%3E%20REQ-UX-LIST-003%3A%20preserves%20the%20selected%20Entry%20URI%20for%20Context%20preview%20after%20a%20new%20search
+    - frontend/src/components/konase/KonasePanel.test.tsx#test=KonasePanel%20Space%20authority%20%3E%20REQ-UX-LIST-003%3A%20scopes%20Entry%20ordinals%20to%20the%20active%20search%20and%20preserves%20selected%20labels

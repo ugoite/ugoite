@@ -1,227 +1,67 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: frontend
-category: Frontend Space selection and preference surfaces
 features:
-  - id: FEAT-FE-013
-    title: UI specification registry
-    summary: Maintain the declarative frontend page and shared-component registry for Space chrome, settings, and authentication surfaces.
-    status: implemented
-    bindings:
-      - id: frontend
-        role: implementation
-        facet: frontend
-        responsibility: Specify page metadata and supported shared-component IDs, types, and references for Space chrome, settings, and authentication surfaces. This binding records declarations; it does not assert that rendered UI behavior matches them.
-        targets:
-          - id: page-registry
-            adapter: declared
-            path: docs/spec/ui/pages/space-home.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-invitation-join
-            adapter: declared
-            path: docs/spec/ui/components/invitation-join.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-device-approval
-            adapter: declared
-            path: docs/spec/ui/components/device-approval.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-account-recovery
-            adapter: declared
-            path: docs/spec/ui/components/account-recovery.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-step-up
-            adapter: declared
-            path: docs/spec/ui/components/step-up.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-login
-            adapter: declared
-            path: docs/spec/ui/components/login.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-assets
-            adapter: declared
-            path: docs/spec/ui/pages/space-assets.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-asset-detail
-            adapter: declared
-            path: docs/spec/ui/pages/space-asset-detail.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-dashboard
-            adapter: declared
-            path: docs/spec/ui/pages/space-dashboard.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-              - kind: satisfies
-                criterion: REQ-UX-DASH-001#criterion.recent-count-bound
-          - id: page-space-compositions
-            adapter: declared
-            path: docs/spec/ui/pages/space-compositions.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-composition-revision
-            adapter: declared
-            path: docs/spec/ui/pages/space-composition-revision.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-entries-object
-            adapter: declared
-            path: docs/spec/ui/pages/space-entries-object.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-entry-detail
-            adapter: declared
-            path: docs/spec/ui/pages/space-entry-detail.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-entry-history
-            adapter: declared
-            path: docs/spec/ui/pages/space-entry-history.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-entry-new
-            adapter: declared
-            path: docs/spec/ui/pages/space-entry-new.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-entry-revision
-            adapter: declared
-            path: docs/spec/ui/pages/space-entry-revision.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-form-grid
-            adapter: declared
-            path: docs/spec/ui/pages/space-form-grid.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-form-entries
-            adapter: declared
-            path: docs/spec/ui/pages/space-form-entries.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-form-types
-            adapter: declared
-            path: docs/spec/ui/pages/space-form-types.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-query-create
-            adapter: declared
-            path: docs/spec/ui/pages/space-query-create.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-query-variables
-            adapter: declared
-            path: docs/spec/ui/pages/space-query-variables.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-search
-            adapter: declared
-            path: docs/spec/ui/pages/space-search.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-settings
-            adapter: declared
-            path: docs/spec/ui/pages/space-settings.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-sql-detail
-            adapter: declared
-            path: docs/spec/ui/pages/space-sql-detail.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-sql
-            adapter: declared
-            path: docs/spec/ui/pages/space-sql.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: page-space-test-connection
-            adapter: declared
-            path: docs/spec/ui/pages/space-test-connection.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: global-shell-account-entry
-            adapter: declared
-            path: docs/spec/ui/components/global-shell.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-space-selection
-            adapter: declared
-            path: docs/spec/ui/components/space-selection.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-space-settings
-            adapter: declared
-            path: docs/spec/ui/components/space-settings.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
-          - id: component-shared-sql-workspace
-            adapter: declared
-            path: docs/spec/ui/components/sql-workspace.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-040#criterion.registry-shape
+  FEAT-FE-013:
+    description: Maintain the declarative frontend page and shared-component registry for Space chrome, settings,
+      and authentication surfaces.
+    targets:
+      component-account-recovery: docs/spec/ui/components/account-recovery.yaml
+      component-device-approval: docs/spec/ui/components/device-approval.yaml
+      component-invitation-join: docs/spec/ui/components/invitation-join.yaml
+      component-login: docs/spec/ui/components/login.yaml
+      component-shared-sql-workspace: docs/spec/ui/components/sql-workspace.yaml
+      component-space-selection: docs/spec/ui/components/space-selection.yaml
+      component-space-settings: docs/spec/ui/components/space-settings.yaml
+      component-step-up: docs/spec/ui/components/step-up.yaml
+      global-shell-account-entry: docs/spec/ui/components/global-shell.yaml
+      page-registry: docs/spec/ui/pages/space-home.yaml
+      page-space-asset-detail: docs/spec/ui/pages/space-asset-detail.yaml
+      page-space-assets: docs/spec/ui/pages/space-assets.yaml
+      page-space-composition-revision: docs/spec/ui/pages/space-composition-revision.yaml
+      page-space-compositions: docs/spec/ui/pages/space-compositions.yaml
+      page-space-dashboard: docs/spec/ui/pages/space-dashboard.yaml
+      page-space-entries-object: docs/spec/ui/pages/space-entries-object.yaml
+      page-space-entry-detail: docs/spec/ui/pages/space-entry-detail.yaml
+      page-space-entry-history: docs/spec/ui/pages/space-entry-history.yaml
+      page-space-entry-new: docs/spec/ui/pages/space-entry-new.yaml
+      page-space-entry-revision: docs/spec/ui/pages/space-entry-revision.yaml
+      page-space-form-entries: docs/spec/ui/pages/space-form-entries.yaml
+      page-space-form-grid: docs/spec/ui/pages/space-form-grid.yaml
+      page-space-form-types: docs/spec/ui/pages/space-form-types.yaml
+      page-space-query-create: docs/spec/ui/pages/space-query-create.yaml
+      page-space-query-variables: docs/spec/ui/pages/space-query-variables.yaml
+      page-space-search: docs/spec/ui/pages/space-search.yaml
+      page-space-settings: docs/spec/ui/pages/space-settings.yaml
+      page-space-sql: docs/spec/ui/pages/space-sql.yaml
+      page-space-sql-detail: docs/spec/ui/pages/space-sql-detail.yaml
+      page-space-test-connection: docs/spec/ui/pages/space-test-connection.yaml
+    facets:
+      frontend:
+      - component-account-recovery
+      - component-device-approval
+      - component-invitation-join
+      - component-login
+      - component-shared-sql-workspace
+      - component-space-selection
+      - component-space-settings
+      - component-step-up
+      - global-shell-account-entry
+      - page-registry
+      - page-space-asset-detail
+      - page-space-assets
+      - page-space-composition-revision
+      - page-space-compositions
+      - page-space-dashboard
+      - page-space-entries-object
+      - page-space-entry-detail
+      - page-space-entry-history
+      - page-space-entry-new
+      - page-space-entry-revision
+      - page-space-form-entries
+      - page-space-form-grid
+      - page-space-form-types
+      - page-space-query-create
+      - page-space-query-variables
+      - page-space-search
+      - page-space-settings
+      - page-space-sql
+      - page-space-sql-detail
+      - page-space-test-connection

@@ -1,31 +1,40 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Resource access identity presentation
 requirements:
-  - id: REQ-UX-ACCESS-001
-    title: Human-Readable Resource Access Grants
-    description: People manage resource access using Space member names while principal identifiers remain internal to grant routing and explicit technical details.
-    priority: high
-    status: implemented
+  REQ-UX-ACCESS-001:
+    description: People manage resource access using Space member names while principal identifiers remain internal
+      to grant routing and explicit technical details.
     criteria:
-      - id: member-selection
-        kind: behavior
-        statement: The resource access editor offers active Space members by display name, and principal IDs do not appear in the visible member choices.
-        governed_by: [POL-UI-005#rule.governance]
-      - id: grant-identity-display
-        kind: behavior
-        statement: Existing grants show the member display name or a neutral unknown-member label; exact principal IDs appear only inside collapsed advanced details.
-        governed_by: [POL-UI-005#rule.governance]
-      - id: space-scoped-member-labels
-        kind: behavior
-        statement: The resource access editor resolves grant names only against the current Space member directory; while that directory is unavailable or loading, it uses the neutral unknown-member label instead of a name from another Space.
-        governed_by: [POL-UI-005#rule.governance]
-      - id: preserve-principal-routing
-        kind: behavior
+      member-selection:
+        statement: The resource access editor offers active Space members by display name, and principal IDs do
+          not appear in the visible member choices.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-UX-013#target.access-policy-editor
+        verifies: frontend/src/components/AccessPolicyEditor.test.tsx#test=AccessPolicyEditor%20%3E%20REQ-UX-ACCESS-001%3A%20selects%20a%20member%20by%20name%20and%20preserves%20its%20ID%20in%20the%20grant%20payload
+      grant-identity-display:
+        statement: Existing grants show the member display name or a neutral unknown-member label; exact principal
+          IDs appear only inside collapsed advanced details.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-UX-013#target.access-policy-editor
+        verifies: frontend/src/components/AccessPolicyEditor.test.tsx#test=AccessPolicyEditor%20%3E%20REQ-UX-ACCESS-001%3A%20uses%20member%20names%20in%20grants%20and%20keeps%20unresolved%20IDs%20in%20collapsed%20details
+      space-scoped-member-labels:
+        statement: The resource access editor resolves grant names only against the current Space member directory;
+          while that directory is unavailable or loading, it uses the neutral unknown-member label instead of a
+          name from another Space.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-UX-013#target.access-policy-editor
+        verifies: frontend/src/components/AccessPolicyEditor.test.tsx#test=AccessPolicyEditor%20%3E%20REQ-UX-ACCESS-001%3A%20resolves%20grant%20names%20only%20from%20the%20current%20Space%20directory
+      preserve-principal-routing:
         statement: Saving a selected member preserves that member's exact principal ID in the access grant payload.
-        governed_by: [POL-UI-005#rule.governance]
-      - id: member-directory-recovery
-        kind: behavior
-        statement: If the Space member directory cannot be loaded, existing grants use the neutral label, adding grants is disabled, and retrying the directory can restore member selection.
-        governed_by: [POL-UI-005#rule.governance]
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-UX-013#target.access-policy-editor
+        verifies: frontend/src/components/AccessPolicyEditor.test.tsx#test=AccessPolicyEditor%20%3E%20REQ-UX-ACCESS-001%3A%20selects%20a%20member%20by%20name%20and%20preserves%20its%20ID%20in%20the%20grant%20payload
+      member-directory-recovery:
+        statement: If the Space member directory cannot be loaded, existing grants use the neutral label, adding
+          grants is disabled, and retrying the directory can restore member selection.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-UX-013#target.access-policy-editor
+        verifies: frontend/src/components/AccessPolicyEditor.test.tsx#test=AccessPolicyEditor%20%3E%20REQ-UX-ACCESS-001%3A%20shows%20a%20neutral%20label%20and%20blocks%20member%20selection%20when%20the%20directory%20fails

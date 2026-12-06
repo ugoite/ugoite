@@ -1,159 +1,50 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Shared audit viewer behavior
 requirements:
-  - id: REQ-UX-AUDIT-003
-    title: Shared Audit Log Viewer Behavior
-    description: The shared Node and Space Audit Log viewer provides scoped filtering, bounded page navigation, explicit loading and failure states, and on-demand event details.
-    priority: high
-    status: implemented
+  REQ-UX-AUDIT-003:
+    description: The shared Node and Space Audit Log viewer provides scoped filtering, bounded page navigation,
+      explicit loading and failure states, and on-demand event details.
     criteria:
-      - id: filter-scope
-        kind: behavior
-        statement: Action, actor, and outcome filters reset navigation to the first page; Node events are filtered within the bounded response and Space filters are sent to the server with the selected offset.
-        governed_by: [POL-UI-005#rule.governance, POL-UI-006#rule.governance]
-      - id: page-navigation
-        kind: behavior
-        statement: The viewer requests 25 events per page, presents the current page and result count, and previous/next controls change the requested page without exceeding the available range.
-        governed_by: [POL-UI-006#rule.governance]
-      - id: query-states
-        kind: behavior
-        statement: The viewer distinguishes loading, empty, no-matches, and localized load-error states without rendering stale rows after a failed request.
-        governed_by: [POL-UI-005#rule.governance, POL-UI-006#rule.governance]
-      - id: event-details
-        kind: behavior
-        statement: Event details remain collapsed until requested; exact event, actor, subject, scope, credential, request, metadata, optional hash, and target identity values are disclosed there while primary row content stays human-readable.
-        governed_by: [POL-UI-005#rule.governance]
-    bindings:
-      - id: audit-viewer-verification
-        role: verification
-        facet: verification
-        responsibility: Verify both viewer variants' scoped filters, paging, query states, and event-details disclosure through exact frontend cases.
-        targets:
-          - id: node-filter-scope
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.test.tsx
-            selector: { kind: test, name: filters node events locally and resets to the first page }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.filter-scope
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.test.tsx, test: filters node events locally and resets to the first page } }
-          - id: node-page-navigation
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.test.tsx
-            selector: { kind: test, name: pages the bounded node response }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.page-navigation
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.test.tsx, test: pages the bounded node response } }
-          - id: previous-next-navigation
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.contract.test.tsx
-            selector: { kind: test, name: updates the page count through previous and next controls }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.page-navigation
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.contract.test.tsx, test: updates the page count through previous and next controls } }
-          - id: filter-reset-page-index
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.contract.test.tsx
-            selector: { kind: test, name: resets paging before applying a filter }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.filter-scope
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.contract.test.tsx, test: resets paging before applying a filter } }
-          - id: space-filter-scope
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.test.tsx
-            selector: { kind: test, name: sends Space filters and server offsets to the existing endpoint }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.filter-scope
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.test.tsx, test: sends Space filters and server offsets to the existing endpoint } }
-          - id: query-state-presentation
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.test.tsx
-            selector: { kind: test, name: shows empty and localized API failure states }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.query-states
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.test.tsx, test: shows empty and localized API failure states } }
-          - id: event-details-disclosure
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.test.tsx
-            selector: { kind: test, name: shows request details and tolerates system events without an actor }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.event-details
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.test.tsx, test: shows request details and tolerates system events without an actor } }
-          - id: exact-actor-details
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.test.tsx
-            selector: { kind: test, name: "REQ-UX-AUDIT-001: keeps actor IDs inside audit details" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.event-details
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.test.tsx, test: "REQ-UX-AUDIT-001: keeps actor IDs inside audit details" } }
-          - id: exact-target-details
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.test.tsx
-            selector: { kind: test, name: "REQ-UX-AUDIT-001: keeps target IDs out of audit rows and in details" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.event-details
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.test.tsx, test: "REQ-UX-AUDIT-001: keeps target IDs out of audit rows and in details" } }
-          - id: loading-state
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.contract.test.tsx
-            selector: { kind: test, name: keeps the busy state until the page load finishes }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.query-states
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.contract.test.tsx, test: keeps the busy state until the page load finishes } }
-          - id: no-matches-state
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.contract.test.tsx
-            selector: { kind: test, name: shows the no-matches state after a filtered page has no rows }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.query-states
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.contract.test.tsx, test: shows the no-matches state after a filtered page has no rows } }
-          - id: stale-rows-on-query-error
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.contract.test.tsx
-            selector: { kind: test, name: replaces stale rows with a localized error after a failed query }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.query-states
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.contract.test.tsx, test: replaces stale rows with a localized error after a failed query } }
-          - id: exact-identities-in-details
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.contract.test.tsx
-            selector: { kind: test, name: discloses exact event identities only in the opened details }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.event-details
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.contract.test.tsx, test: discloses exact event identities only in the opened details } }
-          - id: space-metadata-and-hash-details
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.contract.test.tsx
-            selector: { kind: test, name: discloses safe Space metadata and an optional event hash in details }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-AUDIT-003#criterion.event-details
-                covers: [FEAT-AUTH-001#binding.audit-viewer-interactions/target.shared-audit-viewer]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AuditLogViewer.contract.test.tsx, test: discloses safe Space metadata and an optional event hash in details } }
+      filter-scope:
+        statement: Action, actor, and outcome filters reset navigation to the first page; Node events are filtered
+          within the bounded response and Space filters are sent to the server with the selected offset.
+        governed_by:
+        - POL-UI-005#rule.default
+        - POL-UI-006#rule.default
+        implements: spec:FEAT-AUTH-001#target.shared-audit-viewer
+        verifies:
+        - frontend/src/components/AuditLogViewer.contract.test.tsx#test=AuditLogViewer%20component%20contract%20%3E%20resets%20paging%20before%20applying%20a%20filter
+        - frontend/src/components/AuditLogViewer.test.tsx#test=AuditLogViewer%20%3E%20filters%20node%20events%20locally%20and%20resets%20to%20the%20first%20page
+        - frontend/src/components/AuditLogViewer.test.tsx#test=AuditLogViewer%20%3E%20sends%20Space%20filters%20and%20server%20offsets%20to%20the%20existing%20endpoint
+      page-navigation:
+        statement: The viewer requests 25 events per page, presents the current page and result count, and previous/next
+          controls change the requested page without exceeding the available range.
+        governed_by:
+        - POL-UI-006#rule.default
+        implements: spec:FEAT-AUTH-001#target.shared-audit-viewer
+        verifies:
+        - frontend/src/components/AuditLogViewer.contract.test.tsx#test=AuditLogViewer%20component%20contract%20%3E%20updates%20the%20page%20count%20through%20previous%20and%20next%20controls
+        - frontend/src/components/AuditLogViewer.test.tsx#test=AuditLogViewer%20%3E%20pages%20the%20bounded%20node%20response
+      query-states:
+        statement: The viewer distinguishes loading, empty, no-matches, and localized load-error states without
+          rendering stale rows after a failed request.
+        governed_by:
+        - POL-UI-005#rule.default
+        - POL-UI-006#rule.default
+        implements: spec:FEAT-AUTH-001#target.shared-audit-viewer
+        verifies:
+        - frontend/src/components/AuditLogViewer.contract.test.tsx#test=AuditLogViewer%20component%20contract%20%3E%20keeps%20the%20busy%20state%20until%20the%20page%20load%20finishes
+        - frontend/src/components/AuditLogViewer.contract.test.tsx#test=AuditLogViewer%20component%20contract%20%3E%20replaces%20stale%20rows%20with%20a%20localized%20error%20after%20a%20failed%20query
+        - frontend/src/components/AuditLogViewer.contract.test.tsx#test=AuditLogViewer%20component%20contract%20%3E%20shows%20the%20no-matches%20state%20after%20a%20filtered%20page%20has%20no%20rows
+        - frontend/src/components/AuditLogViewer.test.tsx#test=AuditLogViewer%20%3E%20shows%20empty%20and%20localized%20API%20failure%20states
+      event-details:
+        statement: Event details remain collapsed until requested; exact event, actor, subject, scope, credential,
+          request, metadata, optional hash, and target identity values are disclosed there while primary row content
+          stays human-readable.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-AUTH-001#target.shared-audit-viewer
+        verifies:
+        - frontend/src/components/AuditLogViewer.contract.test.tsx#test=AuditLogViewer%20component%20contract%20%3E%20discloses%20exact%20event%20identities%20only%20in%20the%20opened%20details
+        - frontend/src/components/AuditLogViewer.contract.test.tsx#test=AuditLogViewer%20component%20contract%20%3E%20discloses%20safe%20Space%20metadata%20and%20an%20optional%20event%20hash%20in%20details
+        - frontend/src/components/AuditLogViewer.test.tsx#test=AuditLogViewer%20%3E%20REQ-UX-AUDIT-001%3A%20keeps%20actor%20IDs%20inside%20audit%20details
+        - frontend/src/components/AuditLogViewer.test.tsx#test=AuditLogViewer%20%3E%20REQ-UX-AUDIT-001%3A%20keeps%20target%20IDs%20out%20of%20audit%20rows%20and%20in%20details
+        - frontend/src/components/AuditLogViewer.test.tsx#test=AuditLogViewer%20%3E%20shows%20request%20details%20and%20tolerates%20system%20events%20without%20an%20actor

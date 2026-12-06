@@ -1,233 +1,64 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Selectable list rows and advanced identifier disclosure
 requirements:
-  - id: REQ-UX-LIST-001
-    title: List Rows With Full-Row Activation and Advanced-Only Identifiers
-    description: Selectable list rows activate across the full row without a separate boxed chevron, and raw UUIDs or internal identifiers appear only inside explicitly advanced or diagnostic disclosure while primary rows show human-meaningful names.
-    priority: high
-    status: planned
+  REQ-UX-LIST-001:
+    description: Selectable list rows activate across the full row without a separate boxed chevron, and raw UUIDs
+      or internal identifiers appear only inside explicitly advanced or diagnostic disclosure while primary rows
+      show human-meaningful names.
     criteria:
-      - id: full-row-activation
-        kind: behavior
-        statement: List rows in the RowList primitive activate across the full row without a boxed chevron or Open column.
-        governed_by: [POL-UI-006#rule.governance]
-      - id: uuids-advanced-only
-        kind: behavior
-        statement: Primary rows show human-meaningful names while raw UUIDs and internal identifiers appear only inside explicitly advanced or diagnostic disclosure. Dashboard Recent derives the primary Entry label only from title or name fields, with a neutral fallback; the Form name may provide context, while unrelated Entry properties never appear in visible or accessible labels. Browser Konase write approvals use a current-Space preview only when the exact updated Entry is a visible candidate or selected resource; otherwise they retain generic existing-Entry context.
-        governed_by: [POL-UI-005#rule.governance]
-    bindings:
-      - id: row-list-verification
-        role: verification
-        facet: verification
-        responsibility: Verify full-row activation and advanced-only identifiers through exact Vitest cases.
-        targets:
-          - id: rowlist-full-row
-            adapter: typescript
-            path: frontend/src/components/RowList.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: activates the full row without a boxed chevron or Open column" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/RowList.test.tsx, test: "REQ-UX-LIST-001: activates the full row without a boxed chevron or Open column" } }
-          - id: rowlist-secondary-action
-            adapter: typescript
-            path: frontend/src/components/RowList.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: keeps secondary actions from triggering row activation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/RowList.test.tsx, test: "REQ-UX-LIST-001: keeps secondary actions from triggering row activation" } }
-          - id: rowlist-keyboard
-            adapter: typescript
-            path: frontend/src/components/RowList.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: exposes keyboard-operable rows with accessible names and visible focus" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/RowList.test.tsx, test: "REQ-UX-LIST-001: exposes keyboard-operable rows with accessible names and visible focus" } }
-          - id: spaces-full-row
-            adapter: typescript
-            path: frontend/src/routes/spaces/index.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: opens spaces through full-row links with an unboxed secondary settings action" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.spaces-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/spaces/index.test.tsx, test: "REQ-UX-LIST-001: opens spaces through full-row links with an unboxed secondary settings action" } }
-          - id: spaces-human-readable-identifiers
-            adapter: typescript
-            path: frontend/src/routes/spaces/index.test.tsx
-            selector: { kind: test, name: "REQ-FE-001: uses Space names or slugs without exposing Space UIDs" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.spaces-route-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/spaces/index.test.tsx, test: "REQ-FE-001: uses Space names or slugs without exposing Space UIDs" } }
-          - id: space-settings-member-identifiers
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/settings.route.test.tsx"
-            selector: { kind: test, name: "renders members with display names while exact IDs stay advanced-only" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.space-settings-members-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/settings.route.test.tsx", test: "renders members with display names while exact IDs stay advanced-only" } }
-          - id: entry-rows-compact
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/forms/[form_ref]/entries.test.tsx"
-            selector: { kind: test, name: "REQ-UX-LIST-001: keeps Entry IDs out of form rows with compact right-meta dates" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.form-entries-route, FEAT-UX-003#binding.list-baseline/target.form-entries-route-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/forms/[form_ref]/entries.test.tsx", test: "REQ-UX-LIST-001: keeps Entry IDs out of form rows with compact right-meta dates" } }
-          - id: account-security-credential-identifiers
-            adapter: typescript
-            path: frontend/src/routes/settings/security.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: hides passkey and session identifiers from credential lists" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.security-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/settings/security.test.tsx, test: "REQ-UX-LIST-001: hides passkey and session identifiers from credential lists" } }
-      - id: history-row-verification
-        role: verification
-        facet: verification
-        responsibility: Verify PR-4 entry-history rows render through RowList with full-row activation and resolve actor labels to member names or a neutral fallback through exact Vitest cases.
-        targets:
-          - id: history-rows-rowlist
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx"
-            selector: { kind: test, name: "PR4: renders history rows through RowList with full-row activation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx", test: "PR4: renders history rows through RowList with full-row activation" } }
-          - id: history-actor-display
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx"
-            selector: { kind: test, name: "REQ-UX-ENTRY-HISTORY-001: resolves actor IDs to member names without showing IDs in rows" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx", test: "REQ-UX-ENTRY-HISTORY-001: resolves actor IDs to member names without showing IDs in rows" } }
-          - id: history-actor-fallback
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx"
-            selector: { kind: test, name: "REQ-UX-ENTRY-HISTORY-001: uses a neutral label when the directory cannot resolve an actor" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx", test: "REQ-UX-ENTRY-HISTORY-001: uses a neutral label when the directory cannot resolve an actor" } }
-          - id: actor-view-model-display
-            adapter: typescript
-            path: frontend/src/lib/entry-history.test.ts
-            selector: { kind: test, name: "REQ-UX-ENTRY-HISTORY-001: resolves an actor ID to the member display name" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/entry-history.test.ts, test: "REQ-UX-ENTRY-HISTORY-001: resolves an actor ID to the member display name" } }
-          - id: actor-view-model-fallback
-            adapter: typescript
-            path: frontend/src/lib/entry-history.test.ts
-            selector: { kind: test, name: "REQ-UX-ENTRY-HISTORY-001: uses a neutral label for unresolved actor IDs" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/entry-history.test.ts, test: "REQ-UX-ENTRY-HISTORY-001: uses a neutral label for unresolved actor IDs" } }
-          - id: actor-view-model-unknown
-            adapter: typescript
-            path: frontend/src/lib/entry-history.test.ts
-            selector: { kind: test, name: "REQ-UX-ENTRY-HISTORY-001: reports missing actors without inventing identity" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/entry-history.test.ts, test: "REQ-UX-ENTRY-HISTORY-001: reports missing actors without inventing identity" } }
-          - id: actor-view-model-raw
-            adapter: typescript
-            path: frontend/src/lib/entry-history.test.ts
-            selector: { kind: test, name: "REQ-UX-ENTRY-HISTORY-001: keeps the raw actor identity available for details" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/entry-history.test.ts, test: "REQ-UX-ENTRY-HISTORY-001: keeps the raw actor identity available for details" } }
-      - id: pr6-row-migration-verification
-        role: verification
-        facet: verification
-        responsibility: Verify PR-6 settings/search/saved-query/asset row migrations render through RowList with full-row activation and keep raw identifiers in advanced disclosure only through exact Vitest cases.
-        targets:
-          - id: pr6-settings-row-nav
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/settings.route.test.tsx
-            selector: { kind: test, name: "PR6: navigates settings as flat rows with History reaching space history" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/settings.route.test.tsx", test: "PR6: navigates settings as flat rows with History reaching space history" } }
-          - id: pr6-search-one-experience
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/search.test.tsx
-            selector: { kind: test, name: "PR6: keeps one search experience with progressive filters and related links" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/search.test.tsx", test: "PR6: keeps one search experience with progressive filters and related links" } }
-          - id: pr6-search-result-rows
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/search.test.tsx
-            selector: { kind: test, name: "PR6: renders result rows through RowList with full-row activation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/search.test.tsx", test: "PR6: renders result rows through RowList with full-row activation" } }
-          - id: pr6-saved-query-rows
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/index.test.tsx
-            selector: { kind: test, name: "PR6: renders saved queries through RowList with full-row activation and no boxed chevrons" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/index.test.tsx", test: "PR6: renders saved queries through RowList with full-row activation and no boxed chevrons" } }
-          - id: pr6-space-history-actor-display
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/history.test.tsx
-            selector: { kind: test, name: "PR6: resolves actor IDs to member display names without raw UUIDs in rows" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "PR6: resolves actor IDs to member display names without raw UUIDs in rows" } }
-          - id: pr6-asset-detail-rows
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/assets/[asset_id].test.tsx"
-            selector: { kind: test, name: "REQ-UX-LIST-001: keeps Entry IDs out of asset references and reveals Asset ID only on demand" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.asset-entry-reference-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/assets/[asset_id].test.tsx", test: "REQ-UX-LIST-001: keeps Entry IDs out of asset references and reveals Asset ID only on demand" } }
-          - id: pr6-asset-detail-zero-reference-id-disclosure
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/assets/[asset_id].test.tsx"
-            selector: { kind: test, name: "REQ-UX-LIST-001: hides Asset ID in the zero-reference fallback until Advanced details opens" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.asset-entry-reference-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/assets/[asset_id].test.tsx", test: "REQ-UX-LIST-001: hides Asset ID in the zero-reference fallback until Advanced details opens" } }
+      full-row-activation:
+        statement: List rows in the RowList primitive activate across the full row without a boxed chevron or Open
+          column.
+        governed_by:
+        - POL-UI-006#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.spaces-route
+        - spec:FEAT-UX-008#target.forms-index-route
+        - spec:FEAT-UX-008#target.row-list-primitive
+        verifies:
+        - frontend/src/components/RowList.test.tsx#test=RowList%20%3E%20REQ-UX-LIST-001%3A%20activates%20the%20full%20row%20without%20a%20boxed%20chevron%20or%20Open%20column
+        - frontend/src/components/RowList.test.tsx#test=RowList%20%3E%20REQ-UX-LIST-001%3A%20exposes%20keyboard-operable%20rows%20with%20accessible%20names%20and%20visible%20focus
+        - frontend/src/components/RowList.test.tsx#test=RowList%20%3E%20REQ-UX-LIST-001%3A%20keeps%20secondary%20actions%20from%20triggering%20row%20activation
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20PR4%3A%20renders%20history%20rows%20through%20RowList%20with%20full-row%20activation
+        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=SpaceSettingsRoute%20%3E%20PR6%3A%20navigates%20settings%20as%20flat%20rows%20with%20History%20reaching%20space%20history
+        - frontend/src/routes/spaces/[space_id]/sql/index.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%20%3E%20PR6%3A%20renders%20saved%20queries%20through%20RowList%20with%20full-row%20activation%20and%20no%20boxed%20chevrons
+        - frontend/src/routes/spaces/index.test.tsx#test=%2Fspaces%20%3E%20REQ-UX-LIST-001%3A%20opens%20spaces%20through%20full-row%20links%20with%20an%20unboxed%20secondary%20settings%20action
+      uuids-advanced-only:
+        statement: Primary rows show human-meaningful names while raw UUIDs and internal identifiers appear only
+          inside explicitly advanced or diagnostic disclosure. Dashboard Recent derives the primary Entry label
+          only from title or name fields, with a neutral fallback; the Form name may provide context, while unrelated
+          Entry properties never appear in visible or accessible labels. Browser Konase write approvals use a current-Space
+          preview only when the exact updated Entry is a visible candidate or selected resource; otherwise they
+          retain generic existing-Entry context.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements:
+        - spec:FEAT-API-001#target.browser-panel
+        - spec:FEAT-E2E-001#target.spaces-route
+        - spec:FEAT-FE-002#target.dashboard-recent-labels
+        - spec:FEAT-FE-002#target.form-entries-route
+        - spec:FEAT-FE-013#target.component-device-approval
+        - spec:FEAT-UX-003#target.account-security-route
+        - spec:FEAT-UX-003#target.account-security-specification
+        - spec:FEAT-UX-003#target.asset-entry-reference-surface
+        - spec:FEAT-UX-003#target.konase-panel-specification
+        - spec:FEAT-UX-003#target.space-settings-members-surface
+        verifies:
+        - frontend/src/components/konase/KonasePanel.test.tsx#test=KonasePanel%20Space%20authority%20%3E%20REQ-UX-LIST-001%3A%20keeps%20resource%20URIs%20internal%20and%20shows%20human-readable%20Context%20preview%20labels
+        - frontend/src/components/konase/KonasePanel.test.tsx#test=KonasePanel%20Space%20authority%20%3E%20keeps%20update%20targets%20readable%20and%20reveals%20opaque%20IDs%20only%20on%20demand
+        - frontend/src/components/konase/KonasePanel.test.tsx#test=KonasePanel%20Space%20authority%20%3E%20uses%20a%20selected%20Entry%20label%20after%20paging%20away%20from%20its%20candidate%20row
+        - frontend/src/components/konase/KonasePanel.test.tsx#test=KonasePanel%20Space%20authority%20%3E%20uses%20the%20current%20candidate%20label%20for%20the%20exact%20updated%20Entry
+        - frontend/src/lib/entry-history.test.ts#test=entry%20history%20actor%20view%20model%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20keeps%20the%20raw%20actor%20identity%20available%20for%20details
+        - frontend/src/lib/entry-history.test.ts#test=entry%20history%20actor%20view%20model%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20reports%20missing%20actors%20without%20inventing%20identity
+        - frontend/src/lib/entry-history.test.ts#test=entry%20history%20actor%20view%20model%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20resolves%20an%20actor%20ID%20to%20the%20member%20display%20name
+        - frontend/src/lib/entry-history.test.ts#test=entry%20history%20actor%20view%20model%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20uses%20a%20neutral%20label%20for%20unresolved%20actor%20IDs
+        - frontend/src/routes/device.test.tsx#test=%2Fdevice%20%3E%20REQ-UX-RESP-001%3A%20keeps%20the%20approval%20controls%20labeled%20with%20a%20single%20context
+        - frontend/src/routes/settings/security.test.tsx#test=SecuritySettingsRoute%20%3E%20REQ-UX-LIST-001%3A%20hides%20passkey%20and%20session%20identifiers%20from%20credential%20lists
+        - frontend/src/routes/settings/security.test.tsx#test=SecuritySettingsRoute%20%3E%20REQ-UX-LIST-001%3A%20keeps%20passkey%20IDs%20out%20of%20the%20Passkeys%20list%20and%20revokes%20by%20exact%20credential%20identity
+        - frontend/src/routes/settings/security.test.tsx#test=SecuritySettingsRoute%20%3E%20REQ-UX-LIST-001%3A%20keeps%20session%20IDs%20out%20of%20the%20Sessions%20list%20and%20revokes%20by%20exact%20session%20identity
+        - frontend/src/routes/spaces/[space_id]/assets/[asset_id].test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fassets%2F%3Aasset_id%20%3E%20REQ-UX-LIST-001%3A%20hides%20Asset%20ID%20in%20the%20zero-reference%20fallback%20until%20Advanced%20details%20opens
+        - frontend/src/routes/spaces/[space_id]/assets/[asset_id].test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fassets%2F%3Aasset_id%20%3E%20REQ-UX-LIST-001%3A%20keeps%20Entry%20IDs%20out%20of%20asset%20references%20and%20reveals%20Asset%20ID%20only%20on%20demand
+        - frontend/src/routes/spaces/[space_id]/dashboard.test.tsx#test=v5%20space%20Home%20%3E%20REQ-UX-LIST-001%3A%20gives%20same-Form%20Recent%20links%20unique%20ID-free%20labels
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20resolves%20actor%20IDs%20to%20member%20names%20without%20showing%20IDs%20in%20rows
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20REQ-UX-ENTRY-HISTORY-001%3A%20uses%20a%20neutral%20label%20when%20the%20directory%20cannot%20resolve%20an%20actor
+        - frontend/src/routes/spaces/[space_id]/forms/[form_ref]/entries.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fforms%2F%3Aform_ref%2Fentries%20%3E%20REQ-UX-LIST-001%3A%20keeps%20Entry%20IDs%20out%20of%20form%20rows%20with%20compact%20right-meta%20dates
+        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=SpaceSettingsRoute%20%3E%20renders%20members%20with%20display%20names%20while%20exact%20IDs%20stay%20advanced-only
+        - frontend/src/routes/spaces/index.test.tsx#test=%2Fspaces%20%3E%20REQ-FE-001%3A%20uses%20Space%20names%20or%20slugs%20without%20exposing%20Space%20UIDs

@@ -1,227 +1,59 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: security
-category: Server security boundary surfaces
 features:
-  - id: FEAT-SEC-002
-    title: Human Passkey and initial bootstrap
-    summary: Connect the passwordless Passkey/WebAuthn authentication flow and initial node-owner bootstrap across identity state, server handlers, browser routes, OpenAPI operations, and exact verification artifacts.
-    status: implemented
-    bindings:
-      - id: identity
-        role: implementation
-        facet: identity
-        responsibility: Enforce discoverable Passkey registration, server-side assertion validation, one-time setup-secret handling, initial administrator creation, recovery-code emission, and opaque session creation.
-        targets:
-          - id: passkey-registration
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: symbol, name: start_add_passkey }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.discoverable-credentials
-          - id: passkey-authentication
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: symbol, name: finish_authentication }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.server-side-assertion-validation
-          - id: setup-secret
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: symbol, name: bootstrap_if_needed }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.setup-secret-hash-once
-          - id: setup-finish
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: symbol, name: finish_setup_registration }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.initial-owner-passkey
-          - id: session-validation
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: symbol, name: authenticate_session }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.opaque-bootstrap-session
-      - id: server
-        role: implementation
-        facet: backend
-        responsibility: Expose the Passkey login and setup ceremonies through the server's public authentication boundary.
-        targets:
-          - id: passkey-start
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: auth_passkey_start }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.passwordless-primary
-          - id: passkey-registration-start
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: start_add_passkey }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.discoverable-credentials
-          - id: passkey-registration-finish
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: finish_add_passkey }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.discoverable-credentials
-          - id: passkey-finish
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: auth_passkey_finish }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.server-side-assertion-validation
-          - id: setup-start
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: auth_setup_start }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.initial-owner-passkey
-          - id: setup-finish
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: auth_setup_finish }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.initial-owner-passkey
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.bootstrap-recovery-material
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.opaque-bootstrap-session
-      - id: client
-        role: implementation
-        facet: frontend
-        responsibility: Keep the browser Passkey login and initial setup journeys connected to the server authentication API while preserving the requested post-authentication route.
-        targets:
-          - id: auth-client
-            adapter: typescript
-            path: frontend/src/lib/auth-api.ts
-            selector: { kind: symbol, name: authApi }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.passwordless-primary
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.bootstrap-recovery-material
-              - kind: satisfies
-                criterion: REQ-SEC-016#criterion.federated-session-boundary
-              - kind: satisfies
-                criterion: REQ-SEC-016#criterion.protected-link-management
-          - id: login-route
-            adapter: typescript
-            path: frontend/src/routes/login.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-004#criterion.passwordless-primary
-              - kind: satisfies
-                criterion: REQ-FE-069#criterion.unauthenticated-entry
-              - kind: satisfies
-                criterion: REQ-FE-069#criterion.authentication-state
-              - kind: satisfies
-                criterion: REQ-FE-069#criterion.narrow-accessible-entry
-              - kind: satisfies
-                criterion: REQ-FE-069#criterion.post-authentication-navigation
-          - id: setup-route
-            adapter: typescript
-            path: frontend/src/routes/setup.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.bootstrap-recovery-material
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.bootstrap-recovery-account-identity
-              - kind: satisfies
-                criterion: REQ-SEC-005#criterion.setup-strengthening
-      - id: contract
-        role: contract-source
-        facet: api
-        responsibility: Keep the public OpenAPI authentication operations connected to the Passkey and setup handlers.
-        targets:
-          - id: setup-start
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: /auth/setup/start }
-          - id: setup-finish
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: /auth/setup/finish }
-          - id: passkey-start
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: /auth/passkey/start }
-          - id: passkey-finish
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: /auth/passkey/finish }
-          - id: passkey-registration-start
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: /auth/passkeys/start }
-          - id: passkey-registration-finish
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: /auth/passkeys/finish }
+  FEAT-SEC-002:
+    description: Connect the passwordless Passkey/WebAuthn authentication flow and initial node-owner bootstrap
+      across identity state, server handlers, browser routes, OpenAPI operations, and exact verification artifacts.
+    targets:
+      auth-client: frontend/src/lib/auth-api.ts#symbol=authApi
+      login-route: frontend/src/routes/login.tsx
+      passkey-authentication: crates/ugoite-identity/src/node_identity.rs#symbol=finish_authentication
+      passkey-finish: crates/ugoite-server/src/lib.rs#symbol=auth_passkey_finish
+      passkey-registration: crates/ugoite-identity/src/node_identity.rs#symbol=start_add_passkey
+      passkey-registration-finish: crates/ugoite-server/src/lib.rs#symbol=finish_add_passkey
+      passkey-registration-start: crates/ugoite-server/src/lib.rs#symbol=start_add_passkey
+      passkey-start: crates/ugoite-server/src/lib.rs#symbol=auth_passkey_start
+      session-validation: crates/ugoite-identity/src/node_identity.rs#symbol=authenticate_session
+      setup-finish: crates/ugoite-identity/src/node_identity.rs#symbol=finish_setup_registration
+      setup-finish-2: crates/ugoite-server/src/lib.rs#symbol=auth_setup_finish
+      setup-route: frontend/src/routes/setup.tsx
+      setup-secret: crates/ugoite-identity/src/node_identity.rs#symbol=bootstrap_if_needed
+      setup-start: crates/ugoite-server/src/lib.rs#symbol=auth_setup_start
+    facets:
+      backend:
+      - passkey-finish
+      - passkey-registration-finish
+      - passkey-registration-start
+      - passkey-start
+      - setup-finish-2
+      - setup-start
+      frontend:
+      - auth-client
+      - login-route
+      - setup-route
     contracts:
-      - id: passkey-authentication
-        kind: http
-        source: FEAT-SEC-002#binding.contract/target.passkey-start
+      initial-bootstrap:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1auth~1setup~1start%2Fpost
         participants:
-          - target: FEAT-SEC-002#binding.identity/target.passkey-authentication
-            role: identity
-          - target: FEAT-SEC-002#binding.server/target.passkey-start
-            role: backend
-          - target: FEAT-SEC-002#binding.server/target.passkey-finish
-            role: backend
-          - target: FEAT-SEC-002#binding.client/target.auth-client
-            role: client
-          - target: FEAT-SEC-002#binding.client/target.login-route
-            role: route
-        guarantees:
-          - REQ-SEC-004#criterion.passwordless-primary
-          - REQ-SEC-004#criterion.server-side-assertion-validation
-      - id: passkey-registration
+          backend: spec:FEAT-SEC-002#target.setup-start
+          backend-2: spec:FEAT-SEC-002#target.setup-finish-2
+          client: spec:FEAT-SEC-002#target.auth-client
+          identity: spec:FEAT-SEC-002#target.setup-secret
+          identity-2: spec:FEAT-SEC-002#target.setup-finish
+          route: spec:FEAT-SEC-002#target.setup-route
+          session: spec:FEAT-SEC-002#target.session-validation
         kind: http
-        source: FEAT-SEC-002#binding.contract/target.passkey-registration-start
+      passkey-authentication:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1auth~1passkey~1start%2Fpost
         participants:
-          - target: FEAT-SEC-002#binding.identity/target.passkey-registration
-            role: identity
-          - target: FEAT-SEC-002#binding.server/target.passkey-registration-start
-            role: backend
-          - target: FEAT-SEC-002#binding.server/target.passkey-registration-finish
-            role: backend
-        guarantees: [REQ-SEC-004#criterion.discoverable-credentials]
-      - id: initial-bootstrap
+          backend: spec:FEAT-SEC-002#target.passkey-start
+          backend-2: spec:FEAT-SEC-002#target.passkey-finish
+          client: spec:FEAT-SEC-002#target.auth-client
+          identity: spec:FEAT-SEC-002#target.passkey-authentication
+          route: spec:FEAT-SEC-002#target.login-route
         kind: http
-        source: FEAT-SEC-002#binding.contract/target.setup-start
+      passkey-registration:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1auth~1passkeys~1start%2Fpost
         participants:
-          - target: FEAT-SEC-002#binding.identity/target.setup-secret
-            role: identity
-          - target: FEAT-SEC-002#binding.identity/target.setup-finish
-            role: identity
-          - target: FEAT-SEC-002#binding.server/target.setup-start
-            role: backend
-          - target: FEAT-SEC-002#binding.server/target.setup-finish
-            role: backend
-          - target: FEAT-SEC-002#binding.client/target.auth-client
-            role: client
-          - target: FEAT-SEC-002#binding.client/target.setup-route
-            role: route
-          - target: FEAT-SEC-002#binding.identity/target.session-validation
-            role: session
-        guarantees:
-          - REQ-SEC-005#criterion.setup-secret-hash-once
-          - REQ-SEC-005#criterion.initial-owner-passkey
-          - REQ-SEC-005#criterion.bootstrap-recovery-material
-          - REQ-SEC-005#criterion.bootstrap-recovery-account-identity
-          - REQ-SEC-005#criterion.opaque-bootstrap-session
+          backend: spec:FEAT-SEC-002#target.passkey-registration-start
+          backend-2: spec:FEAT-SEC-002#target.passkey-registration-finish
+          identity: spec:FEAT-SEC-002#target.passkey-registration
+        kind: http
