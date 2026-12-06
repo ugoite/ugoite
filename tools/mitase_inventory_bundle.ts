@@ -11,17 +11,17 @@
 const INVENTORY_SCHEMA = "mitase/test-inventory/v2";
 
 type JsonObject = Record<string, unknown>;
-type FileDigest = { path: string; sha256: string };
+export type InventoryFileDigest = { path: string; sha256: string };
 type TestCollection = JsonObject & {
   provider: string;
   scope: string;
   root: string | null;
-  source_files: FileDigest[];
-  inputs: FileDigest[];
+  source_files: InventoryFileDigest[];
+  inputs: InventoryFileDigest[];
 };
 type CheckerCollection = JsonObject & {
   provider: string;
-  inputs: FileDigest[];
+  inputs: InventoryFileDigest[];
   checkers: JsonObject[];
 };
 type Snapshot = {
@@ -56,7 +56,10 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-function validateFileDigest(value: unknown, field: string): FileDigest {
+function validateFileDigest(
+  value: unknown,
+  field: string,
+): InventoryFileDigest {
   if (!isObject(value)) throw new Error(`${field} entry must be an object`);
   const path = requiredString(value.path, `${field}.path`);
   const sha256 = requiredString(value.sha256, `${field}.sha256`);
@@ -66,7 +69,9 @@ function validateFileDigest(value: unknown, field: string): FileDigest {
   return { path, sha256 };
 }
 
-function mergeDigests(lists: FileDigest[][]): FileDigest[] {
+function mergeDigests(
+  lists: InventoryFileDigest[][],
+): InventoryFileDigest[] {
   const byPath = new Map<string, string>();
   for (const list of lists) {
     for (const entry of list) {
@@ -92,7 +97,9 @@ function compareUtf8(left: string, right: string): number {
   return a.length - b.length;
 }
 
-async function fingerprint(files: FileDigest[]): Promise<string> {
+export async function inventoryFingerprint(
+  files: InventoryFileDigest[],
+): Promise<string> {
   const encoder = new TextEncoder();
   const sorted = [...files].sort((left, right) =>
     compareUtf8(left.path, right.path)
@@ -283,7 +290,7 @@ async function parseInventory(
       ]),
       ...snapshot.checkers.map((collection) => collection.inputs),
     ]);
-    if (await fingerprint(files) !== snapshot.fingerprint) {
+    if (await inventoryFingerprint(files) !== snapshot.fingerprint) {
       throw new Error(
         `${source}.snapshots[${index}] fingerprint does not match its files`,
       );
@@ -319,7 +326,7 @@ export async function bundleInventories(
     snapshots.push({
       revision: first.revision,
       profile: first.profile,
-      fingerprint: await fingerprint(files),
+      fingerprint: await inventoryFingerprint(files),
       collections,
       checkers,
     });
