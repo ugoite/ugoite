@@ -293,9 +293,21 @@ export function graphScopes(profile: JsonObject): RunnerScope[] {
     throw new Error("Mitase profile omitted its discovered runner scopes");
   }
   const scopes = new Map<string, RunnerScope>();
+  let denoScopeCount = 0;
   for (const raw of inventory.scopes) {
     const entry = object(raw, "Mitase runner scope");
-    if (entry.provider === "deno") continue;
+    if (entry.provider === "deno") {
+      denoScopeCount += 1;
+      if (
+        entry.scope !== "deno.json" || entry.root !== "tools" ||
+        entry.status !== "complete"
+      ) {
+        throw new Error(
+          "Deno inventory must contain the complete supported scope deno.json under tools/",
+        );
+      }
+      continue;
+    }
     if (entry.provider !== "vitest" && entry.provider !== "playwright") {
       throw new Error(
         `no native collector is implemented for provider ${
@@ -312,6 +324,11 @@ export function graphScopes(profile: JsonObject): RunnerScope[] {
       : safeRepoPath(entry.root);
     const key = `${entry.provider}\0${scope}\0${root}`;
     scopes.set(key, { provider: entry.provider, scope, root });
+  }
+  if (denoScopeCount !== 1) {
+    throw new Error(
+      `Mitase graph must report exactly one supported Deno scope; found ${denoScopeCount}`,
+    );
   }
   return [...scopes.values()].sort((left, right) =>
     left.provider.localeCompare(right.provider) ||

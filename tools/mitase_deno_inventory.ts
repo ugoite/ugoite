@@ -1,4 +1,5 @@
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { parse as parseToml } from "smol-toml";
 import { parse as parseXmlDocument } from "@std/xml/parse";
 import type { XmlElement, XmlNode } from "@std/xml/types";
 import ts from "typescript";
@@ -424,14 +425,62 @@ export async function snapshotFingerprint(
   return `sha256:${bytesToHex(new Uint8Array(digest))}`;
 }
 
-/** List exactly the test entry files selected by `tools/*_test.ts`. */
+function object(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+/**
+ * Resolve the one supported full Tools selection from the canonical Mise
+ * task. Reject task drift instead of declaring a partial hard-coded glob full.
+ */
+export function denoToolsTestPattern(miseSource: string): string {
+  const config = object(parseToml(miseSource));
+  const tasks = object(config?.tasks);
+  const task = object(tasks?.["test:tools"]);
+  if (typeof task?.run !== "string") {
+    throw new Error("Mise test:tools must be one direct Deno test command");
+  }
+  const words = task.run.trim().split(/\s+/);
+  if (
+    words.length !== 4 || words[0] !== "deno" || words[1] !== "test" ||
+    words[2] !== "-A"
+  ) {
+    throw new Error(
+      "Mise test:tools selection is unsupported by the collector",
+    );
+  }
+  const pattern = words[3];
+  const wildcard = pattern.indexOf("*");
+  if (
+    wildcard < "tools/".length ||
+    pattern.indexOf("*", wildcard + 1) !== -1 ||
+    pattern.slice(0, wildcard) !== "tools/" ||
+    pattern.slice(wildcard + 1).includes("/") ||
+    pattern.slice(wildcard + 1).length === 0
+  ) {
+    throw new Error("Mise test:tools must select direct files under tools/");
+  }
+  return pattern;
+}
+
+/** List exactly the direct test modules selected by the configured task. */
 export async function listDenoToolsTestModules(
   workspaceRoot: string,
 ): Promise<string[]> {
+  const miseSource = await Deno.readTextFile(`${workspaceRoot}/mise.toml`);
+  const pattern = denoToolsTestPattern(miseSource);
+  const prefix = pattern.slice(0, pattern.indexOf("*"));
+  const suffix = pattern.slice(pattern.indexOf("*") + 1);
+  const filenamePrefix = prefix.slice("tools/".length);
   const toolsRoot = `${workspaceRoot.replace(/[\\/]$/, "")}/tools`;
   const modules: string[] = [];
   for await (const entry of Deno.readDir(toolsRoot)) {
-    if (entry.name.startsWith(".") || !entry.name.endsWith("_test.ts")) {
+    if (
+      entry.name.startsWith(".") || !entry.name.startsWith(filenamePrefix) ||
+      !entry.name.endsWith(suffix)
+    ) {
       continue;
     }
     if (!entry.isFile) {

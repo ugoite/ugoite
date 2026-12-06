@@ -212,15 +212,16 @@ Deno.test("Playwright project expansion fails closed", async () => {
 });
 
 Deno.test("graph scopes are bounded, deduplicated, and provider limited", () => {
+  const denoScope = {
+    provider: "deno",
+    scope: "deno.json",
+    root: "tools",
+    status: "complete",
+  };
   const scopes = graphScopes({
     inventory: {
       scopes: [
-        {
-          provider: "deno",
-          scope: "deno.json",
-          root: "tools",
-          status: "complete",
-        },
+        denoScope,
         {
           provider: "playwright",
           scope: "e2e/playwright.config.ts",
@@ -266,5 +267,50 @@ Deno.test("graph scopes are bounded, deduplicated, and provider limited", () => 
       }),
     Error,
     "invalid repository-relative path",
+  );
+  assertThrows(
+    () => graphScopes({ inventory: { scopes: [] } }),
+    Error,
+    "exactly one supported Deno scope",
+  );
+  assertThrows(
+    () =>
+      graphScopes({
+        inventory: {
+          scopes: [denoScope, { ...denoScope }],
+        },
+      }),
+    Error,
+    "exactly one supported Deno scope",
+  );
+  assertThrows(
+    () =>
+      graphScopes({
+        inventory: {
+          scopes: [{ ...denoScope, scope: "another/deno.json" }],
+        },
+      }),
+    Error,
+    "complete supported scope deno.json",
+  );
+  assertThrows(
+    () =>
+      graphScopes({
+        inventory: {
+          scopes: [{ ...denoScope, root: "another" }],
+        },
+      }),
+    Error,
+    "complete supported scope deno.json",
+  );
+  assertThrows(
+    () =>
+      graphScopes({
+        inventory: {
+          scopes: [{ ...denoScope, status: "partial" }],
+        },
+      }),
+    Error,
+    "complete supported scope deno.json",
   );
 });

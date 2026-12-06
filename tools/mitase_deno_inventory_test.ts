@@ -1,14 +1,59 @@
 import { assertEquals } from "@std/assert/equals";
+import { assertRejects } from "@std/assert/rejects";
 import { assertThrows } from "@std/assert/throws";
 import {
   assertDenoTestRunIsCollectible,
   collectDenoToolsInventory,
+  denoToolsTestPattern,
+  listDenoToolsTestModules,
   parseDenoNativeEvidence,
   resolveDenoExecutionLane,
   snapshotFingerprint,
 } from "./mitase_deno_inventory.ts";
 
 const modules = ["tools/sample_test.ts"];
+
+Deno.test("Deno Tools collection follows the canonical Mise test selection", async () => {
+  const workspace = await Deno.makeTempDir({
+    prefix: "ugoite-deno-selection-test-",
+  });
+  try {
+    await Deno.mkdir(`${workspace}/tools`);
+    const mise = `deno = "2.9.8"
+[tasks."test:tools"]
+run = "deno test -A tools/*_test.ts"
+`;
+    await Deno.writeTextFile(`${workspace}/mise.toml`, mise);
+    await Deno.writeTextFile(
+      `${workspace}/tools/selected_test.ts`,
+      'Deno.test("selected", () => {});\n',
+    );
+    await Deno.writeTextFile(
+      `${workspace}/tools/not_selected.ts`,
+      'Deno.test("not selected", () => {});\n',
+    );
+    await Deno.mkdir(`${workspace}/tools/nested`);
+    await Deno.writeTextFile(
+      `${workspace}/tools/nested/nested_test.ts`,
+      'Deno.test("nested", () => {});\n',
+    );
+
+    assertEquals(denoToolsTestPattern(mise), "tools/*_test.ts");
+    assertEquals(await listDenoToolsTestModules(workspace), [
+      "tools/selected_test.ts",
+    ]);
+    await assertRejects(
+      async () =>
+        denoToolsTestPattern(
+          mise.replace("tools/*_test.ts", "tools/selected_test.ts"),
+        ),
+      Error,
+      "direct files under tools/",
+    );
+  } finally {
+    await Deno.remove(workspace, { recursive: true });
+  }
+});
 
 const tap = `TAP version 14
 # ./tools/sample_test.ts
@@ -212,7 +257,10 @@ Deno.test("Deno collection emits v2 inventory and one-run execution evidence", a
   });
   try {
     await Deno.mkdir(`${workspace}/tools`);
-    await Deno.writeTextFile(`${workspace}/mise.toml`, 'deno = "2.9.8"\n');
+    await Deno.writeTextFile(
+      `${workspace}/mise.toml`,
+      'deno = "2.9.8"\n[tasks."test:tools"]\nrun = "deno test -A tools/*_test.ts"\n',
+    );
     await Deno.writeTextFile(`${workspace}/deno.json`, "{}\n");
     await Deno.writeTextFile(
       `${workspace}/deno.lock`,
