@@ -134,8 +134,10 @@ try {
   const cli = await findCli(temporaryRoot);
   if (!cli) throw new Error("v0.2.1 archive does not contain the ugoite CLI");
 
-  const test = await new Deno.Command("cargo", {
+  const test = await new Deno.Command("bash", {
     args: [
+      "scripts/run-cargo-test-with-evidence.sh",
+      "cargo",
       "test",
       "--locked",
       "--features",

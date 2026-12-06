@@ -28,18 +28,17 @@ rm -f "$report_path" "$report_path.exit-code"
 temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/ugoite-nextest-evidence.XXXXXX")"
 trap 'rm -rf "$temporary_dir"' EXIT
 config_path="$temporary_dir/nextest.toml"
-python3 - "$config_path" "$report_path" <<'PY'
-import json
-import sys
-
-config_path, report_path = sys.argv[1:]
-with open(config_path, "w", encoding="utf-8") as config:
-    config.write("[profile.default.junit]\n")
-    config.write("path = " + json.dumps(report_path) + "\n")
-    config.write("store-success-output = false\n")
-    config.write("store-failure-output = false\n")
-    config.write('report-skipped = "ignored"\n')
-PY
+if [[ "$report_path" == *'"'* || "$report_path" == *'\'* || "$report_path" == *$'\n'* || "$report_path" == *$'\r'* ]]; then
+  echo "Nextest report path cannot be represented safely in its TOML config" >&2
+  exit 2
+fi
+{
+  printf '[profile.default.junit]\n'
+  printf 'path = "%s"\n' "$report_path"
+  printf 'store-success-output = false\n'
+  printf 'store-failure-output = false\n'
+  printf 'report-skipped = "ignored"\n'
+} >"$config_path"
 
 runner_status=0
 if "$@" --tool-config-file "ugoite-mitase:$config_path"; then

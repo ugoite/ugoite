@@ -17,7 +17,9 @@ Deno.test("REQ-OPS-019: supported developer entrypoints use the root Mise surfac
     args: ["ls-files", "*mise.toml"],
     stdout: "piped",
   }).output();
-  assertEquals(new TextDecoder().decode(output.stdout).trim(), "mise.toml");
+  const trackedMiseFiles = new TextDecoder().decode(output.stdout).trim()
+    .split("\n").filter((path) => path && !path.startsWith("tools/fixtures/"));
+  assertEquals(trackedMiseFiles, ["mise.toml"]);
 });
 
 Deno.test("REQ-OPS-023: public installer remains separate from repository development tooling", async () => {

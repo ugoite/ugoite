@@ -185,7 +185,7 @@ jobs:
       - name: Normalize Rust checker execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"
@@ -275,7 +275,7 @@ jobs:
       - name: Normalize Rust test execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"
@@ -334,7 +334,7 @@ jobs:
       - name: Normalize S3 storage test execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"
@@ -445,7 +445,7 @@ jobs:
       - name: Normalize web execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"
@@ -522,7 +522,7 @@ jobs:
       - name: Normalize the single Deno inventory execution
         run: |
           set -euo pipefail
-          python3 tools/mitase_runner_execution.py \
+          deno run -A tools/mitase_runner_execution.ts \
             --workspace "$GITHUB_WORKSPACE" \
             --revision "$GITHUB_SHA" \
             --run-id "$UGOITE_CI_RUN_ID" \
@@ -732,7 +732,7 @@ jobs:
       - name: Normalize artifact checker execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"
@@ -1016,7 +1016,7 @@ jobs:
       - name: Normalize docsite navigation execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"
@@ -1049,8 +1049,8 @@ jobs:
           path: e2e/test-results/docsite-navigation-junit.xml
           if-no-files-found: ignore
 
-  mitase-validation:
-    name: ci-mitase-validation
+  pr-context-report:
+    name: ci-pr-context-report
     needs: [impact, native-inventory, rust-check, rust-test, s3-shared-authorization, web, artifact-build, e2e-smoke-mobile, e2e-composition-studio, e2e-owner-composition, e2e-portable, docsite-nav, cp1-fixtures, cp1-query, cp1-export]
     if: >-
       ${{ always() &&
@@ -1289,7 +1289,7 @@ jobs:
           LEGACY_BASE: ${{ steps.migration.outputs.legacy_base }}
         run: |
           set -euo pipefail
-          report="$RUNNER_TEMP/mitase-semantic/pr-report.json"
+          report="$RUNNER_TEMP/mitase-semantic/report.json"
           change_report="$RUNNER_TEMP/mitase-semantic/change-report.json"
           if [[ "$LEGACY_BASE" == "true" ]]; then
             if MITASE_TEST_INVENTORY="$RUNNER_TEMP/mitase-test-inventory.json" \
@@ -1320,6 +1320,15 @@ jobs:
               "- Review-required changes: `\(.data.gate.review_required | length)`"
             ' "$report" >>"$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Upload PR Context Report
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-context-report
+          path: ${{ runner.temp }}/mitase-semantic/report.json
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload semantic reports for review
         if: always()
@@ -1518,7 +1527,7 @@ jobs:
       - name: Normalize CP1 query execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"
@@ -1684,7 +1693,7 @@ jobs:
       cp1-fixtures,
       cp1-query,
       cp1-export,
-      mitase-validation,
+      pr-context-report,
     ]
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -1725,6 +1734,6 @@ jobs:
           CP1_FIXTURES_RESULT: ${{ needs.cp1-fixtures.result }}
           CP1_QUERY_RESULT: ${{ needs.cp1-query.result }}
           CP1_EXPORT_RESULT: ${{ needs.cp1-export.result }}
-          PR_CONTEXT_RESULT: ${{ github.event_name == 'pull_request' && needs.mitase-validation.result || 'skipped' }}
-          MITASE_VALIDATION_RESULT: ${{ needs.mitase-validation.result }}
+          PR_CONTEXT_RESULT: ${{ github.event_name == 'pull_request' && needs.pr-context-report.result || 'skipped' }}
+          MITASE_VALIDATION_RESULT: ${{ needs.pr-context-report.result }}
         run: scripts/ci-gate-check.sh

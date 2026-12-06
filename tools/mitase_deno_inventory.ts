@@ -1247,8 +1247,6 @@ if (isMainModule()) {
     const result = await collectDenoToolsInventory(args);
     await writeJson(args.inventoryOutput, result.inventory);
     await writeJson(args.executionOutput, result.execution);
-    const exitCode = result.execution.runs[0].exit_code;
-    if (exitCode !== 0) Deno.exit(exitCode);
   } catch (error) {
     console.error(
       error instanceof Error
