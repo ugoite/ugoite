@@ -33,6 +33,14 @@ requirements:
         - POL-UI-007#rule.default
         implements: spec:FEAT-COMP-010#target.reader-renderer
         verifies: e2e/composition-golden-journey.test.ts#test=Browser%20saves%20a%20Text%20tool%20once%2C%20reopens%20its%20exact%20revision%20from%20Home%2C%20and%20exposes%20a%20read-only%20reader
+      browser-save-recovery-reopens-exact-revision:
+        statement: If a browser save commits but its response is lost, retrying the same request recovers that single
+          publication. A fresh browser context can reopen the exact revision from Home and render the saved text.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-studio-count
+        verifies: e2e/composition-golden-journey.test.ts#test=Browser%20saves%20a%20Text%20tool%20once%2C%20reopens%20its%20exact%20revision%20from%20Home%2C%20and%20exposes%20a%20read-only%20reader
       reader-table-scroll-stays-local:
         statement: When a projected SQL Table is wider than the viewport, its own scroll region exposes every result
           column without widening the page. Other rendered values, including scalar Text, remain visible and the

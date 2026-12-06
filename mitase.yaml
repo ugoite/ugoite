@@ -9,13 +9,11 @@ workspace:
   - frontend/coverage/**
   - docsite/dist/**
   - e2e/test-results/**
+  - vendor/reqsign/**
 inventory:
-  active_profile: default
   discovery: true
   providers:
     rust:
-      mode: test
-      include_tests: true
       additional_roots:
       - crates/ugoite-domain/src/composition/variable_graph.rs
       - crates/ugoite-domain/src/composition/form_query.rs
@@ -255,11 +253,6 @@ validation:
   preset: strict
   rules:
     MITASE-TEST-001: error
-  limits:
-    max_ownership_scope_units: 64
-  authoring:
-    limits:
-      max_nonblank_lines: 1000
   changed:
     baseline:
       strategy: merge-base

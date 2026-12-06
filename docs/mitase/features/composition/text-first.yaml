@@ -4,10 +4,13 @@ features:
       SQL, Text, Table, and Input paths.
     targets:
       append-only-save: crates/ugoite-iceberg/src/service/composition_local_save.rs#symbol=save_composition_local_with_operation_id
+      composition-history-page: crates/ugoite-iceberg/src/service.rs#symbol=composition_history_authorized_for_principals_page
+      composition-raw-read: crates/ugoite-iceberg/src/service.rs#symbol=get_composition_raw_authorized_for_principals
       authoring-query-resolution: crates/ugoite-iceberg/src/service/composition_resolver.rs#symbol=read_current_queries
       authorized-query-evaluation: crates/ugoite-iceberg/src/service/composition_query_evaluation.rs#symbol=evaluate_composition_graph_authorized_for_principals
       browser-protocol-integer-decoding: frontend/src/lib/ugoite-client/protocol.ts#symbol=decodeTypedIntegerResponse
       cli-composition-response-projection: crates/ugoite-cli/src/commands/composition.rs#symbol=local_composition_evaluation_response
+      cli-exact-revision-export: crates/ugoite-cli/src/commands/composition.rs#symbol=export_composition
       cli-raw-history: crates/ugoite-cli/src/commands/composition.rs#symbol=read_composition_history
       cli-raw-inspection: crates/ugoite-cli/src/commands/composition.rs#symbol=read_composition
       component-binding-graph: crates/ugoite-domain/src/composition/variable_binding.rs#symbol=compile_variable_graph_bindings
@@ -20,6 +23,7 @@ features:
       inline-query-graph: crates/ugoite-domain/src/composition/variable_graph.rs#symbol=compile_variable_graph
       inline-sql-variable-workspace: frontend/src/components/CompositionVariableGraphWorkspace.tsx#symbol=CompositionVariableGraphWorkspace
       reader-renderer: frontend/src/components/CompositionGraphRenderer.tsx#symbol=CompositionGraphRenderer
+      restore-composition: crates/ugoite-iceberg/src/composition.rs#symbol=restore_composition
       text-template-action: crates/ugoite-wasm/src/lib.rs#symbol=invoke_domain
       text-template-parser: crates/ugoite-domain/src/composition/text_template.rs#symbol=parse_composition_text_template
       typed-query-evaluation: crates/ugoite-core/src/composition_query.rs#symbol=VariableGraphQueryEvaluation
@@ -30,6 +34,7 @@ features:
       - evaluation-response-query-projection
       cli:
       - cli-composition-response-projection
+      - cli-exact-revision-export
       - cli-raw-history
       - cli-raw-inspection
       core:
@@ -52,6 +57,9 @@ features:
       - append-only-save
       - authoring-query-resolution
       - authorized-query-evaluation
+      - composition-history-page
+      - composition-raw-read
+      - restore-composition
       wasm:
       - text-template-action
     contracts:
