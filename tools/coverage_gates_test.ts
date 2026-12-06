@@ -45,6 +45,13 @@ Deno.test("root quality entrypoints retain required validation suites", async ()
     "root CI entrypoint",
   );
   assertContainsAll(
+    taskBlock(mise, "check:repo"),
+    ['{ task = "mitase:check" }'],
+    "repository check entrypoint",
+  );
+  assertEquals(mise.includes("mitase:quality-gate"), false);
+  assertEquals(mise.includes("mitase_quality_gate.ts"), false);
+  assertContainsAll(
     workflow,
     ["run: scripts/ci-gate-check.sh"],
     "required hosted quality gate entrypoints",

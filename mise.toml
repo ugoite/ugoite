@@ -315,12 +315,7 @@ run = [
   "cargo run -p xtask --no-default-features -- release-authority-check",
   "cargo run -p xtask --no-default-features -- docs-product-boundaries-check",
   { task = "mitase:check" },
-  { task = "mitase:quality-gate" },
 ]
-
-[tasks."mitase:quality-gate"]
-description = "Fail on new Mitase quality findings versus the committed baseline"
-run = "deno run -A tools/mitase_quality_gate.ts"
 
 [tasks."mitase:check"]
 description = "Validate the canonical executable specification with Mitase"

@@ -79,3 +79,9 @@ development guidance instead of maintaining a feature inventory.
   guarantees. Use existing contracts and exact source references. Do not
   create one binding or test per surface unless it covers a distinct failure
   boundary, and do not claim parity without evidence.
+- Use `governed_by` for derivation rather than topic association. The pinned
+  Mitase v0.3.4 assessment is the sole quality authority: configured
+  deterministic errors such as Q004, missing or conflicting evidence, and
+  unknown inputs must fail the check. Review heuristic Q001-Q003 findings and
+  other advisories from the official diagnostics without adding a
+  repository-owned baseline or fingerprint gate.

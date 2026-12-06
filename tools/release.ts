@@ -291,6 +291,8 @@ async function latestPublishedStableVersion(): Promise<Version | null> {
  */
 async function qualifyAcceptanceCorpus(): Promise<void> {
   console.log("qualifying cross-surface acceptance corpus");
+  // The report invokes the pinned Mitase graph projection once for this
+  // candidate source and fails closed on incomplete graph/profile input.
   await run("deno", ["run", "-A", "tools/capability_report.ts", "--json"]);
   await run("cargo", [
     "test",
