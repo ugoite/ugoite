@@ -47,7 +47,7 @@ Deno.test("Deno inventory joins TAP steps and JUnit locations from one run", () 
       path: "tools/sample_test.ts",
       name: "dynamic broken",
       suite: [],
-      project: null,
+      project: "tools/deno.json",
       harness: null,
       location: { start_line: 3, end_line: 3 },
       status: "failed",
@@ -58,7 +58,7 @@ Deno.test("Deno inventory joins TAP steps and JUnit locations from one run", () 
       path: "tools/sample_test.ts",
       name: "ignored by condition",
       suite: [],
-      project: null,
+      project: "tools/deno.json",
       harness: null,
       location: { start_line: 2, end_line: 2 },
       status: "skipped",
@@ -69,7 +69,7 @@ Deno.test("Deno inventory joins TAP steps and JUnit locations from one run", () 
       path: "tools/sample_test.ts",
       name: "parent",
       suite: [],
-      project: null,
+      project: "tools/deno.json",
       harness: null,
       location: { start_line: 1, end_line: 1 },
       status: "passed",
@@ -80,7 +80,7 @@ Deno.test("Deno inventory joins TAP steps and JUnit locations from one run", () 
       path: "tools/sample_test.ts",
       name: "nested work",
       suite: ["parent"],
-      project: null,
+      project: "tools/deno.json",
       harness: null,
       location: { start_line: 4, end_line: 4 },
       status: "passed",
@@ -236,11 +236,18 @@ Deno.test("Deno collection emits v2 inventory and one-run execution evidence", a
     assertEquals(snapshot.revision, "a".repeat(40));
     assertEquals(snapshot.profile, "test-profile");
     assertEquals(snapshot.collections[0].completeness, "complete");
+    assertEquals(
+      snapshot.collections[0].inputs.some((file) =>
+        file.path === "tools/deno.json" &&
+        /^sha256:[a-f0-9]{64}$/.test(file.sha256)
+      ),
+      true,
+    );
     assertEquals(snapshot.collections[0].tests, [{
       path: "tools/smoke_test.ts",
       name: "collector fixture",
       suite: [],
-      project: null,
+      project: "tools/deno.json",
       harness: null,
       location: { start_line: 1, end_line: 1 },
       applicability: "active",
@@ -248,6 +255,10 @@ Deno.test("Deno collection emits v2 inventory and one-run execution evidence", a
     assertEquals(result.execution.schema, "mitase/test-execution/v1");
     assertEquals(result.execution.runs[0].lane, "native-inventory");
     assertEquals(result.execution.runs[0].exit_code, 0);
+    assertEquals(
+      result.execution.runs[0].tests[0].project,
+      "tools/deno.json",
+    );
     assertEquals(result.execution.runs[0].tests[0].status, "passed");
     assertEquals(result.execution.runs[0].tests[0].attempts, 1);
   } finally {

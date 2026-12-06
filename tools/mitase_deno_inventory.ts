@@ -13,6 +13,7 @@ export const DENO_INVENTORY_SCHEMA = "mitase/test-inventory/v2";
 export const DENO_EXECUTION_SCHEMA = "mitase/test-execution/v1";
 export const DENO_TOOLS_SCOPE = "deno.json";
 export const DENO_TOOLS_ROOT = "tools";
+export const DENO_TOOLS_PROJECT = "tools/deno.json";
 
 export type DenoApplicability = "active" | "unknown";
 export type DenoTestStatus = "passed" | "failed" | "skipped";
@@ -26,7 +27,7 @@ export interface DenoInventoryTest {
   path: string;
   name: string;
   suite: string[];
-  project: null;
+  project: typeof DENO_TOOLS_PROJECT;
   harness: null;
   location: { start_line: number; end_line: number };
   applicability: DenoApplicability;
@@ -61,7 +62,7 @@ export interface DenoExecutionTest {
   path: string;
   name: string;
   suite: string[];
-  project: null;
+  project: typeof DENO_TOOLS_PROJECT;
   harness: null;
   location: { start_line: number; end_line: number };
   status: DenoTestStatus;
@@ -240,7 +241,7 @@ export async function collectDenoToolsInventory(options: {
         path: test.path,
         name: test.name,
         suite: test.suite,
-        project: null,
+        project: DENO_TOOLS_PROJECT,
         harness: null,
         // Deno JUnit reports only the declaration start. The Mitase schema
         // requires an end line, so preserve that same known point there.
@@ -364,7 +365,7 @@ export function parseDenoNativeEvidence(
         path: identity.path,
         name: identity.name,
         suite: identity.suite,
-        project: null,
+        project: DENO_TOOLS_PROJECT,
         harness: null,
         location: { start_line: location.line, end_line: location.line },
         status,
@@ -1060,7 +1061,7 @@ async function configuredDenoInputs(workspaceRoot: string): Promise<string[]> {
   const candidates = [
     "deno.json",
     "deno.jsonc",
-    "tools/deno.json",
+    DENO_TOOLS_PROJECT,
     "tools/deno.jsonc",
     "deno.lock",
     "mise.toml",
@@ -1074,7 +1075,11 @@ async function configuredDenoInputs(workspaceRoot: string): Promise<string[]> {
       if (!(error instanceof Deno.errors.NotFound)) throw error;
     }
   }
-  if (!inputs.includes(DENO_TOOLS_SCOPE) || !inputs.includes("mise.toml")) {
+  if (
+    !inputs.includes(DENO_TOOLS_SCOPE) ||
+    !inputs.includes(DENO_TOOLS_PROJECT) ||
+    !inputs.includes("mise.toml")
+  ) {
     throw new Error("Deno Tools selection inputs are incomplete");
   }
   return inputs;
