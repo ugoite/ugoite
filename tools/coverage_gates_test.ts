@@ -285,6 +285,65 @@ Deno.test("REQ-OPS-021: frontend coverage remains a required hosted test gate", 
     ['"test:frontend:coverage"'],
     "required hosted web lane",
   );
+
+  const merge = taskBlock(mise, "ci:merge");
+  assertContainsAll(
+    merge,
+    [
+      '{ tasks = ["ci:lane:rust-check", "ci:lane:rust-test", "ci:lane:web"] }',
+      '{ task = "ci:merge:artifacts-cp1" }',
+      '{ task = "ci:artifacts:e2e" }',
+    ],
+    "local merge gate shared hosted lanes",
+  );
+  assertEquals(
+    merge.includes('{ task = "ci" }') ||
+      merge.includes('{ task = "test:frontend:coverage" }'),
+    false,
+    "local merge gate must not run normal frontend tests before coverage",
+  );
+});
+
+Deno.test("local CP1 merge consumers reuse one verified artifact and fixture run", async () => {
+  const mise = await Deno.readTextFile("mise.toml");
+  const script = await Deno.readTextFile(
+    "scripts/run-local-ci-artifacts-cp1.sh",
+  );
+  assertContainsAll(
+    taskBlock(mise, "ci:merge:artifacts-cp1"),
+    ['bash scripts/run-local-ci-artifacts-cp1.sh'],
+    "local merge artifact and CP1 task",
+  );
+  assertContainsAll(
+    script,
+    [
+      "mise run ci:artifacts:prepare",
+      "mise run ci:cp1:fixtures",
+      "UGOITE_ARTIFACT_SELECTION=runtime mise run ci:artifacts:load",
+      "mise run ci:lane:cp1-query",
+      "UGOITE_ARTIFACT_SELECTION=cli mise run ci:artifacts:load",
+      "UGOITE_SQL_EXPORT_CLI_BINARY=target/rust/release/ugoite",
+      "mise run ci:lane:cp1-export",
+      'local-$SOURCE_SHA',
+    ],
+    "local merge CP1 consumers reuse the verified artifact and fixture run",
+  );
+  assertContainsAll(
+    taskBlock(mise, "ci:lane:cp1-query"),
+    [
+      "scripts/assert-cp1-consumer-inputs.sh query",
+      'task = "measure:query-surfaces"',
+    ],
+    "local and hosted query consumer proof",
+  );
+  assertContainsAll(
+    taskBlock(mise, "ci:lane:cp1-export"),
+    [
+      "scripts/assert-cp1-consumer-inputs.sh export",
+      'task = "measure:sql-export"',
+    ],
+    "local and hosted export consumer proof",
+  );
 });
 
 Deno.test("REQ-OPS-024: docsite coverage remains developer convenience", async () => {

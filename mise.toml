@@ -421,7 +421,7 @@ run = [
 ]
 
 [tasks."ci:lane:cp1-query"]
-description = "Run CP1 query acceptance against prepared fixtures and the verified release image (CI consumer; no local builds or reseeds)"
+description = "Run CP1 query acceptance against prepared fixtures and the verified release image without per-consumer builds or reseeds"
 env = { CARGO_TARGET_DIR = "target/rust", E2E_ENFORCE_CI_GATES = "true", UGOITE_QUERY_MEASURE_RUNNER = "compose", E2E_BUILD_IMAGES = "false", UGOITE_CP1_FIXTURE_BUNDLE_DIR = "target/cp1-fixtures/query", UGOITE_SEED_XTASK_BINARY = "target/cp1-seeder/xtask" }
 run = [
   "bash scripts/assert-cp1-consumer-inputs.sh query",
@@ -429,7 +429,7 @@ run = [
 ]
 
 [tasks."ci:lane:cp1-export"]
-description = "Run CP1 SQL export acceptance against prepared fixtures and the verified release CLI (CI consumer; no local builds or reseeds)"
+description = "Run CP1 SQL export acceptance against prepared fixtures and the verified release CLI without per-consumer builds or reseeds"
 env = { CARGO_TARGET_DIR = "target/rust", UGOITE_CP1_FIXTURE_BUNDLE_DIR = "target/cp1-fixtures/export", UGOITE_SEED_XTASK_BINARY = "target/cp1-seeder/xtask" }
 run = [
   "bash scripts/assert-cp1-consumer-inputs.sh export",
@@ -788,13 +788,15 @@ run = [
 [tasks."ci:merge"]
 description = "Run every required repository, storage, coverage, CP1, and artifact-backed E2E check locally"
 run = [
-  { task = "ci" },
-  { task = "test:frontend:coverage" },
-  { task = "test:older-cli-knowledge-preservation" },
+  { tasks = ["ci:lane:rust-check", "ci:lane:rust-test", "ci:lane:web"] },
   { task = "ci:lane:s3-shared-authorization" },
-  { task = "ci:lane:cp1-acceptance" },
-  { task = "ci:artifacts" },
+  { task = "ci:merge:artifacts-cp1" },
+  { task = "ci:artifacts:e2e" },
 ]
+
+[tasks."ci:merge:artifacts-cp1"]
+description = "Build and verify merge artifacts once, then run CP1 fixture/query/export consumers against them"
+run = "bash scripts/run-local-ci-artifacts-cp1.sh"
 
 [tasks."ci:release"]
 description = "Build and verify release artifacts without rerunning merge or full E2E gates"
