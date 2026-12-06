@@ -61,6 +61,19 @@ export type MiseCheckerInventory = {
   omissions: MiseCheckerOmission[];
 };
 
+export type MiseCheckerInventorySnapshot = {
+  revision: string;
+  profile: string;
+  fingerprint: string;
+  collections: [];
+  checkers: [MiseCheckerCollection];
+};
+
+/** The official v2 fingerprint function accepts the unioned file digests. */
+export type InventoryFingerprint = (
+  files: CheckerInputDigest[],
+) => string | Promise<string>;
+
 type Table = Record<string, unknown>;
 
 type SourceEntrypoint = {
@@ -220,6 +233,43 @@ export async function collectMiseCheckerInventory(
     entrypoint_spans: entrypointSpans,
     orchestration,
     omissions,
+  };
+}
+
+/**
+ * Bind a Mise checker collection into one v2 snapshot. The fingerprint
+ * implementation is injected so callers use the shared inventory bundle's
+ * official path-length encoding instead of a provider-specific variant.
+ */
+export async function buildMiseCheckerInventorySnapshot(
+  inventory: Pick<MiseCheckerInventory, "collection">,
+  revision: string,
+  profile: string,
+  fingerprintFiles: InventoryFingerprint,
+): Promise<MiseCheckerInventorySnapshot> {
+  if (!revision || revision.trim() !== revision) {
+    throw new Error("revision must be a non-empty trimmed string");
+  }
+  if (!profile || profile.trim() !== profile) {
+    throw new Error("profile must be a non-empty trimmed string");
+  }
+  if (inventory.collection.provider !== "mise") {
+    throw new Error("checker inventory provider must be mise");
+  }
+
+  const collection = structuredClone(inventory.collection);
+  const fingerprint = await fingerprintFiles(
+    collection.inputs.map((file) => ({ ...file })),
+  );
+  if (!/^sha256:[0-9a-f]{64}$/i.test(fingerprint)) {
+    throw new Error("official inventory fingerprint must be a sha256 digest");
+  }
+  return {
+    revision,
+    profile,
+    fingerprint,
+    collections: [],
+    checkers: [collection],
   };
 }
 

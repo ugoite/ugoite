@@ -1,6 +1,9 @@
 import { assertEquals } from "@std/assert";
 import { dirname } from "node:path";
-import { collectMiseCheckerInventory } from "./mitase_checker_inventory.ts";
+import {
+  buildMiseCheckerInventorySnapshot,
+  collectMiseCheckerInventory,
+} from "./mitase_checker_inventory.ts";
 
 const fixture = new URL(
   "./fixtures/mitase-checker-inventory/",
@@ -75,18 +78,59 @@ Deno.test("Mise checker inventory binds direct registrations to AST symbols", as
   );
 });
 
+Deno.test("checker snapshot delegates the official fingerprint and binds one collection", async () => {
+  const inventory = await collectMiseCheckerInventory(fixture, {
+    providerVersion: "mise 2025.11.3 fixture",
+  });
+  let fingerprintInputs: Array<{ path: string; sha256: string }> | undefined;
+  const snapshot = await buildMiseCheckerInventorySnapshot(
+    inventory,
+    "a".repeat(40),
+    "default",
+    (files) => {
+      fingerprintInputs = files;
+      return `sha256:${"a".repeat(64)}`;
+    },
+  );
+  assertEquals(fingerprintInputs, inventory.collection.inputs);
+  assertEquals(snapshot.revision, "a".repeat(40));
+  assertEquals(snapshot.profile, "default");
+  assertEquals(snapshot.fingerprint, `sha256:${"a".repeat(64)}`);
+  assertEquals(snapshot.collections, []);
+  assertEquals(snapshot.checkers, [inventory.collection]);
+});
+
 Deno.test("checker execution wrapper runs once and emits sanitized evidence", async () => {
   const evidenceFile = await Deno.makeTempFile({
     prefix: "mitase-checker-evidence-",
     suffix: ".jsonl",
+  });
+  const evidenceRoot = await Deno.makeTempDir({
+    prefix: "mitase-checker-evidence-lanes-",
   });
   try {
     const currentPath = Deno.env.get("PATH") ?? "";
     const denoDirectory = dirname(Deno.execPath());
     const runnerPath =
       new URL("./mitase_checker_run.ts", import.meta.url).pathname;
-    const runFixtureTask = (task: string, command: string) =>
-      new Deno.Command(Deno.execPath(), {
+    const runFixtureTask = (
+      task: string,
+      command: string,
+      evidence: {
+        file?: string | null;
+        dir?: string;
+        lane?: string;
+      } = {},
+    ) => {
+      const env: Record<string, string> = {
+        ...Deno.env.toObject(),
+        PATH: `${denoDirectory}:${currentPath}`,
+      };
+      delete env.MITASE_CHECKER_EVIDENCE_FILE;
+      if (evidence.file) env.MITASE_CHECKER_EVIDENCE_FILE = evidence.file;
+      if (evidence.dir) env.UGOITE_MITASE_EVIDENCE_DIR = evidence.dir;
+      if (evidence.lane) env.UGOITE_MITASE_EVIDENCE_LANE = evidence.lane;
+      return new Deno.Command(Deno.execPath(), {
         args: [
           "run",
           "-A",
@@ -100,15 +144,14 @@ Deno.test("checker execution wrapper runs once and emits sanitized evidence", as
           command,
         ],
         cwd: fixture,
-        env: {
-          ...Deno.env.toObject(),
-          PATH: `${denoDirectory}:${currentPath}`,
-          MITASE_CHECKER_EVIDENCE_FILE: evidenceFile,
-        },
+        env,
         stdout: "piped" as const,
         stderr: "piped" as const,
       }).output();
-    const command = await runFixtureTask("check:wrapped", "verify");
+    };
+    const command = await runFixtureTask("check:wrapped", "verify", {
+      file: evidenceFile,
+    });
     if (!command.success) {
       throw new Error(new TextDecoder().decode(command.stderr));
     }
@@ -136,7 +179,9 @@ Deno.test("checker execution wrapper runs once and emits sanitized evidence", as
       );
     }
 
-    const failed = await runFixtureTask("check:wrapped-fail", "fail");
+    const failed = await runFixtureTask("check:wrapped-fail", "fail", {
+      file: evidenceFile,
+    });
     assertEquals(failed.success, false);
     assertEquals(failed.code, 1);
     const allRows = (await Deno.readTextFile(evidenceFile)).trim().split("\n")
@@ -147,7 +192,53 @@ Deno.test("checker execution wrapper runs once and emits sanitized evidence", as
     assertEquals(allRows[1].task, "check:wrapped-fail");
     assertEquals(allRows[1].status, "failed");
     assertEquals(allRows[1].exit_code, 1);
+
+    const fallback = await runFixtureTask("check:wrapped", "verify", {
+      dir: evidenceRoot,
+      lane: "local-ci-merge",
+    });
+    if (!fallback.success) {
+      throw new Error(new TextDecoder().decode(fallback.stderr));
+    }
+    const fallbackFile = `${evidenceRoot}/local-ci-merge/checkers.jsonl`;
+    const fallbackRows = (await Deno.readTextFile(fallbackFile)).trim().split(
+      "\n",
+    ).map((line) => JSON.parse(line) as Record<string, unknown>);
+    assertEquals(fallbackRows.length, 1);
+    assertEquals(fallbackRows[0].task, "check:wrapped");
+    assertEquals(fallbackRows[0].status, "passed");
+
+    const invalidLane = await runFixtureTask("check:wrapped", "verify", {
+      dir: evidenceRoot,
+      lane: "../escape",
+    });
+    assertEquals(invalidLane.success, true);
+    assertEquals(
+      new TextDecoder().decode(invalidLane.stderr).includes(
+        "safe path segment",
+      ),
+      true,
+    );
+    assertEquals(
+      await Deno.stat(`${evidenceRoot}/checkers.jsonl`).then(() => true).catch(
+        () => false,
+      ),
+      false,
+    );
+
+    const workspacePath = await runFixtureTask("check:wrapped", "verify", {
+      dir: fixture,
+      lane: "local-ci-merge",
+    });
+    assertEquals(workspacePath.success, true);
+    assertEquals(
+      new TextDecoder().decode(workspacePath.stderr).includes(
+        "outside the repository checkout",
+      ),
+      true,
+    );
   } finally {
     await Deno.remove(evidenceFile);
+    await Deno.remove(evidenceRoot, { recursive: true });
   }
 });

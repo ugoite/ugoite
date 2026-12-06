@@ -1,4 +1,4 @@
-import { dirname, isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parse as parseToml, type TomlTable } from "smol-toml";
 
 const WRAPPER_PATH = "tools/mitase_checker_run.ts";
@@ -154,13 +154,19 @@ async function assertRegisteredInvocation(taskName: string, args: string[]) {
 async function writeEvidence(
   evidence: CheckerExecutionEvidence,
 ): Promise<void> {
-  const configured = Deno.env.get("MITASE_CHECKER_EVIDENCE_FILE")?.trim();
+  const configured = getEvidencePath();
   if (!configured) return;
-  const absolute = isAbsolute(configured)
-    ? configured
-    : resolve(Deno.cwd(), configured);
-  const parent = await Deno.realPath(dirname(absolute));
+  const { absolute, createParent } = configured;
   const workspace = await Deno.realPath(Deno.cwd());
+  if (absolute === workspace || absolute.startsWith(`${workspace}/`)) {
+    throw new Error(
+      "checker evidence file must be outside the repository checkout",
+    );
+  }
+  if (createParent) {
+    await Deno.mkdir(dirname(absolute), { recursive: true });
+  }
+  const parent = await Deno.realPath(dirname(absolute));
   if (parent === workspace || parent.startsWith(`${workspace}/`)) {
     throw new Error(
       "checker evidence file must be outside the repository checkout",
@@ -190,6 +196,30 @@ async function writeEvidence(
   } finally {
     file.close();
   }
+}
+
+function getEvidencePath(): { absolute: string; createParent: boolean } | null {
+  const explicit = Deno.env.get("MITASE_CHECKER_EVIDENCE_FILE")?.trim();
+  if (explicit) {
+    return {
+      absolute: isAbsolute(explicit) ? explicit : resolve(Deno.cwd(), explicit),
+      createParent: false,
+    };
+  }
+
+  const evidenceDir = Deno.env.get("UGOITE_MITASE_EVIDENCE_DIR")?.trim();
+  const lane = Deno.env.get("UGOITE_MITASE_EVIDENCE_LANE")?.trim();
+  if (!evidenceDir || !lane) return null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(lane)) {
+    throw new Error("Mitase evidence lane must be a safe path segment");
+  }
+  const root = isAbsolute(evidenceDir)
+    ? evidenceDir
+    : resolve(Deno.cwd(), evidenceDir);
+  return {
+    absolute: join(root, lane, "checkers.jsonl"),
+    createParent: true,
+  };
 }
 
 function splitLiteralWords(value: string): string[] {
