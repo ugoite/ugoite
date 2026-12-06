@@ -120,6 +120,13 @@ jobs:
     timeout-minutes: 75
     env:
       CARGO_INCREMENTAL: "0"
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: rust-check
+      UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: rust-check
+      MITASE_CHECKER_EVIDENCE_FILE: ${{ runner.temp }}/mitase-evidence/rust-check/checkers.jsonl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,6 +180,27 @@ jobs:
         id: rust-check
         run: scripts/measure-step.sh rust-check mise run ci:lane:rust-check
 
+      - name: Normalize Rust checker execution evidence
+        if: always()
+        run: >-
+          python3 tools/mitase_runner_execution.py
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload checker execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-rust-check
+          path: ${{ runner.temp }}/mitase-evidence/rust-check/execution.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Show sccache stats
         if: always()
         run: sccache --show-stats
@@ -189,6 +217,12 @@ jobs:
       CI_IMPACT_EVENT: ${{ github.event_name }}
       CI_IMPACT_SCOPE: ${{ needs.impact.outputs.plan_scope }}
       CI_IMPACT_RUN_OLDER_CLI: ${{ needs.impact.outputs.plan_older_cli_knowledge_preservation }}
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: rust-test
+      UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: rust-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -236,6 +270,27 @@ jobs:
         id: rust-test
         run: scripts/measure-step.sh rust-test mise run ci:lane:rust-test
 
+      - name: Normalize Rust test execution evidence
+        if: always()
+        run: >-
+          python3 tools/mitase_runner_execution.py
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload Rust test execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-rust-test
+          path: ${{ runner.temp }}/mitase-evidence/rust-test/execution.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Show sccache stats
         if: always()
         run: sccache --show-stats
@@ -254,6 +309,12 @@ jobs:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
       UGOITE_S3_TEST_REQUIRED: "1"
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: s3-shared-authorization
+      UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: s3-shared-authorization
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -268,6 +329,27 @@ jobs:
       - name: Run configured-backend publication acceptance
         run: mise run ci:lane:s3-shared-authorization
 
+      - name: Normalize S3 storage test execution evidence
+        if: always()
+        run: >-
+          python3 tools/mitase_runner_execution.py
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload S3 storage execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-s3-shared-authorization
+          path: ${{ runner.temp }}/mitase-evidence/s3-shared-authorization/execution.json
+          if-no-files-found: error
+          retention-days: 14
+
   web:
     name: ci-web
     needs: impact
@@ -277,6 +359,13 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       UGOITE_FRONTEND_TYPECHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: web
+      UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: web
+      MITASE_CHECKER_EVIDENCE_FILE: ${{ runner.temp }}/mitase-evidence/web/checkers.jsonl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -351,6 +440,27 @@ jobs:
         id: web
         run: scripts/measure-step.sh web mise run ci:lane:web
 
+      - name: Normalize web execution evidence
+        if: always()
+        run: >-
+          python3 tools/mitase_runner_execution.py
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload web execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-web
+          path: ${{ runner.temp }}/mitase-evidence/web/execution.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Show sccache stats
         if: always()
         run: sccache --show-stats
@@ -361,6 +471,83 @@ jobs:
         with:
           path: ${{ runner.temp }}/deno-cache
           key: ${{ steps.deno-cache-restore.outputs.cache-primary-key }}
+
+  native-inventory:
+    name: ci-native-inventory
+    needs: impact
+    if: needs.impact.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: native-inventory
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure Deno cache path
+        run: echo "DENO_DIR=${RUNNER_TEMP}/deno-cache" >>"$GITHUB_ENV"
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          persist_github_token: true
+          install: true
+          cache: true
+
+      - name: Collect complete native inventory and Deno execution
+        run: mise run mitase:inventory
+
+      - name: Run strict head validation and create the canonical graph
+        run: |
+          set -euo pipefail
+          mkdir -p "$UGOITE_MITASE_EVIDENCE_DIR"
+          MITASE_TEST_INVENTORY="$UGOITE_MITASE_EVIDENCE_DIR/inventory.json" scripts/mitase check .
+          MITASE_TEST_INVENTORY="$UGOITE_MITASE_EVIDENCE_DIR/inventory.json" \
+            scripts/mitase report graph . >"$UGOITE_MITASE_EVIDENCE_DIR/graph.json"
+
+      - name: Verify revision-bound inventory and execution evidence
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          inventory="${UGOITE_MITASE_EVIDENCE_DIR}/inventory.json"
+          execution="${UGOITE_MITASE_EVIDENCE_DIR}/execution.json"
+          test -s "$inventory"
+          test -s "$execution"
+          jq -e --arg revision "$EXPECTED_REVISION" \
+            '.schema == "mitase/test-inventory/v2" and any(.snapshots[]; .revision == $revision)' \
+            "$inventory" >/dev/null
+          jq -e --arg revision "$EXPECTED_REVISION" \
+            --arg run_id "$EXPECTED_RUN_ID" \
+            --arg attempt "$EXPECTED_RUN_ATTEMPT" \
+            '.schema == "mitase/test-execution/v1" and .revision == $revision and (.run_id | tostring) == $run_id and (.run_attempt | tostring) == $attempt' \
+            "$execution" >/dev/null
+          jq -e --arg revision "$EXPECTED_REVISION" '
+            .schema_version == "mitase/cli/v2" and
+            .operation == "report graph" and
+            .data.contract_version == "mitase/graph-report/v2" and
+            .data.snapshot_id == $revision and
+            (.data.profiles | type == "array" and length > 0)
+          ' "${UGOITE_MITASE_EVIDENCE_DIR}/graph.json" >/dev/null
+
+      - name: Upload revision-bound native inventory
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-inventory
+          path: |
+            ${{ runner.temp }}/mitase-evidence/inventory.json
+            ${{ runner.temp }}/mitase-evidence/graph.json
+            ${{ runner.temp }}/mitase-evidence/execution.json
+          if-no-files-found: error
+          retention-days: 90
 
   artifact-build:
     name: artifact-build
@@ -373,6 +560,13 @@ jobs:
     timeout-minutes: 75
     env:
       CARGO_INCREMENTAL: "0"
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: artifact-build
+      UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: artifact-build
+      MITASE_CHECKER_EVIDENCE_FILE: ${{ runner.temp }}/mitase-evidence/artifact-build/checkers.jsonl
       UGOITE_IMAGE_TAG: ugoite:e2e
       UGOITE_IMAGE_PLATFORM: linux/amd64
     steps:
@@ -507,6 +701,27 @@ jobs:
           UGOITE_IMAGE_CACHE_TO: ${{ steps.ci-config.outputs.docker_cache_to }}
           UGOITE_CI_RUN_ID: ${{ github.run_id }}
         run: scripts/measure-step.sh artifact-prepare mise run ci:artifacts:prepare
+
+      - name: Normalize artifact checker execution evidence
+        if: always()
+        run: >-
+          python3 tools/mitase_runner_execution.py
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload artifact execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-artifact-build
+          path: ${{ runner.temp }}/mitase-evidence/artifact-build/execution.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Measure E2E artifact inputs
         id: e2e-input-size
@@ -717,6 +932,13 @@ jobs:
     timeout-minutes: 30
     env:
       UGOITE_SKIP_PLAYWRIGHT_DEPS: "1"
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: docsite-nav
+      UGOITE_SOURCE_SHA: ${{ github.sha }}
+      UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: docsite-nav
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -764,6 +986,27 @@ jobs:
         id: docsite-nav
         run: scripts/measure-step.sh docsite-nav mise run ci:lane:docsite-nav
 
+      - name: Normalize docsite navigation execution evidence
+        if: always()
+        run: >-
+          python3 tools/mitase_runner_execution.py
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload docsite navigation execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-docsite-nav
+          path: ${{ runner.temp }}/mitase-evidence/docsite-nav/execution.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Summarize docsite navigation
         if: always()
         env:
@@ -779,36 +1022,269 @@ jobs:
           path: e2e/test-results/docsite-navigation-junit.xml
           if-no-files-found: ignore
 
-  pr-context-report:
-    name: ci-pr-context-report
+  mitase-validation:
+    name: ci-mitase-validation
+    needs: [impact, native-inventory, rust-check, rust-test, s3-shared-authorization, web, artifact-build, e2e-smoke-mobile, e2e-composition-studio, e2e-owner-composition, e2e-portable, docsite-nav, cp1-fixtures, cp1-query, cp1-export]
     if: >-
-      ${{ github.event_name == 'pull_request' &&
-      (github.event.action != 'edited' || github.event.changes.base != null) }}
+      ${{ always() &&
+      needs.impact.result == 'success' &&
+      needs.native-inventory.result == 'success' &&
+      needs.rust-check.result != 'failure' && needs.rust-check.result != 'cancelled' &&
+      needs.rust-test.result != 'failure' && needs.rust-test.result != 'cancelled' &&
+      needs.s3-shared-authorization.result != 'failure' && needs.s3-shared-authorization.result != 'cancelled' &&
+      needs.web.result != 'failure' && needs.web.result != 'cancelled' &&
+      needs.artifact-build.result != 'failure' && needs.artifact-build.result != 'cancelled' &&
+      needs.e2e-smoke-mobile.result != 'failure' && needs.e2e-smoke-mobile.result != 'cancelled' &&
+      needs.e2e-composition-studio.result != 'failure' && needs.e2e-composition-studio.result != 'cancelled' &&
+      needs.e2e-owner-composition.result != 'failure' && needs.e2e-owner-composition.result != 'cancelled' &&
+      needs.e2e-portable.result != 'failure' && needs.e2e-portable.result != 'cancelled' &&
+      needs.docsite-nav.result != 'failure' && needs.docsite-nav.result != 'cancelled' &&
+      needs.cp1-fixtures.result != 'failure' && needs.cp1-fixtures.result != 'cancelled' &&
+      needs.cp1-query.result != 'failure' && needs.cp1-query.result != 'cancelled' &&
+      needs.cp1-export.result != 'failure' && needs.cp1-export.result != 'cancelled' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      HEAD_SHA: ${{ github.sha }}
+      BASE_REF: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+      REPOSITORY: ${{ github.repository }}
+      EVENT_NAME: ${{ github.event_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Generate PR Context Report
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          mkdir -p target/pr-context-report
-          scripts/mitase report pr --base "$BASE_SHA" --head "$HEAD_SHA" --format json >target/pr-context-report/report.json
-          scripts/mitase report pr --base "$BASE_SHA" --head "$HEAD_SHA" --format markdown >target/pr-context-report/report.md
-          cat target/pr-context-report/report.md >>"$GITHUB_STEP_SUMMARY"
+      - name: Configure Deno cache path
+        run: echo "DENO_DIR=${RUNNER_TEMP}/deno-cache" >>"$GITHUB_ENV"
 
-      - name: Upload PR Context Report
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          persist_github_token: true
+          install: true
+          cache: true
+
+      - name: Download this revision's native evidence from all attempts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-*-inventory
+          path: ${{ runner.temp }}/inventory-artifacts
+
+      - name: Download sanitized execution reports from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-*
+          path: ${{ runner.temp }}/lane-evidence
+          merge-multiple: false
+
+      - name: Select the newest successful inventory for this revision
+        id: head-evidence
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          CURRENT_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          selected_dir=""
+          selected_attempt=0
+          while IFS= read -r -d '' inventory; do
+            candidate="${inventory%/inventory.json}"
+            execution="${candidate}/execution.json"
+            graph="${candidate}/graph.json"
+            [[ -s "$execution" && -s "$graph" ]] || continue
+            jq -e --arg sha "$EXPECTED_REVISION" \
+              '.schema == "mitase/test-inventory/v2" and any(.snapshots[]; .revision == $sha)' \
+              "$inventory" >/dev/null || continue
+            jq -e --arg sha "$EXPECTED_REVISION" --arg run_id "$EXPECTED_RUN_ID" \
+              --arg attempt "$CURRENT_ATTEMPT" \
+              '.schema == "mitase/test-execution/v1" and .revision == $sha and (.run_id | tostring) == $run_id and (.run_attempt | tonumber) <= ($attempt | tonumber)' \
+              "$execution" >/dev/null || continue
+            jq -e --arg revision "$EXPECTED_REVISION" '
+              .schema_version == "mitase/cli/v2" and
+              .operation == "report graph" and
+              .data.contract_version == "mitase/graph-report/v2" and
+              .data.snapshot_id == $revision and
+              (.data.profiles | type == "array" and length > 0)
+            ' "$graph" >/dev/null || continue
+            candidate_attempt="$(jq -r '.run_attempt | tonumber' "$execution")"
+            if (( candidate_attempt > selected_attempt )); then
+              selected_dir="$candidate"
+              selected_attempt="$candidate_attempt"
+            fi
+          done < <(find "$RUNNER_TEMP/inventory-artifacts" -type f -name inventory.json -print0)
+          [[ -n "$selected_dir" ]] || { echo "No valid current-revision inventory artifact was found." >&2; exit 1; }
+          echo "path=${selected_dir}" >>"$GITHUB_OUTPUT"
+          echo "run_attempt=${selected_attempt}" >>"$GITHUB_OUTPUT"
+
+      - name: Detect the one-time legacy-base migration
+        id: migration
+        run: |
+          if scripts/is-mitase-v3-cutover-pr.sh; then
+            echo "legacy_base=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "legacy_base=false" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Find a successful main inventory for the exact base SHA
+        id: base-run
+        if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && steps.migration.outputs.legacy_base != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$BASE_SHA"
+          run_record="$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs" \
+            -f "head_sha=${BASE_SHA}" -f event=push -f per_page=100 \
+            | jq -er --arg sha "$BASE_SHA" '
+              [.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and .event == "push" and .status == "completed" and .conclusion == "success")]
+              | (.[0] // error("No successful main inventory run exists for the exact base SHA"))
+              | {id, run_attempt}
+            ')"
+          echo "run_id=$(jq -r '.id' <<<"$run_record")" >>"$GITHUB_OUTPUT"
+          echo "run_attempt=$(jq -r '.run_attempt' <<<"$run_record")" >>"$GITHUB_OUTPUT"
+
+      - name: Download trusted inventory from the exact main base run
+        if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && steps.migration.outputs.legacy_base != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mitase-evidence-${{ env.BASE_SHA }}-${{ steps.base-run.outputs.run_id }}-${{ steps.base-run.outputs.run_attempt }}-inventory
+          run-id: ${{ steps.base-run.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/base-evidence
+
+      - name: Verify current and base inventory revisions
+        env:
+          LEGACY_BASE: ${{ steps.migration.outputs.legacy_base }}
+          CURRENT_EVIDENCE: ${{ steps.head-evidence.outputs.path }}
+        run: |
+          set -euo pipefail
+          jq -e --arg sha "$HEAD_SHA" \
+            '.schema == "mitase/test-inventory/v2" and any(.snapshots[]; .revision == $sha)' \
+            "$CURRENT_EVIDENCE/inventory.json" >/dev/null
+          jq -e --arg sha "$HEAD_SHA" '
+            .schema_version == "mitase/cli/v2" and
+            .operation == "report graph" and
+            .data.contract_version == "mitase/graph-report/v2" and
+            .data.snapshot_id == $sha and
+            (.data.profiles | type == "array" and length > 0)
+          ' "$CURRENT_EVIDENCE/graph.json" >/dev/null
+          reports=()
+          while IFS= read -r -d '' report; do
+            artifact_name="$(basename "$(dirname "$report")")"
+            [[ "$artifact_name" == *-inventory ]] && continue
+            reports+=("$report")
+          done < <(find "$RUNNER_TEMP/lane-evidence" -type f -name execution.json -print0)
+          [[ "${#reports[@]}" -gt 0 ]] || { echo "No execution reports were downloaded." >&2; exit 1; }
+          for report in "${reports[@]}"; do
+            jq -e --arg sha "$HEAD_SHA" --arg run_id "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+              '.schema == "mitase/test-execution/v1" and .revision == $sha and (.run_id | tostring) == $run_id and (.run_attempt | tonumber) <= ($attempt | tonumber)' \
+              "$report" >/dev/null
+          done
+          if [[ "$LEGACY_BASE" != "true" && -n "$BASE_SHA" ]]; then
+            jq -e --arg sha "$BASE_SHA" \
+              '.schema == "mitase/test-inventory/v2" and any(.snapshots[]; .revision == $sha)' \
+              "$RUNNER_TEMP/base-evidence/inventory.json" >/dev/null
+          fi
+
+      - name: Combine revision-bound inventory snapshots
+        env:
+          LEGACY_BASE: ${{ steps.migration.outputs.legacy_base }}
+          CURRENT_EVIDENCE: ${{ steps.head-evidence.outputs.path }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$BASE_SHA" && "$LEGACY_BASE" != "true" ]]; then
+            deno run -A tools/mitase_inventory_bundle.ts \
+              --output "$RUNNER_TEMP/mitase-test-inventory.json" \
+              "$CURRENT_EVIDENCE/inventory.json" \
+              "$RUNNER_TEMP/base-evidence/inventory.json"
+          else
+            deno run -A tools/mitase_inventory_bundle.ts \
+              --output "$RUNNER_TEMP/mitase-test-inventory.json" \
+              "$CURRENT_EVIDENCE/inventory.json"
+          fi
+
+      - name: Reuse the canonical graph projection
+        env:
+          CURRENT_EVIDENCE: ${{ steps.head-evidence.outputs.path }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mitase-semantic"
+          cp "$CURRENT_EVIDENCE/graph.json" "$RUNNER_TEMP/mitase-semantic/graph.json"
+
+      - name: Join exact execution reports with current Proof owners
+        env:
+          CURRENT_EVIDENCE: ${{ steps.head-evidence.outputs.path }}
+        run: |
+          set -euo pipefail
+          execution_args=(--execution "$CURRENT_EVIDENCE/execution.json")
+          while IFS= read -r -d '' report; do
+            artifact_name="$(basename "$(dirname "$report")")"
+            [[ "$artifact_name" == *-inventory ]] && continue
+            execution_args+=(--execution "$report")
+          done < <(find "$RUNNER_TEMP/lane-evidence" -type f -name execution.json -print0 | sort -z)
+          (( ${#execution_args[@]} > 0 )) || { echo "No execution reports were available to join." >&2; exit 1; }
+          deno run -A tools/mitase_execution_join.ts \
+            --graph "$CURRENT_EVIDENCE/graph.json" \
+            --inventory "$CURRENT_EVIDENCE/inventory.json" \
+            "${execution_args[@]}" \
+            --output "$RUNNER_TEMP/mitase-semantic/execution-join.json"
+          test -s "$RUNNER_TEMP/mitase-semantic/execution-join.json"
+
+      - name: Validate change ownership and the PR or merge-queue regression gate
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          LEGACY_BASE: ${{ steps.migration.outputs.legacy_base }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/mitase-semantic/pr-report.json"
+          change_report="$RUNNER_TEMP/mitase-semantic/change-report.json"
+          if [[ "$LEGACY_BASE" == "true" ]]; then
+            if MITASE_TEST_INVENTORY="$RUNNER_TEMP/mitase-test-inventory.json" \
+              scripts/mitase validate change --range "${BASE_SHA}..${HEAD_SHA}" --format json . >"$change_report"; then
+              echo "::error::Legacy-base change validation unexpectedly succeeded during the v3 cutover."
+              exit 1
+            fi
+            jq -e '.diagnostics | any(.code == "MITASE-BASELINE-001")' "$change_report" >/dev/null
+            set +e
+            MITASE_TEST_INVENTORY="$RUNNER_TEMP/mitase-test-inventory.json" \
+              scripts/mitase report pr --base "$BASE_SHA" --head "$HEAD_SHA" --format json --gate . >"$report"
+            report_status=$?
+            set -e
+            [[ "$report_status" -eq 1 ]]
+            jq -e '.data.semantic_base.status == "unavailable" and .data.gate.outcome == "incomplete" and (.data.gate.incomplete | any(.code == "base-unavailable"))' "$report" >/dev/null
+            echo "The exact legacy base is unavailable under the sparse v3 contract; strict head validation passed, and the PR gate is incomplete as expected for this one-time cutover." >>"$GITHUB_STEP_SUMMARY"
+          else
+            MITASE_TEST_INVENTORY="$RUNNER_TEMP/mitase-test-inventory.json" \
+              scripts/mitase validate change --range "${BASE_SHA}..${HEAD_SHA}" --format json . >"$change_report"
+            MITASE_TEST_INVENTORY="$RUNNER_TEMP/mitase-test-inventory.json" \
+              scripts/mitase report pr --base "$BASE_SHA" --head "$HEAD_SHA" --format json --gate . >"$report"
+            jq -e '.data.gate.outcome == "pass"' "$report" >/dev/null
+            jq -r '
+              "## Mitase PR gate",
+              "",
+              "- Outcome: `\(.data.gate.outcome)`",
+              "- Required profiles: `\(.data.inventory_profiles | length)`",
+              "- Review-required changes: `\(.data.gate.review_required | length)`"
+            ' "$report" >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload semantic reports for review
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pr-context-report
-          path: target/pr-context-report/
-          if-no-files-found: error
+          name: mitase-semantic-${{ github.sha }}
+          path: ${{ runner.temp }}/mitase-semantic/
+          if-no-files-found: warn
+          retention-days: 30
 
   cp1-fixtures:
     name: ci-cp1-fixtures
@@ -908,6 +1384,12 @@ jobs:
       UGOITE_ARTIFACT_SELECTION: runtime
       UGOITE_IMAGE_TAG: ugoite:e2e
       UGOITE_IMAGE_PLATFORM: linux/amd64
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: cp1-query
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: cp1-query
+      MITASE_CHECKER_EVIDENCE_FILE: ${{ runner.temp }}/mitase-evidence/cp1-query/checkers.jsonl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -989,6 +1471,27 @@ jobs:
         id: cp1-query
         run: scripts/measure-step.sh cp1-query mise run ci:lane:cp1-query
 
+      - name: Normalize CP1 query execution evidence
+        if: always()
+        run: >-
+          python3 tools/mitase_runner_execution.py
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload CP1 query execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-cp1-query
+          path: ${{ runner.temp }}/mitase-evidence/cp1-query/execution.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload CP1 query evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1032,6 +1535,7 @@ jobs:
     env:
       UGOITE_SOURCE_SHA: ${{ github.sha }}
       UGOITE_CI_RUN_ID: ${{ github.run_id }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
       UGOITE_CP1_RUN_ID: ${{ github.run_id }}
       UGOITE_ARTIFACT_SELECTION: cli
       UGOITE_SQL_EXPORT_CLI_BINARY: ${{ github.workspace }}/target/rust/release/ugoite
@@ -1132,10 +1636,11 @@ jobs:
       e2e-owner-composition,
       e2e-portable,
       docsite-nav,
+      native-inventory,
       cp1-fixtures,
       cp1-query,
       cp1-export,
-      pr-context-report,
+      mitase-validation,
     ]
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -1171,8 +1676,10 @@ jobs:
           E2E_OWNER_COMPOSITION_RESULT: ${{ needs.e2e-owner-composition.result }}
           E2E_PORTABLE_RESULT: ${{ needs.e2e-portable.result }}
           DOCSITE_NAV_RESULT: ${{ needs.docsite-nav.result }}
+          NATIVE_INVENTORY_RESULT: ${{ needs.native-inventory.result }}
           CP1_FIXTURES_RESULT: ${{ needs.cp1-fixtures.result }}
           CP1_QUERY_RESULT: ${{ needs.cp1-query.result }}
           CP1_EXPORT_RESULT: ${{ needs.cp1-export.result }}
-          PR_CONTEXT_RESULT: ${{ needs.pr-context-report.result }}
+          PR_CONTEXT_RESULT: ${{ github.event_name == 'pull_request' && needs.mitase-validation.result || 'skipped' }}
+          MITASE_VALIDATION_RESULT: ${{ needs.mitase-validation.result }}
         run: scripts/ci-gate-check.sh

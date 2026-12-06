@@ -31,6 +31,8 @@ function environment(
     PLAN_DOCSITE_NAV: "true",
     PLAN_CP1_ACCEPTANCE: "true",
     PR_CONTEXT_RESULT: "skipped",
+    NATIVE_INVENTORY_RESULT: "success",
+    MITASE_VALIDATION_RESULT: "success",
     ...overrides,
   };
 }
@@ -105,6 +107,8 @@ Deno.test("required gate accepts metadata-only pull request edits without valida
     CP1_QUERY_RESULT: "skipped",
     CP1_EXPORT_RESULT: "skipped",
     PR_CONTEXT_RESULT: "skipped",
+    NATIVE_INVENTORY_RESULT: "skipped",
+    MITASE_VALIDATION_RESULT: "skipped",
   });
   assertEquals(await check(metadataEdit), true);
 
@@ -112,6 +116,8 @@ Deno.test("required gate accepts metadata-only pull request edits without valida
     { IMPACT_RESULT: "success" },
     { WEB_RESULT: "success" },
     { PR_CONTEXT_RESULT: "success" },
+    { NATIVE_INVENTORY_RESULT: "success" },
+    { MITASE_VALIDATION_RESULT: "success" },
   ];
   for (const overrides of unexpectedResults) {
     assertEquals(
@@ -260,6 +266,10 @@ Deno.test("required gate rejects lane failures, cancellation, and invalid plans"
     },
     { EVENT_NAME: "pull_request", PR_CONTEXT_RESULT: "skipped" },
     { EVENT_NAME: "push", PR_CONTEXT_RESULT: "failure" },
+    { MITASE_VALIDATION_RESULT: "skipped" },
+    { EVENT_NAME: "merge_group", MITASE_VALIDATION_RESULT: "failure" },
+    { NATIVE_INVENTORY_RESULT: "skipped" },
+    { EVENT_NAME: "push", NATIVE_INVENTORY_RESULT: "failure" },
   ];
   for (const overrides of cases) {
     assertEquals(
