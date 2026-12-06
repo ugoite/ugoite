@@ -6,6 +6,15 @@ run = "deno run -A tools/check.ts"
 [tasks."check:command"]
 run = "deno run -A tools/commands.ts verify"
 
+[tasks."check:wrapped"]
+run = "deno run -A tools/mitase_checker_run.ts check:wrapped -- deno run -A tools/commands.ts verify"
+
+[tasks."check:wrapped-fail"]
+run = "deno run -A tools/mitase_checker_run.ts check:wrapped-fail -- deno run -A tools/commands.ts fail"
+
+[tasks."check:bad-wrapper"]
+run = "deno run -A tools/mitase_checker_run.ts check:wrapped -- deno run -A tools/commands.ts verify"
+
 [tasks."check:wrapper"]
 run = "deno task check:direct"
 

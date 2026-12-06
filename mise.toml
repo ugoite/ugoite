@@ -291,7 +291,7 @@ run = [
 
 [tasks."check:wasm:composition-parity"]
 description = "Verify Composition canonicalization, diagnostics, and typed Input parsing in the actual WASM runtime"
-run = "deno run -A crates/ugoite-wasm/tests/composition_parity.ts"
+run = "deno run -A tools/mitase_checker_run.ts check:wasm:composition-parity -- deno run -A crates/ugoite-wasm/tests/composition_parity.ts"
 
 [tasks."profile:composition:parser"]
 description = "Measure the Composition YAML fixture parser budget and local throughput"
@@ -303,7 +303,7 @@ run = "deno task check"
 
 [tasks."check:frontend-changed-types"]
 description = "Strictly type-check changed frontend application sources and imports"
-run = "deno run -A tools/check_frontend_changed_types.ts"
+run = "deno run -A tools/mitase_checker_run.ts check:frontend-changed-types -- deno run -A tools/check_frontend_changed_types.ts"
 
 [tasks."check:repo"]
 description = "Validate repository architecture and maintained contracts"
@@ -604,20 +604,20 @@ run = [
 ]
 
 [tasks."verify:docsite"]
-run = "deno run -A tools/artifacts.ts verify-docsite"
+run = "deno run -A tools/mitase_checker_run.ts verify:docsite -- deno run -A tools/artifacts.ts verify-docsite"
 
 [tasks."verify:cli"]
 env = { UGOITE_CLI_TARGET = "x86_64-unknown-linux-gnu" }
-run = "deno run -A tools/release.ts verify-cli"
+run = "deno run -A tools/mitase_checker_run.ts verify:cli -- deno run -A tools/release.ts verify-cli"
 
 [tasks."verify:cli:target"]
-run = "deno run -A tools/release.ts verify-cli"
+run = "deno run -A tools/mitase_checker_run.ts verify:cli:target -- deno run -A tools/release.ts verify-cli"
 
 [tasks."verify:helm"]
-run = "deno run -A tools/artifacts.ts verify-helm"
+run = "deno run -A tools/mitase_checker_run.ts verify:helm -- deno run -A tools/artifacts.ts verify-helm"
 
 [tasks."verify:image"]
-run = "deno run -A tools/artifacts.ts verify-image"
+run = "deno run -A tools/mitase_checker_run.ts verify:image -- deno run -A tools/artifacts.ts verify-image"
 
 [tasks.verify]
 description = "Verify packaged outputs without rebuilding them"
@@ -629,11 +629,11 @@ run = "deno run -A tools/release.ts package-npm"
 
 [tasks."verify:npm"]
 description = "Verify the scoped npm installer tarball without publishing it"
-run = "deno run -A tools/release.ts verify-npm"
+run = "deno run -A tools/mitase_checker_run.ts verify:npm -- deno run -A tools/release.ts verify-npm"
 
 [tasks."verify:helm:release"]
 description = "Verify the packaged Helm archive without depending on the repo-wide artifact manifest"
-run = "deno run -A tools/release.ts verify-helm"
+run = "deno run -A tools/mitase_checker_run.ts verify:helm:release -- deno run -A tools/release.ts verify-helm"
 
 [tasks."version:sync"]
 description = "Synchronize product version projections from version.txt"
@@ -641,7 +641,7 @@ run = "deno run -A tools/release.ts version-sync"
 
 [tasks."version:check"]
 description = "Verify product version projections and Cargo.lock"
-run = "deno run -A tools/release.ts version-check"
+run = "deno run -A tools/mitase_checker_run.ts version:check -- deno run -A tools/release.ts version-check"
 
 [tasks."release:prepare"]
 description = "Prepare the next pre-1.0 compatible or breaking product version"
@@ -649,7 +649,7 @@ run = "deno run -A tools/release.ts prepare"
 
 [tasks."release:validate-notes"]
 description = "Validate the versioned manual release note for a stable release"
-run = "deno run -A tools/release-notes.ts validate"
+run = "deno run -A tools/mitase_checker_run.ts release:validate-notes -- deno run -A tools/release-notes.ts validate"
 
 [tasks."release:candidate"]
 description = "Build, verify, and record a release candidate manifest"
@@ -657,15 +657,15 @@ run = "deno run -A tools/release.ts candidate"
 
 [tasks."release:verify-candidate"]
 description = "Verify candidate bytes and manifest integrity without rebuilding"
-run = "deno run -A tools/release.ts verify-candidate"
+run = "deno run -A tools/mitase_checker_run.ts release:verify-candidate -- deno run -A tools/release.ts verify-candidate"
 
 [tasks."release:verify-candidate-assets"]
 description = "Smoke-test the exact candidate CLI, package, chart, and container assets"
-run = "deno run -A tools/release.ts verify-candidate-assets"
+run = "deno run -A tools/mitase_checker_run.ts release:verify-candidate-assets -- deno run -A tools/release.ts verify-candidate-assets"
 
 [tasks."release:verify-candidate-smoke"]
 description = "Smoke-test the exact candidate CLI archive and container digest"
-run = "deno run -A tools/release.ts verify-candidate-smoke"
+run = "deno run -A tools/mitase_checker_run.ts release:verify-candidate-smoke -- deno run -A tools/release.ts verify-candidate-smoke"
 
 [tasks."release:write-verification-receipt"]
 description = "Record immutable verifier evidence for an exact candidate"

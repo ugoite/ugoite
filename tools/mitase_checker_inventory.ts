@@ -74,6 +74,7 @@ type DirectCommand = {
 };
 
 const CHECK_VERBS = new Set(["check", "verify", "validate", "gate"]);
+const CHECKER_RUNNER_PATH = "tools/mitase_checker_run.ts";
 const SHELL_OPERATOR_CHARS = new Set(";&|$<>`'\"\\(){}[]!*?\n\r");
 
 /**
@@ -141,7 +142,23 @@ export async function collectMiseCheckerInventory(
       continue;
     }
 
-    const sourcePath = await resolveSourcePath(root, direct.path);
+    let checkerCommand = direct;
+    let wrapperPath: string | undefined;
+    if (direct.path === CHECKER_RUNNER_PATH) {
+      if (direct.args[0] !== name || direct.args[1] !== "--") {
+        omissions.push({ name, reason: "unresolved-entrypoint", location });
+        continue;
+      }
+      const unwrapped = parseDirectDenoArgv(direct.args.slice(2));
+      if (!unwrapped) {
+        omissions.push({ name, reason: "unresolved-entrypoint", location });
+        continue;
+      }
+      checkerCommand = unwrapped;
+      wrapperPath = direct.path;
+    }
+
+    const sourcePath = await resolveSourcePath(root, checkerCommand.path);
     const source = await Deno.readTextFile(`${root}/${sourcePath}`);
     const sourceFile = ts.createSourceFile(
       sourcePath,
@@ -159,7 +176,11 @@ export async function collectMiseCheckerInventory(
       continue;
     }
 
-    const symbol = resolveCheckerEntrypoint(sourceFile, source, direct.args);
+    const symbol = resolveCheckerEntrypoint(
+      sourceFile,
+      source,
+      checkerCommand.args,
+    );
     if (!symbol) {
       omissions.push({ name, reason: "unresolved-entrypoint", location });
       continue;
@@ -167,6 +188,11 @@ export async function collectMiseCheckerInventory(
 
     const digest = await digestFile(root, sourcePath);
     inputs.set(digest.path, digest);
+    if (wrapperPath) {
+      const safeWrapperPath = await resolveSourcePath(root, wrapperPath);
+      const wrapperDigest = await digestFile(root, safeWrapperPath);
+      inputs.set(wrapperDigest.path, wrapperDigest);
+    }
     checkers.push({
       manifest: "mise.toml",
       name,
@@ -220,7 +246,10 @@ function parseDirectDenoRun(value: unknown): DirectCommand | undefined {
     return undefined;
   }
 
-  const words = splitWords(value);
+  return parseDirectDenoArgv(splitWords(value));
+}
+
+function parseDirectDenoArgv(words: string[]): DirectCommand | undefined {
   if (words.length < 3 || words[0] !== "deno" || words[1] !== "run") {
     return undefined;
   }
@@ -235,8 +264,6 @@ function parseDirectDenoRun(value: unknown): DirectCommand | undefined {
   const path = words[index];
   if (!path || !path.endsWith(".ts")) return undefined;
   const args = words.slice(index + 1);
-  if (args.some((argument) => argument.startsWith("-"))) return undefined;
-  if (args.some((argument) => !isLiteralArgument(argument))) return undefined;
   return { path, args };
 }
 
@@ -263,19 +290,6 @@ function splitWords(value: string): string[] {
   }
   if (word) words.push(word);
   return words;
-}
-
-function isLiteralArgument(value: string): boolean {
-  if (!value) return false;
-  for (const character of value) {
-    if (
-      character === " " || character === "\t" ||
-      SHELL_OPERATOR_CHARS.has(character)
-    ) {
-      return false;
-    }
-  }
-  return true;
 }
 
 async function resolveSourcePath(
