@@ -77,6 +77,7 @@
     "npm:seroval@1.8.2": "1.8.2",
     "npm:sharp@0.35.5": "0.35.5",
     "npm:shiki@4.6.0": "4.6.0",
+    "npm:smol-toml@1.9.1": "1.9.1",
     "npm:solid-js@^1.9.10": "1.9.13",
     "npm:solid-refresh@~0.7.8": "0.7.8_solid-js@1.9.13",
     "npm:statuses@^2.0.2": "2.0.2",
@@ -9862,6 +9863,8 @@
       "tools": {
         "dependencies": [
           "jsr:@std/xml@0.2.0",
+          "jsr:@std/assert@1.0.19",
+          "npm:smol-toml@1.9.1",
           "npm:typescript@5.9.3",
           "npm:yaml@2.9.1"
         ]
