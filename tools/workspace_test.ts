@@ -195,6 +195,7 @@ Deno.test("Phase 4 removes Python from tracked source and contributor tooling", 
       ".devcontainer/devcontainer.json",
       ".github/workflows/ci.yml",
       ".github/workflows/codeql.yml",
+      ".github/workflows/e2e-artifact-consumer.yml",
     ]
   ) {
     const contents = await Deno.readTextFile(path);

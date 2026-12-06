@@ -129,7 +129,7 @@ jobs:
       - name: Normalize E2E execution evidence
         if: always()
         run: >-
-          python3 tools/mitase_runner_execution.py
+          deno run -A tools/mitase_runner_execution.ts
           --workspace "$GITHUB_WORKSPACE"
           --revision "$GITHUB_SHA"
           --run-id "$UGOITE_CI_RUN_ID"

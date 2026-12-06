@@ -17,6 +17,6 @@ fi
 mkdir -p "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE"
 evidence_dir="$(cd "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE" && pwd -P)"
 
-deno run -A "$(dirname "$0")/../tools/mitase_capture_cargo_test.ts" \
+deno run -A "$(dirname "$0")/../tools/mitase_capture_cargo.ts" \
   --evidence-dir "$evidence_dir" \
   -- "$@"

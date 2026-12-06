@@ -78,6 +78,11 @@ export function assertDenoExecutionSucceeded(
     if (test.status === "failed") {
       throw new Error(`Deno execution test ${index + 1} failed`);
     }
+    if (test.status === "skipped") {
+      throw new Error(
+        `Deno execution test ${index + 1} was unexpectedly skipped`,
+      );
+    }
   }
   if (typeof run.exit_code !== "number" || !Number.isInteger(run.exit_code)) {
     throw new Error("Deno execution report has no valid runner exit code");

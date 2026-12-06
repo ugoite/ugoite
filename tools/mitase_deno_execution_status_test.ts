@@ -67,6 +67,16 @@ Deno.test("Deno execution status rejects empty reports and failed cases", async 
     Error,
     "Deno execution test 1 failed",
   );
+
+  const skippedCase = report();
+  const skippedTests = (skippedCase.runs as Record<string, unknown>[])[0]
+    .tests as Record<string, unknown>[];
+  skippedTests[0].status = "skipped";
+  await assertRejects(
+    async () => assertDenoExecutionSucceeded(skippedCase, expected),
+    Error,
+    "Deno execution test 1 was unexpectedly skipped",
+  );
 });
 
 Deno.test("Deno execution status rejects stale provenance and wrong lane", async () => {

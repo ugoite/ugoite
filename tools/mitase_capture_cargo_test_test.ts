@@ -1,8 +1,5 @@
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
-import {
-  captureCargoTest,
-  cargoTestIdentity,
-} from "./mitase_capture_cargo_test.ts";
+import { captureCargoTest, cargoTestIdentity } from "./mitase_capture_cargo.ts";
 
 Deno.test("derives an exact report qualifier from a single Cargo test target", () => {
   assertEquals(
