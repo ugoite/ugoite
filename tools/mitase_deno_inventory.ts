@@ -147,6 +147,7 @@ export async function collectDenoToolsInventory(options: {
   const workspaceRoot = await Deno.realPath(options.workspaceRoot);
   validateSnapshotContext(options.revision, options.profile);
   validateRunContext(options.runId ?? null, options.runAttempt ?? null);
+  await assertDenoWorkspaceRevision(workspaceRoot, options.revision);
   const lane = resolveDenoExecutionLane(options.lane);
 
   const pinnedVersion = await readPinnedDenoVersion(workspaceRoot);
@@ -229,6 +230,7 @@ export async function collectDenoToolsInventory(options: {
         }`,
       );
     }
+    await assertDenoWorkspaceRevision(workspaceRoot, options.revision);
     const collection: DenoToolsCollection = {
       provider: "deno",
       provider_version: pinnedVersion,
@@ -1066,10 +1068,46 @@ function compareTextArray(left: string[], right: string[]): number {
 }
 
 function validateSnapshotContext(revision: string, profile: string): void {
-  if (!/^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/.test(revision)) {
-    throw new Error("Inventory revision must be a full Git object ID");
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(revision)) {
+    throw new Error(
+      "Inventory revision must be a full lowercase Git object ID",
+    );
   }
   if (!profile.trim()) throw new Error("Inventory profile must not be empty");
+}
+
+/** Bind inventory claims to a clean checkout of the stated Git revision. */
+export async function assertDenoWorkspaceRevision(
+  workspaceRoot: string,
+  revision: string,
+): Promise<void> {
+  const checkedOut = await new Deno.Command("git", {
+    args: ["rev-parse", "HEAD"],
+    cwd: workspaceRoot,
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  if (!checkedOut.success) {
+    throw new Error("could not read the checked-out Deno inventory revision");
+  }
+  const checkedOutRevision = new TextDecoder().decode(checkedOut.stdout).trim();
+  if (checkedOutRevision !== revision.toLowerCase()) {
+    throw new Error(
+      "Deno inventory revision does not match the checked-out revision",
+    );
+  }
+  const status = await new Deno.Command("git", {
+    args: ["status", "--porcelain", "--untracked-files=all", "--", "."],
+    cwd: workspaceRoot,
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  if (!status.success) {
+    throw new Error("could not verify the Deno inventory checkout state");
+  }
+  if (new TextDecoder().decode(status.stdout).trim()) {
+    throw new Error("Deno inventory collection requires a clean checkout");
+  }
 }
 
 function validateRunContext(

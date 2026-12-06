@@ -3,6 +3,7 @@ import { assertRejects } from "@std/assert/rejects";
 import { assertThrows } from "@std/assert/throws";
 import {
   assertDenoTestRunIsCollectible,
+  assertDenoWorkspaceRevision,
   collectDenoToolsInventory,
   denoToolsTestPattern,
   listDenoToolsTestModules,
@@ -12,6 +13,39 @@ import {
 } from "./mitase_deno_inventory.ts";
 
 const modules = ["tools/sample_test.ts"];
+
+async function runGit(root: string, args: string[]): Promise<string> {
+  const result = await new Deno.Command("git", {
+    args,
+    cwd: root,
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  if (!result.success) {
+    throw new Error(
+      `git ${args.join(" ")} failed: ${
+        new TextDecoder().decode(result.stderr)
+      }`,
+    );
+  }
+  return new TextDecoder().decode(result.stdout).trim();
+}
+
+async function commitFixture(root: string): Promise<string> {
+  await runGit(root, ["init", "--quiet"]);
+  await runGit(root, ["add", "--all"]);
+  await runGit(root, [
+    "-c",
+    "user.name=Mitase fixture",
+    "-c",
+    "user.email=mitase-fixture@example.invalid",
+    "commit",
+    "--quiet",
+    "-m",
+    "Create Deno inventory fixture",
+  ]);
+  return await runGit(root, ["rev-parse", "HEAD"]);
+}
 
 Deno.test("Deno Tools collection follows the canonical Mise test selection", async () => {
   const workspace = await Deno.makeTempDir({
@@ -49,6 +83,30 @@ run = "deno test -A tools/*_test.ts"
         ),
       Error,
       "direct files under tools/",
+    );
+  } finally {
+    await Deno.remove(workspace, { recursive: true });
+  }
+});
+
+Deno.test("Deno inventory requires the exact clean Git revision", async () => {
+  const workspace = await Deno.makeTempDir({
+    prefix: "ugoite-deno-revision-test-",
+  });
+  try {
+    await Deno.writeTextFile(`${workspace}/tracked.txt`, "committed\n");
+    const revision = await commitFixture(workspace);
+    await assertDenoWorkspaceRevision(workspace, revision);
+    await assertRejects(
+      () => assertDenoWorkspaceRevision(workspace, "a".repeat(40)),
+      Error,
+      "does not match the checked-out revision",
+    );
+    await Deno.writeTextFile(`${workspace}/tracked.txt`, "dirty\n");
+    await assertRejects(
+      () => assertDenoWorkspaceRevision(workspace, revision),
+      Error,
+      "requires a clean checkout",
     );
   } finally {
     await Deno.remove(workspace, { recursive: true });
@@ -271,17 +329,18 @@ Deno.test("Deno collection emits v2 inventory and one-run execution evidence", a
       `${workspace}/tools/smoke_test.ts`,
       'Deno.test("collector fixture", () => {});\n',
     );
+    const revision = await commitFixture(workspace);
 
     const result = await collectDenoToolsInventory({
       workspaceRoot: workspace,
-      revision: "a".repeat(40),
+      revision,
       profile: "test-profile",
       lane: "native-inventory",
     });
     assertEquals(result.inventory.schema, "mitase/test-inventory/v2");
     assertEquals(result.inventory.snapshots.length, 1);
     const snapshot = result.inventory.snapshots[0];
-    assertEquals(snapshot.revision, "a".repeat(40));
+    assertEquals(snapshot.revision, revision);
     assertEquals(snapshot.profile, "test-profile");
     assertEquals(snapshot.collections[0].completeness, "complete");
     assertEquals(
