@@ -216,7 +216,7 @@ Deno.test("graph scopes are bounded, deduplicated, and provider limited", () => 
     provider: "deno",
     scope: "deno.json",
     root: "tools",
-    status: "complete",
+    status: "missing",
   };
   const scopes = graphScopes({
     inventory: {
@@ -291,7 +291,7 @@ Deno.test("graph scopes are bounded, deduplicated, and provider limited", () => 
         },
       }),
     Error,
-    "complete supported scope deno.json",
+    "supported missing scope deno.json",
   );
   assertThrows(
     () =>
@@ -301,7 +301,7 @@ Deno.test("graph scopes are bounded, deduplicated, and provider limited", () => 
         },
       }),
     Error,
-    "complete supported scope deno.json",
+    "supported missing scope deno.json",
   );
   assertThrows(
     () =>
@@ -311,6 +311,16 @@ Deno.test("graph scopes are bounded, deduplicated, and provider limited", () => 
         },
       }),
     Error,
-    "complete supported scope deno.json",
+    "supported missing scope deno.json",
+  );
+  assertThrows(
+    () =>
+      graphScopes({
+        inventory: {
+          scopes: [{ ...denoScope, status: "complete" }],
+        },
+      }),
+    Error,
+    "supported missing scope deno.json",
   );
 });

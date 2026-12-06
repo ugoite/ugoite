@@ -300,10 +300,10 @@ export function graphScopes(profile: JsonObject): RunnerScope[] {
       denoScopeCount += 1;
       if (
         entry.scope !== "deno.json" || entry.root !== "tools" ||
-        entry.status !== "complete"
+        entry.status !== "missing"
       ) {
         throw new Error(
-          "Deno inventory must contain the complete supported scope deno.json under tools/",
+          "Deno inventory collection requires the supported missing scope deno.json under tools/",
         );
       }
       continue;
