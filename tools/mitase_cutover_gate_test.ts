@@ -13,6 +13,7 @@ async function allowed(overrides: Record<string, string> = {}): Promise<boolean>
       HEAD_REF: "mitase-v034-adoption",
       HEAD_REPOSITORY: "ugoite/ugoite",
       REPOSITORY: "ugoite/ugoite",
+      PULL_REQUEST_NUMBER: "5405",
       ...overrides,
     },
     stdout: "null",
@@ -26,6 +27,8 @@ Deno.test("legacy-base migration acceptance is limited to its exact PR context",
 
   const rejectedContexts: Record<string, string>[] = [
     { EVENT_NAME: "push" },
+    { PULL_REQUEST_NUMBER: "5406" },
+    { PULL_REQUEST_NUMBER: "" },
     { BASE_REF: "release" },
     { BASE_SHA: "0000000000000000000000000000000000000000" },
     { HEAD_REF: "user/mitase-v034-adoption" },

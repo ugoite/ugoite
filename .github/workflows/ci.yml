@@ -1082,6 +1082,7 @@ jobs:
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
       HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
       REPOSITORY: ${{ github.repository }}
+      PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       EVENT_NAME: ${{ github.event_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
