@@ -165,7 +165,11 @@ Deno.test("Playwright keeps nested suite identity and recognizes native skips", 
               file: "test.ts",
               title: "relative-root test",
               line: 2,
-              tests: [{ expectedStatus: "passed", projectName: "" }],
+              tests: [{
+                expectedStatus: "passed",
+                status: "skipped",
+                projectName: "",
+              }],
             },
             {
               file: "e2e/test.ts",
@@ -192,7 +196,47 @@ Deno.test("Playwright keeps nested suite identity and recognizes native skips", 
       "e2e/test.ts",
       "e2e/test.ts",
     ]);
+    assertEquals(records[1].applicability, "active");
     assertEquals(records[3].applicability, "inactive");
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("Playwright path aliases converge before exact identity validation", async () => {
+  const root = await fixtureRoot();
+  try {
+    const scope: RunnerScope = {
+      provider: "playwright",
+      scope: "e2e/playwright.config.ts",
+      root: "e2e",
+    };
+    const records = await playwrightRecords(root, scope, {
+      suites: [{
+        title: "",
+        line: 0,
+        specs: [
+          {
+            file: "test.ts",
+            title: "same native identity",
+            line: 1,
+            tests: [{ expectedStatus: "passed", projectName: "" }],
+          },
+          {
+            file: new URL(`file://${root}/e2e/test.ts`).href,
+            title: "same native identity",
+            line: 1,
+            tests: [{ expectedStatus: "passed", projectName: "" }],
+          },
+        ],
+        suites: [],
+      }],
+    });
+    assertThrows(
+      () => validateTestRecords("playwright", scope.scope, records),
+      Error,
+      "duplicate exact identities",
+    );
   } finally {
     await Deno.remove(root, { recursive: true });
   }
