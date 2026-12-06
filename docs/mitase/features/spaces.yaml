@@ -1,150 +1,53 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: spaces
-category: Space catalog Pins
 features:
-  - id: FEAT-SPACE-001
-    title: Space catalog Pin lifecycle
-    summary: Connect the active named Pin map, immutable Catalog Head capture and removal, logical Pin diff, and public HTTP contract to exact Ugoite artifacts without introducing a Ugoite-specific specification kind.
-    status: implemented
-    bindings:
-      - id: service
-        role: implementation
-        facet: service
-        responsibility: Implement Space Pin reads and mutations at the canonical Iceberg service boundary, including logical Entry-revision diffing between authorized active Pins.
-        targets:
-          - id: list-pins
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: list_pins }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.active-catalog-pins
-          - id: create-pin
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_pin }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.named-catalog-pin
-          - id: delete-pin
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: delete_pin }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.pin-removal
-          - id: diff-pins
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: diff_pins_authorized_for_principals }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.logical-pin-diff
-      - id: backend
-        role: implementation
-        facet: backend
-        responsibility: Expose authenticated Space Pin listing, capture, removal, and logical diff operations through the Rust server adapter.
-        targets:
-          - id: list-pins
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: list_pins }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.active-catalog-pins
-          - id: create-pin
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: create_pin }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.named-catalog-pin
-          - id: delete-pin
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: delete_pin }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.pin-removal
-          - id: pin-diff
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: pin_diff }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.logical-pin-diff
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.pin-diff-contract
-      - id: contract
-        role: contract-source
-        facet: api
-        responsibility: Define the four public Space Pin HTTP operations using the OpenAPI artifact owned by the API feature.
-        targets:
-          - id: pin-list
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/pins' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.active-catalog-pins
-          - id: pin-create
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/pins' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.named-catalog-pin
-          - id: pin-delete
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: delete, path: '/spaces/{space_id}/pins/{pin_name}' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.pin-removal
-          - id: pin-diff
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/pins/diff' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-STO-015#criterion.pin-diff-contract
+  FEAT-SPACE-001:
+    description: Connect the active named Pin map, immutable Catalog Head capture and removal, logical Pin diff,
+      and public HTTP contract to exact Ugoite artifacts without introducing a Ugoite-specific specification kind.
+    targets:
+      create-pin: crates/ugoite-iceberg/src/service.rs#symbol=create_pin
+      create-pin-2: crates/ugoite-server/src/lib.rs#symbol=create_pin
+      delete-pin: crates/ugoite-iceberg/src/service.rs#symbol=delete_pin
+      delete-pin-2: crates/ugoite-server/src/lib.rs#symbol=delete_pin
+      diff-pins: crates/ugoite-iceberg/src/service.rs#symbol=diff_pins_authorized_for_principals
+      list-pins: crates/ugoite-iceberg/src/service.rs#symbol=list_pins
+      list-pins-2: crates/ugoite-server/src/lib.rs#symbol=list_pins
+      pin-create: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins%2Fpost
+      pin-delete: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins~1%7Bpin_name%7D%2Fdelete
+      pin-diff: crates/ugoite-server/src/lib.rs#symbol=pin_diff
+      pin-diff-2: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins~1diff%2Fget
+      pin-list: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins%2Fget
+    facets:
+      backend:
+      - create-pin-2
+      - delete-pin-2
+      - list-pins-2
+      - pin-diff
+      service:
+      - create-pin
+      - delete-pin
+      - diff-pins
+      - list-pins
     contracts:
-      - id: pin-list
-        kind: http
-        source: FEAT-SPACE-001#binding.contract/target.pin-list
+      pin-create:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins%2Fpost
         participants:
-          - target: FEAT-SPACE-001#binding.service/target.list-pins
-            role: service
-          - target: FEAT-SPACE-001#binding.backend/target.list-pins
-            role: backend
-        guarantees: [REQ-STO-015#criterion.active-catalog-pins]
-      - id: pin-create
+          backend: spec:FEAT-SPACE-001#target.create-pin-2
+          service: spec:FEAT-SPACE-001#target.create-pin
         kind: http
-        source: FEAT-SPACE-001#binding.contract/target.pin-create
+      pin-delete:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins~1%7Bpin_name%7D%2Fdelete
         participants:
-          - target: FEAT-SPACE-001#binding.service/target.create-pin
-            role: service
-          - target: FEAT-SPACE-001#binding.backend/target.create-pin
-            role: backend
-        guarantees: [REQ-STO-015#criterion.named-catalog-pin]
-      - id: pin-delete
+          backend: spec:FEAT-SPACE-001#target.delete-pin-2
+          service: spec:FEAT-SPACE-001#target.delete-pin
         kind: http
-        source: FEAT-SPACE-001#binding.contract/target.pin-delete
+      pin-diff:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins~1diff%2Fget
         participants:
-          - target: FEAT-SPACE-001#binding.service/target.delete-pin
-            role: service
-          - target: FEAT-SPACE-001#binding.backend/target.delete-pin
-            role: backend
-        guarantees: [REQ-STO-015#criterion.pin-removal]
-      - id: pin-diff
+          backend: spec:FEAT-SPACE-001#target.pin-diff
+          service: spec:FEAT-SPACE-001#target.diff-pins
         kind: http
-        source: FEAT-SPACE-001#binding.contract/target.pin-diff
+      pin-list:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1pins%2Fget
         participants:
-          - target: FEAT-SPACE-001#binding.service/target.diff-pins
-            role: service
-          - target: FEAT-SPACE-001#binding.backend/target.pin-diff
-            role: backend
-        guarantees:
-          - REQ-STO-015#criterion.logical-pin-diff
-          - REQ-STO-015#criterion.pin-diff-contract
+          backend: spec:FEAT-SPACE-001#target.list-pins-2
+          service: spec:FEAT-SPACE-001#target.list-pins
+        kind: http

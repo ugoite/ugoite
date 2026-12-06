@@ -1,779 +1,306 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Interaction structure, localization, responsive, and restore baselines (PR-1, no UI change)
 requirements:
-  - id: REQ-UX-NAV-001
-    title: Single Back Control With Single Context and Single Shell
-    description: Surfaces expose exactly one operative back control in the back chain, state their Space, Form, or Entry context once, and inherit navigation from the designated global and Space shells without parallel route-level navigation chrome.
-    priority: high
-    status: planned
+  REQ-UX-NAV-001:
+    description: Surfaces expose exactly one operative back control in the back chain, state their Space, Form,
+      or Entry context once, and inherit navigation from the designated global and Space shells without parallel
+      route-level navigation chrome.
     criteria:
-      - id: single-back-control
-        kind: behavior
-        statement: Each surface exposes exactly one operative back control in its back chain; the same back intent is not duplicated across links or buttons on the same surface.
-        governed_by: [POL-UI-001#rule.governance]
-      - id: back-control-presentation
-        kind: behavior
-        statement: When the page context already establishes its hierarchical destination, the shared back control presents a 44px circular chevron-left link without visible Back copy and keeps the destination-specific localized name available to assistive technology and on hover.
-        governed_by: [POL-UI-001#rule.governance, POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: back-control-leading-position
-        kind: behavior
-        statement: Each nested surface places its single back control first at the leading edge of the page header, before the page title or other header content.
-        governed_by: [POL-UI-001#rule.governance, POL-UI-002#rule.governance]
-      - id: no-duplicate-context
-        kind: behavior
-        statement: Each piece of information on a surface has one visible owner. Context established by shell navigation, a heading, a selected object, or a field label is not restated by another heading, eyebrow, explanation, placeholder, action label, or shortcut; a second presentation is appropriate only when it communicates a distinct operation, state, or subject.
-        governed_by: [POL-UI-002#rule.governance]
-      - id: single-shell-ownership
-        kind: behavior
-        statement: The global shell exposes only the Spaces destination without parallel entries, and Space shells own Space navigation; routes add no parallel navigation chrome duplicating shell destinations.
-        governed_by: [POL-UI-011#rule.governance]
-    bindings:
-      - id: back-control-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the shared icon-only back presentation preserves the localized destination name, tooltip, focus ring, and 44px target, and nested surfaces expose exactly one back control through exact Vitest cases.
-        targets:
-          - id: back-link-label
-            adapter: typescript
-            path: frontend/src/components/BackLink.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: renders the destination-named icon-only positional control" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/BackLink.test.tsx, test: "REQ-UX-NAV-001: renders the destination-named icon-only positional control" } }
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-presentation
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/BackLink.test.tsx, test: "REQ-UX-NAV-001: renders the destination-named icon-only positional control" } }
-          - id: back-link-ja-label
-            adapter: typescript
-            path: frontend/src/components/BackLink.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: keeps a localized accessible name for the icon-only control" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-presentation
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/BackLink.test.tsx, test: "REQ-UX-NAV-001: keeps a localized accessible name for the icon-only control" } }
-          - id: back-link-focus-and-target
-            adapter: typescript
-            path: frontend/src/components/a11y-contract.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: declares 44px targets and a visible focus ring for icon-only links" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-presentation
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/a11y-contract.test.tsx, test: "REQ-UX-NAV-001: declares 44px targets and a visible focus ring for icon-only links" } }
-          - id: history-single-back
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to the entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.entry-history-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to the entry" } }
-          - id: revision-single-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx"
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to history" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.entry-revision-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to history" } }
-          - id: space-history-settings-back
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/history.test.tsx
-            selector: { kind: test, name: "PR6: reaches space history from Settings and backs to Settings only" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "PR6: reaches space history from Settings and backs to Settings only" } }
-          - id: sql-new-single-back
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/new.test.tsx
-            selector: { kind: test, name: "PR6: backs to Saved SQL once and reports diagnostics with line and column" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/new.test.tsx", test: "PR6: backs to Saved SQL once and reports diagnostics with line and column" } }
-          - id: sql-variables-single-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/[sql_id]/variables.test.tsx"
-            selector: { kind: test, name: "PR6: backs to the saved query once with typed variable inputs" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id]/variables.test.tsx", test: "PR6: backs to the saved query once with typed variable inputs" } }
-          - id: info-single-back
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/info.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to the entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.entry-info-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/info.test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to the entry" } }
-          - id: sql-detail-single-back
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to saved SQL" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to saved SQL" } }
-      - id: back-control-placement-verification
-        role: verification
-        facet: verification
-        responsibility: Verify each nested surface places its single BackLink at the start of the header through exact Vitest cases, including the narrow Composition Studio header.
-        targets:
-          - id: entry-history-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx"
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to the entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.entry-history-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to the entry" } }
-          - id: entry-revision-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx"
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to history" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.entry-revision-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to history" } }
-          - id: entry-info-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/info.test.tsx"
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to the entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.entry-info-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/info.test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to the entry" } }
-          - id: entry-detail-leading-back
-            adapter: typescript
-            path: frontend/src/components/EntryDetailPane.safety.test.tsx
-            selector: { kind: test, name: "cancelling the delete dialog sends nothing and keeps the draft" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.entry-detail-pane]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryDetailPane.safety.test.tsx, test: "cancelling the delete dialog sends nothing and keeps the draft" } }
-          - id: sql-detail-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx"
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes exactly one back control to saved SQL" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "REQ-UX-NAV-001: exposes exactly one back control to saved SQL" } }
-          - id: sql-create-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/new.test.tsx"
-            selector: { kind: test, name: "PR6: backs to Saved SQL once and reports diagnostics with line and column" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.sql-new-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/new.test.tsx", test: "PR6: backs to Saved SQL once and reports diagnostics with line and column" } }
-          - id: sql-variables-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/[sql_id]/variables.test.tsx"
-            selector: { kind: test, name: "PR6: backs to the saved query once with typed variable inputs" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.sql-variables-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id]/variables.test.tsx", test: "PR6: backs to the saved query once with typed variable inputs" } }
-          - id: sql-results-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx"
-            selector: { kind: test, name: "REQ-FE-068: omits persistent explanatory copy from saved SQL results" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.sql-run-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx", test: "REQ-FE-068: omits persistent explanatory copy from saved SQL results" } }
-          - id: composition-studio-leading-back
-            adapter: typescript
-            path: frontend/src/components/CompositionStudioSync.test.tsx
-            selector: { kind: test, name: "fits the destination-named back link, name, and Save in one 390px header row" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.composition-studio]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/CompositionStudioSync.test.tsx, test: "fits the destination-named back link, name, and Save in one 390px header row" } }
-          - id: composition-history-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/history.test.tsx"
-            selector: { kind: test, name: "lists revisions with human labels and opens the exact revision" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.composition-history-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/compositions/[composition_id]/history.test.tsx", test: "lists revisions with human labels and opens the exact revision" } }
-          - id: composition-edit-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/[revision_id]/edit.test.tsx"
-            selector: { kind: test, name: "keeps the single back link at the header start when loading fails" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.composition-edit-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/compositions/[composition_id]/[revision_id]/edit.test.tsx", test: "keeps the single back link at the header start when loading fails" } }
-          - id: storage-test-leading-back
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/test-connection.test.tsx"
-            selector: { kind: test, name: "places its single storage-settings back link at the header start" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.storage-test-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/test-connection.test.tsx", test: "places its single storage-settings back link at the header start" } }
-      - id: single-context-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the Space index, dashboard, auth, and form family surfaces state their context once with no competing header through exact Vitest cases.
-        targets:
-          - id: join-single-context
-            adapter: typescript
-            path: frontend/src/routes/spaces/join.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: states the join context once without a competing title" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.join-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/spaces/join.test.tsx, test: "REQ-UX-NAV-001: states the join context once without a competing title" } }
-          - id: setup-single-context
-            adapter: typescript
-            path: frontend/src/routes/setup.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: states the setup task once with a one-line onboarding note" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.setup-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/setup.test.tsx, test: "REQ-UX-NAV-001: states the setup task once with a one-line onboarding note" } }
-          - id: dashboard-single-context
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/dashboard.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: states the Space context once without a competing header" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-                covers: [FEAT-UX-001#binding.navigation-baseline/target.space-dashboard-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/dashboard.test.tsx", test: "REQ-UX-NAV-001: states the Space context once without a competing header" } }
-          - id: spaces-index-single-context
-            adapter: typescript
-            path: frontend/src/routes/spaces/index.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: states the Spaces context once without a competing title" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-                covers: [FEAT-UX-001#binding.navigation-baseline/target.spaces-index-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/spaces/index.test.tsx, test: "REQ-UX-NAV-001: states the Spaces context once without a competing title" } }
-      - id: shell-ownership-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the global shell owns the single Spaces destination with no parallel About chrome through exact Vitest cases.
-        targets:
-          - id: global-shell-spaces-only
-            adapter: typescript
-            path: frontend/src/components/GlobalShell.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: keeps global navigation limited to Spaces without an About entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-shell-ownership
-                covers: [FEAT-UX-005#binding.responsive-baseline/target.global-shell-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/GlobalShell.test.tsx, test: "REQ-UX-NAV-001: keeps global navigation limited to Spaces without an About entry" } }
-          - id: global-shell-router-spaces-only
-            adapter: typescript
-            path: frontend/src/components/GlobalShell.navigation.test.tsx
-            selector: { kind: test, name: "REQ-UX-NAV-001: exposes only Spaces in global navigation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-shell-ownership
-                covers: [FEAT-UX-005#binding.responsive-baseline/target.global-shell-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/GlobalShell.navigation.test.tsx, test: "REQ-UX-NAV-001: exposes only Spaces in global navigation" } }
-  - id: REQ-UX-ENTRY-001
-    title: Entry Workspace Without Decoration
-    description: The Entry workspace uses plain structure for explanation and metadata, reserves card containers for actionable or selectable groupings, renders explicit async states, and derives editor guidance from the active Form without inventing field headings.
-    priority: high
-    status: planned
+      single-back-control:
+        statement: Each surface exposes exactly one operative back control in its back chain; the same back intent
+          is not duplicated across links or buttons on the same surface.
+        governed_by:
+        - POL-UI-001#rule.default
+        implements:
+        - spec:FEAT-FE-009#target.composition-edit-route
+        - spec:FEAT-FE-009#target.composition-history-route
+        - spec:FEAT-JOURNEY-002#target.entry-detail-pane
+        - spec:FEAT-UX-001#target.global-shell-surface
+        - spec:FEAT-UX-001#target.space-shell-surface
+        - spec:FEAT-UX-006#target.history-route
+        - spec:FEAT-UX-006#target.restore-route
+        - spec:FEAT-UX-007#target.back-link-control
+        - spec:FEAT-UX-007#target.composition-studio
+        - spec:FEAT-UX-007#target.entry-info-route
+        - spec:FEAT-UX-007#target.sql-detail-route
+        - spec:FEAT-UX-007#target.sql-new-route
+        - spec:FEAT-UX-007#target.sql-run-route
+        - spec:FEAT-UX-007#target.sql-variables-route
+        - spec:FEAT-UX-007#target.storage-test-route
+        verifies:
+        - e2e/compact-controls-evidence.test.ts#test=REQ-UX-NAV-001%3A%20keeps%20nested%20compact%20headers%20visible%20and%20keyboard%20reachable
+        - frontend/src/components/BackLink.test.tsx#test=BackLink%20%3E%20REQ-UX-NAV-001%3A%20renders%20the%20destination-named%20icon-only%20positional%20control
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx#test=entry%20revision%20review%20route%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20history
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20the%20entry
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/info.test.tsx#test=entry%20info%20route%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20the%20entry
+        - frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2F%3Asql_id%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20saved%20SQL
+        - frontend/src/routes/spaces/[space_id]/sql/[sql_id]/variables.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2F%3Asql_id%2Fvariables%20%3E%20PR6%3A%20backs%20to%20the%20saved%20query%20once%20with%20typed%20variable%20inputs
+        - frontend/src/routes/spaces/[space_id]/sql/new.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2Fnew%20%3E%20PR6%3A%20backs%20to%20Saved%20SQL%20once%20and%20reports%20diagnostics%20with%20line%20and%20column
+      back-control-presentation:
+        statement: When the page context already establishes its hierarchical destination, the shared back control
+          presents a 44px circular chevron-left link without visible Back copy and keeps the destination-specific
+          localized name available to assistive technology and on hover.
+        status: planned
+        governed_by:
+        - POL-UI-001#rule.default
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-UX-007#target.back-link-control
+        verifies:
+        - e2e/compact-controls-evidence.test.ts#test=REQ-UX-NAV-001%3A%20keeps%20nested%20compact%20headers%20visible%20and%20keyboard%20reachable
+        - frontend/src/components/BackLink.test.tsx#test=BackLink%20%3E%20REQ-UX-NAV-001%3A%20keeps%20a%20localized%20accessible%20name%20for%20the%20icon-only%20control
+        - frontend/src/components/BackLink.test.tsx#test=BackLink%20%3E%20REQ-UX-NAV-001%3A%20renders%20the%20destination-named%20icon-only%20positional%20control
+        - frontend/src/components/a11y-contract.test.tsx#test=%232842%20automated%20accessibility%20contract%20%3E%20REQ-UX-NAV-001%3A%20declares%2044px%20targets%20and%20a%20visible%20focus%20ring%20for%20icon-only%20links
+      back-control-leading-position:
+        statement: Each nested surface places its single back control first at the leading edge of the page header,
+          before the page title or other header content.
+        governed_by:
+        - POL-UI-001#rule.default
+        - POL-UI-002#rule.default
+        implements:
+        - spec:FEAT-FE-009#target.composition-edit-route
+        - spec:FEAT-FE-009#target.composition-history-route
+        - spec:FEAT-JOURNEY-002#target.entry-detail-pane
+        - spec:FEAT-UX-006#target.history-route
+        - spec:FEAT-UX-006#target.restore-route
+        - spec:FEAT-UX-007#target.composition-studio
+        - spec:FEAT-UX-007#target.entry-info-route
+        - spec:FEAT-UX-007#target.sql-detail-route
+        - spec:FEAT-UX-007#target.sql-new-route
+        - spec:FEAT-UX-007#target.sql-run-route
+        - spec:FEAT-UX-007#target.sql-variables-route
+        - spec:FEAT-UX-007#target.storage-test-route
+        verifies:
+        - e2e/compact-controls-evidence.test.ts#test=REQ-UX-NAV-001%3A%20keeps%20nested%20compact%20headers%20visible%20and%20keyboard%20reachable
+        - frontend/src/components/EntryDetailPane.safety.test.tsx#test=EntryDetailPane%20safety%2Frecovery%20%3E%20cancelling%20the%20delete%20dialog%20sends%20nothing%20and%20keeps%20the%20draft
+        - frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/history.test.tsx#test=Composition%20history%20route%20%3E%20lists%20revisions%20with%20human%20labels%20and%20opens%20the%20exact%20revision
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx#test=entry%20revision%20review%20route%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20history
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.test.tsx#test=entry%20history%20route%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20the%20entry
+        - frontend/src/routes/spaces/[space_id]/entries/[entry_id]/info.test.tsx#test=entry%20info%20route%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20the%20entry
+        - frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2F%3Asql_id%20%3E%20REQ-UX-NAV-001%3A%20exposes%20exactly%20one%20back%20control%20to%20saved%20SQL
+        - frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2F%3Asql_id%2Frun%20%3E%20REQ-FE-068%3A%20omits%20persistent%20explanatory%20copy%20from%20saved%20SQL%20results
+        - frontend/src/routes/spaces/[space_id]/sql/[sql_id]/variables.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2F%3Asql_id%2Fvariables%20%3E%20PR6%3A%20backs%20to%20the%20saved%20query%20once%20with%20typed%20variable%20inputs
+        - frontend/src/routes/spaces/[space_id]/sql/new.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2Fnew%20%3E%20PR6%3A%20backs%20to%20Saved%20SQL%20once%20and%20reports%20diagnostics%20with%20line%20and%20column
+        - frontend/src/routes/spaces/[space_id]/test-connection.test.tsx#test=SpaceTestConnectionRoute%20%3E%20places%20its%20single%20storage-settings%20back%20link%20at%20the%20header%20start
+      no-duplicate-context:
+        statement: Each piece of information on a surface has one visible owner. Context established by shell navigation,
+          a heading, a selected object, or a field label is not restated by another heading, eyebrow, explanation,
+          placeholder, action label, or shortcut; a second presentation is appropriate only when it communicates
+          a distinct operation, state, or subject.
+        governed_by:
+        - POL-UI-002#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.spaces-route
+        - spec:FEAT-FE-002#target.dashboard-recent-labels
+        - spec:FEAT-FE-013#target.component-invitation-join
+        - spec:FEAT-FE-013#target.component-login
+        - spec:FEAT-SEC-002#target.login-route
+        - spec:FEAT-SEC-002#target.setup-route
+        - spec:FEAT-SEC-004#target.invitation-route
+        - spec:FEAT-UX-001#target.space-shell-surface
+        verifies: frontend/src/routes/spaces/join.test.tsx#test=%2Fspaces%2Fjoin%20%3E%20REQ-UX-NAV-001%3A%20states%20the%20join%20context%20once%20without%20a%20competing%20title
+      single-shell-ownership:
+        statement: The global shell exposes only the Spaces destination without parallel entries, and Space shells
+          own Space navigation; routes add no parallel navigation chrome duplicating shell destinations.
+        status: planned
+        governed_by:
+        - POL-UI-011#rule.default
+        implements:
+        - spec:FEAT-UX-001#target.global-shell-surface
+        - spec:FEAT-UX-001#target.space-shell-surface
+        verifies:
+        - frontend/src/components/GlobalShell.navigation.test.tsx#test=GlobalShell%20router%20navigation%20%3E%20REQ-UX-NAV-001%3A%20exposes%20only%20Spaces%20in%20global%20navigation
+        - frontend/src/components/GlobalShell.test.tsx#test=GlobalShell%20account%20menu%20%3E%20REQ-UX-NAV-001%3A%20keeps%20global%20navigation%20limited%20to%20Spaces%20without%20an%20About%20entry
+  REQ-UX-ENTRY-001:
+    description: The Entry workspace uses plain structure for explanation and metadata, reserves card containers
+      for actionable or selectable groupings, renders explicit async states, and derives editor guidance from the
+      active Form without inventing field headings.
     criteria:
-      - id: no-decorative-cards
-        kind: behavior
-        statement: The Entry workspace renders explanation, metadata, and create-form fields as plain structure, reserving card containers for actionable or selectable groupings.
-        governed_by: [POL-UI-003#rule.governance]
-      - id: explicit-async-states
-        kind: behavior
-        statement: Asynchronous Entry list and detail surfaces render explicit loading, empty, and error states instead of silent blank output.
-        governed_by: [POL-UI-009#rule.governance]
-      - id: form-derived-guidance
-        kind: behavior
-        statement: Editor guidance derives from the active Form fields and explains unstructured Forms without fabricating field headings or examples.
-        governed_by: [POL-UI-010#rule.guidance]
-    bindings:
-      - id: entry-async-state-verification
-        role: verification
-        facet: verification
-        responsibility: Exact cases cover EntryBrowser empty and error states plus Entry detail load failure and retry. No EntryBrowser loading case or bound detail loading presentation test is available, so loading remains unverified.
-        targets:
-          - id: entry-browser-empty
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "shows the empty state without a table" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-001#criterion.explicit-async-states
-                covers: [FEAT-UX-002#binding.entry-baseline/target.entry-browser-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "shows the empty state without a table" } }
-              - kind: verifies
-                criterion: REQ-FE-004#criterion.display
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "shows the empty state without a table" } }
-          - id: entry-browser-error-retry
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "shows an error with retry and no table" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-001#criterion.explicit-async-states
-                covers: [FEAT-UX-002#binding.entry-baseline/target.entry-browser-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "shows an error with retry and no table" } }
-              - kind: verifies
-                criterion: REQ-FE-004#criterion.display
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "shows an error with retry and no table" } }
-          - id: entry-detail-load-error-retry
-            adapter: typescript
-            path: frontend/src/components/EntryDetailPane.safety.test.tsx
-            selector: { kind: test, name: "REQ-FE-035: hides internal identifiers when Entry loading fails and keeps recovery actions" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-001#criterion.explicit-async-states
-                covers: [FEAT-UX-002#binding.entry-baseline/target.entry-detail-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryDetailPane.safety.test.tsx, test: "REQ-FE-035: hides internal identifiers when Entry loading fails and keeps recovery actions" } }
-      - id: form-dialog-structure-verification
-        role: verification
-        facet: verification
-        responsibility: Verify PR-7 form create/edit dialogs render fields as plain FieldStack rows without card sections and derive editor guidance from the active Form through exact Vitest cases.
-        targets:
-          - id: create-field-stack-rows
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-UX-ENTRY-001: renders create-form fields as plain FieldStack rows without card sections" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-001#criterion.no-decorative-cards
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.form-dialog-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-UX-ENTRY-001: renders create-form fields as plain FieldStack rows without card sections" } }
-          - id: edit-field-stack-rows
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-UX-ENTRY-001: renders edit-form fields as plain FieldStack rows without card sections" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-001#criterion.no-decorative-cards
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.form-dialog-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-UX-ENTRY-001: renders edit-form fields as plain FieldStack rows without card sections" } }
-          - id: field-stack-primitive-rows
-            adapter: typescript
-            path: frontend/src/components/FieldStack.test.tsx
-            selector: { kind: test, name: "REQ-UX-ENTRY-001: renders field editors as plain list rows without card chrome" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-001#criterion.no-decorative-cards
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.form-dialog-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/FieldStack.test.tsx, test: "REQ-UX-ENTRY-001: renders field editors as plain list rows without card chrome" } }
-          - id: entry-guidance-derived
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-FE-053: renders English entry guidance across supported input modes" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-001#criterion.form-derived-guidance
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.form-dialog-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-FE-053: renders English entry guidance across supported input modes" } }
-  - id: REQ-UX-LIST-002
-    title: One-Row Action Bar at 390px
-    description: Primary list and workspace action bars remain in a single row without wrapping or horizontal scrolling at a 390px viewport.
-    priority: high
+      no-decorative-cards:
+        statement: The Entry workspace renders explanation, metadata, and create-form fields as plain structure,
+          reserving card containers for actionable or selectable groupings.
+        governed_by:
+        - POL-UI-003#rule.default
+        implements:
+        - spec:FEAT-FE-002#target.form-entries-route
+        - spec:FEAT-FE-002#target.form-entry-browser
+        - spec:FEAT-JOURNEY-002#target.entry-detail-pane
+        - spec:FEAT-UX-009#target.form-dialog-surface
+        verifies:
+        - frontend/src/components/FieldStack.test.tsx#test=FieldStack%20%3E%20REQ-UX-ENTRY-001%3A%20renders%20field%20editors%20as%20plain%20list%20rows%20without%20card%20chrome
+        - frontend/src/components/create-dialogs.test.tsx#test=CreateFormDialog%20%3E%20REQ-UX-ENTRY-001%3A%20renders%20create-form%20fields%20as%20plain%20FieldStack%20rows%20without%20card%20sections
+        - frontend/src/components/create-dialogs.test.tsx#test=EditFormDialog%20%3E%20REQ-UX-ENTRY-001%3A%20renders%20edit-form%20fields%20as%20plain%20FieldStack%20rows%20without%20card%20sections
+      explicit-async-states:
+        statement: Asynchronous Entry list and detail surfaces render explicit loading, empty, and error states
+          instead of silent blank output.
+        governed_by:
+        - POL-UI-009#rule.default
+        implements: spec:FEAT-FE-002#target.form-entry-browser
+        verifies:
+        - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20shows%20an%20error%20with%20retry%20and%20no%20table
+        - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20shows%20the%20empty%20state%20without%20a%20table
+        - frontend/src/components/EntryDetailPane.safety.test.tsx#test=EntryDetailPane%20safety%2Frecovery%20%3E%20REQ-FE-035%3A%20hides%20internal%20identifiers%20when%20Entry%20loading%20fails%20and%20keeps%20recovery%20actions
+      form-derived-guidance:
+        statement: Editor guidance derives from the active Form fields and explains unstructured Forms without fabricating
+          field headings or examples.
+        governed_by:
+        - POL-UI-010#rule.default
+        implements:
+        - spec:FEAT-JOURNEY-002#target.entry-detail-pane
+        - spec:FEAT-UX-009#target.form-dialog-surface
+        verifies: frontend/src/components/create-dialogs.test.tsx#test=CreateEntryDialog%20%3E%20REQ-FE-053%3A%20renders%20English%20entry%20guidance%20across%20supported%20input%20modes
+  REQ-UX-LIST-002:
+    description: Primary list and workspace action bars remain in a single row without wrapping or horizontal scrolling
+      at a 390px viewport.
+    statement: Primary list and workspace action bars remain in a single row without wrapping or horizontal scrolling
+      at a 390px viewport.
     status: planned
-    criteria:
-      - id: one-row-action-bar
-        kind: behavior
-        statement: Primary list and workspace action bars remain in a single row without wrapping or horizontal scrolling at a 390px viewport.
-        governed_by: [POL-UI-004#rule.governance]
-    bindings:
-      - id: row-list-single-row-verification
-        role: verification
-        facet: verification
-        responsibility: Verify single-row list structure without wrapping through exact Vitest cases.
-        targets:
-          - id: rowlist-single-row
-            adapter: typescript
-            path: frontend/src/components/RowList.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-002: keeps each row in a single flex row with ellipsis and nowrap meta" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-002#criterion.one-row-action-bar
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.row-list-primitive]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/RowList.test.tsx, test: "REQ-UX-LIST-002: keeps each row in a single flex row with ellipsis and nowrap meta" } }
-      - id: entry-action-bar-stylesheet-evidence
-        role: evidence
-        facet: verification
-        responsibility: Record the existing CSS grid declaration check as supporting evidence for the narrow action bar rule. Runtime rendering, wrapping, and horizontal overflow at 390px remain unverified.
-        targets:
-          - id: entry-action-bar-single-row
-            adapter: typescript
-            path: frontend/src/components/a11y-contract.test.tsx
-            selector: { kind: test, name: "keeps the one-row action bar at 390px widths" }
-            claims:
-              - kind: evidences
-                anchor: REQ-UX-LIST-002#criterion.one-row-action-bar
-      - id: form-edit-action-bar-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the PR-7 form edit dialog keeps save on a single-row action bar with a strong primary save through exact Vitest cases.
-        targets:
-          - id: form-edit-save-single-row
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-002: keeps edit-form save on a single-row action bar with a strong save" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-002#criterion.one-row-action-bar
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.form-dialog-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-UX-LIST-002: keeps edit-form save on a single-row action bar with a strong save" } }
-  - id: REQ-UX-I18N-001
-    title: Shared locale dictionary
-    description: User-facing copy resolves through the shared English and Japanese locale dictionaries with identical key sets.
-    priority: high
+    governed_by:
+    - POL-UI-004#rule.default
+    implements:
+    - spec:FEAT-UX-003#target.action-bar-surface
+    - spec:FEAT-UX-008#target.row-list-primitive
+    - spec:FEAT-UX-009#target.form-dialog-surface
+    verifies:
+    - frontend/src/components/RowList.test.tsx#test=RowList%20%3E%20REQ-UX-LIST-002%3A%20keeps%20each%20row%20in%20a%20single%20flex%20row%20with%20ellipsis%20and%20nowrap%20meta
+    - frontend/src/components/create-dialogs.test.tsx#test=EditFormDialog%20%3E%20REQ-UX-LIST-002%3A%20keeps%20edit-form%20save%20on%20a%20single-row%20action%20bar%20with%20a%20strong%20save
+  REQ-UX-I18N-001:
+    description: User-facing copy resolves through the shared English and Japanese locale dictionaries with identical
+      key sets.
+    statement: User-facing copy resolves through the shared locale dictionary with identical English and Japanese
+      key sets.
     status: planned
+    governed_by:
+    - POL-I18N-001#rule.default
+    implements: spec:FEAT-UX-004#target.locale-dictionary
+    verifies:
+    - frontend/src/spec/ux-pr7-locale-lint.test.ts#test=UX%20PR-7%20locale%20lint%20%3E%20REQ-UX-I18N-001%3A%20keeps%20the%20English%20and%20Japanese%20key%20sets%20identical
+    - frontend/src/spec/ux-pr7-locale-lint.test.ts#test=UX%20PR-7%20locale%20lint%20%3E%20REQ-UX-I18N-001%3A%20ships%20no%20stale%20dictionary%20keys%20orphaned%20by%20the%20UX%20program
+  REQ-UX-RESP-001:
+    description: Surfaces stay usable at narrow widths, expose accessible names with a visible orderly focus path,
+      and style surfaces with the fixed palette tokens instead of inline or ad hoc colors.
     criteria:
-      - id: dictionary-copy
-        kind: behavior
-        statement: User-facing copy resolves through the shared locale dictionary with identical English and Japanese key sets.
-        governed_by: [POL-I18N-001#rule.governance]
-    bindings:
-      - id: locale-lint-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the PR-7 locale lint keeps English and Japanese key sets identical with no stale UX-program keys through exact Vitest cases.
-        targets:
-          - id: locale-key-parity
-            adapter: typescript
-            path: frontend/src/spec/ux-pr7-locale-lint.test.ts
-            selector: { kind: test, name: "REQ-UX-I18N-001: keeps the English and Japanese key sets identical" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-I18N-001#criterion.dictionary-copy
-                covers: [FEAT-UX-004#binding.locale-baseline/target.locale-dictionary]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/spec/ux-pr7-locale-lint.test.ts, test: "REQ-UX-I18N-001: keeps the English and Japanese key sets identical" } }
-          - id: locale-no-stale-keys
-            adapter: typescript
-            path: frontend/src/spec/ux-pr7-locale-lint.test.ts
-            selector: { kind: test, name: "REQ-UX-I18N-001: ships no stale dictionary keys orphaned by the UX program" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-I18N-001#criterion.dictionary-copy
-                covers: [FEAT-UX-004#binding.locale-baseline/target.locale-dictionary]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/spec/ux-pr7-locale-lint.test.ts, test: "REQ-UX-I18N-001: ships no stale dictionary keys orphaned by the UX program" } }
-  - id: REQ-UX-RESP-001
-    title: Responsive Surfaces With Accessible Names, Focus, and Fixed Tokens
-    description: Surfaces stay usable at narrow widths, expose accessible names with a visible orderly focus path, and style surfaces with the fixed palette tokens instead of inline or ad hoc colors.
-    priority: high
-    status: planned
-    criteria:
-      - id: responsive-narrow-layout
-        kind: quality
-        statement: Surfaces remain usable at a 390px viewport with reachable primary actions, one-column workspace layout, and touch-sized controls.
-        governed_by: [POL-UI-004#rule.governance]
-      - id: a11y-names-focus
-        kind: behavior
-        statement: Auth, account, and form surfaces expose accessible names with one inline context and keep a visible, orderly focus path across the surface.
-        governed_by: [POL-UI-007#rule.governance]
-      - id: fixed-surface-tokens
-        kind: behavior
-        statement: Surface-aware components style with the fixed surface palette tokens, adding no raw color utilities or inline color styles.
-        governed_by: [POL-UI-012#rule.governance]
-    bindings:
-      - id: responsive-narrow-verification
-        role: verification
-        facet: verification
-        responsibility: Verify PR-7 form dialog fields stay readable in a single stacked column at narrow viewports through exact Vitest cases.
-        targets:
-          - id: create-form-narrow-columns
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-FE-055: keeps create-form column inputs readable on narrow layouts" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-RESP-001#criterion.responsive-narrow-layout
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.form-dialog-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-FE-055: keeps create-form column inputs readable on narrow layouts" } }
-          - id: field-stack-single-column
-            adapter: typescript
-            path: frontend/src/components/FieldStack.test.tsx
-            selector: { kind: test, name: "REQ-UX-RESP-001: keeps rows in a single stacked column at any viewport" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-RESP-001#criterion.responsive-narrow-layout
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.form-dialog-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/FieldStack.test.tsx, test: "REQ-UX-RESP-001: keeps rows in a single stacked column at any viewport" } }
-      - id: a11y-names-verification
-        role: verification
-        facet: verification
-        responsibility: Verify PR-7 auth, account, and form surfaces expose accessible names with a visible orderly focus path through exact Vitest cases; the device approval case also keeps user codes, Space UIDs, and resource URLs out of visible and accessible text.
-        targets:
-          - id: login-single-task-names
-            adapter: typescript
-            path: frontend/src/routes/login.test.tsx
-            selector: { kind: test, name: "REQ-UX-RESP-001: exposes a single sign-in task with one inline error" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.login-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/login.test.tsx, test: "REQ-UX-RESP-001: exposes a single sign-in task with one inline error" } }
-          - id: device-approval-names
-            adapter: typescript
-            path: frontend/src/routes/device.test.tsx
-            selector: { kind: test, name: "REQ-UX-RESP-001: keeps the approval controls labeled with a single context" }
-            claims:
-              - { kind: verifies, criterion: REQ-UX-RESP-001#criterion.a11y-names-focus,
-                  covers: [FEAT-UX-009#binding.auth-form-implementation/target.device-surface], runner: { runner: frontend-vitest-file, arguments: { file: src/routes/device.test.tsx, test: "REQ-UX-RESP-001: keeps the approval controls labeled with a single context" } } }
-              - { kind: verifies, criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only,
-                  covers: [FEAT-UX-009#binding.auth-form-implementation/target.device-surface, FEAT-UX-009#binding.auth-form-implementation/target.device-approval-contract], runner: { runner: frontend-vitest-file, arguments: { file: src/routes/device.test.tsx, test: "REQ-UX-RESP-001: keeps the approval controls labeled with a single context" } } }
-          - id: security-tabs-named
-            adapter: typescript
-            path: frontend/src/routes/settings/security.test.tsx
-            selector: { kind: test, name: "REQ-UX-RESP-001: keeps credential tabs named with a visible focus path" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-                covers: [FEAT-UX-009#binding.auth-form-implementation/target.security-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/settings/security.test.tsx, test: "REQ-UX-RESP-001: keeps credential tabs named with a visible focus path" } }
-          - id: forms-edit-gear-named
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/forms/index.test.tsx
-            selector: { kind: test, name: "REQ-UX-RESP-001: keeps icon-only row actions named with tooltips" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-                covers: [FEAT-UX-008#binding.row-list-implementation/target.forms-index-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/forms/index.test.tsx", test: "REQ-UX-RESP-001: keeps icon-only row actions named with tooltips" } }
-      - id: surface-tokens-verification
-        role: verification
-        facet: verification
-        responsibility: Verify surface-aware components use the fixed surface palette tokens with no raw color utilities or inline color styles through exact Vitest cases.
-        targets:
-          - id: no-raw-color-utilities
-            adapter: typescript
-            path: frontend/src/themes/usage.test.ts
-            selector: { kind: test, name: "REQ-FE-042: avoids raw color utilities in surface-aware components" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-RESP-001#criterion.fixed-surface-tokens
-                covers: [FEAT-UX-005#binding.responsive-baseline/target.search-bar-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/usage.test.ts, test: "REQ-FE-042: avoids raw color utilities in surface-aware components" } }
-          - id: no-inline-color-styles
-            adapter: typescript
-            path: frontend/src/themes/usage.test.ts
-            selector: { kind: test, name: "REQ-FE-042: avoids inline color styles in surface-aware components" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-RESP-001#criterion.fixed-surface-tokens
-                covers: [FEAT-UX-005#binding.responsive-baseline/target.search-bar-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/themes/usage.test.ts, test: "REQ-FE-042: avoids inline color styles in surface-aware components" } }
-  - id: REQ-UX-ENTRY-002
-    title: Restore Confirm Dialog
+      responsive-narrow-layout:
+        statement: Surfaces remain usable at a 390px viewport with reachable primary actions, one-column workspace
+          layout, and touch-sized controls.
+        status: planned
+        governed_by:
+        - POL-UI-004#rule.default
+        implements:
+        - spec:FEAT-UX-001#target.global-shell-surface
+        - spec:FEAT-UX-009#target.form-dialog-surface
+        verifies:
+        - frontend/src/components/FieldStack.test.tsx#test=FieldStack%20%3E%20REQ-UX-RESP-001%3A%20keeps%20rows%20in%20a%20single%20stacked%20column%20at%20any%20viewport
+        - frontend/src/components/create-dialogs.test.tsx#test=CreateFormDialog%20%3E%20REQ-FE-055%3A%20keeps%20create-form%20column%20inputs%20readable%20on%20narrow%20layouts
+      a11y-names-focus:
+        statement: Auth, account, and form surfaces expose accessible names with one inline context and keep a visible,
+          orderly focus path across the surface.
+        governed_by:
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-FE-013#target.component-login
+        - spec:FEAT-SEC-002#target.login-route
+        - spec:FEAT-UX-001#target.global-shell-surface
+        - spec:FEAT-UX-003#target.account-security-route
+        - spec:FEAT-UX-009#target.device-surface
+        verifies:
+        - frontend/src/routes/device.test.tsx#test=%2Fdevice%20%3E%20REQ-UX-RESP-001%3A%20keeps%20the%20approval%20controls%20labeled%20with%20a%20single%20context
+        - frontend/src/routes/login.test.tsx#test=%2Flogin%20continuation%20%3E%20REQ-UX-RESP-001%3A%20exposes%20a%20single%20sign-in%20task%20with%20one%20inline%20error
+        - frontend/src/routes/settings/security.test.tsx#test=SecuritySettingsRoute%20%3E%20REQ-UX-RESP-001%3A%20keeps%20credential%20tabs%20named%20with%20a%20visible%20focus%20path
+        - frontend/src/routes/spaces/[space_id]/forms/index.test.tsx#test=Forms%20list%20%3E%20REQ-UX-RESP-001%3A%20keeps%20icon-only%20row%20actions%20named%20with%20tooltips
+      fixed-surface-tokens:
+        statement: Surface-aware components style with the fixed surface palette tokens, adding no raw color utilities
+          or inline color styles.
+        status: planned
+        governed_by:
+        - POL-UI-012#rule.default
+        implements: spec:FEAT-UX-005#target.search-bar-surface
+        verifies:
+        - frontend/src/themes/usage.test.ts#test=Surface%20usage%20%3E%20REQ-FE-042%3A%20avoids%20inline%20color%20styles%20in%20surface-aware%20components
+        - frontend/src/themes/usage.test.ts#test=Surface%20usage%20%3E%20REQ-FE-042%3A%20avoids%20raw%20color%20utilities%20in%20surface-aware%20components
+  REQ-UX-ENTRY-002:
     description: The restore dialog sends no mutation until confirmed and keeps the revision review visible on cancel.
-    priority: high
+    statement: The restore dialog sends no mutation until confirmed and keeps the revision review visible on cancel.
     status: planned
+    implements:
+    - spec:FEAT-UX-006#target.history-route
+    - spec:FEAT-UX-006#target.restore-route
+    verifies: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx#test=entry%20revision%20review%20route%20%3E%20PR4%3A%20cancelling%20the%20restore%20dialog%20sends%20nothing%20and%20keeps%20the%20review
+  REQ-UX-DISMISS-001:
+    description: Dialog and inline error dismissals use compact named controls while preserving the content and
+      existing dismissal behavior.
     criteria:
-      - id: restore-confirm-cancel
-        kind: behavior
-        statement: The restore dialog sends no mutation until confirmed and keeps the revision review visible on cancel.
-        governed_by: []
-    bindings:
-      - id: restore-dialog-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the PR-4 restore confirmation dialog sends no mutation until confirmed and keeps the revision review on cancel through exact Vitest cases.
-        targets:
-          - id: restore-dialog-cancel
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx"
-            selector: { kind: test, name: "PR4: cancelling the restore dialog sends nothing and keeps the review" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ENTRY-002#criterion.restore-confirm-cancel
-                covers: [FEAT-UX-006#binding.restore-baseline/target.history-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].test.tsx", test: "PR4: cancelling the restore dialog sends nothing and keeps the review" } }
-  - id: REQ-UX-DISMISS-001
-    title: Compact Dismiss Controls
-    description: Dialog and inline error dismissals use compact named controls while preserving the content and existing dismissal behavior.
-    priority: medium
-    status: planned
+      close-control-presentation:
+        statement: Dismiss controls use the shared 44px icon-only button with a visible keyboard focus ring and
+          a localized accessible name; close actions use the close icon and stay distinct from hierarchical back
+          navigation.
+        status: planned
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-UX-010#target.form-table-error
+        - spec:FEAT-UX-010#target.history-detail-dialog
+        - spec:FEAT-UX-010#target.shared-icon-button
+        verifies:
+        - frontend/src/components/a11y-contract.test.tsx#test=%232842%20automated%20accessibility%20contract%20%3E%20REQ-UX-DISMISS-001%3A%20keeps%20close%20controls%20at%2044px%20with%20a%20visible%20focus%20ring
+        - frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-DISMISS-001%3A%20closes%20and%20returns%20focus
+        - frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-DISMISS-001%3A%20localizes%20the%20close%20name
+      history-detail-dismissal:
+        statement: The Space History detail dialog closes through the shared close control while retaining Escape
+          and backdrop dismissal, focus trapping, and focus return to the opener.
+        status: planned
+        governed_by:
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-UX-010#target.history-detail-dialog
+        verifies:
+        - frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-DISMISS-001%3A%20closes%20and%20returns%20focus
+        - frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-DISMISS-001%3A%20closes%20on%20backdrop%20and%20returns%20focus
+        - frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-DISMISS-001%3A%20traps%20focus%20and%20closes%20on%20Escape
+      inline-error-dismissal:
+        statement: The dismissible FormTable error alert exposes the error content and clears only that alert when
+          its close control is activated.
+        status: planned
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-UX-010#target.form-table-error
+  REQ-UX-PAGINATION-001:
+    description: Paged-result navigation uses compact localized directional controls while page ownership remains
+      with the calling controller or route.
     criteria:
-      - id: close-control-presentation
-        kind: behavior
-        statement: Dismiss controls use the shared 44px icon-only button with a visible keyboard focus ring and a localized accessible name; close actions use the close icon and stay distinct from hierarchical back navigation.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: history-detail-dismissal
-        kind: behavior
-        statement: The Space History detail dialog closes through the shared close control while retaining Escape and backdrop dismissal, focus trapping, and focus return to the opener.
-        governed_by: [POL-UI-007#rule.governance]
-      - id: inline-error-dismissal
-        kind: behavior
-        statement: The dismissible FormTable error alert exposes the error content and clears only that alert when its close control is activated.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-    bindings:
-      - id: dismiss-control-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the compact, named close controls, their dismissal semantics, and history-dialog focus behavior through exact frontend cases.
-        targets:
-          - id: close-control-accessibility
-            adapter: typescript
-            path: frontend/src/components/a11y-contract.test.tsx
-            selector: { kind: test, name: "REQ-UX-DISMISS-001: keeps close controls at 44px with a visible focus ring" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.close-control-presentation
-                covers: [FEAT-UX-010#binding.frontend/target.shared-icon-button]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/a11y-contract.test.tsx, test: "REQ-UX-DISMISS-001: keeps close controls at 44px with a visible focus ring" } }
-          - id: history-detail-dismissal
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.test.tsx"
-            selector: { kind: test, name: "REQ-UX-DISMISS-001: closes and returns focus" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.close-control-presentation
-                covers: [FEAT-UX-010#binding.frontend/target.history-detail-dialog]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-DISMISS-001: closes and returns focus" } }
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.history-detail-dismissal
-                covers: [FEAT-UX-010#binding.frontend/target.history-detail-dialog]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-DISMISS-001: closes and returns focus" } }
-          - id: history-detail-close-localization
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.test.tsx"
-            selector: { kind: test, name: "REQ-UX-DISMISS-001: localizes the close name" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.close-control-presentation
-                covers: [FEAT-UX-010#binding.frontend/target.history-detail-dialog]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-DISMISS-001: localizes the close name" } }
-          - id: history-detail-focus-and-escape
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.test.tsx"
-            selector: { kind: test, name: "REQ-UX-DISMISS-001: traps focus and closes on Escape" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.history-detail-dismissal
-                covers: [FEAT-UX-010#binding.frontend/target.history-detail-dialog]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-DISMISS-001: traps focus and closes on Escape" } }
-          - id: history-detail-backdrop-dismissal
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.test.tsx"
-            selector: { kind: test, name: "REQ-UX-DISMISS-001: closes on backdrop and returns focus" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.history-detail-dismissal
-                covers: [FEAT-UX-010#binding.frontend/target.history-detail-dialog]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-DISMISS-001: closes on backdrop and returns focus" } }
-          - id: form-table-error-dismissal
-            adapter: typescript
-            path: frontend/src/components/FormTable.test.tsx
-            selector: { kind: test, name: "REQ-UX-DISMISS-001: dismisses Form errors" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.close-control-presentation
-                covers: [FEAT-UX-010#binding.frontend/target.form-table-error]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/FormTable.test.tsx, test: "REQ-UX-DISMISS-001: dismisses Form errors" } }
-              - kind: verifies
-                criterion: REQ-UX-DISMISS-001#criterion.inline-error-dismissal
-                covers: [FEAT-UX-010#binding.frontend/target.form-table-error]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/FormTable.test.tsx, test: "REQ-UX-DISMISS-001: dismisses Form errors" } }
-  - id: REQ-UX-PAGINATION-001
-    title: Compact Result Pagination
-    description: Paged-result navigation uses compact localized directional controls while page ownership remains with the calling controller or route.
-    priority: medium
-    status: planned
-    criteria:
-      - id: directional-control-presentation
-        kind: behavior
-        statement: Previous and Next navigation presents a 44px icon-only chevron-left or chevron-right with a localized accessible name and matching title.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: paging-state
-        kind: behavior
-        statement: An unavailable direction is disabled, busy results disable both directions, and a single-page result exposes no pagination navigation.
-        governed_by: [POL-UI-007#rule.governance]
-      - id: surface-owner-behavior
-        kind: behavior
-        statement: FormTable and Space History detail delegate page availability and changes to their existing controller or cursor operations; history loading is announced in a separate status.
-        governed_by: [POL-UI-007#rule.governance]
-    bindings:
-      - id: pagination-verification
-        role: verification
-        facet: verification
-        responsibility: Verify localized icon controls, target size, busy and single-page states, and unchanged FormTable and Space History paging ownership through exact frontend cases.
-        targets:
-          - id: localized-chevron-controls
-            adapter: typescript
-            path: frontend/src/components/ResultPagination.test.tsx
-            selector: { kind: test, name: "REQ-UX-PAGINATION-001: uses localized names and titles for chevron controls" }
-            claims:
-              - { kind: verifies, criterion: REQ-UX-PAGINATION-001#criterion.directional-control-presentation,
-                  covers: [FEAT-UX-011#binding.frontend/target.shared-pagination],
-                  runner: { runner: frontend-vitest-file, arguments: { file: src/components/ResultPagination.test.tsx, test: "REQ-UX-PAGINATION-001: uses localized names and titles for chevron controls" } } }
-          - id: chevron-target-size
-            adapter: typescript
-            path: frontend/src/components/a11y-contract.test.tsx
-            selector: { kind: test, name: "REQ-UX-PAGINATION-001: keeps page chevrons at 44px with a visible focus ring" }
-            claims:
-              - { kind: verifies, criterion: REQ-UX-PAGINATION-001#criterion.directional-control-presentation,
-                  covers: [FEAT-UX-011#binding.frontend/target.shared-pagination, FEAT-UX-011#binding.frontend/target.pagination-layout],
-                  runner: { runner: frontend-vitest-file, arguments: { file: src/components/a11y-contract.test.tsx, test: "REQ-UX-PAGINATION-001: keeps page chevrons at 44px with a visible focus ring" } } }
-          - id: form-table-paging
-            adapter: typescript
-            path: frontend/src/components/FormTable.test.tsx
-            selector: { kind: test, name: "REQ-UX-PAGINATION-001: preserves the FormTable controller page chain" }
-            claims:
-              - { kind: verifies, criterion: REQ-UX-PAGINATION-001#criterion.paging-state,
-                  covers: [FEAT-UX-011#binding.frontend/target.form-table-pagination],
-                  runner: { runner: frontend-vitest-file, arguments: { file: src/components/FormTable.test.tsx, test: "REQ-UX-PAGINATION-001: preserves the FormTable controller page chain" } } }
-              - { kind: verifies, criterion: REQ-UX-PAGINATION-001#criterion.surface-owner-behavior,
-                  covers: [FEAT-UX-011#binding.frontend/target.form-table-pagination],
-                  runner: { runner: frontend-vitest-file, arguments: { file: src/components/FormTable.test.tsx, test: "REQ-UX-PAGINATION-001: preserves the FormTable controller page chain" } } }
-          - id: history-affected-entry-paging
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.test.tsx"
-            selector: { kind: test, name: "REQ-UX-PAGINATION-001: uses the shared pager for affected detail pages" }
-            claims:
-              - { kind: verifies, criterion: REQ-UX-PAGINATION-001#criterion.paging-state,
-                  covers: [FEAT-UX-011#binding.frontend/target.history-detail-pagination],
-                  runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-PAGINATION-001: uses the shared pager for affected detail pages" } } }
-              - { kind: verifies, criterion: REQ-UX-PAGINATION-001#criterion.surface-owner-behavior,
-                  covers: [FEAT-UX-011#binding.frontend/target.history-detail-pagination],
-                  runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-PAGINATION-001: uses the shared pager for affected detail pages" } } }
-          - id: history-related-change-paging
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.test.tsx"
-            selector: { kind: test, name: "REQ-UX-PAGINATION-001: uses the shared pager for related history pages" }
-            claims: [{ kind: verifies, criterion: REQ-UX-PAGINATION-001#criterion.surface-owner-behavior,
-              covers: [FEAT-UX-011#binding.frontend/target.history-detail-pagination],
-              runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/history.test.tsx", test: "REQ-UX-PAGINATION-001: uses the shared pager for related history pages" } } }]
+      directional-control-presentation:
+        statement: Previous and Next navigation presents a 44px icon-only chevron-left or chevron-right with a localized
+          accessible name and matching title.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-FE-008#target.sql-workspace-layout
+        - spec:FEAT-UX-011#target.form-table-navigation-label
+        - spec:FEAT-UX-011#target.shared-pagination
+        - spec:FEAT-UX-011#target.sql-results-pagination-spec
+        verifies:
+        - frontend/src/components/ResultPagination.test.tsx#test=ResultPagination%20%3E%20REQ-UX-PAGINATION-001%3A%20uses%20localized%20names%20and%20titles%20for%20chevron%20controls
+        - frontend/src/components/a11y-contract.test.tsx#test=%232842%20automated%20accessibility%20contract%20%3E%20REQ-UX-PAGINATION-001%3A%20keeps%20page%20chevrons%20at%2044px%20with%20a%20visible%20focus%20ring
+      paging-state:
+        statement: An unavailable direction is disabled, busy results disable both directions, and a single-page
+          result exposes no pagination navigation.
+        status: planned
+        governed_by:
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-UX-010#target.form-table-error
+        - spec:FEAT-UX-010#target.history-detail-dialog
+        - spec:FEAT-UX-011#target.shared-pagination
+        verifies: frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-PAGINATION-001%3A%20uses%20the%20shared%20pager%20for%20affected%20detail%20pages
+      surface-owner-behavior:
+        statement: FormTable and Space History detail delegate page availability and changes to their existing controller
+          or cursor operations; history loading is announced in a separate status.
+        status: planned
+        governed_by:
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-UX-010#target.form-table-error
+        - spec:FEAT-UX-010#target.history-detail-dialog
+        verifies:
+        - frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-PAGINATION-001%3A%20uses%20the%20shared%20pager%20for%20affected%20detail%20pages
+        - frontend/src/routes/spaces/[space_id]/history.test.tsx#test=space%20history%20list%20%3E%20REQ-UX-PAGINATION-001%3A%20uses%20the%20shared%20pager%20for%20related%20history%20pages

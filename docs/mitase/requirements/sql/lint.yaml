@@ -1,31 +1,59 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: sql
-category: Portable SQL static lint
 requirements:
-  - id: REQ-SQL-004
-    title: Portable SQL static lint
-    description: Validate SQL text through one versioned Rust-owned lint contract independently of Space data, authorization, planning, and execution.
-    priority: high
-    status: implemented
+  REQ-SQL-004:
+    description: Validate SQL text through one versioned Rust-owned lint contract independently of Space data, authorization,
+      planning, and execution.
     criteria:
-      - id: read-only-select-diagnostics
-        kind: behavior
-        statement: >-
-          Static SQL lint accepts one SQL source and a declared profile and
-          returns a versioned response containing stable diagnostic codes,
-          error severity, and UTF-8 byte ranges into the original source when
-          a range is available. It accepts exactly one read-only SELECT,
-          validates template markers before syntax analysis, rejects oversized
-          input, and performs no Space read, authorization check, query plan,
-          row execution, or persistence.
-        governed_by: [POL-001#rule.governance, POL-002#rule.governance]
-      - id: composition-projection-wildcards
-        kind: behavior
-        statement: >-
-          The standard profile accepts SELECT output wildcards. The Composition
-          profile rejects unqualified and qualified wildcard projection items
-          in every SELECT body, including nested queries and CTEs, while
-          accepting COUNT(*), arithmetic multiplication, and asterisk
-          characters that occur only inside literals or comments.
-        governed_by: [POL-001#rule.governance, POL-002#rule.governance]
+      read-only-select-diagnostics:
+        statement: Static SQL lint accepts one SQL source and a declared profile and returns a versioned response
+          containing stable diagnostic codes, error severity, and UTF-8 byte ranges into the original source when
+          a range is available. It accepts exactly one read-only SELECT, validates template markers before syntax
+          analysis, rejects oversized input, and performs no Space read, authorization check, query plan, row execution,
+          or persistence.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        implements:
+        - spec:FEAT-FE-006#target.sql-editor
+        - spec:FEAT-SQL-007#target.api-operation
+        - spec:FEAT-SQL-007#target.lint-action
+        - spec:FEAT-SQL-007#target.lint-command
+        - spec:FEAT-SQL-007#target.lint-diagnostics
+        - spec:FEAT-SQL-007#target.lint-operation-contract
+        - spec:FEAT-SQL-007#target.lint-operation-request
+        - spec:FEAT-SQL-007#target.lint-route
+        - spec:FEAT-SQL-007#target.lint-sql
+        verifies:
+        - crates/ugoite-api-client/src/lib.rs#test=tests%3A%3Asql_lint_uses_a_global_offline_route
+        - crates/ugoite-cli/tests/test_cli_endpoint_routing.rs#test=test_sql_lint_returns_portable_diagnostics_without_a_connection
+        - crates/ugoite-domain/src/sql_lint.rs#test=tests%3A%3Acomposition_profile_keeps_source_ranges_across_template_normalization
+        - crates/ugoite-domain/src/sql_lint.rs#test=tests%3A%3Aresponse_has_a_stable_portable_shape
+        - crates/ugoite-server/tests/api_contract.rs#test=openapi_documents_versioned_sql_lint_without_space_authorization
+        - crates/ugoite-server/tests/api_contract.rs#test=sql_lint_accepts_composition_sql_without_a_space_or_session
+        - crates/ugoite-wasm/src/lib.rs#test=tests%3A%3Aportable_sql_lint_matches_domain_profiles
+        - frontend/src/lib/sql.test.ts#test=sql%20helpers%20%3E%20reports%20the%20SELECT-only%20policy%20from%20the%20portable%20Rust%20linter
+        - frontend/src/lib/ugoite-client/protocol.test.ts#test=portable%20Ugoite%20API%20protocol%20WASM%20%3E%20prepares%20the%20portable%20offline%20SQL%20lint%20operation
+      composition-projection-wildcards:
+        statement: The standard profile accepts SELECT output wildcards. The Composition profile rejects unqualified
+          and qualified wildcard projection items in every SELECT body, including nested queries and CTEs, while
+          accepting COUNT(*), arithmetic multiplication, and asterisk characters that occur only inside literals
+          or comments.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        implements:
+        - spec:FEAT-FE-006#target.sql-editor
+        - spec:FEAT-SQL-007#target.lint-action
+        - spec:FEAT-SQL-007#target.lint-command
+        - spec:FEAT-SQL-007#target.lint-diagnostics
+        - spec:FEAT-SQL-007#target.lint-operation-contract
+        - spec:FEAT-SQL-007#target.lint-operation-request
+        - spec:FEAT-SQL-007#target.lint-route
+        - spec:FEAT-SQL-007#target.lint-sql
+        verifies:
+        - crates/ugoite-cli/tests/test_cli_endpoint_routing.rs#test=test_sql_lint_returns_portable_diagnostics_without_a_connection
+        - crates/ugoite-domain/src/sql_lint.rs#test=tests%3A%3Acomposition_profile_rejects_only_projection_wildcards
+        - crates/ugoite-server/tests/api_contract.rs#test=sql_lint_accepts_composition_sql_without_a_space_or_session
+        - crates/ugoite-wasm/src/lib.rs#test=tests%3A%3Aportable_sql_lint_matches_domain_profiles
+        - frontend/src/components/SQLWorkspace.test.tsx#test=SQLWorkspace%20%3E%20passes%20the%20selected%20static%20lint%20profile%20to%20the%20Rust-backed%20editor
+        - frontend/src/lib/sql.test.ts#test=sql%20helpers%20%3E%20checks%20projection%20wildcards%20only%20for%20Composition%20and%20maps%20UTF-8%20ranges
+        contract: spec:FEAT-SQL-007#contract.portable-lint-contract

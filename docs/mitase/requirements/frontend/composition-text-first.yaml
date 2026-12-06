@@ -1,124 +1,161 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Text-first Composition Studio
 requirements:
-  - id: REQ-FE-083
-    title: Text-first Composition Studio
-    description: >-
-      Define the browser authoring and reader boundary for the current
-      Composition graph, using concise placement and controls from the Ugoite
-      UI policies.
-    priority: high
-    status: implemented
+  REQ-FE-083:
+    description: Define the browser authoring and reader boundary for the current Composition graph, using concise
+      placement and controls from the Ugoite UI policies.
     criteria:
-      - id: design-and-variables-modes
-        kind: behavior
-        statement: >-
-          Composition Studio opens in Design and exposes only Design and
-          Variables modes. Design inserts only Text, Table, and Input
-          components; it does not offer Metric or Saved SQL binding pickers.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-003#rule.governance]
-      - id: text-is-edited-in-place
-        kind: behavior
-        statement: >-
-          Authors edit a Text template in its canvas position and choose its
-          Title, Heading, Body, or Caption style with a compact adjacent
-          control. Editing supports line breaks and IME composition. Escape
-          exits editing without discarding the draft, and moving focus outside
-          the inline editor closes it without losing edits.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: reader-is-read-only
-        kind: behavior
-        statement: >-
-          Reader displays validated Composition values without authoring modes,
-          selection controls, or editing controls. Text is emitted as text
-          nodes rather than HTML or evaluated markup.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: reader-table-scroll-stays-local
-        kind: behavior
-        statement: >-
-          When a projected SQL Table is wider than the viewport, its own
-          scroll region exposes every result column without widening the page.
-          Other rendered values, including scalar Text, remain visible and the
+      design-and-variables-modes:
+        statement: Composition Studio opens in Design and exposes only Design and Variables modes. Design inserts
+          only Text, Table, and Input components; it does not offer Metric or Saved SQL binding pickers.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-003#rule.default
+        implements:
+        - spec:FEAT-COMP-010#target.design-canvas
+        - spec:FEAT-COMP-010#target.graph-studio
+        verifies: frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20offers%20only%20Design%20and%20Variables%20and%20keeps%20Table%20controls%20in%20the%20canvas
+      text-is-edited-in-place:
+        statement: Authors edit a Text template in its canvas position and choose its Title, Heading, Body, or Caption
+          style with a compact adjacent control. Editing supports line breaks and IME composition. Escape exits
+          editing without discarding the draft, and moving focus outside the inline editor closes it without losing
+          edits.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-COMP-010#target.design-canvas
+        verifies:
+        - frontend/src/components/CompositionGraphDesignCanvas.test.tsx#test=CompositionGraphDesignCanvas%20%3E%20edits%20Text%20directly%2C%20selects%20a%20local%20style%2C%20and%20inserts%20a%20scalar%20variable
+        - frontend/src/components/CompositionGraphDesignCanvas.test.tsx#test=CompositionGraphDesignCanvas%20%3E%20preserves%20multiline%20Text%20through%20IME%2C%20Escape%2C%20and%20focus%20leaving%20the%20editor
+      reader-is-read-only:
+        statement: Reader displays validated Composition values without authoring modes, selection controls, or
+          editing controls. Text is emitted as text nodes rather than HTML or evaluated markup.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-COMP-010#target.reader-renderer
+        verifies: e2e/composition-golden-journey.test.ts#test=Browser%20saves%20a%20Text%20tool%20once%2C%20reopens%20its%20exact%20revision%20from%20Home%2C%20and%20exposes%20a%20read-only%20reader
+      browser-save-recovery-reopens-exact-revision:
+        statement: If a browser save commits but its response is lost, retrying the same request recovers that single
+          publication. A fresh browser context can reopen the exact revision from Home and render the saved text.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-studio-count
+        verifies: e2e/composition-golden-journey.test.ts#test=Browser%20saves%20a%20Text%20tool%20once%2C%20reopens%20its%20exact%20revision%20from%20Home%2C%20and%20exposes%20a%20read-only%20reader
+      reader-table-scroll-stays-local:
+        statement: When a projected SQL Table is wider than the viewport, its own scroll region exposes every result
+          column without widening the page. Other rendered values, including scalar Text, remain visible and the
           read-only Reader exposes no inspector or authoring controls.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: variable-creation-completes-pending-placement
-        kind: behavior
-        statement: >-
-          When Design needs a Table, creating its SQL query keeps the author in
-          Variables until lint and an authorized Check succeed. Use returns to
-          the originating Design position and places the Table without running
-          the query. Existing Table references change in place. Cancel or
-          failed creation leaves the previous variable, component, and layout
-          intact.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-005#rule.governance]
-      - id: input-creation-places-once
-        kind: behavior
-        statement: >-
-          Creating an Input from Design or a SQL marker opens the Variables
-          name and type, required, and default editor. Use commits one input
-          variable and its first Design component, and SQL marker creation
-          commits its explicit typed binding and returns to the SQL editor.
-          Creation from Variables places the component and stays in Variables.
-          Cancel leaves no variable, component, or binding; current input
-          values remain transient Work.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-005#rule.governance]
-      - id: duplicate-variable-name-is-rejected
-        kind: behavior
-        statement: >-
-          The Variables editor rejects a query variable name already used in
-          the Composition draft and keeps Add unavailable until the name is
-          unique.
-        governed_by: [POL-UI-002#rule.governance]
-      - id: table-picker-focus-restoration
-        kind: behavior
-        statement: >-
-          The Table binding picker owns one modal, makes the background inert
-          while open, and returns keyboard focus to its opener when dismissed
-          with Escape.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: variables-show-local-sql-diagnostics
-        kind: behavior
-        statement: >-
-          SQL variables keep their authored SQL source in one editor. Lint,
-          authorized schema check, and explicit execution have distinct
-          outcomes; parameter bindings and errors are presented next to the
-          relevant SQL or variable control without a separate arguments page.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: editor-work-is-scope-bound
-        kind: behavior
-        statement: >-
-          Pending Composition editor work belongs to the current Space, route
-          target and base revision, and authenticated account. A detected
-          scope change cancels and unlocks pending work, discards pending
-          creation, selection, editor validity, checks, and results, and makes
-          old asynchronous responses unable to update or block the new draft.
-          A save preflight is not dispatched after its scope changes. An
-          already-sent save and its receipt remain bound to the original route
-          and principal, and an uncertain retry is exposed only to that
-          principal.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-005#rule.governance]
-      - id: design-evaluation-has-current-state
-        kind: behavior
-        statement: >-
-          After a Table is placed, Design distinguishes evaluation in progress,
-          a successful empty Table, populated results, and current execution or
-          authorization failure. Invalidating a query clears its stale result
-          and failure while it is reevaluated; a current failure stays visible
-          until a successful evaluation. Check and Use do not execute SQL.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
-      - id: sql-arguments-bind-locally
-        kind: behavior
-        statement: >-
-          Each Rust-parsed SQL `{{name}}` marker has one adjacent selector for
-          a typed scalar graph variable. Creating a variable from that marker
-          creates the variable and binding together only while the owning SQL
-          remains unchanged. A manual unbind stays local to that query while
-          its marker exists; an explicit reconnect clears it, and Rust-parsed
-          marker removal clears only that query's unbind state. Query deletion
-          or an editor scope change discards this transient state. Composition
-          does not expose Structure, Columns, Filter, Sort, or Arguments SQL
-          construction controls; an optional authorized Form source remains
-          available for a blank query.
-        governed_by: [POL-UI-002#rule.governance, POL-UI-007#rule.governance]
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-COMP-010#target.reader-renderer
+        verifies: e2e/composition-table-mobile.test.ts#test=Composition%20Table%20scrolls%20inside%20a%20narrow%20read-only%20reader
+      variable-creation-completes-pending-placement:
+        statement: When Design needs a Table, creating its SQL query keeps the author in Variables until lint and
+          an authorized Check succeed. Use returns to the originating Design position and places the Table without
+          running the query. Existing Table references change in place. Cancel or failed creation leaves the previous
+          variable, component, and layout intact.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-COMP-010#target.graph-studio
+        verifies:
+        - e2e/composition-studio-journey.test.ts#test=Studio%20creates%20a%20Form-backed%20Table%20query%20from%20Design%20and%20reopens%20its%20result
+        - e2e/composition-studio-journey.test.ts#test=Table%20query%20replacement%20uses%20Check%20and%20preserves%20the%20component%20position%20on%20cancel
+        - frontend/src/components/CompositionGraphArguments.test.tsx#test=Composition%20inline%20SQL%20argument%20bindings%20%3E%20edits%20a%20Design%20Input%20in%20Variables%20and%20commits%20placement%20only%20on%20Use
+      input-creation-places-once:
+        statement: Creating an Input from Design or a SQL marker opens the Variables name and type, required, and
+          default editor. Use commits one input variable and its first Design component, and SQL marker creation
+          commits its explicit typed binding and returns to the SQL editor. Creation from Variables places the component
+          and stays in Variables. Cancel leaves no variable, component, or binding; current input values remain
+          transient Work.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-005#rule.default
+        implements:
+        - spec:FEAT-COMP-010#target.graph-studio
+        - spec:FEAT-COMP-010#target.inline-sql-variable-workspace
+        verifies:
+        - e2e/composition-studio-journey.test.ts#test=Input%20creation%20from%20Variables%20and%20SQL%20markers%20places%20one%20bound%20Input
+        - frontend/src/components/CompositionGraphArguments.test.tsx#test=Composition%20inline%20SQL%20argument%20bindings%20%3E%20cancels%20SQL%20marker%20Input%20creation%20without%20leaving%20its%20variable%20or%20binding
+        - frontend/src/components/CompositionGraphArguments.test.tsx#test=Composition%20inline%20SQL%20argument%20bindings%20%3E%20edits%20a%20Design%20Input%20in%20Variables%20and%20commits%20placement%20only%20on%20Use
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20passes%20the%20current%20typed%20Input%20Work%20snapshot%20to%20Run%20without%20saving%20it
+      duplicate-variable-name-is-rejected:
+        statement: The Variables editor rejects a query variable name already used in the Composition draft and
+          keeps Add unavailable until the name is unique.
+        governed_by:
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-COMP-010#target.graph-studio
+        verifies: e2e/composition-studio-journey.test.ts#test=Composition%20Studio%20prevents%20duplicate%20variable%20IDs%20in%20query%20creation
+      table-picker-focus-restoration:
+        statement: The Table binding picker owns one modal, makes the background inert while open, and returns keyboard
+          focus to its opener when dismissed with Escape.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-variable-binding-picker
+        verifies: frontend/src/components/CompositionStudioMobile.test.tsx#test=CompositionStudio%20table%20binding%20picker%20%3E%20keeps%20one%20table%20picker%20modal%20and%20restores%20focus%20after%20Escape
+      variables-show-local-sql-diagnostics:
+        statement: SQL variables keep their authored SQL source in one editor. Lint, authorized schema check, and
+          explicit execution have distinct outcomes; parameter bindings and errors are presented next to the relevant
+          SQL or variable control without a separate arguments page.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-sql-variable-workspace
+        verifies:
+        - frontend/src/components/CompositionGraphArguments.test.tsx#test=Composition%20inline%20SQL%20argument%20bindings%20%3E%20binds%20each%20Rust-parsed%20marker%20beside%20the%20text%20editor%20without%20structure%20dialogs
+        - frontend/src/components/CompositionVariableGraphWorkspace.test.tsx#test=CompositionVariableGraphWorkspace%20%3E%20keeps%20SQL%20lint%2C%20parameter%20bindings%2C%20and%20execution%20errors%20local%20to%20the%20selected%20query
+      editor-work-is-scope-bound:
+        statement: Pending Composition editor work belongs to the current Space, route target and base revision,
+          and authenticated account. A detected scope change cancels and unlocks pending work, discards pending
+          creation, selection, editor validity, checks, and results, and makes old asynchronous responses unable
+          to update or block the new draft. A save preflight is not dispatched after its scope changes. An already-sent
+          save and its receipt remain bound to the original route and principal, and an uncertain retry is exposed
+          only to that principal.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-005#rule.default
+        implements:
+        - spec:FEAT-COMP-010#target.composition-studio-count
+        - spec:FEAT-COMP-010#target.graph-studio
+        - spec:FEAT-COMP-010#target.inline-sql-variable-workspace
+        verifies:
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20clears%20a%20manual%20SQL%20marker%20unbind%20when%20the%20editor%20scope%20changes
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20discards%20a%20delayed%20Check%20after%20Space%20changes%20and%20the%20query%20ID%20is%20reused
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20discards%20a%20delayed%20literal%20parse%20after%20Space%20changes%20and%20the%20variable%20ID%20is%20reused
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20discards%20a%20rejected%20principal%20lookup%20from%20an%20obsolete%20Run%20after%20SQL%20changes
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20discards%20delayed%20Form-guard%20parsing%20after%20Space%20changes%20and%20a%20query%20ID%20is%20reused
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20does%20not%20dispatch%20a%20preflight%20save%20after%20its%20principal%20changes
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20keeps%20an%20already-sent%20save%20bound%20to%20its%20original%20route%20for%20retry
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20parks%20an%20uncertain%20retry%20under%20its%20original%20authenticated%20principal
+        - frontend/src/components/CompositionStudioSync.test.tsx#test=CompositionStudio%20graph%20surface%20%3E%20preserves%20a%20newer%20retry%20when%20an%20old%20scope%20preflight%20fails
+      design-evaluation-has-current-state:
+        statement: After a Table is placed, Design distinguishes evaluation in progress, a successful empty Table,
+          populated results, and current execution or authorization failure. Invalidating a query clears its stale
+          result and failure while it is reevaluated; a current failure stays visible until a successful evaluation.
+          Check and Use do not execute SQL.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-COMP-010#target.design-canvas
+        verifies:
+        - e2e/composition-studio-journey.test.ts#test=Check%20and%20Use%20keep%20a%20real%20Form-backed%20execution%20failure%20local%20and%20recoverable
+        - e2e/composition-studio-journey.test.ts#test=Composition%20Studio%20creates%20Form-backed%20SQL%20and%20edits%20a%20plain%20Text%20component
+        - frontend/src/lib/composition-design-evaluation.test.ts#test=Composition%20Design%20Work%20evaluation%20%3E%20does%20not%20restore%20a%20delayed%20Design%20result%20after%20a%20scope%20change%20is%20denied
+      sql-arguments-bind-locally:
+        statement: Each Rust-parsed SQL `{{name}}` marker has one adjacent selector for a typed scalar graph variable.
+          Creating a variable from that marker creates the variable and binding together only while the owning SQL
+          remains unchanged. A manual unbind stays local to that query while its marker exists; an explicit reconnect
+          clears it, and Rust-parsed marker removal clears only that query's unbind state. Query deletion or an
+          editor scope change discards this transient state. Composition does not expose Structure, Columns, Filter,
+          Sort, or Arguments SQL construction controls; an optional authorized Form source remains available for
+          a blank query.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-sql-variable-workspace
+        verifies:
+        - frontend/src/components/CompositionGraphArguments.test.tsx#test=Composition%20inline%20SQL%20argument%20bindings%20%3E%20binds%20each%20Rust-parsed%20marker%20beside%20the%20text%20editor%20without%20structure%20dialogs
+        - frontend/src/components/CompositionGraphArguments.test.tsx#test=Composition%20inline%20SQL%20argument%20bindings%20%3E%20creates%20and%20binds%20a%20variable%20atomically%20from%20the%20SQL%20marker
+        - frontend/src/components/CompositionVariableGraphWorkspace.test.tsx#test=CompositionVariableGraphWorkspace%20%3E%20keeps%20a%20manual%20unbind%20through%20a%20delayed%20SQL%20normalization%20and%20query%20switch

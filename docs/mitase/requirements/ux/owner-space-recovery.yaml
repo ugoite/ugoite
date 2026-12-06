@@ -1,35 +1,54 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Owner-approved Space recovery
 requirements:
-  - id: REQ-UX-RECOVERY-001
-    title: Owner-approved Space Recovery
-    description: The owner-approved recovery route presents a concise localized task, keeps credentials and internal response details out of visible text, and hands off one-time recovery codes before safe continuation.
-    priority: high
-    status: implemented
+  REQ-UX-RECOVERY-001:
+    description: The owner-approved recovery route presents a concise localized task, keeps credentials and internal
+      response details out of visible text, and hands off one-time recovery codes before safe continuation.
     criteria:
-      - id: masked-owner-token
-        kind: behavior
-        statement: The owner token is presented in a labeled masked input, and an explicit action starts Passkey registration while duplicate submission is disabled.
-        governed_by: [POL-011#rule.governance, POL-UI-002#rule.governance]
-      - id: localized-copy
-        kind: behavior
-        statement: User-facing recovery labels and states resolve through the shared English and Japanese locale dictionaries; the initial form contains no explanatory paragraph.
-        governed_by: [POL-I18N-001#rule.governance, POL-UI-002#rule.governance]
-      - id: hidden-identifiers
-        kind: behavior
-        statement: Returned account, principal, and Space identifiers and raw audit enum values do not appear in the recovery handoff.
-        governed_by: [POL-UI-005#rule.governance]
-      - id: safe-errors
-        kind: behavior
-        statement: Recovery failures use a localized generic alert without exposing server error messages or internal identifiers, and the recovery form remains available.
-        governed_by: [POL-011#rule.governance, POL-I18N-001#rule.governance]
-      - id: recovery-code-handoff
-        kind: behavior
-        statement: Successful recovery replaces the form with recovery codes shown once in route memory, requires an explicit save acknowledgment, and then continues to a safe next path using history replacement.
-        governed_by: [POL-011#rule.governance]
-      - id: contract-index
-        kind: behavior
-        statement: The owner-approved recovery component contract is linked from the UI spec index and is covered by the UI contract registry test.
-        governed_by: [POL-UI-002#rule.governance]
+      masked-owner-token:
+        statement: The owner token is presented in a labeled masked input, and an explicit action starts Passkey
+          registration while duplicate submission is disabled.
+        governed_by:
+        - POL-011#rule.default
+        - POL-UI-002#rule.default
+        implements:
+        - spec:FEAT-UX-018#target.recovery-route
+        - spec:FEAT-UX-018#target.recovery-ui-contract
+        verifies: frontend/src/routes/recover.test.tsx#test=%2Frecover%20owner-approved%20Space%20access%20%3E%20REQ-UX-RECOVERY-001%3A%20masks%20the%20owner%20token%20and%20names%20the%20action
+      localized-copy:
+        statement: User-facing recovery labels and states resolve through the shared English and Japanese locale
+          dictionaries; the initial form contains no explanatory paragraph.
+        governed_by:
+        - POL-I18N-001#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-UX-018#target.recovery-route
+        verifies: frontend/src/routes/recover.test.tsx#test=%2Frecover%20owner-approved%20Space%20access%20%3E%20REQ-UX-RECOVERY-001%3A%20localizes%20labels%20and%20recovery%20states
+      hidden-identifiers:
+        statement: Returned account, principal, and Space identifiers and raw audit enum values do not appear in
+          the recovery handoff.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements:
+        - spec:FEAT-UX-018#target.recovery-route
+        - spec:FEAT-UX-018#target.recovery-ui-contract
+        verifies: frontend/src/routes/recover.test.tsx#test=%2Frecover%20owner-approved%20Space%20access%20%3E%20REQ-UX-RECOVERY-001%3A%20hides%20returned%20internal%20identifiers
+      safe-errors:
+        statement: Recovery failures use a localized generic alert without exposing server error messages or internal
+          identifiers, and the recovery form remains available.
+        governed_by:
+        - POL-011#rule.default
+        - POL-I18N-001#rule.default
+        implements: spec:FEAT-UX-018#target.recovery-route
+        verifies: frontend/src/routes/recover.test.tsx#test=%2Frecover%20owner-approved%20Space%20access%20%3E%20REQ-UX-RECOVERY-001%3A%20hides%20server%20error%20details
+      recovery-code-handoff:
+        statement: Successful recovery replaces the form with recovery codes shown once in route memory, requires
+          an explicit save acknowledgment, and then continues to a safe next path using history replacement.
+        governed_by:
+        - POL-011#rule.default
+        implements: spec:FEAT-UX-018#target.recovery-route
+        verifies: frontend/src/routes/recover.test.tsx#test=%2Frecover%20owner-approved%20Space%20access%20%3E%20REQ-UX-RECOVERY-001%3A%20acknowledges%20one-time%20codes%20before%20safe%20continuation
+      contract-index:
+        statement: The owner-approved recovery component contract is linked from the UI spec index and is covered
+          by the UI contract registry test.
+        governed_by:
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-UX-018#target.recovery-ui-contract
+        verifies: frontend/src/spec/ui-pages.test.ts#test=UI%20spec%20YAML%20registry%20%3E%20REQ-UX-RECOVERY-001%3A%20validates%20the%20owner%20recovery%20index%20reference

@@ -1,101 +1,45 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: sql
-category: Authorized SQL planning
 requirements:
-  - id: REQ-SQL-002
-    title: Authorized schema-only SQL planning
-    description: Inspect the planned output of read-only SQL without materializing result rows or treating planning as permission for a later operation.
-    priority: high
-    status: implemented
+  REQ-SQL-002:
+    description: Inspect the planned output of read-only SQL without materializing result rows or treating planning
+      as permission for a later operation.
     criteria:
-      - id: schema-without-execution
-        kind: behavior
-        statement: >-
-          A schema-only planning request binds typed parameters, validates the
-          logical and physical plan against its authorized relation context,
-          and returns output column metadata without executing the physical
-          plan or collecting result rows. Parser acceptance, statement
-          admission, logical planning, physical planning and actual execution
-          remain distinct outcomes; success is specific to the input and
-          authorization context and is not an authorization credential.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: definition-preflight
-        kind: behavior
-        statement: >-
-          Editing a query definition checks draft SQL and declared parameter
-          types independently of transient preview input. Pending, rejected or
-          stale planning results cannot enable Save. Editing parameter types
-          does not apply the previous exact revision's type contract to the
-          draft; unchanged exact-revision previews retain their stored
-          bindings and current authorization is checked by each later request.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: execution-preflight
-        kind: behavior
-        statement: >-
-          The SQL workspace controller dispatches a page query only while the
-          plan for its current planning identity has succeeded. A pending,
-          rejected, or stale plan leaves execution undispatched; a current
-          successful plan does not replace the server's authorization check on
-          the subsequent query request.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-    bindings:
-      - id: verification
-        role: verification
-        facet: verification
-        responsibility: Verify physical execution is absent during planning and that definition and exact-revision preview state remain distinct.
-        targets:
-          - id: physical-execution-probe
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: function_policy_tests::schema_only_planning_never_executes_the_physical_plan }
-            claims:
-              - kind: verifies
-                criterion: REQ-SQL-002#criterion.schema-without-execution
-                covers: [FEAT-SQL-003#binding.core/target.schema-plan]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-iceberg, test: query_context::function_policy_tests::schema_only_planning_never_executes_the_physical_plan } }
-          - id: rest-schema-contract
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: authentication_regression_tests::stateless_sql_plan_returns_typed_schema_without_saved_results }
-            claims:
-              - kind: verifies
-                criterion: REQ-SQL-002#criterion.schema-without-execution
-                covers: [FEAT-SQL-003#binding.backend/target.plan-route]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::stateless_sql_plan_returns_typed_schema_without_saved_results } }
-          - id: definition-values
-            adapter: typescript
-            path: frontend/src/lib/sql-workspace.test.ts
-            selector: { kind: test, name: keeps definition preflight independent of invalid transient preview values }
-            claims:
-              - kind: verifies
-                criterion: REQ-SQL-002#criterion.definition-preflight
-                covers: [FEAT-SQL-003#binding.frontend/target.planning-state]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-workspace.test.ts, test: keeps definition preflight independent of invalid transient preview values } }
-          - id: current-plan-run-guard
-            adapter: typescript
-            path: frontend/src/lib/sql-workspace.test.ts
-            selector: { kind: test, name: rejects execution when planning the current SQL draft fails }
-            claims:
-              - kind: verifies
-                criterion: REQ-SQL-002#criterion.execution-preflight
-                covers: [FEAT-SQL-003#binding.frontend/target.planning-state]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-workspace.test.ts, test: rejects execution when planning the current SQL draft fails } }
-          - id: exact-revision-after-type-edit
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: plans and saves an argument type change as a draft while keeping exact revision previews }
-            claims:
-              - kind: verifies
-                criterion: REQ-SQL-002#criterion.definition-preflight
-                covers: [FEAT-SQL-003#binding.frontend/target.saved-draft]
-                runner: { runner: frontend-vitest-file, arguments: { file: 'src/routes/spaces/[space_id]/sql/[sql_id].test.tsx', test: plans and saves an argument type change as a draft while keeping exact revision previews } }
-          - id: form-guard-request-through-plan-and-run
-            adapter: typescript
-            path: frontend/src/lib/sql-workspace.test.ts
-            selector: { kind: test, name: "carries the trusted SavedSQL binding base and Form guards through plan, run, and count" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.human-form-name-binding
-                covers: [FEAT-SQL-003#binding.frontend/target.planning-state]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-workspace.test.ts, test: "carries the trusted SavedSQL binding base and Form guards through plan, run, and count" } }
+      schema-without-execution:
+        statement: A schema-only planning request binds typed parameters, validates the logical and physical plan
+          against its authorized relation context, and returns output column metadata without executing the physical
+          plan or collecting result rows. Parser acceptance, statement admission, logical planning, physical planning
+          and actual execution remain distinct outcomes; success is specific to the input and authorization context
+          and is not an authorization credential.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements:
+        - spec:FEAT-SQL-003#target.plan-route
+        - spec:FEAT-SQL-003#target.schema-plan
+        verifies:
+        - crates/ugoite-iceberg/src/query_context.rs#test=function_policy_tests%3A%3Aschema_only_planning_never_executes_the_physical_plan
+        - crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astateless_sql_plan_returns_typed_schema_without_saved_results
+        contract: spec:FEAT-SQL-003#contract.authorized-planning-schema
+      definition-preflight:
+        statement: Editing a query definition checks draft SQL and declared parameter types independently of transient
+          preview input. Pending, rejected or stale planning results cannot enable Save. Editing parameter types
+          does not apply the previous exact revision's type contract to the draft; unchanged exact-revision previews
+          retain their stored bindings and current authorization is checked by each later request.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements:
+        - spec:FEAT-FE-008#target.participant-client-human-form-name-binding
+        - spec:FEAT-SQL-003#target.saved-draft
+        verifies:
+        - frontend/src/lib/sql-workspace.test.ts#test=SQL%20workspace%20planning%20%3E%20keeps%20definition%20preflight%20independent%20of%20invalid%20transient%20preview%20values
+        - frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2F%3Asql_id%20%3E%20pins%20an%20edited%20query%20preview%20to%20the%20revision%20returned%20by%20Save
+        - frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fsql%2F%3Asql_id%20%3E%20plans%20and%20saves%20an%20argument%20type%20change%20as%20a%20draft%20while%20keeping%20exact%20revision%20previews
+      execution-preflight:
+        statement: The SQL workspace controller dispatches a page query only while the plan for its current planning
+          identity has succeeded. A pending, rejected, or stale plan leaves execution undispatched; a current successful
+          plan does not replace the server's authorization check on the subsequent query request.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-FE-008#target.participant-client-human-form-name-binding
+        verifies: frontend/src/lib/sql-workspace.test.ts#test=SQL%20workspace%20planning%20%3E%20rejects%20execution%20when%20planning%20the%20current%20SQL%20draft%20fails

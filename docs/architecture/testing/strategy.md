@@ -4,6 +4,25 @@ title: "Testing strategy"
 
 Tests are organized around the shared Rust core and thin adapters.
 
+Mitase is the source of normative requirements and their resolved Proof owners.
+Author v3 specifications sparsely: keep one statement for each independent
+guarantee, link exact implementation and test identities, and let the official
+graph derive relationships that are unambiguous from those links. Do not add a
+Criterion or Feature for each function or test, mirror runner configuration in
+specification files, or keep a second ownership or quality evaluator in Ugoite.
+When an assertion has no honest current owner, review its meaning and execution
+before changing either the specification or the test.
+
+Native collection, applicability, CI selection, and observed results are
+separate facts. The collector must use the configured runner's full native
+selection and report exact identities and complete scope for every configured
+profile. CI evidence is bound to the source revision and workflow run; a
+successful job with skipped, missing, empty, or stale required test evidence
+does not prove the affected guarantee. Reuse a suite's result report instead of
+rerunning the suite for inventory or each Proof. Keep isolated execution where
+it observes a separate failure boundary, including live storage authorization,
+Browser recovery, portable CLI behavior, and packaged artifacts.
+
 - Rust unit/integration tests cover domain, storage, core, server, CLI, API
   protocol, and WASM.
 - Frontend/docsite/tool tests run through Deno and Vitest.
@@ -15,7 +34,10 @@ Tests are organized around the shared Rust core and thin adapters.
   report has no hard threshold and is not a merge-quality metric. UI behavior
   remains under behavior tests and E2E. The active `main only pr` repository
   ruleset requires the `ci-required` status check.
-- Playwright end-to-end tests exercise source/container parity.
+- Playwright end-to-end tests exercise source/container parity. Native Playwright
+  tags select overlapping focused lanes such as smoke and Asset ownership; the
+  runner's tag metadata is the selection source when a task targets tagged
+  cases. Keep whole-file selectors only when the entire file defines the lane.
 - A focused docsite-navigation Playwright lane validates the built Starlight
   artifact, repository-level docs SSOT wiring, and GitHub Pages base-path
   navigation without paying the full backend/runtime-image startup cost.

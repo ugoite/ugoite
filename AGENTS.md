@@ -55,17 +55,33 @@ development guidance instead of maintaining a feature inventory.
 - Mitase validates declared specification relationships and evidence. It does
   not execute Ugoite tests, own repository delivery, or become a second
   Knowledge authority.
-- Author new specifications meaning-first: create only layers that carry
-  distinct decisions, keep one normative decision in one place, link
-  `governed_by` for derivation rather than topic association, and keep each
-  Criterion falsifiable with matching verification evidence. New Q001-Q004
-  quality findings fail `mitase:quality-gate`; resolve them or record a
-  design reason in `tools/mitase_quality_baseline.json` instead of silencing
-  them mechanically.
-- New cross-surface features follow facet-oriented authoring: one semantic
-  capability feature, one implementation binding per opaque facet from the
-  vocabulary in `docs/architecture/principles/control-surfaces.md`, direct
-  `satisfies` claims against surface-independent criteria, exact verification
-  per facet target in the same change, and no invented parity. Check the
-  projection with `./scripts/mitase report facets <FEAT-*> .` before opening
-  a PR.
+- Author specifications meaning-first and sparsely. Keep one normative
+  decision in one place; use existing IDs and source meaning where they remain
+  useful. A single statement with exact `implements` and `verifies` references
+  is sufficient when it expresses one guarantee. Add Criteria, Features,
+  targets, contracts, facets, or proof scopes only for independent meaning or
+  ownership. Do not copy implementation details, test setup, runner names, or
+  derived relationships into the specification.
+- Each current Criterion needs an exact implementation relationship and one
+  effective proof owner. Keep additional proofs only when they observe an
+  independent failure boundary; the same native test should run once even if
+  it supports several obligations. Do not use labels or facet names to make
+  duplicate proofs look independent. Preserve unresolved evidence explicitly
+  until the actual source and assertions identify the right owner.
+- Use the official Mitase sparse v3 authoring and graph projections. The
+  repository's locked Mitase release validates specifications and ownership;
+  native runners collect tests, and CI owns execution and results. Do not keep
+  a second parser, proof evaluator, quality baseline, or hand-maintained test
+  inventory in Ugoite. Keep collection, applicability, planned execution,
+  observed execution, and pass/fail as distinct evidence.
+- For cross-surface behavior, keep shared product meaning separate from
+  surface-specific admission, transport, storage, rendering, or compatibility
+  guarantees. Use existing contracts and exact source references. Do not
+  create one binding or test per surface unless it covers a distinct failure
+  boundary, and do not claim parity without evidence.
+- Use `governed_by` for derivation rather than topic association. The pinned
+  Mitase v0.3.4 assessment is the sole quality authority: configured
+  deterministic errors such as Q004, missing or conflicting evidence, and
+  unknown inputs must fail the check. Review heuristic Q001-Q003 findings and
+  other advisories from the official diagnostics without adding a
+  repository-owned baseline or fingerprint gate.

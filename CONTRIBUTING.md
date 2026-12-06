@@ -80,13 +80,13 @@ in the test name or nearby source so traceability can be generated from the
 repository. A missing trace is documented as `untraced`, not masked with a
 deleted path.
 
-New or reworked specifications must keep `mitase:quality-gate` green: read any
-new `MITASE-QUALITY-*` finding, resolve the duplication or split the
-responsibility, or record the design reason in
-`tools/mitase_quality_baseline.json` through a reviewed commit. Never silence a
-warning mechanically — do not move a local acceptance condition into an abstract
-Policy, bulk-reword statements, or delete evidence just to clear the gate.
-Resolved baseline entries are pruned so regressions resurface.
+New or reworked specifications must pass the pinned Mitase v0.3.4 assessment
+through `mise run mitase:check`. Resolve configured deterministic errors such
+as Q004, missing or conflicting evidence, and unknown inputs. Review heuristic
+Q001-Q003 findings and other advisories from the official diagnostics. Do not
+add a repository-owned quality baseline or fingerprint gate, and do not silence
+a finding by moving a local acceptance condition into an abstract Policy,
+bulk-rewording statements, or deleting evidence.
 
 ## Pull requests
 

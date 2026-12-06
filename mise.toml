@@ -291,7 +291,7 @@ run = [
 
 [tasks."check:wasm:composition-parity"]
 description = "Verify Composition canonicalization, diagnostics, and typed Input parsing in the actual WASM runtime"
-run = "deno run -A crates/ugoite-wasm/tests/composition_parity.ts"
+run = "deno run -A tools/mitase_checker_run.ts check:wasm:composition-parity -- deno run -A crates/ugoite-wasm/tests/composition_parity.ts"
 
 [tasks."profile:composition:parser"]
 description = "Measure the Composition YAML fixture parser budget and local throughput"
@@ -303,7 +303,7 @@ run = "deno task check"
 
 [tasks."check:frontend-changed-types"]
 description = "Strictly type-check changed frontend application sources and imports"
-run = "deno run -A tools/check_frontend_changed_types.ts"
+run = "deno run -A tools/mitase_checker_run.ts check:frontend-changed-types -- deno run -A tools/check_frontend_changed_types.ts"
 
 [tasks."check:repo"]
 description = "Validate repository architecture and maintained contracts"
@@ -314,20 +314,95 @@ run = [
   "cargo run -p xtask --no-default-features -- space-compat-check",
   "cargo run -p xtask --no-default-features -- release-authority-check",
   "cargo run -p xtask --no-default-features -- docs-product-boundaries-check",
-  { task = "mitase:check" },
-  { task = "mitase:quality-gate" },
 ]
-
-[tasks."mitase:quality-gate"]
-description = "Fail on new Mitase quality findings versus the committed baseline"
-run = "deno run -A tools/mitase_quality_gate.ts"
 
 [tasks."mitase:check"]
 description = "Validate the canonical executable specification with Mitase"
 run = "./scripts/mitase check ."
 
+[tasks."mitase:inventory"]
+description = "Collect complete native inventory and one full Deno Tools execution outside the checkout"
+run = '''
+set -euo pipefail
+
+evidence_dir="${UGOITE_MITASE_EVIDENCE_DIR:-}"
+if [[ -z "$evidence_dir" ]]; then
+  evidence_dir="$(mktemp -d "${TMPDIR:-/tmp}/ugoite-mitase-inventory.XXXXXX")"
+  export UGOITE_MITASE_EVIDENCE_DIR="$evidence_dir"
+fi
+evidence_lane="${UGOITE_MITASE_EVIDENCE_LANE:-native-inventory}"
+mkdir -p "$evidence_dir" "$evidence_dir/$evidence_lane"
+
+revision="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+profile="${UGOITE_MITASE_PROFILE:-default}"
+run_id="${UGOITE_CI_RUN_ID:-local-$revision}"
+run_attempt="${GITHUB_RUN_ATTEMPT:-${UGOITE_CI_RUN_ATTEMPT:-1}}"
+
+deno run -A tools/mitase_deno_inventory.ts \
+  --workspace "$PWD" \
+  --revision "$revision" \
+  --profile "$profile" \
+  --lane "$evidence_lane" \
+  --run-id "$run_id" \
+  --run-attempt "$run_attempt" \
+  --inventory-output "$evidence_dir/deno-inventory.json" \
+  --execution-output "$evidence_dir/$evidence_lane/deno-execution.json"
+
+deno run -A tools/mitase_native_inventory.ts \
+  --workspace "$PWD" \
+  --revision "$revision" \
+  --profile "$profile" \
+  --inventory-output "$evidence_dir/native-inventory.json"
+
+deno run -A tools/mitase_checker_inventory_cli.ts \
+  --workspace "$PWD" \
+  --revision "$revision" \
+  --profile "$profile" \
+  --output "$evidence_dir/checker-inventory.json"
+
+deno run -A tools/mitase_inventory_bundle.ts \
+  --output "$evidence_dir/inventory.json" \
+  "$evidence_dir/deno-inventory.json" \
+  "$evidence_dir/native-inventory.json" \
+  "$evidence_dir/checker-inventory.json"
+
+printf 'Mitase inventory and Deno execution written under %s\n' "$evidence_dir"
+'''
+
 [tasks.check]
 description = "Run all repository checks"
+run = '''
+set -euo pipefail
+evidence_dir="$(mktemp -d "${TMPDIR:-/tmp}/ugoite-mitase-check.XXXXXX")"
+trap 'rm -rf "$evidence_dir"' EXIT
+revision="$(git rev-parse HEAD)"
+export UGOITE_MITASE_EVIDENCE_DIR="$evidence_dir"
+export UGOITE_MITASE_EVIDENCE_LANE=native-inventory
+export UGOITE_MITASE_PROFILE="${UGOITE_MITASE_PROFILE:-default}"
+export UGOITE_CI_RUN_ID="${UGOITE_CI_RUN_ID:-local-$revision}"
+export UGOITE_CI_RUN_ATTEMPT="${GITHUB_RUN_ATTEMPT:-${UGOITE_CI_RUN_ATTEMPT:-1}}"
+mise run mitase:inventory
+deno_status=0
+if deno run -A tools/mitase_deno_execution_status.ts \
+  --execution "$evidence_dir/native-inventory/deno-execution.json" \
+  --revision "$revision" \
+  --run-id "$UGOITE_CI_RUN_ID" \
+  --run-attempt "$UGOITE_CI_RUN_ATTEMPT" \
+  --profile "$UGOITE_MITASE_PROFILE" \
+  --lane native-inventory; then
+  :
+else
+  deno_status=$?
+fi
+export MITASE_TEST_INVENTORY="$evidence_dir/inventory.json"
+scripts/mitase check .
+unset UGOITE_MITASE_EVIDENCE_DIR UGOITE_MITASE_EVIDENCE_LANE
+mise run check:leaves
+if (( deno_status != 0 )); then exit "$deno_status"; fi
+'''
+
+[tasks."check:leaves"]
+description = "Run repository checks after current native inventory collection"
 run = [
   { task = "check:rust" },
   { task = "check:wasm:composition-parity" },
@@ -351,8 +426,8 @@ run = [{ task = "test:rust:core" }]
 [tasks."test:rust:core"]
 description = "Run workspace Rust tests with nextest and Cargo doctests"
 run = [
-  "cargo nextest run --workspace --locked",
-  "cargo test --workspace --doc --locked",
+  "bash scripts/run-nextest-with-evidence.sh cargo nextest run --workspace --locked",
+  "bash scripts/run-cargo-doctests-with-evidence.sh cargo test --workspace --doc --locked",
 ]
 
 [tasks."test:older-cli-knowledge-preservation"]
@@ -369,21 +444,21 @@ run = { task = "test:frontend:after-wasm" }
 [tasks."test:frontend:after-wasm"]
 run = [
   "bash scripts/activate-ugoite-wasm.sh debug",
-  "deno task frontend:test",
+  "bash scripts/run-vitest-with-evidence.sh frontend deno task frontend:test",
 ]
 
 [tasks."test:frontend:coverage"]
 depends = ["build:wasm:debug"]
 run = [
   "bash scripts/activate-ugoite-wasm.sh debug",
-  "deno task frontend:coverage",
+  "bash scripts/run-vitest-with-evidence.sh frontend deno task frontend:coverage",
 ]
 
 [tasks."test:docsite"]
-run = "deno task docsite:test"
+run = "bash scripts/run-vitest-with-evidence.sh docsite deno task docsite:test"
 
 [tasks."test:docsite:coverage"]
-run = "deno task docsite:coverage"
+run = "bash scripts/run-vitest-with-evidence.sh docsite deno task docsite:coverage"
 
 [tasks."test:docsite:e2e:navigation"]
 run = "deno task docsite:e2e:navigation"
@@ -394,6 +469,7 @@ run = "deno run -A tools/ci-impact.ts"
 
 [tasks."ci:lane:docsite-nav"]
 description = "Run standalone docsite navigation and link E2E checks"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "docsite-nav" }
 run = [{ task = "test:docsite:e2e:navigation" }]
 
 [tasks."ci:lane:cp1-acceptance"]
@@ -421,16 +497,16 @@ run = [
 ]
 
 [tasks."ci:lane:cp1-query"]
-description = "Run CP1 query acceptance against prepared fixtures and the verified release image (CI consumer; no local builds or reseeds)"
-env = { CARGO_TARGET_DIR = "target/rust", E2E_ENFORCE_CI_GATES = "true", UGOITE_QUERY_MEASURE_RUNNER = "compose", E2E_BUILD_IMAGES = "false", UGOITE_CP1_FIXTURE_BUNDLE_DIR = "target/cp1-fixtures/query", UGOITE_SEED_XTASK_BINARY = "target/cp1-seeder/xtask" }
+description = "Run CP1 query acceptance against prepared fixtures and the verified release image without per-consumer builds or reseeds"
+env = { CARGO_TARGET_DIR = "target/rust", E2E_ENFORCE_CI_GATES = "true", UGOITE_QUERY_MEASURE_RUNNER = "compose", E2E_BUILD_IMAGES = "false", UGOITE_CP1_FIXTURE_BUNDLE_DIR = "target/cp1-fixtures/query", UGOITE_SEED_XTASK_BINARY = "target/cp1-seeder/xtask", UGOITE_MITASE_EVIDENCE_LANE = "cp1-query" }
 run = [
   "bash scripts/assert-cp1-consumer-inputs.sh query",
   { task = "measure:query-surfaces" },
 ]
 
 [tasks."ci:lane:cp1-export"]
-description = "Run CP1 SQL export acceptance against prepared fixtures and the verified release CLI (CI consumer; no local builds or reseeds)"
-env = { CARGO_TARGET_DIR = "target/rust", UGOITE_CP1_FIXTURE_BUNDLE_DIR = "target/cp1-fixtures/export", UGOITE_SEED_XTASK_BINARY = "target/cp1-seeder/xtask" }
+description = "Run CP1 SQL export acceptance against prepared fixtures and the verified release CLI without per-consumer builds or reseeds"
+env = { CARGO_TARGET_DIR = "target/rust", UGOITE_CP1_FIXTURE_BUNDLE_DIR = "target/cp1-fixtures/export", UGOITE_SEED_XTASK_BINARY = "target/cp1-seeder/xtask", UGOITE_MITASE_EVIDENCE_LANE = "cp1-export" }
 run = [
   "bash scripts/assert-cp1-consumer-inputs.sh export",
   { task = "measure:sql-export" },
@@ -445,6 +521,11 @@ run = "bash scripts/measure-process-resources.sh target/cp1-profiling/xtask-buil
 depends = ["build:wasm:debug"]
 description = "Run the authoritative non-E2E test suite"
 run = [{ tasks = ["test:rust", "test:tools", "test:frontend", "test:docsite"] }]
+
+[tasks."test:without-tools"]
+depends = ["build:wasm:debug"]
+description = "Run product tests after the native-inventory lane already ran the Deno Tools suite"
+run = [{ tasks = ["test:rust", "test:frontend", "test:docsite"] }]
 
 [tasks."test:low-memory"]
 depends = ["build:wasm:debug"]
@@ -609,20 +690,20 @@ run = [
 ]
 
 [tasks."verify:docsite"]
-run = "deno run -A tools/artifacts.ts verify-docsite"
+run = "deno run -A tools/mitase_checker_run.ts verify:docsite -- deno run -A tools/artifacts.ts verify-docsite"
 
 [tasks."verify:cli"]
 env = { UGOITE_CLI_TARGET = "x86_64-unknown-linux-gnu" }
-run = "deno run -A tools/release.ts verify-cli"
+run = "deno run -A tools/mitase_checker_run.ts verify:cli -- deno run -A tools/release.ts verify-cli"
 
 [tasks."verify:cli:target"]
-run = "deno run -A tools/release.ts verify-cli"
+run = "deno run -A tools/mitase_checker_run.ts verify:cli:target -- deno run -A tools/release.ts verify-cli"
 
 [tasks."verify:helm"]
-run = "deno run -A tools/artifacts.ts verify-helm"
+run = "deno run -A tools/mitase_checker_run.ts verify:helm -- deno run -A tools/artifacts.ts verify-helm"
 
 [tasks."verify:image"]
-run = "deno run -A tools/artifacts.ts verify-image"
+run = "deno run -A tools/mitase_checker_run.ts verify:image -- deno run -A tools/artifacts.ts verify-image"
 
 [tasks.verify]
 description = "Verify packaged outputs without rebuilding them"
@@ -634,11 +715,11 @@ run = "deno run -A tools/release.ts package-npm"
 
 [tasks."verify:npm"]
 description = "Verify the scoped npm installer tarball without publishing it"
-run = "deno run -A tools/release.ts verify-npm"
+run = "deno run -A tools/mitase_checker_run.ts verify:npm -- deno run -A tools/release.ts verify-npm"
 
 [tasks."verify:helm:release"]
 description = "Verify the packaged Helm archive without depending on the repo-wide artifact manifest"
-run = "deno run -A tools/release.ts verify-helm"
+run = "deno run -A tools/mitase_checker_run.ts verify:helm:release -- deno run -A tools/release.ts verify-helm"
 
 [tasks."version:sync"]
 description = "Synchronize product version projections from version.txt"
@@ -646,7 +727,7 @@ run = "deno run -A tools/release.ts version-sync"
 
 [tasks."version:check"]
 description = "Verify product version projections and Cargo.lock"
-run = "deno run -A tools/release.ts version-check"
+run = "deno run -A tools/mitase_checker_run.ts version:check -- deno run -A tools/release.ts version-check"
 
 [tasks."release:prepare"]
 description = "Prepare the next pre-1.0 compatible or breaking product version"
@@ -654,7 +735,7 @@ run = "deno run -A tools/release.ts prepare"
 
 [tasks."release:validate-notes"]
 description = "Validate the versioned manual release note for a stable release"
-run = "deno run -A tools/release-notes.ts validate"
+run = "deno run -A tools/mitase_checker_run.ts release:validate-notes -- deno run -A tools/release-notes.ts validate"
 
 [tasks."release:candidate"]
 description = "Build, verify, and record a release candidate manifest"
@@ -662,15 +743,15 @@ run = "deno run -A tools/release.ts candidate"
 
 [tasks."release:verify-candidate"]
 description = "Verify candidate bytes and manifest integrity without rebuilding"
-run = "deno run -A tools/release.ts verify-candidate"
+run = "deno run -A tools/mitase_checker_run.ts release:verify-candidate -- deno run -A tools/release.ts verify-candidate"
 
 [tasks."release:verify-candidate-assets"]
 description = "Smoke-test the exact candidate CLI, package, chart, and container assets"
-run = "deno run -A tools/release.ts verify-candidate-assets"
+run = "deno run -A tools/mitase_checker_run.ts release:verify-candidate-assets -- deno run -A tools/release.ts verify-candidate-assets"
 
 [tasks."release:verify-candidate-smoke"]
 description = "Smoke-test the exact candidate CLI archive and container digest"
-run = "deno run -A tools/release.ts verify-candidate-smoke"
+run = "deno run -A tools/mitase_checker_run.ts release:verify-candidate-smoke -- deno run -A tools/release.ts verify-candidate-smoke"
 
 [tasks."release:write-verification-receipt"]
 description = "Record immutable verifier evidence for an exact candidate"
@@ -686,6 +767,7 @@ run = "deno run -A tools/release.ts promote-aliases"
 
 [tasks."ci:artifacts:e2e"]
 description = "Run merge-gated docsite and browser E2E checks sequentially"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "local-artifact-e2e" }
 run = [
   { task = "test:docsite:e2e:navigation" },
   { task = "test:e2e:smoke-and-asset-owned" },
@@ -700,6 +782,7 @@ run = [
 
 [tasks."ci:artifacts:prepare"]
 description = "Build, package, verify, and version-check artifacts before E2E"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "artifact-build" }
 depends = ["deps:deno:verify"]
 run = [
   { task = "build" },
@@ -710,6 +793,7 @@ run = [
 
 [tasks."ci:lane:e2e-smoke-mobile"]
 description = "Run the smoke/Asset, navigation recovery, and mobile E2E group against the loaded CI image"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "smoke-mobile" }
 run = [
   { task = "test:e2e:smoke-and-asset-owned" },
   { task = "test:e2e:navigation" },
@@ -718,10 +802,12 @@ run = [
 
 [tasks."ci:lane:e2e-composition-studio"]
 description = "Run Composition Studio authoring E2E against the loaded CI image"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "composition-studio" }
 run = [{ task = "test:e2e:composition-studio" }]
 
 [tasks."ci:lane:e2e-owner-composition"]
 description = "Run Composition Table pagination, source ACL, and owner recovery E2E against the loaded CI image"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "owner-composition" }
 run = [
   { task = "test:e2e:composition-table-pagination" },
   { task = "test:e2e:composition-source-acl-isolation" },
@@ -730,18 +816,45 @@ run = [
 
 [tasks."ci:lane:e2e-portable"]
 description = "Run portable Space E2E against the loaded CI image and release CLI"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "portable" }
 run = [
   { task = "test:e2e:portable-space", env = { UGOITE_PORTABLE_CLI_BINARY = "target/rust/release/ugoite" } },
 ]
 
 [tasks.ci]
 description = "Run the repository quality gate"
-run = [
-  { task = "fmt:check" },
-  { task = "lint" },
-  { task = "check" },
-  { task = "test" },
-]
+run = '''
+set -euo pipefail
+evidence_dir="$(mktemp -d "${TMPDIR:-/tmp}/ugoite-mitase-ci.XXXXXX")"
+trap 'rm -rf "$evidence_dir"' EXIT
+revision="$(git rev-parse HEAD)"
+export UGOITE_MITASE_EVIDENCE_DIR="$evidence_dir"
+export UGOITE_MITASE_EVIDENCE_LANE=native-inventory
+export UGOITE_MITASE_PROFILE="${UGOITE_MITASE_PROFILE:-default}"
+export UGOITE_CI_RUN_ID="${UGOITE_CI_RUN_ID:-local-$revision}"
+export UGOITE_CI_RUN_ATTEMPT="${GITHUB_RUN_ATTEMPT:-${UGOITE_CI_RUN_ATTEMPT:-1}}"
+mise run mitase:inventory
+deno_status=0
+if deno run -A tools/mitase_deno_execution_status.ts \
+  --execution "$evidence_dir/native-inventory/deno-execution.json" \
+  --revision "$revision" \
+  --run-id "$UGOITE_CI_RUN_ID" \
+  --run-attempt "$UGOITE_CI_RUN_ATTEMPT" \
+  --profile "$UGOITE_MITASE_PROFILE" \
+  --lane native-inventory; then
+  :
+else
+  deno_status=$?
+fi
+export MITASE_TEST_INVENTORY="$evidence_dir/inventory.json"
+scripts/mitase check .
+unset UGOITE_MITASE_EVIDENCE_DIR UGOITE_MITASE_EVIDENCE_LANE
+mise run fmt:check
+mise run lint
+mise run check:leaves
+mise run test:without-tools
+if (( deno_status != 0 )); then exit "$deno_status"; fi
+'''
 
 [tasks."ci:artifacts"]
 description = "Build and verify merge-gated deployable artifacts"
@@ -752,10 +865,12 @@ run = [
 
 [tasks."ci:lane:s3-shared-authorization"]
 description = "Run S3 publication and recovery acceptance against an isolated pinned Silo service"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "s3-shared-authorization" }
 run = "bash scripts/run-s3-storage-ci.sh"
 
 [tasks."ci:lane:rust-check"]
 description = "Run Rust and repository checks for hosted CI"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "rust-check" }
 run = [
   { task = "lint:rust" },
   { task = "check:rust:wasm" },
@@ -765,6 +880,7 @@ run = [
 
 [tasks."ci:lane:rust-test"]
 description = "Run canonical Rust tests for hosted CI"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "rust-test" }
 run = [
   { task = "test:rust:core" },
   "bash scripts/run-older-cli-preservation-if-needed.sh",
@@ -772,6 +888,7 @@ run = [
 
 [tasks."ci:lane:web"]
 description = "Run formatting, Deno, frontend, and docsite quality gates for hosted CI"
+env = { UGOITE_MITASE_EVIDENCE_LANE = "web" }
 run = [
   { task = "deps:deno:verify" },
   { task = "fmt:check" },
@@ -779,7 +896,6 @@ run = [
   { task = "check:deno" },
   { task = "check:frontend-changed-types" },
   { tasks = [
-    "test:tools",
     "test:frontend:coverage",
     "test:docsite",
   ] },
@@ -787,14 +903,60 @@ run = [
 
 [tasks."ci:merge"]
 description = "Run every required repository, storage, coverage, CP1, and artifact-backed E2E check locally"
+run = '''
+set -euo pipefail
+
+evidence_dir="$(mktemp -d "${TMPDIR:-/tmp}/ugoite-mitase-ci-merge.XXXXXX")"
+trap 'rm -rf "$evidence_dir"' EXIT
+revision="$(git rev-parse HEAD)"
+base_revision="$(git rev-parse HEAD^ 2>/dev/null || git rev-parse HEAD)"
+run_id="${UGOITE_CI_RUN_ID:-local-$revision}"
+run_attempt="${GITHUB_RUN_ATTEMPT:-${UGOITE_CI_RUN_ATTEMPT:-1}}"
+export UGOITE_MITASE_EVIDENCE_DIR="$evidence_dir"
+export UGOITE_MITASE_EVIDENCE_LANE=native-inventory
+export UGOITE_MITASE_PROFILE="${UGOITE_MITASE_PROFILE:-default}"
+export UGOITE_CI_RUN_ID="$run_id"
+export UGOITE_CI_RUN_ATTEMPT="$run_attempt"
+export MITASE_TEST_INVENTORY="$evidence_dir/inventory.json"
+
+mise run mitase:inventory
+scripts/mitase check .
+MITASE_TEST_INVENTORY="$MITASE_TEST_INVENTORY" scripts/mitase report graph . >"$evidence_dir/graph.json"
+CI_IMPACT_EVENT=push \
+  CI_IMPACT_BASE_SHA="$base_revision" \
+  CI_IMPACT_HEAD_SHA="$revision" \
+  deno run -A tools/ci-impact.ts >"$evidence_dir/impact-plan.json"
+mise run ci:merge:checks
+
+deno run -A tools/mitase_runner_execution.ts \
+  --workspace "$PWD" \
+  --revision "$revision" \
+  --run-id "$run_id" \
+  --run-attempt "$run_attempt" \
+  --profile "$UGOITE_MITASE_PROFILE" \
+  --evidence-root "$evidence_dir" \
+  --output "$evidence_dir/normalized-execution.json"
+
+deno run -A tools/mitase_execution_join.ts \
+  --graph "$evidence_dir/graph.json" \
+  --inventory "$evidence_dir/inventory.json" \
+  --execution "$evidence_dir/normalized-execution.json" \
+  --plan "$evidence_dir/impact-plan.json" \
+  --output "$evidence_dir/execution-join.json"
+'''
+
+[tasks."ci:merge:checks"]
+description = "Run the shared merge CI leaves after local Mitase inventory collection"
 run = [
-  { task = "ci" },
-  { task = "test:frontend:coverage" },
-  { task = "test:older-cli-knowledge-preservation" },
+  { tasks = ["ci:lane:rust-check", "ci:lane:rust-test", "ci:lane:web"] },
   { task = "ci:lane:s3-shared-authorization" },
-  { task = "ci:lane:cp1-acceptance" },
-  { task = "ci:artifacts" },
+  { task = "ci:merge:artifacts-cp1" },
+  { task = "ci:artifacts:e2e" },
 ]
+
+[tasks."ci:merge:artifacts-cp1"]
+description = "Build and verify merge artifacts once, then run CP1 fixture/query/export consumers against them"
+run = "bash scripts/run-local-ci-artifacts-cp1.sh"
 
 [tasks."ci:release"]
 description = "Build and verify release artifacts without rerunning merge or full E2E gates"

@@ -1,174 +1,64 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: forms
-category: Form management
 features:
-  - id: FEAT-FORM-001
-    title: Form schema governance
-    summary: Define, validate, and evolve typed Form definitions used by Entry storage.
-    status: implemented
-    bindings:
-      - id: core
-        role: implementation
-        facet: core
-        responsibility: Implement typed Form definitions, column type discovery, and pre-v1 schema evolution boundaries.
-        targets:
-          - id: list-column-types
-            adapter: rust
-            path: crates/ugoite-iceberg/src/form.rs
-            selector: { kind: symbol, name: list_column_types }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FORM-010#criterion.core-types
-          - id: upsert-form
-            adapter: rust
-            path: crates/ugoite-iceberg/src/form.rs
-            selector: { kind: symbol, name: upsert_form_result }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FORM-002#criterion.preserve-physical-fields
-              - kind: satisfies
-                criterion: REQ-FORM-002#criterion.reject-breaking-change
-              - kind: satisfies
-                criterion: REQ-FORM-002#criterion.compatible-field-addition
-              - kind: satisfies
-                criterion: REQ-FORM-005#criterion.reserved-columns
-              - kind: satisfies
-                criterion: REQ-FORM-006#criterion.reserved-forms
-              - kind: satisfies
-                criterion: REQ-FORM-007#criterion.row-reference
-              - kind: satisfies
-                criterion: REQ-FORM-010#criterion.upsert-receipt
-      - id: service
-        role: operation
-        facet: service
-        responsibility: Keep the canonical Form service surface connected to typed schema implementation and its operator-facing operations.
-        targets:
-          - id: list-forms
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: list_forms }
-          - id: upsert-form
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: upsert_form }
-          - id: get-form
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: get_form }
-      - id: server
-        role: operation
-        facet: backend
-        responsibility: Expose the Form HTTP operations through the backend adapter while retaining the service as the durable implementation boundary.
-        targets:
-          - id: list-forms
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: list_forms }
-          - id: upsert-form
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: upsert_form }
-          - id: form-types
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: form_types }
-          - id: get-form
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_form }
-      - id: frontend
-        role: operation
-        facet: frontend
-        responsibility: Keep the shipped Form API client connected to the complete Form operator surface.
-        targets:
-          - id: form-api
-            adapter: typescript
-            path: frontend/src/lib/form-api.ts
-            selector: { kind: symbol, name: formApi }
-      - id: cli
-        role: operation
-        facet: cli
-        responsibility: Keep Form list, save/upsert, type discovery, and retrieval workflows available through the Ugoite CLI operator surface; Form save and frontend saves reach the same persisted upsert semantics.
-        targets:
-          - id: form-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/form.rs
-            selector: { kind: symbol, name: run }
-      - id: contract
-        role: contract-source
-        facet: api
-        responsibility: Define the authoritative Form HTTP operations exposed by the Rust server.
-        owns:
-          - id: openapi-source
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: file }
-        targets:
-          - id: list-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/forms' }
-          - id: upsert-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/forms' }
-          - id: types-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/forms/types' }
-          - id: get-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/forms/{form_name}' }
+  FEAT-FORM-001:
+    description: Define, validate, and evolve typed Form definitions used by Entry storage.
+    targets:
+      form-api: frontend/src/lib/form-api.ts#symbol=formApi
+      form-command: crates/ugoite-cli/src/commands/form.rs#symbol=run
+      form-types: crates/ugoite-server/src/lib.rs#symbol=form_types
+      get-form: crates/ugoite-iceberg/src/service.rs#symbol=get_form
+      get-form-2: crates/ugoite-server/src/lib.rs#symbol=get_form
+      list-column-types: crates/ugoite-iceberg/src/form.rs#symbol=list_column_types
+      list-forms: crates/ugoite-iceberg/src/service.rs#symbol=list_forms
+      list-forms-2: crates/ugoite-server/src/lib.rs#symbol=list_forms
+      upsert-form: crates/ugoite-iceberg/src/form.rs#symbol=upsert_form_result
+      upsert-form-2: crates/ugoite-iceberg/src/service.rs#symbol=upsert_form
+      upsert-form-3: crates/ugoite-server/src/lib.rs#symbol=upsert_form
+    facets:
+      backend:
+      - form-types
+      - get-form-2
+      - list-forms-2
+      - upsert-form-3
+      cli:
+      - form-command
+      core:
+      - list-column-types
+      - upsert-form
+      frontend:
+      - form-api
+      service:
+      - get-form
+      - list-forms
+      - upsert-form-2
     contracts:
-      - id: list
-        kind: http
-        source: FEAT-FORM-001#binding.contract/target.list-contract
+      get:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1forms~1%7Bform_name%7D%2Fget
         participants:
-          - target: FEAT-FORM-001#binding.service/target.list-forms
-            role: service
-          - target: FEAT-FORM-001#binding.server/target.list-forms
-            role: backend
-          - target: FEAT-FORM-001#binding.frontend/target.form-api
-            role: client
-          - target: FEAT-FORM-001#binding.cli/target.form-command
-            role: operator
-        guarantees: [REQ-FORM-010#criterion.list-operation]
-      - id: upsert
+          backend: spec:FEAT-FORM-001#target.get-form-2
+          client: spec:FEAT-FORM-001#target.form-api
+          operator: spec:FEAT-FORM-001#target.form-command
+          service: spec:FEAT-FORM-001#target.get-form
         kind: http
-        source: FEAT-FORM-001#binding.contract/target.upsert-contract
+      list:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1forms%2Fget
         participants:
-          - target: FEAT-FORM-001#binding.service/target.upsert-form
-            role: service
-          - target: FEAT-FORM-001#binding.server/target.upsert-form
-            role: backend
-          - target: FEAT-FORM-001#binding.frontend/target.form-api
-            role: client
-          - target: FEAT-FORM-001#binding.cli/target.form-command
-            role: operator
-        guarantees: [REQ-FORM-010#criterion.upsert-operation, REQ-FORM-010#criterion.upsert-receipt]
-      - id: types
+          backend: spec:FEAT-FORM-001#target.list-forms-2
+          client: spec:FEAT-FORM-001#target.form-api
+          operator: spec:FEAT-FORM-001#target.form-command
+          service: spec:FEAT-FORM-001#target.list-forms
         kind: http
-        source: FEAT-FORM-001#binding.contract/target.types-contract
+      types:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1forms~1types%2Fget
         participants:
-          - target: FEAT-FORM-001#binding.server/target.form-types
-            role: backend
-          - target: FEAT-FORM-001#binding.frontend/target.form-api
-            role: client
-          - target: FEAT-FORM-001#binding.cli/target.form-command
-            role: operator
-        guarantees: [REQ-FORM-001#criterion.server-exposes-column-types]
-      - id: get
+          backend: spec:FEAT-FORM-001#target.form-types
+          client: spec:FEAT-FORM-001#target.form-api
+          operator: spec:FEAT-FORM-001#target.form-command
         kind: http
-        source: FEAT-FORM-001#binding.contract/target.get-contract
+      upsert:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1forms%2Fpost
         participants:
-          - target: FEAT-FORM-001#binding.service/target.get-form
-            role: service
-          - target: FEAT-FORM-001#binding.server/target.get-form
-            role: backend
-          - target: FEAT-FORM-001#binding.frontend/target.form-api
-            role: client
-          - target: FEAT-FORM-001#binding.cli/target.form-command
-            role: operator
-        guarantees: [REQ-FORM-010#criterion.get-operation]
+          backend: spec:FEAT-FORM-001#target.upsert-form-3
+          client: spec:FEAT-FORM-001#target.form-api
+          operator: spec:FEAT-FORM-001#target.form-command
+          service: spec:FEAT-FORM-001#target.upsert-form-2
+        kind: http

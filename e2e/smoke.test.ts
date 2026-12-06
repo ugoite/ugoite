@@ -17,7 +17,7 @@ import {
 // Canonical Mitase evidence for the browser HTML boundary and the
 // server-backed Space/Entry smoke workflow. The Mitase runner invokes this
 // file from the repository root with e2e/playwright.config.ts.
-test.describe("Smoke Tests", { tag: "@smoke" }, () => {
+test.describe("Smoke Tests", { tag: ["@smoke", "@smoke-core"] }, () => {
   let spaceId = "";
 
   test.beforeAll(async ({ request }) => {

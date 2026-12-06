@@ -1,842 +1,143 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: ux
-category: Interaction structure, list, localization, responsive, and restore baselines (PR-1, no UI change)
 features:
-  - id: FEAT-UX-001
-    title: Navigation structure baseline
-    summary: Record the shipped shell, back-chain, and context behavior satisfying the navigation criteria without changing UI behavior.
+  FEAT-UX-001:
+    description: Record the shipped shell, back-chain, and context behavior satisfying the navigation criteria without
+      changing UI behavior.
     status: planned
-    bindings:
-      - id: navigation-baseline
-        role: implementation
-        facet: frontend
-        responsibility: Keep the navigation baseline connected to the shipped shells.
-        targets:
-          - id: global-shell-surface
-            adapter: typescript
-            path: frontend/src/components/GlobalShell.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-shell-ownership
-          - id: space-shell-surface
-            adapter: typescript
-            path: frontend/src/components/SpaceShell.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-shell-ownership
-          - id: space-dashboard-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/dashboard.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-          - id: spaces-index-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/index.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-  - id: FEAT-UX-002
-    title: Entry workspace baseline
-    summary: Record the shared Entry workspace and list surfaces, including the Entry task identity, ordinary Form-defined fields, decoration rules, async states, and form-derived guidance.
+    targets:
+      global-shell-surface: frontend/src/components/GlobalShell.tsx
+      space-shell-surface: frontend/src/components/SpaceShell.tsx
+    facets:
+      frontend:
+      - global-shell-surface
+      - space-shell-surface
+  FEAT-UX-002:
+    description: Record the shared Entry workspace and list surfaces, including the Entry task identity, ordinary
+      Form-defined fields, decoration rules, async states, and form-derived guidance.
     status: planned
-    bindings:
-      - id: entry-baseline
-        role: implementation
-        facet: frontend
-        responsibility: Keep the Entry detail surface and canonical EntryBrowser connected, with Form-defined values remaining ordinary fields rather than Entry identities.
-        targets:
-          - id: entry-detail-surface
-            adapter: typescript
-            path: frontend/src/components/EntryDetailPane.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-001#criterion.no-decorative-cards
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-001#criterion.form-derived-guidance
-          - id: entry-browser-surface
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.tsx
-            selector: { kind: symbol, name: EntryBrowser }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-001#criterion.no-decorative-cards
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-001#criterion.explicit-async-states
-  - id: FEAT-UX-003
-    title: List interaction baseline
-    summary: Record that Space, Entry, Asset, Browser Konase, account Security, approval, and audit surfaces keep opaque identifiers out of primary labels; the Passkeys and Sessions lists omit their IDs, while Audit Log event identifiers remain available only in collapsed details under the shared Audit Log Viewer contract.
+  FEAT-UX-003:
+    description: Record that Space, Entry, Asset, Browser Konase, account Security, approval, and audit surfaces
+      keep opaque identifiers out of primary labels; the Passkeys and Sessions lists omit their IDs, while Audit
+      Log event identifiers remain available only in collapsed details under the shared Audit Log Viewer contract.
     status: planned
-    bindings:
-      - id: list-baseline
-        role: implementation
-        facet: frontend
-        responsibility: Keep the list interaction baseline connected to live Space, dashboard, form-entry, Asset detail, Browser Konase, and account Security identifier boundaries plus Space audit target disclosure surfaces and their UI specifications.
-        targets:
-          - id: spaces-route-surface
-            adapter: typescript
-            path: frontend/src/routes/spaces/index.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: space-settings-members-surface
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/settings.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: dashboard-entry-surface
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/dashboard.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: form-entries-route-surface
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/forms/[form_ref]/entries.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: asset-entry-reference-surface
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/assets/[asset_id].tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: konase-panel-surface
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: account-security-route
-            adapter: typescript
-            path: frontend/src/routes/settings/security.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: audit-log-viewer-surface
-            adapter: typescript
-            path: frontend/src/components/AuditLogViewer.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-AUDIT-001#criterion.resolved-actor-display
-              - kind: satisfies
-                criterion: REQ-UX-AUDIT-001#criterion.target-id-in-details
-          - id: konase-panel-specification
-            adapter: declared
-            path: docs/spec/ui/components/konase-panel.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: account-security-specification
-            adapter: declared
-            path: docs/spec/ui/components/account-security.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: action-bar-surface
-            adapter: typescript
-            path: frontend/src/components/ActionIconBar.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-002#criterion.one-row-action-bar
-      - id: dashboard-entry-identifier-verification
-        role: verification
-        facet: verification
-        responsibility: Verify same-Form dashboard Entries use distinct human-facing labels, suppress duplicate generic labels, ignore unrelated Entry properties, and retain exact Entry IDs only in route targets.
-        targets:
-          - id: dashboard-entry-labels
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/dashboard.test.tsx"
-            selector: { kind: test, name: "REQ-UX-LIST-001: gives same-Form Recent links unique ID-free labels" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.dashboard-entry-surface]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/dashboard.test.tsx", test: "REQ-UX-LIST-001: gives same-Form Recent links unique ID-free labels" } }
-      - id: konase-resource-label-verification
-        role: verification
-        facet: verification
-        responsibility: Verify Browser Konase uses human-readable candidate, selected-resource, and Context-preview labels while preserving stable URIs as internal resource identity.
-        targets:
-          - id: konase-resource-labels-and-preview
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: keeps resource URIs internal and shows human-readable Context preview labels" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.konase-panel-surface, FEAT-UX-003#binding.list-baseline/target.konase-panel-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/konase/KonasePanel.test.tsx, test: "REQ-UX-LIST-001: keeps resource URIs internal and shows human-readable Context preview labels" } }
-      - id: konase-write-approval-target-verification
-        role: verification
-        facet: verification
-        responsibility: Verify write approval shows current Space and Form context, uses a preview only for the exact updated Entry among visible current-Space candidates or selected resources, falls back to existing-Entry context, keeps opaque target IDs in collapsed technical details, and retains the exact request-bound approval.
-        targets:
-          - id: konase-readable-write-target
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.test.tsx
-            selector: { kind: test, name: "keeps update targets readable and reveals opaque IDs only on demand" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.konase-panel-surface, FEAT-UX-003#binding.list-baseline/target.konase-panel-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/konase/KonasePanel.test.tsx, test: "keeps update targets readable and reveals opaque IDs only on demand" } }
-          - id: konase-exact-updated-entry-label
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.test.tsx
-            selector: { kind: test, name: "uses the current candidate label for the exact updated Entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.konase-panel-surface, FEAT-UX-003#binding.list-baseline/target.konase-panel-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/konase/KonasePanel.test.tsx, test: "uses the current candidate label for the exact updated Entry" } }
-          - id: konase-selected-entry-approval-label
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.test.tsx
-            selector: { kind: test, name: "uses a selected Entry label after paging away from its candidate row" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.konase-panel-surface, FEAT-UX-003#binding.list-baseline/target.konase-panel-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/konase/KonasePanel.test.tsx, test: "uses a selected Entry label after paging away from its candidate row" } }
-      - id: account-security-identifier-verification
-        role: verification
-        facet: verification
-        responsibility: Verify that Passkeys and Sessions lists hide their identifiers, while labels and revoke actions use localized one-based positions and requests retain the exact identifiers.
-        targets:
-          - id: passkey-row-identities
-            adapter: typescript
-            path: frontend/src/routes/settings/security.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: keeps passkey IDs out of the Passkeys list and revokes by exact credential identity" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.account-security-route, FEAT-UX-003#binding.list-baseline/target.account-security-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/settings/security.test.tsx, test: "REQ-UX-LIST-001: keeps passkey IDs out of the Passkeys list and revokes by exact credential identity" } }
-          - id: session-row-identities
-            adapter: typescript
-            path: frontend/src/routes/settings/security.test.tsx
-            selector: { kind: test, name: "REQ-UX-LIST-001: keeps session IDs out of the Sessions list and revokes by exact session identity" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-                covers: [FEAT-UX-003#binding.list-baseline/target.account-security-route, FEAT-UX-003#binding.list-baseline/target.account-security-specification]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/settings/security.test.tsx, test: "REQ-UX-LIST-001: keeps session IDs out of the Sessions list and revokes by exact session identity" } }
-  - id: FEAT-UX-004
-    title: Localization baseline
-    summary: Record the shared locale dictionary satisfying the dictionary-copy criteria without changing UI behavior.
+    targets:
+      account-security-route: frontend/src/routes/settings/security.tsx
+      account-security-specification: docs/spec/ui/components/account-security.yaml
+      action-bar-surface: frontend/src/components/ActionIconBar.tsx
+      asset-entry-reference-surface: frontend/src/routes/spaces/[space_id]/assets/[asset_id].tsx
+      konase-panel-specification: docs/spec/ui/components/konase-panel.yaml
+      space-settings-members-surface: frontend/src/routes/spaces/[space_id]/settings.tsx
+    facets:
+      frontend:
+      - account-security-route
+      - account-security-specification
+      - action-bar-surface
+      - asset-entry-reference-surface
+      - konase-panel-specification
+      - space-settings-members-surface
+  FEAT-UX-004:
+    description: Record the shared locale dictionary satisfying the dictionary-copy criteria without changing UI
+      behavior.
     status: planned
-    bindings:
-      - id: locale-baseline
-        role: implementation
-        facet: frontend
-        responsibility: Keep the localization baseline connected to the shipped locale dictionary.
-        targets:
-          - id: locale-dictionary
-            adapter: typescript
-            path: frontend/src/lib/i18n.ts
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-I18N-001#criterion.dictionary-copy
-  - id: FEAT-UX-005
-    title: Responsive and accessibility baseline
-    summary: Record the shipped shell, search, and action-bar surfaces satisfying the responsive, focus, and surface-token criteria without changing UI behavior.
+    targets:
+      locale-dictionary: frontend/src/lib/i18n.ts
+    facets:
+      frontend:
+      - locale-dictionary
+  FEAT-UX-005:
+    description: Record the shipped shell, search, and action-bar surfaces satisfying the responsive, focus, and
+      surface-token criteria without changing UI behavior.
     status: planned
-    bindings:
-      - id: responsive-baseline
-        role: implementation
-        facet: frontend
-        responsibility: Keep the responsive baseline connected to the shipped shell and control surfaces.
-        targets:
-          - id: global-shell-surface
-            adapter: typescript
-            path: frontend/src/components/GlobalShell.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.responsive-narrow-layout
-          - id: search-bar-surface
-            adapter: typescript
-            path: frontend/src/components/SearchBar.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.fixed-surface-tokens
-  - id: FEAT-UX-006
-    title: Restore confirm baseline
-    summary: Record the shipped single-revision restore action and history routes satisfying the restore confirm criterion without changing UI behavior.
+    targets:
+      search-bar-surface: frontend/src/components/SearchBar.tsx
+    facets:
+      frontend:
+      - search-bar-surface
+  FEAT-UX-006:
+    description: Record the shipped single-revision restore action and history routes satisfying the restore confirm
+      criterion without changing UI behavior.
     status: planned
-    bindings:
-      - id: restore-baseline
-        role: implementation
-        facet: frontend
-        responsibility: Keep the restore baseline connected to the shipped single-revision restore action and history routes.
-        targets:
-          - id: restore-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-002#criterion.restore-confirm-cancel
-          - id: history-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-002#criterion.restore-confirm-cancel
-  - id: FEAT-UX-007
-    title: Shared positional back control
-    summary: Provide the shared BackLink as a 44px circular chevron-left link to the hierarchical parent, first at each nested surface's leading header edge, with no repeated visible Back copy and a localized destination name for assistive technology and hover discovery.
+    targets:
+      history-route: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.tsx
+      restore-route: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].tsx
+    facets:
+      frontend:
+      - history-route
+      - restore-route
+  FEAT-UX-007:
+    description: Provide the shared BackLink as a 44px circular chevron-left link to the hierarchical parent, first
+      at each nested surface's leading header edge, with no repeated visible Back copy and a localized destination
+      name for assistive technology and hover discovery.
     status: planned
-    bindings:
-      - id: back-control-implementation
-        role: implementation
-        facet: frontend
-        responsibility: Keep the shared back control connected to the nested surfaces that render it.
-        targets:
-          - id: back-link-control
-            adapter: typescript
-            path: frontend/src/components/BackLink.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-presentation
-          - id: entry-history-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: entry-revision-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: entry-info-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/entries/[entry_id]/info.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: entry-detail-pane
-            adapter: typescript
-            path: frontend/src/components/EntryDetailPane.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: sql-detail-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/[sql_id]/index.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: sql-new-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/new.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: sql-variables-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/[sql_id]/variables.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: sql-run-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: composition-studio
-            adapter: typescript
-            path: frontend/src/components/CompositionStudio.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: composition-history-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/history.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: composition-edit-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/[revision_id]/edit.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-          - id: storage-test-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/test-connection.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-      - id: browser-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the rendered BackLink, page title, header actions, and keyboard focus across nested surfaces at compact viewport widths with exact Playwright evidence.
-        targets:
-          - id: compact-header-viewport-evidence
-            adapter: typescript
-            path: e2e/compact-controls-evidence.test.ts
-            selector: { kind: test, name: "REQ-UX-NAV-001: keeps nested compact headers visible and keyboard reachable" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.single-back-control
-                covers:
-                  - FEAT-UX-007#binding.back-control-implementation/target.back-link-control
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-history-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-revision-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-info-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-detail-pane
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-detail-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-new-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-variables-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-run-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.composition-studio
-                  - FEAT-UX-007#binding.back-control-implementation/target.composition-history-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.storage-test-route
-                runner: { runner: e2e-playwright, arguments: { file: e2e/compact-controls-evidence.test.ts, test: "REQ-UX-NAV-001: keeps nested compact headers visible and keyboard reachable" } }
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-presentation
-                covers: [FEAT-UX-007#binding.back-control-implementation/target.back-link-control]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/compact-controls-evidence.test.ts, test: "REQ-UX-NAV-001: keeps nested compact headers visible and keyboard reachable" } }
-              - kind: verifies
-                criterion: REQ-UX-NAV-001#criterion.back-control-leading-position
-                covers:
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-history-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-revision-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-info-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.entry-detail-pane
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-detail-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-new-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-variables-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.sql-run-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.composition-studio
-                  - FEAT-UX-007#binding.back-control-implementation/target.composition-history-route
-                  - FEAT-UX-007#binding.back-control-implementation/target.storage-test-route
-                runner: { runner: e2e-playwright, arguments: { file: e2e/compact-controls-evidence.test.ts, test: "REQ-UX-NAV-001: keeps nested compact headers visible and keyboard reachable" } }
-  - id: FEAT-UX-008
-    title: Shared row-list primitive with Spaces and Forms migration
-    summary: Provide the shared RowList rendered by the Spaces and Forms lists so rows activate across the full row without an Open column, boxed chevron, or in-row cards, and apply the Entry list first slice (positional back link, list-adjacent create action, chipless rows with compact right-meta dates).
+    targets:
+      back-link-control: frontend/src/components/BackLink.tsx
+      composition-studio: frontend/src/components/CompositionStudio.tsx
+      entry-info-route: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/info.tsx
+      sql-detail-route: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/index.tsx
+      sql-new-route: frontend/src/routes/spaces/[space_id]/sql/new.tsx
+      sql-run-route: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.tsx
+      sql-variables-route: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/variables.tsx
+      storage-test-route: frontend/src/routes/spaces/[space_id]/test-connection.tsx
+    facets:
+      frontend:
+      - back-link-control
+      - composition-studio
+      - entry-info-route
+      - sql-detail-route
+      - sql-new-route
+      - sql-run-route
+      - sql-variables-route
+      - storage-test-route
+  FEAT-UX-008:
+    description: Provide the shared RowList rendered by the Spaces and Forms lists so rows activate across the full
+      row without an Open column, boxed chevron, or in-row cards, and apply the Entry list first slice (positional
+      back link, list-adjacent create action, chipless rows with compact right-meta dates).
     status: planned
-    bindings:
-      - id: row-list-implementation
-        role: implementation
-        facet: frontend
-        responsibility: Keep the shared row-list primitive connected to the migrated list surfaces.
-        targets:
-          - id: row-list-primitive
-            adapter: typescript
-            path: frontend/src/components/RowList.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-              - kind: satisfies
-                criterion: REQ-UX-LIST-002#criterion.one-row-action-bar
-          - id: spaces-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/index.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: forms-index-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/forms/index.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.full-row-activation
-          - id: form-entries-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/forms/[form_ref]/entries.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-001#criterion.no-decorative-cards
-  - id: FEAT-UX-009
-    title: Auth and form family single-task surfaces
-    summary: Provide the login, setup, device approval, space join, and account security surfaces plus the shared form-dialog field stack so each states its context once, keeps icon-only actions named, and renders form fields as plain rows with a single-row save bar.
+    targets:
+      forms-index-route: frontend/src/routes/spaces/[space_id]/forms/index.tsx
+      row-list-primitive: frontend/src/components/RowList.tsx
+    facets:
+      frontend:
+      - forms-index-route
+      - row-list-primitive
+  FEAT-UX-009:
+    description: Provide the login, setup, device approval, space join, and account security surfaces plus the shared
+      form-dialog field stack so each states its context once, keeps icon-only actions named, and renders form fields
+      as plain rows with a single-row save bar.
     status: planned
-    bindings:
-      - id: auth-form-implementation
-        role: implementation
-        facet: frontend
-        responsibility: Keep the auth and form family surfaces connected to the single-context, named-action, and plain-row criteria.
-        targets:
-          - id: login-surface
-            adapter: typescript
-            path: frontend/src/routes/login.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-          - id: login-surface-contract
-            adapter: declared
-            path: docs/spec/ui/components/login.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-          - id: setup-surface
-            adapter: typescript
-            path: frontend/src/routes/setup.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-          - id: device-surface
-            adapter: typescript
-            path: frontend/src/routes/device.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-          - id: device-approval-contract
-            adapter: declared
-            path: docs/spec/ui/components/device-approval.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: join-surface
-            adapter: typescript
-            path: frontend/src/routes/spaces/join.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-          - id: join-surface-contract
-            adapter: declared
-            path: docs/spec/ui/components/invitation-join.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-NAV-001#criterion.no-duplicate-context
-          - id: security-surface
-            adapter: typescript
-            path: frontend/src/routes/settings/security.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.a11y-names-focus
-              - kind: satisfies
-                criterion: REQ-UX-LIST-001#criterion.uuids-advanced-only
-          - id: form-dialog-surface
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-001#criterion.no-decorative-cards
-              - kind: satisfies
-                criterion: REQ-UX-ENTRY-001#criterion.form-derived-guidance
-              - kind: satisfies
-                criterion: REQ-UX-LIST-002#criterion.one-row-action-bar
-              - kind: satisfies
-                criterion: REQ-UX-RESP-001#criterion.responsive-narrow-layout
-  - id: FEAT-UX-010
-    title: Shared compact dismiss controls
-    summary: Use the shared close icon button to dismiss Space History detail and FormTable error alerts, preserving accessible names and their existing focus and error behavior.
+    targets:
+      device-surface: frontend/src/routes/device.tsx
+      form-dialog-surface: frontend/src/components/create-dialogs.tsx
+    facets:
+      frontend:
+      - device-surface
+      - form-dialog-surface
+  FEAT-UX-010:
+    description: Use the shared close icon button to dismiss Space History detail and FormTable error alerts, preserving
+      accessible names and their existing focus and error behavior.
     status: planned
-    bindings:
-      - id: frontend
-        role: implementation
-        facet: frontend
-        responsibility: Keep the shared close button, the Space History detail dialog, and the FormTable dismissible error connected to the compact dismissal criteria.
-        targets:
-          - id: shared-icon-button
-            adapter: typescript
-            path: frontend/src/components/IconButton.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-DISMISS-001#criterion.close-control-presentation
-          - id: history-detail-dialog
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-DISMISS-001#criterion.close-control-presentation
-              - kind: satisfies
-                criterion: REQ-UX-DISMISS-001#criterion.history-detail-dismissal
-          - id: form-table-error
-            adapter: typescript
-            path: frontend/src/components/FormTable.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-DISMISS-001#criterion.close-control-presentation
-              - kind: satisfies
-                criterion: REQ-UX-DISMISS-001#criterion.inline-error-dismissal
-  - id: FEAT-UX-011
-    title: Compact result pagination
-    summary: Use shared localized icon-only chevron controls for paged results while preserving FormTable and Space History cursor ownership and loading state.
+    targets:
+      form-table-error: frontend/src/components/FormTable.tsx
+      history-detail-dialog: frontend/src/routes/spaces/[space_id]/history.tsx
+      shared-icon-button: frontend/src/components/IconButton.tsx
+    facets:
+      frontend:
+      - form-table-error
+      - history-detail-dialog
+      - shared-icon-button
+  FEAT-UX-011:
+    description: Use shared localized icon-only chevron controls for paged results while preserving FormTable and
+      Space History cursor ownership and loading state.
     status: planned
-    bindings:
-      - id: frontend
-        role: implementation
-        facet: frontend
-        responsibility: Keep shared result pagination, Saved SQL result paging, FormTable paging, and Space History detail cursors connected to the compact pagination criteria.
-        targets:
-          - id: shared-pagination
-            adapter: typescript
-            path: frontend/src/components/ResultPagination.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.directional-control-presentation
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.paging-state
-          - id: sql-results-pagination-spec
-            adapter: declared
-            path: docs/spec/ui/pages/space-sql-results.yaml
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.directional-control-presentation
-          - id: pagination-layout
-            adapter: typescript
-            path: frontend/src/app.css
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.directional-control-presentation
-          - id: form-table-pagination
-            adapter: typescript
-            path: frontend/src/components/FormTable.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.paging-state
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.surface-owner-behavior
-          - id: history-detail-pagination
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/history.tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.paging-state
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.surface-owner-behavior
-          - id: form-table-navigation-label
-            adapter: json
-            path: shared/i18n/ui.json
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-PAGINATION-001#criterion.directional-control-presentation
-  - id: FEAT-UX-012
-    title: Selective icon-only utility actions
-    summary: Add an opt-in icon-only presentation for selected secondary utilities while preserving named controls, 44px targets, and visible labels for primary and destructive actions.
+    targets:
+      form-table-navigation-label: shared/i18n/ui.json
+      shared-pagination: frontend/src/components/ResultPagination.tsx
+      sql-results-pagination-spec: docs/spec/ui/pages/space-sql-results.yaml
+    facets:
+      frontend:
+      - form-table-navigation-label
+      - shared-pagination
+      - sql-results-pagination-spec
+  FEAT-UX-012:
+    description: Add an opt-in icon-only presentation for selected secondary utilities while preserving named controls,
+      44px targets, and visible labels for primary and destructive actions.
     status: planned
-    bindings:
-      - id: frontend
-        role: implementation
-        facet: frontend
-        responsibility: Keep the shared action bar and selected Entry and Asset utility actions connected to the selective compact-action criteria.
-        targets:
-          - id: shared-action-bar
-            adapter: typescript
-            path: frontend/src/components/ActionIconBar.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ACTION-001#criterion.explicit-presentation
-              - kind: satisfies
-                criterion: REQ-UX-ACTION-001#criterion.icon-only-accessibility
-              - kind: satisfies
-                criterion: REQ-UX-ACTION-001#criterion.action-state
-          - id: action-bar-layout
-            adapter: typescript
-            path: frontend/src/app.css
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ACTION-001#criterion.icon-only-accessibility
-              - kind: satisfies
-                criterion: REQ-UX-ACTION-001#criterion.icon-only-overflow
-          - id: entry-action-bar
-            adapter: typescript
-            path: frontend/src/components/EntryDetailPane.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ACTION-001#criterion.eligible-action-boundaries
-          - id: asset-action-bar
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/assets/[asset_id].tsx"
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-UX-ACTION-001#criterion.eligible-action-boundaries
-      - id: verification
-        role: verification
-        facet: verification
-        responsibility: Verify presentation defaults, selected utility overrides, action boundaries, and 44px focus and naming contracts with exact frontend tests.
-        targets:
-          - id: action-bar-default-mode
-            adapter: typescript
-            path: frontend/src/components/ActionIconBar.test.tsx
-            selector: { kind: test, name: "REQ-UX-ACTION-001: keeps icon labels visible by default" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.explicit-presentation
-                covers: [FEAT-UX-012#binding.frontend/target.shared-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ActionIconBar.test.tsx, test: "REQ-UX-ACTION-001: keeps icon labels visible by default" } }
-          - id: action-bar-icon-only-mode
-            adapter: typescript
-            path: frontend/src/components/ActionIconBar.test.tsx
-            selector: { kind: test, name: "REQ-UX-ACTION-001: supports a named icon-only toolbar presentation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.explicit-presentation
-                covers: [FEAT-UX-012#binding.frontend/target.shared-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ActionIconBar.test.tsx, test: "REQ-UX-ACTION-001: supports a named icon-only toolbar presentation" } }
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.icon-only-accessibility
-                covers: [FEAT-UX-012#binding.frontend/target.shared-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ActionIconBar.test.tsx, test: "REQ-UX-ACTION-001: supports a named icon-only toolbar presentation" } }
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.action-state
-                covers: [FEAT-UX-012#binding.frontend/target.shared-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ActionIconBar.test.tsx, test: "REQ-UX-ACTION-001: supports a named icon-only toolbar presentation" } }
-          - id: action-bar-mixed-presentation
-            adapter: typescript
-            path: frontend/src/components/ActionIconBar.test.tsx
-            selector: { kind: test, name: "REQ-UX-ACTION-001: collapses selected utilities without hiding primary or destructive labels" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.explicit-presentation
-                covers: [FEAT-UX-012#binding.frontend/target.shared-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ActionIconBar.test.tsx, test: "REQ-UX-ACTION-001: collapses selected utilities without hiding primary or destructive labels" } }
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.eligible-action-boundaries
-                covers: [FEAT-UX-012#binding.frontend/target.shared-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ActionIconBar.test.tsx, test: "REQ-UX-ACTION-001: collapses selected utilities without hiding primary or destructive labels" } }
-          - id: action-bar-target-and-focus
-            adapter: typescript
-            path: frontend/src/components/a11y-contract.test.tsx
-            selector: { kind: test, name: "REQ-UX-ACTION-001: keeps icon-only utilities at 44px with visible focus" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.icon-only-accessibility
-                covers: [FEAT-UX-012#binding.frontend/target.action-bar-layout]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/a11y-contract.test.tsx, test: "REQ-UX-ACTION-001: keeps icon-only utilities at 44px with visible focus" } }
-          - id: action-bar-narrow-overflow
-            adapter: typescript
-            path: e2e/compact-controls-evidence.test.ts
-            selector: { kind: test, name: "REQ-UX-ACTION-001: keeps over-capacity icon-only action bars on one row" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.icon-only-overflow
-                covers: [FEAT-UX-012#binding.frontend/target.action-bar-layout]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/compact-controls-evidence.test.ts, test: "REQ-UX-ACTION-001: keeps over-capacity icon-only action bars on one row" } }
-          - id: entry-utility-actions
-            adapter: typescript
-            path: frontend/src/components/EntryDetailPane.safety.test.tsx
-            selector: { kind: test, name: "REQ-UX-ACTION-001: keeps Save and Delete visible while collapsing History and Info" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.eligible-action-boundaries
-                covers: [FEAT-UX-012#binding.frontend/target.entry-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryDetailPane.safety.test.tsx, test: "REQ-UX-ACTION-001: keeps Save and Delete visible while collapsing History and Info" } }
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.action-state
-                covers: [FEAT-UX-012#binding.frontend/target.entry-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryDetailPane.safety.test.tsx, test: "REQ-UX-ACTION-001: keeps Save and Delete visible while collapsing History and Info" } }
-          - id: asset-download-action
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/assets/[asset_id].test.tsx"
-            selector: { kind: test, name: "REQ-UX-ACTION-001: collapses only Download in the asset detail toolbar" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.eligible-action-boundaries
-                covers: [FEAT-UX-012#binding.frontend/target.asset-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/assets/[asset_id].test.tsx", test: "REQ-UX-ACTION-001: collapses only Download in the asset detail toolbar" } }
-              - kind: verifies
-                criterion: REQ-UX-ACTION-001#criterion.action-state
-                covers: [FEAT-UX-012#binding.frontend/target.asset-action-bar]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/assets/[asset_id].test.tsx", test: "REQ-UX-ACTION-001: collapses only Download in the asset detail toolbar" } }

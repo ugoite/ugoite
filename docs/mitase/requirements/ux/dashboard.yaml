@@ -1,15 +1,10 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Space dashboard list requirements
 requirements:
-  - id: REQ-UX-DASH-001
-    title: Bounded Space Dashboard Recent List
-    description: The Space dashboard Recent list keeps the most recent Entry per Form and displayed label, then displays at most four Entries.
-    priority: medium
-    status: implemented
-    criteria:
-      - id: recent-count-bound
-        kind: behavior
-        statement: The Space dashboard Recent list keeps the most recent Entry per Form and displayed label before displaying at most four Entries.
-        governed_by: []
+  REQ-UX-DASH-001:
+    description: The Space dashboard Recent list keeps the most recent Entry per Form and displayed label, then
+      displays at most four Entries.
+    statement: The Space dashboard Recent list keeps the most recent Entry per Form and displayed label before displaying
+      at most four Entries.
+    implements:
+    - spec:FEAT-FE-002#target.dashboard-recent-labels
+    - spec:FEAT-FE-013#target.page-space-dashboard
+    verifies: frontend/src/routes/spaces/[space_id]/dashboard.test.tsx#test=v5%20space%20Home%20%3E%20REQ-UX-DASH-001%3A%20limits%20Recent%20entries%20after%20duplicate%20suppression

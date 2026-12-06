@@ -1,568 +1,169 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: entries
-category: Entry management
 features:
-  - id: FEAT-ENTRY-001
-    title: Entry lifecycle
-    summary: Create, update, delete, restore, and inspect immutable Entry revisions through the canonical Iceberg service.
-    status: implemented
-    bindings:
-      - id: core
-        role: implementation
-        facet: core
-        responsibility: Implement the immutable Entry lifecycle, revision history, and attribution behavior.
-        targets:
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/entry.rs
-            selector: { kind: symbol, name: create_structured_entry_with_scopes_and_change_with_receipt }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-001#criterion.creation
-              - kind: satisfies
-                criterion: REQ-FORM-004#criterion.extra-attributes
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.stable-author
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.updated-by-create
-          - id: update-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/entry.rs
-            selector: { kind: symbol, name: update_structured_entry_authorized_with_change }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-002#criterion.parent-revision-validation
-              - kind: satisfies
-                criterion: REQ-ENTRY-003#criterion.update
-              - kind: satisfies
-                criterion: REQ-FORM-004#criterion.extra-attributes
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.updated-by-update
-          - id: delete-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/entry.rs
-            selector: { kind: symbol, name: delete_entry }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-004#criterion.tombstone
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.updated-by-delete
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.deleted-by-tombstone
-          - id: entry-history
-            adapter: rust
-            path: crates/ugoite-iceberg/src/entry.rs
-            selector: { kind: symbol, name: get_entry_history }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.historical-delete-attribution
-          - id: restore-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/entry.rs
-            selector: { kind: symbol, name: restore_entry }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.updated-by-restore
-              - kind: satisfies
-                criterion: REQ-FORM-009#criterion.restore-clears-deleted-by
-      - id: backend
-        role: implementation
-        facet: backend
-        responsibility: Implement the Entry HTTP create, update, delete, and history handlers with the same lifecycle semantics as the core.
-        targets:
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: create_entry }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-001#criterion.creation
-          - id: update-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: update_entry }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-003#criterion.update
-          - id: delete-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: delete_entry }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-004#criterion.tombstone
-          - id: entry-history
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: entry_history }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-      - id: frontend-implementation
-        role: implementation
-        facet: frontend
-        responsibility: Expose Entry creation, update, deletion, history, and restore through the browser client with the same lifecycle semantics as the core.
-        targets:
-          - id: entry-api
-            adapter: typescript
-            path: frontend/src/lib/entry-api.ts
-            selector: { kind: symbol, name: entryApi }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-001#criterion.creation
-              - kind: satisfies
-                criterion: REQ-ENTRY-003#criterion.update
-              - kind: satisfies
-                criterion: REQ-ENTRY-004#criterion.tombstone
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-create
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-edit
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-history
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-restore
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.stale-revision
-      - id: mcp
-        role: implementation
-        facet: mcp
-        responsibility: Expose Entry creation through the small MCP semantic facade without mirroring the full REST surface.
-        targets:
-          - id: save
-            adapter: rust
-            path: crates/ugoite-server/src/mcp.rs
-            selector: { kind: symbol, name: save }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-001#criterion.creation
-      - id: cli-core
-        role: implementation
-        facet: cli-core
-        responsibility: Reach the Entry lifecycle directly from the local workspace through exact transport-specific helpers.
-        targets:
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: create_structured_entry_core }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-001#criterion.creation
-          - id: update-entry
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: update_structured_entry_core }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-003#criterion.update
-          - id: delete-entry
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: delete_entry_core }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-004#criterion.tombstone
-          - id: entry-history
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: entry_history_core }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-          - id: restore-entry
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: restore_entry_core }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-      - id: cli-remote
-        role: implementation
-        facet: cli-remote
-        responsibility: Reach the Entry lifecycle through the backend API from exact transport-specific helpers.
-        targets:
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: create_structured_entry_remote }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-001#criterion.creation
-          - id: update-entry
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: update_structured_entry_remote }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-003#criterion.update
-          - id: entry-history
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: entry_history_remote }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-          - id: restore-entry
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: restore_entry_remote }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-005#criterion.history
-      - id: service
-        role: operation
-        facet: service
-        responsibility: Keep the canonical Entry service surface connected to the lifecycle implementation and its operator-facing read operations.
-        targets:
-          - id: list-entries
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: list_entries }
-          - id: entry-options
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: query_entry_page_authorized_for_principals }
-          - id: entry-query-page
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: query_entry_page }
-          - id: get-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: get_entry }
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_structured_entry_with_receipt }
-          - id: update-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: update_structured_entry_authorized_for_principals }
-          - id: delete-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: delete_entry }
-          - id: entry-history
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: entry_history }
-          - id: entry-revision
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: entry_revision }
-          - id: restore-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: restore_entry }
-      - id: server
-        role: operation
-        facet: backend
-        responsibility: Expose the Entry HTTP operations through the backend adapter while retaining the service as the durable implementation boundary.
-        targets:
-          - id: list-entries
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: list_entries }
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: create_entry }
-          - id: entry-options
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: query_entry_page }
-          - id: get-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_entry }
-          - id: update-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: update_entry }
-          - id: delete-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: delete_entry }
-          - id: entry-history
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: entry_history }
-          - id: entry-revision
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: entry_revision }
-          - id: restore-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: restore_entry }
-      - id: frontend
-        role: operation
-        facet: frontend
-        responsibility: Keep the shipped Entry query controller connected to the complete Entry lifecycle and read-surface contract.
-        targets:
-          - id: entry-query-controller
-            adapter: typescript
-            path: frontend/src/lib/entry-query.ts
-            selector: { kind: file }
-      - id: cli
-        role: operation
-        facet: cli
-        responsibility: Keep Entry list, read, mutation, history, revision, and restore workflows available through the Ugoite CLI operator surface.
-        targets:
-          - id: entry-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: run }
-          - id: entry-query-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry_query.rs
-            selector: { kind: symbol, name: list }
-      - id: contract
-        role: contract-source
-        facet: api
-        responsibility: Define the authoritative Entry HTTP operations exposed by the Rust server.
-        owns:
-          - id: openapi-source
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: file }
-        targets:
-          - id: list-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/entries' }
-          - id: create-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/entries' }
-          - id: options-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/entries/query' }
-          - id: query-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/entries/query' }
-          - id: get-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/entries/{entry_id}' }
-          - id: update-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: put, path: '/spaces/{space_id}/entries/{entry_id}' }
-          - id: delete-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: delete, path: '/spaces/{space_id}/entries/{entry_id}' }
-          - id: history-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/entries/{entry_id}/history' }
-          - id: revision-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/entries/{entry_id}/history/{revision_id}' }
-          - id: restore-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/entries/{entry_id}/restore' }
+  FEAT-ENTRY-001:
+    description: Create, update, delete, restore, and inspect immutable Entry revisions through the canonical Iceberg
+      service.
+    targets:
+      create-entry: crates/ugoite-iceberg/src/entry.rs#symbol=create_structured_entry_with_scopes_and_change_with_receipt
+      create-entry-2: crates/ugoite-cli/src/commands/entry.rs#symbol=create_structured_entry_core
+      create-entry-3: crates/ugoite-cli/src/commands/entry.rs#symbol=create_structured_entry_remote
+      delete-entry: crates/ugoite-iceberg/src/entry.rs#symbol=delete_entry
+      delete-entry-2: crates/ugoite-cli/src/commands/entry.rs#symbol=delete_entry_core
+      delete-entry-3: crates/ugoite-iceberg/src/service.rs#symbol=delete_entry
+      entry-history: crates/ugoite-iceberg/src/entry.rs#symbol=get_entry_history
+      entry-history-2: crates/ugoite-server/src/lib.rs#symbol=entry_history
+      entry-history-3: crates/ugoite-cli/src/commands/entry.rs#symbol=entry_history_core
+      entry-history-4: crates/ugoite-cli/src/commands/entry.rs#symbol=entry_history_remote
+      entry-history-5: crates/ugoite-iceberg/src/service.rs#symbol=entry_history
+      entry-options: crates/ugoite-iceberg/src/service.rs#symbol=query_entry_page_authorized_for_principals
+      entry-options-2: crates/ugoite-server/src/lib.rs#symbol=query_entry_page
+      entry-query-controller: frontend/src/lib/entry-query.ts
+      entry-query-page: crates/ugoite-iceberg/src/service.rs#symbol=query_entry_page
+      entry-revision: crates/ugoite-iceberg/src/service.rs#symbol=entry_revision
+      entry-revision-2: crates/ugoite-server/src/lib.rs#symbol=entry_revision
+      restore-entry: crates/ugoite-iceberg/src/entry.rs#symbol=restore_entry
+      restore-entry-2: crates/ugoite-cli/src/commands/entry.rs#symbol=restore_entry_core
+      restore-entry-3: crates/ugoite-cli/src/commands/entry.rs#symbol=restore_entry_remote
+      restore-entry-4: crates/ugoite-iceberg/src/service.rs#symbol=restore_entry
+      restore-entry-5: crates/ugoite-server/src/lib.rs#symbol=restore_entry
+      save: crates/ugoite-server/src/mcp.rs#symbol=save
+      update-entry: crates/ugoite-iceberg/src/entry.rs#symbol=update_structured_entry_authorized_with_change
+      update-entry-2: crates/ugoite-cli/src/commands/entry.rs#symbol=update_structured_entry_core
+      update-entry-3: crates/ugoite-cli/src/commands/entry.rs#symbol=update_structured_entry_remote
+    facets:
+      backend:
+      - entry-history-2
+      - entry-options-2
+      - entry-revision-2
+      - restore-entry-5
+      cli-core:
+      - create-entry-2
+      - delete-entry-2
+      - entry-history-3
+      - restore-entry-2
+      - update-entry-2
+      cli-remote:
+      - create-entry-3
+      - entry-history-4
+      - restore-entry-3
+      - update-entry-3
+      core:
+      - create-entry
+      - delete-entry
+      - entry-history
+      - restore-entry
+      - update-entry
+      frontend:
+      - entry-query-controller
+      mcp:
+      - save
+      service:
+      - delete-entry-3
+      - entry-history-5
+      - entry-options
+      - entry-query-page
+      - entry-revision
+      - restore-entry-4
     contracts:
-      - id: list
-        kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.list-contract
+      create:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries%2Fpost
         participants:
-          - target: FEAT-ENTRY-001#binding.service/target.list-entries
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.list-entries
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-        guarantees: [REQ-ENTRY-010#criterion.list-operation]
-      - id: create
+          backend: spec:FEAT-API-001#target.participant-backend-create-entry
+          canonical: spec:FEAT-ENTRY-001#target.create-entry
+          cli-core: spec:FEAT-ENTRY-001#target.create-entry-2
+          cli-remote: spec:FEAT-ENTRY-001#target.create-entry-3
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          mcp-facade: spec:FEAT-ENTRY-001#target.save
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-API-001#target.create-entry
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.create-contract
+      delete:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D%2Fdelete
         participants:
-          - target: FEAT-ENTRY-001#binding.core/target.create-entry
-            role: canonical
-          - target: FEAT-ENTRY-001#binding.service/target.create-entry
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.create-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-          - target: FEAT-ENTRY-001#binding.backend/target.create-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.mcp/target.save
-            role: mcp-facade
-          - target: FEAT-ENTRY-001#binding.cli-core/target.create-entry
-            role: cli-core
-          - target: FEAT-ENTRY-001#binding.cli-remote/target.create-entry
-            role: cli-remote
-        guarantees: [REQ-ENTRY-001#criterion.creation]
-      - id: options
+          backend: spec:FEAT-API-001#target.participant-backend-delete-entry
+          canonical: spec:FEAT-ENTRY-001#target.delete-entry
+          cli-core: spec:FEAT-ENTRY-001#target.delete-entry-2
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-ENTRY-001#target.delete-entry-3
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.options-contract
+      get:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D%2Fget
         participants:
-          - target: FEAT-ENTRY-001#binding.service/target.entry-options
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.entry-options
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend/target.entry-query-controller
-            role: client
-        guarantees: [REQ-ENTRY-010#criterion.options-operation]
-      - id: query
+          backend: spec:FEAT-API-001#target.get-entry-2
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-API-001#target.get-entry
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.query-contract
+      history:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D~1history%2Fget
         participants:
-          - target: FEAT-ENTRY-001#binding.service/target.entry-query-page
-            role: service
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-query-command
-            role: operator
-        guarantees: [REQ-ENTRY-012#criterion.canonical-query]
-      - id: get
+          backend: spec:FEAT-ENTRY-001#target.entry-history-2
+          canonical: spec:FEAT-ENTRY-001#target.entry-history
+          canonical-2: spec:FEAT-ENTRY-001#target.restore-entry
+          cli-core: spec:FEAT-ENTRY-001#target.entry-history-3
+          cli-core-2: spec:FEAT-ENTRY-001#target.restore-entry-2
+          cli-remote: spec:FEAT-ENTRY-001#target.entry-history-4
+          cli-remote-2: spec:FEAT-ENTRY-001#target.restore-entry-3
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-ENTRY-001#target.entry-history-5
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.get-contract
+      list:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries%2Fget
         participants:
-          - target: FEAT-ENTRY-001#binding.service/target.get-entry
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.get-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-        guarantees: [REQ-ENTRY-010#criterion.read-operation]
-      - id: update
+          backend: spec:FEAT-API-001#target.list-entries-2
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-API-001#target.list-entries
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.update-contract
+      options:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1query%2Fpost
         participants:
-          - target: FEAT-ENTRY-001#binding.core/target.update-entry
-            role: canonical
-          - target: FEAT-ENTRY-001#binding.service/target.update-entry
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.update-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-          - target: FEAT-ENTRY-001#binding.backend/target.update-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.cli-core/target.update-entry
-            role: cli-core
-          - target: FEAT-ENTRY-001#binding.cli-remote/target.update-entry
-            role: cli-remote
-        guarantees: [REQ-ENTRY-003#criterion.update]
-      - id: delete
+          backend: spec:FEAT-ENTRY-001#target.entry-options-2
+          client: spec:FEAT-ENTRY-001#target.entry-query-controller
+          service: spec:FEAT-ENTRY-001#target.entry-options
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.delete-contract
+      query:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1query%2Fpost
         participants:
-          - target: FEAT-ENTRY-001#binding.core/target.delete-entry
-            role: canonical
-          - target: FEAT-ENTRY-001#binding.service/target.delete-entry
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.delete-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-          - target: FEAT-ENTRY-001#binding.backend/target.delete-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.cli-core/target.delete-entry
-            role: cli-core
-        guarantees: [REQ-ENTRY-004#criterion.tombstone]
-      - id: history
+          operator: spec:FEAT-API-001#target.entry-query-command
+          service: spec:FEAT-ENTRY-001#target.entry-query-page
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.history-contract
+      restore:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D~1restore%2Fpost
         participants:
-          - target: FEAT-ENTRY-001#binding.core/target.entry-history
-            role: canonical
-          - target: FEAT-ENTRY-001#binding.core/target.restore-entry
-            role: canonical
-          - target: FEAT-ENTRY-001#binding.service/target.entry-history
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.entry-history
-            role: backend
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-          - target: FEAT-ENTRY-001#binding.backend/target.entry-history
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.cli-core/target.entry-history
-            role: cli-core
-          - target: FEAT-ENTRY-001#binding.cli-core/target.restore-entry
-            role: cli-core
-          - target: FEAT-ENTRY-001#binding.cli-remote/target.entry-history
-            role: cli-remote
-          - target: FEAT-ENTRY-001#binding.cli-remote/target.restore-entry
-            role: cli-remote
-        guarantees: [REQ-ENTRY-005#criterion.history]
-      - id: revision
+          backend: spec:FEAT-ENTRY-001#target.restore-entry-5
+          canonical: spec:FEAT-ENTRY-001#target.restore-entry
+          cli-core: spec:FEAT-ENTRY-001#target.restore-entry-2
+          cli-remote: spec:FEAT-ENTRY-001#target.restore-entry-3
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-ENTRY-001#target.restore-entry-4
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.revision-contract
+      revision:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D~1history~1%7Brevision_id%7D%2Fget
         participants:
-          - target: FEAT-ENTRY-001#binding.service/target.entry-revision
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.entry-revision
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-        guarantees: [REQ-ENTRY-010#criterion.revision-operation]
-      - id: restore
+          backend: spec:FEAT-ENTRY-001#target.entry-revision-2
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-ENTRY-001#target.entry-revision
         kind: http
-        source: FEAT-ENTRY-001#binding.contract/target.restore-contract
+      update:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D%2Fput
         participants:
-          - target: FEAT-ENTRY-001#binding.core/target.restore-entry
-            role: canonical
-          - target: FEAT-ENTRY-001#binding.service/target.restore-entry
-            role: service
-          - target: FEAT-ENTRY-001#binding.server/target.restore-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.cli/target.entry-command
-            role: operator
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-ENTRY-001#binding.cli-core/target.restore-entry
-            role: cli-core
-          - target: FEAT-ENTRY-001#binding.cli-remote/target.restore-entry
-            role: cli-remote
-        guarantees: [REQ-ENTRY-005#criterion.history]
-  - id: FEAT-ENTRY-002
-    title: Title-less Entry model
-    summary: Converge the canonical Entry on entry_id identity with Form-defined values only; unclaimed legacy physical columns remain readable without title semantics or migration.
-    status: implemented
-    bindings:
-      - id: core
-        role: implementation
-        facet: core
-        responsibility: Implement Form storage and title-less Entry lifecycle without synthesizing entry_id into a stored title; preserve unclaimed legacy columns by physical name.
-        targets:
-          - id: titleless-model
-            adapter: rust
-            path: crates/ugoite-iceberg/src/entry.rs
-            selector: { kind: symbol, name: create_structured_entry_with_scopes_and_change }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-011#criterion.no-implicit-title-field
-              - kind: satisfies
-                criterion: REQ-ENTRY-011#criterion.entry-id-identity
-              - kind: satisfies
-                criterion: REQ-ENTRY-011#criterion.user-defined-title-field
-              - kind: satisfies
-                criterion: REQ-ENTRY-011#criterion.legacy-read
+          backend: spec:FEAT-API-001#target.participant-backend-update-entry
+          canonical: spec:FEAT-ENTRY-001#target.update-entry
+          cli-core: spec:FEAT-ENTRY-001#target.update-entry-2
+          cli-remote: spec:FEAT-ENTRY-001#target.update-entry-3
+          client: spec:FEAT-API-001#target.participant-client-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-API-001#target.update-entry-authorized
+        kind: http
+  FEAT-ENTRY-002:
+    description: Converge the canonical Entry on entry_id identity with Form-defined values only; unclaimed legacy
+      physical columns remain readable without title semantics or migration.
+    targets:
+      titleless-model: crates/ugoite-iceberg/src/entry.rs#symbol=create_structured_entry_with_scopes_and_change
+    facets:
+      core:
+      - titleless-model

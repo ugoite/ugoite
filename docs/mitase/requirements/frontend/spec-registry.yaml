@@ -1,100 +1,58 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Frontend route, component, and interaction requirements
 requirements:
-  - id: REQ-FE-040
-    title: UI Specification Registry Validation
-    description: Declarative frontend UI page and shared component contracts use supported vocabulary and valid references while recording the shared Space chrome structure.
-    priority: high
-    status: implemented
+  REQ-FE-040:
+    description: Declarative frontend UI page and shared component contracts use supported vocabulary and valid
+      references while recording the shared Space chrome structure.
     criteria:
-      - id: registry-shape
-        kind: quality
-        statement: UI page and shared component YAML declare their required metadata, supported UI vocabulary, and links to existing page identifiers.
-        governed_by: [POL-006#rule.governance, POL-008#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-      - id: shared-chrome
-        kind: behavior
-        statement: The shared Space chrome declaration specifies the sidebar, workspace top bar, and mobile navigation positions, dimensions, and destinations. Runtime parity with those values remains unverified; this registry suite does not test rendered chrome.
-        governed_by: [POL-006#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: ui-registry-verification
-        role: verification
-        facet: verification
-        responsibility: Verify page metadata, page and shared-component IDs and types, component YAML references, and page links through exact frontend tests.
-        targets:
-          - id: page-metadata
-            adapter: typescript
-            path: frontend/src/spec/ui-pages.test.ts
-            selector: { kind: test, name: "REQ-FE-040: loads UI page specs" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-040#criterion.registry-shape
-                covers:
-                  - FEAT-FE-013#binding.frontend/target.page-registry
-                  - FEAT-FE-013#binding.frontend/target.page-space-assets
-                  - FEAT-FE-013#binding.frontend/target.page-space-asset-detail
-                  - FEAT-FE-013#binding.frontend/target.page-space-dashboard
-                  - FEAT-FE-013#binding.frontend/target.page-space-compositions
-                  - FEAT-FE-013#binding.frontend/target.page-space-composition-revision
-                  - FEAT-FE-013#binding.frontend/target.page-space-entries-object
-                  - FEAT-FE-013#binding.frontend/target.page-space-entry-detail
-                  - FEAT-FE-013#binding.frontend/target.page-space-entry-history
-                  - FEAT-FE-013#binding.frontend/target.page-space-entry-new
-                  - FEAT-FE-013#binding.frontend/target.page-space-entry-revision
-                  - FEAT-FE-013#binding.frontend/target.page-space-form-grid
-                  - FEAT-FE-013#binding.frontend/target.page-space-form-entries
-                  - FEAT-FE-013#binding.frontend/target.page-space-form-types
-                  - FEAT-FE-013#binding.frontend/target.page-space-query-create
-                  - FEAT-FE-013#binding.frontend/target.page-space-query-variables
-                  - FEAT-FE-013#binding.frontend/target.page-space-search
-                  - FEAT-FE-013#binding.frontend/target.page-space-settings
-                  - FEAT-FE-013#binding.frontend/target.page-space-sql-detail
-                  - FEAT-FE-013#binding.frontend/target.page-space-sql
-                  - FEAT-FE-013#binding.frontend/target.page-space-test-connection
-                runner: { runner: frontend-vitest-file, arguments: { file: src/spec/ui-pages.test.ts, test: "REQ-FE-040: loads UI page specs" } }
-          - id: component-types
-            adapter: typescript
-            path: frontend/src/spec/ui-pages.test.ts
-            selector: { kind: test, name: "REQ-FE-040: validates component types" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-040#criterion.registry-shape
-                covers: [FEAT-FE-013#binding.frontend/target.page-registry]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/spec/ui-pages.test.ts, test: "REQ-FE-040: validates component types" } }
-          - id: shared-component-structure
-            adapter: typescript
-            path: frontend/src/spec/ui-pages.test.ts
-            selector: { kind: test, name: "REQ-FE-040: validates shared component structure and references" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-040#criterion.registry-shape
-                covers:
-                  - FEAT-FE-013#binding.frontend/target.component-invitation-join
-                  - FEAT-FE-013#binding.frontend/target.component-device-approval
-                  - FEAT-FE-013#binding.frontend/target.component-account-recovery
-                  - FEAT-FE-013#binding.frontend/target.component-step-up
-                  - FEAT-FE-013#binding.frontend/target.component-login
-                  - FEAT-FE-013#binding.frontend/target.global-shell-account-entry
-                  - FEAT-FE-013#binding.frontend/target.component-space-selection
-                  - FEAT-FE-013#binding.frontend/target.component-space-settings
-                  - FEAT-FE-013#binding.frontend/target.component-shared-sql-workspace
-                runner: { runner: frontend-vitest-file, arguments: { file: src/spec/ui-pages.test.ts, test: "REQ-FE-040: validates shared component structure and references" } }
-          - id: page-links
-            adapter: typescript
-            path: frontend/src/spec/ui-pages.test.ts
-            selector: { kind: test, name: "REQ-FE-040: validates page links" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-040#criterion.registry-shape
-                covers: [FEAT-FE-013#binding.frontend/target.page-registry]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/spec/ui-pages.test.ts, test: "REQ-FE-040: validates page links" } }
-          - id: invitation-join-contract
-            adapter: typescript
-            path: frontend/src/routes/spaces/join.test.tsx
-            selector: { kind: test, name: "REQ-FE-040: matches the invitation Join declaration to the rendered route" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-040#criterion.registry-shape
-                covers: [FEAT-FE-013#binding.frontend/target.component-invitation-join]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/spaces/join.test.tsx, test: "REQ-FE-040: matches the invitation Join declaration to the rendered route" } }
+      registry-shape:
+        statement: UI page and shared component YAML declare their required metadata, supported UI vocabulary, and
+          links to existing page identifiers.
+        governed_by:
+        - POL-006#rule.default
+        - POL-008#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-FE-013#target.component-account-recovery
+        - spec:FEAT-FE-013#target.component-device-approval
+        - spec:FEAT-FE-013#target.component-invitation-join
+        - spec:FEAT-FE-013#target.component-login
+        - spec:FEAT-FE-013#target.component-shared-sql-workspace
+        - spec:FEAT-FE-013#target.component-space-selection
+        - spec:FEAT-FE-013#target.component-space-settings
+        - spec:FEAT-FE-013#target.component-step-up
+        - spec:FEAT-FE-013#target.global-shell-account-entry
+        - spec:FEAT-FE-013#target.page-registry
+        - spec:FEAT-FE-013#target.page-space-asset-detail
+        - spec:FEAT-FE-013#target.page-space-assets
+        - spec:FEAT-FE-013#target.page-space-composition-revision
+        - spec:FEAT-FE-013#target.page-space-compositions
+        - spec:FEAT-FE-013#target.page-space-dashboard
+        - spec:FEAT-FE-013#target.page-space-entries-object
+        - spec:FEAT-FE-013#target.page-space-entry-detail
+        - spec:FEAT-FE-013#target.page-space-entry-history
+        - spec:FEAT-FE-013#target.page-space-entry-new
+        - spec:FEAT-FE-013#target.page-space-entry-revision
+        - spec:FEAT-FE-013#target.page-space-form-entries
+        - spec:FEAT-FE-013#target.page-space-form-grid
+        - spec:FEAT-FE-013#target.page-space-form-types
+        - spec:FEAT-FE-013#target.page-space-query-create
+        - spec:FEAT-FE-013#target.page-space-query-variables
+        - spec:FEAT-FE-013#target.page-space-search
+        - spec:FEAT-FE-013#target.page-space-settings
+        - spec:FEAT-FE-013#target.page-space-sql
+        - spec:FEAT-FE-013#target.page-space-sql-detail
+        - spec:FEAT-FE-013#target.page-space-test-connection
+        verifies:
+        - frontend/src/routes/spaces/join.test.tsx#test=%2Fspaces%2Fjoin%20%3E%20REQ-FE-040%3A%20matches%20the%20invitation%20Join%20declaration%20to%20the%20rendered%20route
+        - frontend/src/spec/ui-pages.test.ts#test=UI%20spec%20YAML%20registry%20%3E%20REQ-FE-040%3A%20loads%20UI%20page%20specs
+        - frontend/src/spec/ui-pages.test.ts#test=UI%20spec%20YAML%20registry%20%3E%20REQ-FE-040%3A%20validates%20component%20types
+        - frontend/src/spec/ui-pages.test.ts#test=UI%20spec%20YAML%20registry%20%3E%20REQ-FE-040%3A%20validates%20page%20links
+        - frontend/src/spec/ui-pages.test.ts#test=UI%20spec%20YAML%20registry%20%3E%20REQ-FE-040%3A%20validates%20shared%20component%20structure%20and%20references
+      shared-chrome:
+        statement: The shared Space chrome declaration specifies the sidebar, workspace top bar, and mobile navigation
+          positions, dimensions, and destinations. Runtime parity with those values remains unverified; this registry
+          suite does not test rendered chrome.
+        governed_by:
+        - POL-006#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default

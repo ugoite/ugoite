@@ -49,24 +49,27 @@ Root task composition:
   `ci:lane:e2e-portable`: separate hosted E2E groups that consume the prepared
   build artifact;
 - `ci:merge`: the complete local reproduction of hosted merge evidence. It
-  includes `ci`, frontend coverage, released older-CLI Knowledge preservation,
-  the isolated S3 publication/recovery lane, the integrated CP1 acceptance
-  entry, and artifact-backed E2E lanes. The E2E groups include smoke/mobile,
-  Composition Studio, Table pagination, source ACL isolation, owner recovery,
-  and portable Space onboarding. The S3 lane starts the same pinned Silo image
-  used by Hosted CI when no explicit endpoint is configured; configured
-  endpoints remain caller-owned.
-- `ci:cp1:fixtures`: hosted fixtures entry that builds the fixture seeder
+  runs the shared Rust-check, Rust-test, and Web lanes, then the isolated S3
+  publication/recovery lane, one verified artifact build, the CP1 fixtures and
+  query/export consumer leaves, and the artifact-backed E2E lanes. Frontend
+  coverage runs once through the Web lane; the ordinary `ci` and `test`
+  entrypoints continue to run the normal frontend behavior suite. The E2E
+  groups include smoke/mobile, Composition Studio, Table pagination, source
+  ACL isolation, owner recovery, and portable Space onboarding. The S3 lane
+  starts the same pinned Silo image used by Hosted CI when no explicit endpoint
+  is configured; configured endpoints remain caller-owned.
+- `ci:cp1:fixtures`: shared fixture producer that builds the fixture seeder
   once, prepares one run-scoped bundle per fixture set, and stages a seeder
-  copy without debug sections for consumer download. Query and export bundles
-  upload as separate artifacts with no cross-run cache;
-- `ci:lane:cp1-query`: hosted query consumer that restores only the query
-  bundle to a unique temp root and exercises query lifecycle and two-Space
-  isolation against the verified image through the Compose runner. Its
-  Playwright report fails when any test is skipped;
-- `ci:lane:cp1-export`: hosted export consumer that restores only the export
-  bundle and verifies bounded, paged SQL export with the verified CLI;
-- `ci:lane:cp1-acceptance`: the local integrated entry that runs the same
+  copy without debug sections for the consumers. Hosted CI uploads query and
+  export bundles as separate artifacts with no cross-run cache;
+- `ci:lane:cp1-query`: shared query consumer used by Hosted CI and `ci:merge`.
+  It restores only the query bundle to a unique temp root and exercises query
+  lifecycle and two-Space isolation against the verified image through the
+  Compose runner. Its Playwright report fails when any test is skipped;
+- `ci:lane:cp1-export`: shared export consumer used by Hosted CI and
+  `ci:merge`. It restores only the export bundle and verifies bounded, paged
+  SQL export with the verified CLI;
+- `ci:lane:cp1-acceptance`: a standalone local integrated entry that runs the
   shared fixture preparation, query, and export scripts in one process;
   hosted CI runs the fixtures/query/export trio instead, gated as a unit by
   the single cp1 plan flag;
@@ -110,6 +113,11 @@ Hosted Playwright lanes install Chromium, which is used by their selected test
 sets; local setup continues to install Chromium and WebKit for the broader E2E
 suite.
 
+Focused Playwright tasks select tagged cases through the runner's native tag
+metadata. Keep a task's filename list only when the complete files define its
+scope; avoid pairing a file allowlist with a tag or title filter that already
+identifies the same cases.
+
 The owner-composition lane keeps the Metric/table-pagination, source ACL, and
 owner-recovery suites in separate Playwright invocations. ACL tests deliberately
 revoke a session, so browser state must not carry into the other suites. The
@@ -118,12 +126,17 @@ authorization, and recovery checks while sharing one hosted artifact consumer
 and verified runtime image load. Rust test sharding remains out of scope until
 runtime, compile/link, cache, and shard-comparison data show a clear improvement.
 
-Pull requests also run a separate `ci-pr-context-report` job. It checks out
-the exact PR base and head commits, writes Mitase PR-context JSON and Markdown
-reports, and uploads both as an artifact. This report job is an additional
-PR-only lane; `ci-required` validates its success (or skip for non-PR events).
-The report keeps Binding-derived direct impact and upstream specifications
-separate from the path-triggered `review.always` context. The latter covers
+Pull requests run the `ci-pr-context-report` semantic gate after their planned
+product lanes complete. It reuses the head revision's native inventory, graph,
+and exact runner reports, then loads inventory from the successful `main` run
+for the exact base SHA. The job joins native Proof owners to observed execution,
+runs strict validation and change ownership validation, and produces one
+canonical Mitase PR-gate JSON report. It uploads that JSON as the
+`pr-context-report` artifact and the related semantic evidence together;
+Markdown or summary rendering does not rerun Mitase. `ci-required` requires
+this job on pull requests and validates its skip on other events. The report
+keeps Binding-derived direct impact and upstream specifications separate from
+the path-triggered `review.always` context. The latter covers
 frontend implementation/configuration and `docs/spec/ui/**` with POL-006 and
 PHIL-INTERACTION-001, and bounded Knowledge authority/compatibility surfaces
 with PHIL-000, POL-000, POL-016, and POL-017. These are reviewer prompts; they

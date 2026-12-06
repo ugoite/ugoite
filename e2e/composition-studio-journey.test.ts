@@ -2067,7 +2067,7 @@ test.describe("Composition Studio Journey", () => {
       });
   });
 
-  test("Composition Studio prevents duplicate variable IDs in query creation", async ({ page, request }) => {
+  test("Composition Studio prevents duplicate variable IDs in query creation", { tag: "@composition-variable-name" }, async ({ page, request }) => {
     test.setTimeout(120_000);
     const spaceId = await createSpace(request);
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/compositions/new`), {

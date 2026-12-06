@@ -1,48 +1,14 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ux
-category: Row Reference Entry identifier presentation
 requirements:
-  - id: REQ-UX-ROWREF-001
-    title: ID-Free Row Reference Labels
-    description: Row Reference fields retain stable Entry IDs as values while presenting human-readable previews or localized neutral states to users.
-    priority: high
-    status: implemented
-    criteria:
-      - id: human-readable-labels
-        kind: behavior
-        statement: Candidate and selected Row Reference labels use human-readable Entry previews or localized neutral states and never include stable Entry IDs in visible content or accessible names; confirming a candidate writes the corresponding stable Entry ID to the field value.
-        governed_by: [POL-UI-005#rule.governance]
-    bindings:
-      - id: row-reference-identifier-verification
-        role: verification
-        facet: verification
-        responsibility: Verify that resolved, unavailable, and candidate Row Reference labels hide stable Entry IDs while confirmation preserves the selected ID.
-        targets:
-          - id: resolved-reference-preview
-            adapter: typescript
-            path: frontend/src/components/fields/fields.test.tsx
-            selector: { kind: test, name: "REQ-UX-ROWREF-001: shows a resolved Row Reference preview without its stable Entry ID" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ROWREF-001#criterion.human-readable-labels
-                covers: [FEAT-UX-021#binding.row-reference-implementation/target.row-reference-select]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/fields/fields.test.tsx, test: "REQ-UX-ROWREF-001: shows a resolved Row Reference preview without its stable Entry ID" } }
-          - id: unavailable-reference-label
-            adapter: typescript
-            path: frontend/src/components/fields/fields.test.tsx
-            selector: { kind: test, name: "REQ-UX-ROWREF-001: keeps a deleted Row Reference ID out of the unavailable state" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ROWREF-001#criterion.human-readable-labels
-                covers: [FEAT-UX-021#binding.row-reference-implementation/target.row-reference-select]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/fields/fields.test.tsx, test: "REQ-UX-ROWREF-001: keeps a deleted Row Reference ID out of the unavailable state" } }
-          - id: candidate-reference-label
-            adapter: typescript
-            path: frontend/src/components/fields/fields.test.tsx
-            selector: { kind: test, name: "REQ-UX-ROWREF-001: keeps candidate Entry IDs out of labels and stores them only on confirm" }
-            claims:
-              - kind: verifies
-                criterion: REQ-UX-ROWREF-001#criterion.human-readable-labels
-                covers: [FEAT-UX-021#binding.row-reference-implementation/target.row-reference-select]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/fields/fields.test.tsx, test: "REQ-UX-ROWREF-001: keeps candidate Entry IDs out of labels and stores them only on confirm" } }
+  REQ-UX-ROWREF-001:
+    description: Row Reference fields retain stable Entry IDs as values while presenting human-readable previews
+      or localized neutral states to users.
+    statement: Candidate and selected Row Reference labels use human-readable Entry previews or localized neutral
+      states and never include stable Entry IDs in visible content or accessible names; confirming a candidate writes
+      the corresponding stable Entry ID to the field value.
+    governed_by:
+    - POL-UI-005#rule.default
+    implements: spec:FEAT-UX-021#target.row-reference-select
+    verifies:
+    - frontend/src/components/fields/fields.test.tsx#test=RowReferenceSelect%20picker%20dialog%20%3E%20REQ-UX-ROWREF-001%3A%20keeps%20candidate%20Entry%20IDs%20out%20of%20labels%20and%20stores%20them%20only%20on%20confirm
+    - frontend/src/components/fields/fields.test.tsx#test=RowReferenceSelect%20point%20hydration%20%3E%20REQ-UX-ROWREF-001%3A%20keeps%20a%20deleted%20Row%20Reference%20ID%20out%20of%20the%20unavailable%20state
+    - frontend/src/components/fields/fields.test.tsx#test=RowReferenceSelect%20point%20hydration%20%3E%20REQ-UX-ROWREF-001%3A%20shows%20a%20resolved%20Row%20Reference%20preview%20without%20its%20stable%20Entry%20ID

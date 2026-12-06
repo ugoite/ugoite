@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-read
+#!/usr/bin/env -S deno run --allow-read --allow-run
 
 /**
  * Cross-surface capability projection (read-only).
@@ -10,32 +10,34 @@
  * as one itself:
  * - Capability inventory: the TypeScript projection generated from
  *   ugoite-api-client's Rust operation registry.
- * - Outcome semantics: Mitase Requirement / Criterion (normative).
+ * - Outcome semantics and current Proof ownership: the official
+ *   mitase/graph-report/v2 projection.
  * - Surface usage: Frontend (*-api.ts via protocolFetch), CLI remote
  *   (http::execute with a portable operation name), CLI core (UgoiteService
  *   methods). Business meaning stays in the shared Rust boundary.
- * - Verification evidence: exact e2e test names plus exact Mitase
- *   `verifies` claims. Gaps are reported, never hidden.
+ * - Optional E2E boundary locators: derived from exact target references on
+ *   each configured profile's Proof owners. The active profile selects the
+ *   primary display; profile evidence remains separate.
  *
  * The emitted matrix is a generated projection, not an authority. Mitase
  * remains the specification validator; it does not execute Ugoite tests.
- * CI treats this report as informational: capability gaps must not fail
- * the build in 0.1.x. They become release blockers only via the C7 gate.
+ * CI treats capability gaps as informational in 0.1.x. Incomplete graph input
+ * fails closed; this report does not execute tests or claim a passing result.
  */
 
 import { UGOITE_API_OPERATIONS } from "../frontend/src/lib/generated/operation-registry.ts";
-import { parse } from "yaml";
 
 const ROOT = new URL("../", import.meta.url);
 
 export const JOURNEY_ID = "JOURNEY-KNOWLEDGE-001";
 
-/** Projection states describe reachability and declared evidence. */
+/** Projection states describe reachability, graph resolution, and declarations. */
 export const CAPABILITY_STATES = [
   "verified",
   "evidence-gap",
   "surface-gap",
   "semantic-drift",
+  "unresolved",
   "intentionally-not-required",
 ] as const;
 
@@ -59,9 +61,10 @@ export interface CapabilityRow {
   cliCore: boolean;
   cliRemote: boolean;
   sharedSemantics: boolean;
-  e2eEvidenceFound: string[];
-  e2eEvidenceMissing: string[];
+  e2eEvidenceTargets: string[];
   mitaseEvidenceFound: string[];
+  mitaseEvidenceMissing: string[];
+  profileEvidence: ProfileCriterionEvidence[];
   state: CapabilityState;
   note: string;
 }
@@ -69,7 +72,118 @@ export interface CapabilityRow {
 export interface CapabilityReport {
   journey: string;
   inventorySize: number;
+  status: "complete" | "partial";
+  executionStatus: "not-run";
+  graph: MitaseGraphMetadata;
+  issues: string[];
   capabilities: CapabilityRow[];
+}
+
+export interface MitaseGraphMetadata {
+  contractVersion: "mitase/graph-report/v2";
+  snapshotId: string;
+  status: "complete" | "partial";
+  activeProfile: string;
+  inventoryCompleteness: string;
+  profiles: MitaseGraphProfileMetadata[];
+}
+
+export interface MitaseGraphProfileMetadata {
+  profile: string;
+  inventoryCompleteness: string;
+  scopes: Array<{
+    provider: string;
+    scope: string;
+    root?: string;
+    status: string;
+  }>;
+  proofAssessmentAvailable: boolean;
+  obligationCount: number;
+  nativeTestCount: number;
+}
+
+interface MitaseGraphCriterion {
+  id?: string;
+  statement?: string;
+  implementation_targets?: string[];
+}
+
+interface MitaseGraphTarget {
+  id?: string;
+  path?: string;
+  selector?: { kind?: string; name?: string };
+}
+
+interface MitaseGraphItem {
+  id?: string;
+  kind?: string;
+  source?: string;
+  criteria?: MitaseGraphCriterion[];
+  bindings?: Array<{ targets?: MitaseGraphTarget[] }>;
+}
+
+interface MitaseGraphProofRef {
+  criterion?: string;
+  id?: string;
+}
+
+interface MitaseGraphProofOwner {
+  identity?: string;
+  targets?: string[];
+}
+
+interface MitaseGraphObligation {
+  assessment?: {
+    criterion?: string;
+    proofs?: Array<{
+      proof?: MitaseGraphProofRef;
+      owners?: MitaseGraphProofOwner[];
+    }>;
+  };
+  source?: string;
+}
+
+interface MitaseGraphNativeTest {
+  identity?: string;
+  applicability?: string;
+  status?: string;
+  proofs?: MitaseGraphProofRef[];
+  sources?: Array<{ path?: string }>;
+}
+
+interface MitaseGraphProfile {
+  profile?: string;
+  inventory?: {
+    completeness?: string;
+    scopes?: Array<{
+      provider?: string;
+      scope?: string;
+      root?: string | null;
+      status?: string;
+    }>;
+  };
+  proofs?: {
+    obligations?: MitaseGraphObligation[];
+    native_tests?: MitaseGraphNativeTest[];
+  };
+  target_assessments?: Array<{
+    target?: string;
+    artifact?: string;
+    status?: string;
+  }>;
+}
+
+export interface MitaseGraphReport {
+  schema_version: "mitase/cli/v2";
+  operation: "report graph";
+  status: "complete" | "partial";
+  data: {
+    active_profile: string;
+    contract_version: "mitase/graph-report/v2";
+    snapshot_id: string;
+    items: MitaseGraphItem[];
+    profiles: MitaseGraphProfile[];
+  };
 }
 
 export const PREFLIGHT_SCOPE = "v0.3-preflight" as const;
@@ -106,7 +220,6 @@ export interface PreflightRowSeed {
   operations?: string[];
   host_resource?: string[];
   requirement_criterion_refs: string[];
-  feature_binding_refs: string[];
   artifact_paths: string[];
   surface_expectations: Array<{
     surface: string;
@@ -114,8 +227,6 @@ export interface PreflightRowSeed {
     evidence_paths: string[];
     reason?: string;
   }>;
-  verification_claim_refs: string[];
-  test_selectors: Array<{ path: string; selector: string }>;
   availability: PreflightAvailability;
   reason: string;
   follow_up_issue: string | null;
@@ -123,8 +234,15 @@ export interface PreflightRowSeed {
 
 export interface PreflightRow extends PreflightRowSeed {
   scope: typeof PREFLIGHT_SCOPE;
+  implementation_targets: string[];
+  proof_refs: string[];
+  proof_owners: string[];
+  profile_evidence: ProfileCriterionEvidence[];
+  missing_proofs: string[];
+  graph_unresolved: string[];
   surface_observations: PreflightSurfaceObservation[];
   evidence_status: PreflightEvidenceStatus;
+  execution_status: "not-run";
 }
 
 export interface PreflightReport {
@@ -132,8 +250,20 @@ export interface PreflightReport {
   generated_projection: true;
   authority: "not-authority";
   evidence_limit: "static-evidence-not-executed-proof";
+  status: "complete" | "partial";
+  graph: MitaseGraphMetadata;
+  issues: string[];
   inventorySize: number;
   rows: PreflightRow[];
+}
+
+export interface ProfileCriterionEvidence {
+  profile: string;
+  applicable: boolean;
+  proof_refs: string[];
+  proof_owners: string[];
+  missing_owners: string[];
+  unresolved: string[];
 }
 
 /**
@@ -147,10 +277,7 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
     operations: ["entry.query", "entry.query.count"],
     requirement_criterion_refs: [
       "REQ-SRCH-006#criterion.query-operation",
-      "REQ-FE-020#criterion.entry-query-filtering",
-    ],
-    feature_binding_refs: [
-      "FEAT-JOURNEY-001#binding.frontend/target.entry-query",
+      "REQ-FE-020#criterion.default",
     ],
     artifact_paths: [
       "frontend/src/lib/entry-query.ts",
@@ -183,16 +310,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
         ],
       },
     ],
-    verification_claim_refs: [
-      "docs/mitase/requirements/search.yaml#REQ-SRCH-006/binding.entry-query-verification/page-case",
-    ],
-    test_selectors: [
-      {
-        path: "crates/ugoite-server/src/lib.rs",
-        selector:
-          "canonical_entry_query_returns_projected_rows_and_separate_count",
-      },
-    ],
     availability: "existing-needs-surface-work",
     reason:
       "Page and count are separate operations. Browser request cancellation and generation-safe retry are not established by static reachability.",
@@ -210,10 +327,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
       "REQ-API-016#criterion.stateless-query-only",
       "REQ-API-016#criterion.partial-output-is-failure",
       "REQ-API-016#criterion.local-remote-parity",
-    ],
-    feature_binding_refs: [
-      "FEAT-API-001#binding.frontend/target.sql-api",
-      "FEAT-API-001#binding.cli-implementation/target.sql-command",
     ],
     artifact_paths: [
       "crates/ugoite-api-client/src/lib.rs",
@@ -247,41 +360,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
         ],
       },
     ],
-    verification_claim_refs: [
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-015/binding.cli-verification/remote-page",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-015/binding.cli-verification/remote-count",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-016/binding.cli-export-verification/local-complete",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-016/binding.cli-export-verification/local-limit-failure",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-016/binding.cli-export-verification/remote-continuation",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-016/binding.cli-export-verification/remote-failure",
-    ],
-    test_selectors: [
-      {
-        path: "crates/ugoite-cli/tests/test_cli_endpoint_routing.rs",
-        selector: "test_sql_query_uses_stateless_route_and_dto",
-      },
-      {
-        path: "crates/ugoite-cli/tests/test_cli_endpoint_routing.rs",
-        selector: "test_sql_query_count_uses_separate_stateless_route",
-      },
-      {
-        path: "crates/ugoite-cli/tests/test_cli_endpoint_routing.rs",
-        selector: "test_sql_export_reuses_stateless_route_and_continuation",
-      },
-      {
-        path: "crates/ugoite-cli/tests/test_cli_endpoint_routing.rs",
-        selector:
-          "test_sql_export_discards_file_after_remote_failure_without_leaking_token",
-      },
-      {
-        path: "crates/ugoite-cli/tests/test_sql_stateless_cli.rs",
-        selector: "cli_sql_export_writes_complete_ndjson_atomically",
-      },
-      {
-        path: "crates/ugoite-cli/tests/test_sql_stateless_cli.rs",
-        selector: "cli_sql_export_max_rows_does_not_publish_partial_file",
-      },
-    ],
     availability: "existing-needs-surface-work",
     reason:
       "Bounded multi-page CLI export now streams the canonical SQL page operation. This static projection does not establish browser cancellation or generation-safe retry, which remain separate work.",
@@ -297,10 +375,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
       "REQ-FORM-010#criterion.get-operation",
       "REQ-FORM-010#criterion.upsert-operation",
       "REQ-JOURNEY-001#criterion.form-establish",
-    ],
-    feature_binding_refs: [
-      "FEAT-JOURNEY-001#binding.frontend/target.form-api",
-      "FEAT-JOURNEY-001#binding.cli-core/target.form-command",
     ],
     artifact_paths: [
       "frontend/src/lib/form-api.ts",
@@ -340,12 +414,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
           "The MCP Form resource is a read-only facade; it does not perform REST/CLI Form upsert.",
       },
     ],
-    verification_claim_refs: [
-      "docs/mitase/requirements/journey.yaml#REQ-JOURNEY-001/binding.journey-frontend-verification/form-case",
-    ],
-    test_selectors: [
-      { path: "e2e/forms.test.ts", selector: "Create and List Forms" },
-    ],
     availability: "existing",
     reason:
       "MCP resource reads and portable Form mutations are distinct capabilities.",
@@ -367,11 +435,7 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
       "REQ-JOURNEY-001#criterion.entry-create",
       "REQ-JOURNEY-001#criterion.entry-edit",
       "REQ-JOURNEY-001#criterion.entry-restore",
-      "REQ-API-002#criterion.entry-lifecycle",
-    ],
-    feature_binding_refs: [
-      "FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api",
-      "FEAT-API-001#binding.cli-implementation/target.entry-command",
+      "REQ-API-002#criterion.default",
     ],
     artifact_paths: [
       "crates/ugoite-core/src/lib.rs",
@@ -411,22 +475,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
       },
       { surface: "Konase Host", expected: "required", evidence_paths: [] },
     ],
-    verification_claim_refs: [
-      "docs/mitase/requirements/journey.yaml#REQ-JOURNEY-001/binding.journey-frontend-verification/entry-create-case",
-      "docs/mitase/requirements/journey.yaml#REQ-JOURNEY-001/binding.journey-frontend-verification/restore-case",
-    ],
-    test_selectors: [
-      {
-        path: "e2e/knowledge-journey.test.ts",
-        selector:
-          "JOURNEY-KNOWLEDGE-001: Entry create appends exactly one revision",
-      },
-      {
-        path: "e2e/knowledge-journey.test.ts",
-        selector:
-          "JOURNEY-KNOWLEDGE-001: Restore appends a new revision without shortening history",
-      },
-    ],
     availability: "unresolved",
     reason:
       "Selected Context and receipt-gated Host outcomes have focused evidence; broader revoked-authorization and later-failure recovery compositions remain tracked separately. MCP save/delete are not portable REST operations.",
@@ -438,13 +486,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
     host_resource: ["ugoite://form/{id}", "ugoite://entry/{id}"],
     requirement_criterion_refs: [
       "REQ-API-012#criterion.selected-context-admission",
-    ],
-    feature_binding_refs: [
-      "FEAT-API-001#binding.konase-host/target.portable-engine",
-      "FEAT-API-001#binding.konase-host/target.wasm-protocol",
-      "FEAT-API-001#binding.konase-host/target.cli-host",
-      "FEAT-API-001#binding.konase-host/target.browser-host",
-      "FEAT-API-001#binding.konase-host/target.browser-panel",
     ],
     artifact_paths: [
       "crates/ugoite-konase/src/engine.rs",
@@ -480,49 +521,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
         ],
       },
     ],
-    verification_claim_refs: [
-      "docs/mitase/requirements/api/mcp.yaml#REQ-API-012/binding.konase-selected-context-verification/portable-context",
-      "docs/mitase/requirements/api/mcp.yaml#REQ-API-012/binding.konase-selected-context-verification/wasm-selected-context",
-      "docs/mitase/requirements/api/mcp.yaml#REQ-API-012/binding.konase-selected-context-verification/cli-selected-context",
-      "docs/mitase/requirements/api/mcp.yaml#REQ-API-012/binding.konase-selected-context-verification/browser-context-preview",
-      "docs/mitase/requirements/api/mcp.yaml#REQ-API-012/binding.konase-selected-context-verification/browser-context-denied-or-stale",
-      "docs/mitase/requirements/api/mcp.yaml#REQ-API-012/binding.konase-selected-context-verification/browser-context-selection-ui",
-    ],
-    test_selectors: [
-      {
-        path: "crates/ugoite-konase/src/engine.rs",
-        selector: "selected_resources_are_normalized_into_start_context_only",
-      },
-      {
-        path: "crates/ugoite-konase/src/engine.rs",
-        selector: "selected_resources_keep_first_duplicate_and_enforce_limit",
-      },
-      {
-        path: "crates/ugoite-wasm/src/lib.rs",
-        selector:
-          "konase_protocol_creates_deterministic_state_and_steps_without_io",
-      },
-      {
-        path: "crates/ugoite-cli/src/commands/konase.rs",
-        selector:
-          "selected_resource_is_read_before_model_and_normalized_context_is_sent",
-      },
-      {
-        path: "frontend/src/lib/konase/host.test.ts",
-        selector:
-          "previews only selected portable Context and starts the model only after confirmation",
-      },
-      {
-        path: "frontend/src/lib/konase/host.test.ts",
-        selector:
-          "fails closed on a denied or mismatched selected resource before model dispatch",
-      },
-      {
-        path: "frontend/src/components/konase/KonasePanel.test.tsx",
-        selector:
-          "REQ-UX-LIST-001: keeps resource URIs internal and shows human-readable Context preview labels",
-      },
-    ],
     availability: "existing",
     reason:
       "Rust, WASM, CLI, and Browser Host tests consume the same explicit Form and Entry fixture; the projection locates claims and selectors but does not assert execution or authorization.",
@@ -535,10 +533,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
     requirement_criterion_refs: [
       "REQ-API-017#criterion.request-scoped-write-approval",
       "REQ-API-017#criterion.receipt-gated-knowledge-outcome",
-    ],
-    feature_binding_refs: [
-      "FEAT-API-001#binding.konase-host/target.cli-write-host",
-      "FEAT-API-001#binding.konase-host/target.browser-write-host",
     ],
     artifact_paths: [
       "crates/ugoite-konase/src/lib.rs",
@@ -565,38 +559,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
         ],
       },
     ],
-    verification_claim_refs: [
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-017/binding.host-write-verification/cli-approval-denial",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-017/binding.host-write-verification/cli-receipt-validation",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-017/binding.host-write-verification/browser-approval-denial",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-017/binding.host-write-verification/browser-receipt-and-undo",
-      "docs/mitase/requirements/api/operator.yaml#REQ-API-017/binding.host-write-verification/browser-preserves-earlier-save",
-    ],
-    test_selectors: [
-      {
-        path: "crates/ugoite-cli/src/commands/konase.rs",
-        selector: "denied_noninteractive_write_sends_no_mcp_call",
-      },
-      {
-        path: "crates/ugoite-cli/src/commands/konase.rs",
-        selector: "mcp_write_failures_preserve_unknown_vs_invalid_receipt",
-      },
-      {
-        path: "frontend/src/lib/konase/host.test.ts",
-        selector:
-          "denies a write without dispatch and consumes each approval once",
-      },
-      {
-        path: "frontend/src/lib/konase/host.test.ts",
-        selector:
-          "does not report saved or undoable when a save receipt is missing",
-      },
-      {
-        path: "frontend/src/lib/konase/host.test.ts",
-        selector:
-          "preserves a confirmed save and its Undo when a later write is denied",
-      },
-    ],
     availability: "existing",
     reason:
       "Both Hosts implement request-scoped approval and receipt-gated Knowledge outcomes; broader later-failure and authorization-revocation compositions remain tracked independently.",
@@ -608,9 +570,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
     operations: [],
     requirement_criterion_refs: [
       "REQ-API-015#criterion.local-remote-parity",
-    ],
-    feature_binding_refs: [
-      "FEAT-API-001#binding.frontend/target.sql-api",
     ],
     artifact_paths: [
       "frontend/src/lib/ugoite-client/protocol.ts",
@@ -638,14 +597,6 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
           "crates/ugoite-cli/src/http.rs",
           "crates/ugoite-api-client/src/lib.rs",
         ],
-      },
-    ],
-    verification_claim_refs: [],
-    test_selectors: [
-      {
-        path: "frontend/src/lib/ugoite-client/protocol.test.ts",
-        selector:
-          "REQ-API-001: exposes the expected ABI version and operation manifest",
       },
     ],
     availability: "existing",
@@ -676,13 +627,13 @@ export const JOURNEY_CAPABILITIES: JourneyCapability[] = [
     id: "entry-create",
     checkpoint: "Entry create",
     operations: ["entry.create", "entry.list", "entry.get"],
-    requirement: "REQ-ENTRY-001#criterion.creation",
+    requirement: "REQ-ENTRY-001#criterion.default",
   },
   {
     id: "entry-edit",
     checkpoint: "Entry edit",
     operations: ["entry.update"],
-    requirement: "REQ-ENTRY-003#criterion.update",
+    requirement: "REQ-ENTRY-003#criterion.default",
   },
   {
     id: "search-keyword",
@@ -694,13 +645,13 @@ export const JOURNEY_CAPABILITIES: JourneyCapability[] = [
     id: "entry-history",
     checkpoint: "History",
     operations: ["entry.history", "entry.revision"],
-    requirement: "REQ-ENTRY-005#criterion.history",
+    requirement: "REQ-ENTRY-005#criterion.default",
   },
   {
     id: "entry-restore",
     checkpoint: "Restore",
     operations: ["entry.restore"],
-    requirement: "REQ-ENTRY-005#criterion.history",
+    requirement: "REQ-ENTRY-005#criterion.default",
   },
 ];
 
@@ -760,88 +711,343 @@ async function collectFiles(
   return files.sort();
 }
 
-interface JourneyRequirementGraph {
-  requirements?: Array<{
-    id?: string;
-    criteria?: Array<{
-      id?: string;
-      statement?: string;
-    }>;
-    bindings?: Array<{
-      targets?: Array<{
-        path?: string;
-        selector?: { kind?: string; name?: string };
-        claims?: Array<{
-          kind?: string;
-          criterion?: string;
-          runner?: { runner?: string };
-        }>;
-      }>;
-    }>;
-  }>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function journeyOutcome(
-  graph: JourneyRequirementGraph,
-  criterionId: string,
-): string {
-  const criterion = graph.requirements
-    ?.find((requirement) => requirement.id === "REQ-JOURNEY-001")
-    ?.criteria?.find((candidate) => candidate.id === criterionId);
-  if (!criterion?.statement?.trim()) {
+/** Validate the stable machine contract before projecting any graph values. */
+export function parseMitaseGraphReport(value: unknown): MitaseGraphReport {
+  if (!isRecord(value)) throw new Error("Mitase graph report is not an object");
+  if (value.schema_version !== "mitase/cli/v2") {
+    throw new Error("Mitase graph report schema_version is not mitase/cli/v2");
+  }
+  if (value.operation !== "report graph") {
+    throw new Error("Mitase graph report operation is not report graph");
+  }
+  if (value.status !== "complete" && value.status !== "partial") {
     throw new Error(
-      `REQ-JOURNEY-001 must define a statement for criterion ${criterionId}`,
+      `Mitase graph report has unsupported status: ${value.status}`,
     );
   }
-  return criterion.statement;
+  const data = value.data;
+  if (!isRecord(data)) throw new Error("Mitase graph report data is missing");
+  if (data.contract_version !== "mitase/graph-report/v2") {
+    throw new Error(
+      "Mitase graph report contract_version is not mitase/graph-report/v2",
+    );
+  }
+  if (typeof data.snapshot_id !== "string" || !data.snapshot_id.trim()) {
+    throw new Error("Mitase graph report snapshot_id is missing");
+  }
+  if (typeof data.active_profile !== "string" || !data.active_profile.trim()) {
+    throw new Error("Mitase graph report active_profile is missing");
+  }
+  if (!Array.isArray(data.items) || !Array.isArray(data.profiles)) {
+    throw new Error("Mitase graph report items or profiles are missing");
+  }
+  if (data.profiles.some((profile) => !isRecord(profile))) {
+    throw new Error("Mitase graph report contains a malformed profile");
+  }
+  const profileNames = data.profiles.map((profile) => profile.profile);
+  const matchingProfiles = profileNames.filter((profile) =>
+    profile === data.active_profile
+  );
+  if (matchingProfiles.length !== 1) {
+    throw new Error(
+      `Mitase graph report must contain exactly one active profile ${data.active_profile}`,
+    );
+  }
+  if (
+    profileNames.some((profile) => typeof profile !== "string" || !profile) ||
+    new Set(profileNames).size !== profileNames.length
+  ) {
+    throw new Error("Mitase graph report profiles must have unique identities");
+  }
+  return value as unknown as MitaseGraphReport;
 }
 
-interface ExactE2eSelector {
-  file: string;
-  name: string;
+async function readMitaseGraphReport(): Promise<MitaseGraphReport> {
+  const rootPath = decodeURIComponent(new URL(ROOT).pathname);
+  const result = await new Deno.Command("./scripts/mitase", {
+    args: ["report", "graph", "."],
+    cwd: rootPath,
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  const stdout = new TextDecoder().decode(result.stdout).trim();
+  const stderr = new TextDecoder().decode(result.stderr).trim();
+  if (result.code !== 0) {
+    const detail = stdout || stderr || `exit code ${result.code}`;
+    throw new Error(`Mitase report graph failed: ${detail}`);
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(stdout);
+  } catch (error) {
+    throw new Error(
+      `Mitase report graph did not emit JSON: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+  return parseMitaseGraphReport(value);
 }
 
-/** Read the current exact E2E selectors from Journey's verification claims. */
-function journeyE2eSelectors(
-  graph: JourneyRequirementGraph,
-  criterion: string,
-): ExactE2eSelector[] {
-  const selectors = new Map<string, ExactE2eSelector>();
-  for (const requirement of graph.requirements ?? []) {
-    for (const binding of requirement.bindings ?? []) {
-      for (const target of binding.targets ?? []) {
-        if (
-          target.selector?.kind !== "test" || !target.selector.name ||
-          !target.path
-        ) continue;
-        const verifiesCriterion = target.claims?.some((claim) =>
-          claim.kind === "verifies" && claim.criterion === criterion &&
-          claim.runner?.runner === "e2e-playwright"
+interface ResolvedGraph {
+  profile: MitaseGraphProfile;
+  profiles: MitaseGraphProfile[];
+  metadata: MitaseGraphMetadata;
+  issues: string[];
+  criteria: Map<
+    string,
+    { item: MitaseGraphItem; criterion: MitaseGraphCriterion }
+  >;
+  targets: Map<string, MitaseGraphTarget>;
+}
+
+function resolveGraph(report: MitaseGraphReport): ResolvedGraph {
+  const profile = report.data.profiles.find((candidate) =>
+    candidate.profile === report.data.active_profile
+  );
+  if (!profile) {
+    throw new Error(
+      `Mitase graph report active profile ${report.data.active_profile} is missing`,
+    );
+  }
+  const profileMetadata: MitaseGraphProfileMetadata[] = report.data.profiles
+    .map(
+      (candidate) => ({
+        profile: candidate.profile ?? "unknown",
+        inventoryCompleteness: candidate.inventory?.completeness ?? "unknown",
+        scopes: (candidate.inventory?.scopes ?? []).map((scope) => ({
+          provider: scope.provider ?? "unknown",
+          scope: scope.scope ?? "unknown",
+          ...(scope.root ? { root: scope.root } : {}),
+          status: scope.status ?? "unknown",
+        })),
+        proofAssessmentAvailable: Boolean(candidate.proofs),
+        obligationCount: candidate.proofs?.obligations?.length ?? 0,
+        nativeTestCount: candidate.proofs?.native_tests?.length ?? 0,
+      }),
+    );
+  const inventoryCompleteness = profile.inventory?.completeness ?? "unknown";
+  const metadata: MitaseGraphMetadata = {
+    contractVersion: report.data.contract_version,
+    snapshotId: report.data.snapshot_id,
+    status: report.status,
+    activeProfile: report.data.active_profile,
+    inventoryCompleteness,
+    profiles: profileMetadata,
+  };
+  const issues: string[] = [];
+  if (report.status !== "complete") {
+    issues.push(`Mitase graph report status is ${report.status}`);
+  }
+  for (const candidate of profileMetadata) {
+    if (candidate.inventoryCompleteness !== "complete") {
+      issues.push(
+        `configured inventory profile ${candidate.profile} completeness is ${candidate.inventoryCompleteness}`,
+      );
+    }
+    if (!candidate.proofAssessmentAvailable) {
+      issues.push(
+        `configured profile ${candidate.profile} has no Proof assessment`,
+      );
+    }
+    for (const scope of candidate.scopes) {
+      if (scope.status !== "complete") {
+        issues.push(
+          `configured profile ${candidate.profile} scope ${scope.provider}:${scope.scope} status is ${scope.status}`,
         );
-        if (!verifiesCriterion) continue;
-        const selector = { file: target.path, name: target.selector.name };
-        selectors.set(`${selector.file}\0${selector.name}`, selector);
       }
     }
   }
-  return [...selectors.values()].sort((left, right) =>
-    left.file.localeCompare(right.file) || left.name.localeCompare(right.name)
-  );
+
+  const criteria = new Map<
+    string,
+    { item: MitaseGraphItem; criterion: MitaseGraphCriterion }
+  >();
+  const targets = new Map<string, MitaseGraphTarget>();
+  for (const item of report.data.items) {
+    for (const criterion of item.criteria ?? []) {
+      if (criterion.id) criteria.set(criterion.id, { item, criterion });
+    }
+    for (const binding of item.bindings ?? []) {
+      for (const target of binding.targets ?? []) {
+        if (target.id) targets.set(target.id, target);
+      }
+    }
+  }
+  return {
+    profile,
+    profiles: report.data.profiles,
+    metadata,
+    issues,
+    criteria,
+    targets,
+  };
 }
 
-function repoRelative(pathname: string): string {
-  const rootPath = decodeURIComponent(new URL(ROOT).pathname).replace(
-    /\/$/,
-    "",
+function proofReference(proof?: MitaseGraphProofRef): string | undefined {
+  return proof?.criterion && proof.id
+    ? `${proof.criterion}/proof.${proof.id}`
+    : undefined;
+}
+
+interface GraphProofOwnerView {
+  proof: string;
+  identity: string;
+  targets: string[];
+  e2eTargets: string[];
+}
+
+interface CriterionEvidence {
+  applicable: boolean;
+  proofRefs: string[];
+  owners: GraphProofOwnerView[];
+  missingOwners: string[];
+  unresolved: string[];
+}
+
+function criterionEvidence(
+  graph: ResolvedGraph,
+  profile: MitaseGraphProfile,
+  criterionRef: string,
+  requireObligation: boolean,
+): CriterionEvidence {
+  const obligations = (profile.proofs?.obligations ?? []).filter(
+    (obligation) => obligation.assessment?.criterion === criterionRef,
   );
-  return pathname.startsWith(`${rootPath}/`)
-    ? pathname.slice(rootPath.length + 1)
-    : pathname;
+  const proofRefs: string[] = [];
+  const owners: GraphProofOwnerView[] = [];
+  const missingOwners: string[] = [];
+  const unresolved: string[] = [];
+  if (!profile.proofs) {
+    if (requireObligation) {
+      unresolved.push(`${profile.profile} has no graph Proof assessment`);
+    }
+    return { applicable: false, proofRefs, owners, missingOwners, unresolved };
+  }
+  for (const obligation of obligations) {
+    const proofAssessments = obligation.assessment?.proofs ?? [];
+    if (proofAssessments.length === 0) {
+      missingOwners.push(`${criterionRef} has no graph Proof owner`);
+    }
+    for (const proofAssessment of proofAssessments) {
+      const proof = proofReference(proofAssessment.proof);
+      if (!proof || !proofAssessment.proof) {
+        unresolved.push(`${criterionRef} has a Proof with no stable identity`);
+        continue;
+      }
+      proofRefs.push(proof);
+      const proofOwners = proofAssessment.owners ?? [];
+      if (proofOwners.length === 0) {
+        missingOwners.push(`${proof} has no graph Proof owner`);
+      }
+      // The graph's obligation-side owners are the authority. The reverse
+      // native_tests list is useful context, not a second ownership check.
+      for (const owner of proofOwners) {
+        if (!owner.identity) {
+          unresolved.push(`${proof} graph owner has no native identity`);
+          continue;
+        }
+        const targetIds = owner.targets ?? [];
+        const targetLabel = (targetId: string): string => {
+          const target = graph.targets.get(targetId);
+          if (!target?.path) return targetId;
+          return target.selector?.name
+            ? `${target.path} :: ${target.selector.name}`
+            : target.path;
+        };
+        const targets = targetIds.map(targetLabel).sort();
+        const e2eTargets = targetIds.flatMap((targetId) => {
+          const target = graph.targets.get(targetId);
+          return target?.path?.startsWith("e2e/") &&
+              target.selector?.kind === "test" && target.selector.name
+            ? [`${target.path} :: ${target.selector.name}`]
+            : [];
+        }).sort();
+        owners.push({
+          proof,
+          identity: owner.identity,
+          targets,
+          e2eTargets,
+        });
+      }
+    }
+  }
+  if (obligations.length === 0 && requireObligation) {
+    missingOwners.push(
+      `${criterionRef} has no graph Proof obligation or owner`,
+    );
+  }
+  return {
+    applicable: obligations.length > 0,
+    proofRefs: [...new Set(proofRefs)].sort(),
+    owners: owners.sort((left, right) =>
+      left.proof.localeCompare(right.proof) ||
+      left.identity.localeCompare(right.identity)
+    ),
+    missingOwners: [...new Set(missingOwners)].sort(),
+    unresolved: [...new Set(unresolved)].sort(),
+  };
+}
+
+function profileCriterionEvidence(
+  graph: ResolvedGraph,
+  criterionRef: string,
+): ProfileCriterionEvidence[] {
+  return graph.profiles.map((profile) => {
+    const evidence = criterionEvidence(
+      graph,
+      profile,
+      criterionRef,
+      profile.profile === graph.metadata.activeProfile,
+    );
+    return {
+      profile: profile.profile ?? "unknown",
+      applicable: evidence.applicable,
+      proof_refs: evidence.proofRefs,
+      proof_owners: evidence.owners.map((owner) =>
+        `${owner.proof} owner ${owner.identity}: ${
+          owner.targets.join(", ") || "no target locator"
+        }`
+      ),
+      missing_owners: evidence.missingOwners,
+      unresolved: evidence.unresolved,
+    };
+  });
+}
+
+function implementationTargets(
+  graph: ResolvedGraph,
+  profile: MitaseGraphProfile,
+  criterionRef: string,
+): { found: string[]; unresolved: string[] } {
+  const selected = graph.criteria.get(criterionRef)?.criterion;
+  const found: string[] = [];
+  const unresolved: string[] = [];
+  for (const targetId of selected?.implementation_targets ?? []) {
+    const target = graph.targets.get(targetId);
+    const assessment = profile.target_assessments?.find((candidate) =>
+      candidate.target === targetId
+    );
+    if (!target?.path || assessment?.status !== "current") {
+      unresolved.push(`${criterionRef} implementation target is unresolved`);
+      continue;
+    }
+    found.push(
+      target.selector?.name
+        ? `${target.path} :: ${target.selector.name}`
+        : target.path,
+    );
+  }
+  return { found: [...new Set(found)].sort(), unresolved };
 }
 
 /**
- * Classify one capability. Priority is deliberate and documented:
- * semantic-drift > surface-gap > evidence-gap > verified.
+ * Classify one capability. Graph resolution is separate from source
+ * reachability and declared evidence; none records a test execution result.
  */
 export function classify(
   operationsPresent: {
@@ -850,13 +1056,20 @@ export function classify(
     cliRemote: boolean;
   },
   sharedSemantics: boolean,
-  e2eMissing: string[],
-  mitaseFound: string[],
+  mitaseOwners: string[],
+  missingGraphOwners: string[] = [],
+  unresolved: string[] = [],
 ): { state: CapabilityState; note: string } {
   if (!sharedSemantics) {
     return {
       state: "semantic-drift",
       note: "At least one operation is absent from the portable registry.",
+    };
+  }
+  if (unresolved.length > 0) {
+    return {
+      state: "unresolved",
+      note: `Mitase graph projection unresolved: ${unresolved.join("; ")}.`,
     };
   }
   const missing = (Object.entries(operationsPresent) as Array<
@@ -868,27 +1081,29 @@ export function classify(
       note: `Missing on: ${missing.join(", ")}.`,
     };
   }
-  if (e2eMissing.length > 0 || mitaseFound.length === 0) {
-    const parts: string[] = [];
-    if (e2eMissing.length > 0) {
-      parts.push(`e2e evidence missing: ${e2eMissing.join("; ")}`);
-    }
-    if (mitaseFound.length === 0) {
-      parts.push("Mitase verification claim missing");
-    }
-    return { state: "evidence-gap", note: `${parts.join(". ")}.` };
+  if (missingGraphOwners.length > 0 || mitaseOwners.length === 0) {
+    const missingOwners = missingGraphOwners.length > 0
+      ? missingGraphOwners
+      : ["required Mitase graph Proof owner is missing"];
+    return {
+      state: "evidence-gap",
+      note: `Missing required Mitase graph Proof owner: ${
+        missingOwners.join("; ")
+      }.`,
+    };
   }
   return {
     state: "verified",
-    note: "All surfaces reach the outcome with exact evidence attached.",
+    note:
+      "All surfaces reach the outcome and the graph declares a Proof owner; execution is not assessed.",
   };
 }
 
-export async function buildReport(): Promise<CapabilityReport> {
+export async function buildReport(
+  graphReport: MitaseGraphReport,
+): Promise<CapabilityReport> {
   const operations = new Set<string>(UGOITE_API_OPERATIONS);
-  const journeyGraph = parse(
-    await readUnderRoot("docs/mitase/requirements/journey.yaml"),
-  ) as JourneyRequirementGraph;
+  const graph = resolveGraph(graphReport);
 
   // Frontend: quoted portable operations referenced under frontend/src/lib.
   const frontendOps = new Set<string>();
@@ -924,25 +1139,6 @@ export async function buildReport(): Promise<CapabilityReport> {
     }
   }
 
-  // Mitase: exact `criterion: REQ-...#criterion....` verification claims.
-  const mitaseClaims = new Map<string, Set<string>>();
-  for (const dir of ["docs/mitase/requirements/", "docs/mitase/features/"]) {
-    for (const path of await collectFiles(dir, ".yaml")) {
-      const content = await Deno.readTextFile(path);
-      for (
-        const match of content.matchAll(
-          /criterion:\s*(REQ-[A-Z0-9-]+#criterion\.[a-z0-9-]+)/g,
-        )
-      ) {
-        const key = match[1];
-        const rel = repoRelative(path);
-        const sources = mitaseClaims.get(key) ?? new Set<string>();
-        sources.add(rel);
-        mitaseClaims.set(key, sources);
-      }
-    }
-  }
-
   const capabilities: CapabilityRow[] = [];
   for (const capability of JOURNEY_CAPABILITIES) {
     const sharedSemantics = capability.operations.every((op) =>
@@ -952,136 +1148,94 @@ export async function buildReport(): Promise<CapabilityReport> {
     const cliCore = capability.operations.every((op) => cliCoreOps.has(op));
     const cliRemote = capability.operations.every((op) => cliRemoteOps.has(op));
 
-    const e2eEvidenceFound: string[] = [];
-    const e2eEvidenceMissing: string[] = [];
+    const e2eEvidenceTargets: string[] = [];
     const journeyCriterion = `REQ-JOURNEY-001#criterion.${capability.id}`;
-    const selectors = journeyE2eSelectors(journeyGraph, journeyCriterion);
-    for (const selector of selectors) {
-      let content: string;
-      try {
-        content = await readUnderRoot(selector.file);
-      } catch {
-        e2eEvidenceMissing.push(`${selector.file} is unreadable`);
-        continue;
-      }
-      if (content.includes(`test(${JSON.stringify(selector.name)}`)) {
-        e2eEvidenceFound.push(`${selector.file} :: ${selector.name}`);
-      } else {
-        e2eEvidenceMissing.push(`${selector.file} :: ${selector.name}`);
+    const criterion = graph.criteria.get(journeyCriterion);
+    const rowIssues: string[] = [];
+    if (!criterion) {
+      rowIssues.push(`${journeyCriterion} is missing from the graph`);
+    } else if (!criterion.criterion.statement?.trim()) {
+      rowIssues.push(`${journeyCriterion} has no Criterion statement`);
+    }
+    const evidence = criterionEvidence(
+      graph,
+      graph.profile,
+      journeyCriterion,
+      true,
+    );
+    const profileEvidence = profileCriterionEvidence(graph, journeyCriterion);
+    for (const profile of profileEvidence) {
+      if (profile.unresolved.length > 0) {
+        rowIssues.push(
+          ...profile.unresolved.map((issue) => `${profile.profile}: ${issue}`),
+        );
       }
     }
-    if (selectors.length === 0) {
-      e2eEvidenceMissing.push(
-        `no Journey Mitase e2e selector verifies ${journeyCriterion}`,
-      );
-    }
-    const mitaseEvidenceFound = [
-      ...(mitaseClaims.get(capability.requirement) ?? new Set<string>()),
-    ].sort()
-      .map((file) => `${file} verifies ${capability.requirement}`);
+    e2eEvidenceTargets.push(
+      ...new Set(evidence.owners.flatMap((owner) => owner.e2eTargets)),
+    );
+    const mitaseEvidenceFound = evidence.owners.map((owner) =>
+      `${owner.proof} owner ${owner.identity}: ${
+        owner.targets.join(", ") || "no target locator"
+      }`
+    );
+    const mitaseEvidenceMissing = profileEvidence.flatMap((profile) =>
+      profile.missing_owners.map((missing) => `${profile.profile}: ${missing}`)
+    );
 
     const { state, note } = classify(
       { frontend, cliCore, cliRemote },
       sharedSemantics,
-      e2eEvidenceMissing,
       mitaseEvidenceFound,
+      mitaseEvidenceMissing,
+      rowIssues,
     );
     capabilities.push({
       id: capability.id,
       checkpoint: capability.checkpoint,
       operations: capability.operations,
       requirement: capability.requirement,
-      outcome: journeyOutcome(journeyGraph, capability.id),
+      outcome: criterion?.criterion.statement ??
+        "Unresolved Criterion statement",
       frontend,
       cliCore,
       cliRemote,
       sharedSemantics,
-      e2eEvidenceFound,
-      e2eEvidenceMissing,
+      e2eEvidenceTargets: [...new Set(e2eEvidenceTargets)].sort(),
       mitaseEvidenceFound,
+      mitaseEvidenceMissing,
+      profileEvidence,
       state,
       note,
     });
   }
 
+  const issues = [
+    ...graph.issues,
+    ...capabilities.flatMap((capability) =>
+      capability.mitaseEvidenceMissing.map((missing) =>
+        `${capability.requirement}: ${missing}`
+      )
+    ),
+    ...capabilities.flatMap((capability) =>
+      capability.state === "unresolved"
+        ? [
+          `${capability.requirement}: ${capability.note}`,
+        ]
+        : []
+    ),
+  ];
+  const status = issues.length === 0 ? "complete" : "partial";
+
   return {
     journey: JOURNEY_ID,
     inventorySize: UGOITE_API_OPERATIONS.length,
+    status,
+    executionStatus: "not-run",
+    graph: graph.metadata,
+    issues,
     capabilities,
   };
-}
-
-function yamlItemBlock(
-  source: string,
-  id: string,
-  indent: number,
-): string | undefined {
-  const lines = source.split("\n");
-  const prefix = `${" ".repeat(indent)}- id: `;
-  const start = lines.findIndex((line) => line === `${prefix}${id}`);
-  if (start < 0) return undefined;
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index++) {
-    if (lines[index].startsWith(prefix)) {
-      end = index;
-      break;
-    }
-  }
-  return lines.slice(start, end).join("\n");
-}
-
-export function resolveRequirementCriterionRef(
-  ref: string,
-  sources: Map<string, string>,
-): boolean {
-  const match = ref.match(/^(REQ-[A-Z0-9-]+)#criterion\.([a-z0-9-]+)$/);
-  if (!match) return false;
-  for (const [path, source] of sources) {
-    if (!path.startsWith("docs/mitase/requirements/")) continue;
-    const requirement = yamlItemBlock(source, match[1], 2);
-    if (requirement && yamlItemBlock(requirement, match[2], 6)) return true;
-  }
-  return false;
-}
-
-export function resolveFeatureBindingRef(
-  ref: string,
-  sources: Map<string, string>,
-): boolean {
-  const match = ref.match(
-    /^(FEAT-[A-Z0-9-]+)#binding\.([a-z0-9-]+)\/target\.([a-z0-9-]+)$/,
-  );
-  if (!match) return false;
-  for (const [path, source] of sources) {
-    if (!path.startsWith("docs/mitase/features/")) continue;
-    const feature = yamlItemBlock(source, match[1], 2);
-    const binding = feature && yamlItemBlock(feature, match[2], 6);
-    if (binding && yamlItemBlock(binding, match[3], 10)) return true;
-  }
-  return false;
-}
-
-export function resolveVerificationClaimRef(
-  ref: string,
-  sources: Map<string, string>,
-  expectedCriteria?: string[],
-): boolean {
-  const [path, fragment] = ref.split("#", 2);
-  const match = fragment?.match(
-    /^(REQ-[A-Z0-9-]+)\/binding\.([a-z0-9-]+)\/([a-z0-9-]+)$/,
-  );
-  const source = path ? sources.get(path) : undefined;
-  if (!source || !match || !path.startsWith("docs/mitase/requirements/")) {
-    return false;
-  }
-  const requirement = yamlItemBlock(source, match[1], 2);
-  const binding = requirement && yamlItemBlock(requirement, match[2], 6);
-  const target = binding && yamlItemBlock(binding, match[3], 10);
-  return (target?.includes("kind: verifies") ?? false) &&
-    (!expectedCriteria ||
-      expectedCriteria.some((criterion) =>
-        target?.includes(`criterion: ${criterion}`)
-      ));
 }
 
 export function validatePreflightSeedShape(
@@ -1109,46 +1263,113 @@ export function validatePreflightSeedShape(
   return errors;
 }
 
-export function selectorLocated(source: string, selector: string): boolean {
-  return selector.trim().length > 0 && source.includes(selector);
-}
-
-export async function buildPreflightReport(): Promise<PreflightReport> {
-  const mitaseFiles = [
-    ...await collectFiles("docs/mitase/requirements/", ".yaml"),
-    ...await collectFiles("docs/mitase/features/", ".yaml"),
-  ];
-  const mitaseSources = new Map<string, string>();
-  for (const path of mitaseFiles) {
-    mitaseSources.set(repoRelative(path), await Deno.readTextFile(path));
-  }
+export async function buildPreflightReport(
+  graphReport: MitaseGraphReport,
+): Promise<PreflightReport> {
+  const graph = resolveGraph(graphReport);
   const rows: PreflightRow[] = [];
+  const graphIssues: string[] = [...graph.issues];
 
   for (const seed of PREFLIGHT_ROWS) {
     const rowErrors: string[] = [];
+    const rowGraphUnresolved: string[] = [];
     const operationNames = seed.id === "portable-frontend-protocol"
       ? [...UGOITE_API_OPERATIONS]
       : seed.operations ?? [];
     rowErrors.push(...validatePreflightSeedShape(seed, UGOITE_API_OPERATIONS));
-    if (
-      seed.requirement_criterion_refs.some((ref) =>
-        !resolveRequirementCriterionRef(ref, mitaseSources)
-      )
-    ) rowErrors.push("unresolved Requirement/Criterion reference");
-    if (
-      seed.feature_binding_refs.some((ref) =>
-        !resolveFeatureBindingRef(ref, mitaseSources)
-      )
-    ) rowErrors.push("unresolved Feature/Artifact Binding reference");
-    if (
-      seed.verification_claim_refs.some((ref) =>
-        !resolveVerificationClaimRef(
-          ref,
-          mitaseSources,
-          seed.requirement_criterion_refs,
+    const graphImplementationTargets = new Set<string>();
+    const evidenceByProfile = new Map<string, {
+      applicable: boolean;
+      proofRefs: Set<string>;
+      proofOwners: Set<string>;
+      missingOwners: Set<string>;
+      unresolved: Set<string>;
+    }>(graph.profiles.map((profile) => [profile.profile ?? "unknown", {
+      applicable: false,
+      proofRefs: new Set<string>(),
+      proofOwners: new Set<string>(),
+      missingOwners: new Set<string>(),
+      unresolved: new Set<string>(),
+    }]));
+    for (const ref of seed.requirement_criterion_refs) {
+      const selected = graph.criteria.get(ref);
+      if (!selected) {
+        rowGraphUnresolved.push(`${ref} is missing from the graph`);
+        continue;
+      }
+      const implementation = implementationTargets(graph, graph.profile, ref);
+      for (const target of implementation.found) {
+        graphImplementationTargets.add(target);
+      }
+      rowGraphUnresolved.push(...implementation.unresolved);
+      if (
+        implementation.found.length === 0 &&
+        !["not-implemented", "intentionally-not-required"].includes(
+          seed.availability,
         )
-      )
-    ) rowErrors.push("unresolved Verification Claim reference");
+      ) {
+        rowGraphUnresolved.push(`${ref} has no resolved implementation target`);
+      }
+      for (const profile of graph.profiles) {
+        const profileName = profile.profile ?? "unknown";
+        const evidence = criterionEvidence(
+          graph,
+          profile,
+          ref,
+          profileName === graph.metadata.activeProfile,
+        );
+        const bucket = evidenceByProfile.get(profileName)!;
+        bucket.applicable ||= evidence.applicable;
+        for (const proof of evidence.proofRefs) bucket.proofRefs.add(proof);
+        for (const owner of evidence.owners) {
+          bucket.proofOwners.add(
+            `${owner.proof} owner ${owner.identity}: ${
+              owner.targets.join(", ") || "no target locator"
+            }`,
+          );
+        }
+        for (const missing of evidence.missingOwners) {
+          bucket.missingOwners.add(`${ref}: ${missing}`);
+        }
+        for (const issue of evidence.unresolved) {
+          bucket.unresolved.add(`${ref}: ${issue}`);
+        }
+      }
+    }
+    const profile_evidence: ProfileCriterionEvidence[] = [...evidenceByProfile]
+      .map(([profile, evidence]) => ({
+        profile,
+        applicable: evidence.applicable,
+        proof_refs: [...evidence.proofRefs].sort(),
+        proof_owners: [...evidence.proofOwners].sort(),
+        missing_owners: [...evidence.missingOwners].sort(),
+        unresolved: [...evidence.unresolved].sort(),
+      }));
+    for (const profile of profile_evidence) {
+      rowGraphUnresolved.push(
+        ...profile.unresolved.map((issue) => `${profile.profile}: ${issue}`),
+      );
+    }
+    const missing_proofs = profile_evidence.flatMap((profile) =>
+      profile.missing_owners.map((missing) => `${profile.profile}: ${missing}`)
+    );
+    if (missing_proofs.length > 0) {
+      rowErrors.push("required graph Proof owner is missing");
+      graphIssues.push(`${seed.id}: ${missing_proofs.join("; ")}`);
+    }
+    const activeProfileEvidence = evidenceByProfile.get(
+      graph.metadata.activeProfile,
+    );
+    const graphProofRefs = activeProfileEvidence?.proofRefs ??
+      new Set<string>();
+    const graphProofOwners = activeProfileEvidence?.proofOwners ??
+      new Set<string>();
+    if (rowGraphUnresolved.length > 0) {
+      rowErrors.push("unresolved Mitase Criterion/Proof/target projection");
+      graphIssues.push(
+        `${seed.id}: ${[...new Set(rowGraphUnresolved)].join("; ")}`,
+      );
+    }
 
     const artifactFound: string[] = [];
     const artifactMissing: string[] = [];
@@ -1160,32 +1381,11 @@ export async function buildPreflightReport(): Promise<PreflightReport> {
         artifactMissing.push(path);
       }
     }
-    const selectorFound: string[] = [];
-    const selectorMissing: string[] = [];
-    for (const { path, selector } of seed.test_selectors) {
-      try {
-        const source = await readUnderRoot(path);
-        (selectorLocated(source, selector) ? selectorFound : selectorMissing)
-          .push(
-            `${path} :: ${selector}`,
-          );
-      } catch {
-        selectorMissing.push(`${path} :: ${selector}`);
-      }
-    }
-    const claimFound = seed.verification_claim_refs.filter((ref) =>
-      resolveVerificationClaimRef(
-        ref,
-        mitaseSources,
-        seed.requirement_criterion_refs,
-      )
-    );
-    const hasDeclaredEvidence = claimFound.length > 0 ||
-      seed.test_selectors.length > 0;
+    const hasDeclaredEvidence = graphProofRefs.size > 0;
     const hasSourceEvidence = artifactFound.length > 0 &&
       rowErrors.length === 0;
     const evidence_status: PreflightEvidenceStatus = rowErrors.length > 0 ||
-        artifactMissing.length > 0 || selectorMissing.length > 0
+        artifactMissing.length > 0
       ? "missing"
       : !hasDeclaredEvidence
       ? "not-run"
@@ -1221,20 +1421,32 @@ export async function buildPreflightReport(): Promise<PreflightReport> {
       ...seed,
       operations: operationNames,
       scope: PREFLIGHT_SCOPE,
+      implementation_targets: [...graphImplementationTargets].sort(),
+      proof_refs: [...graphProofRefs].sort(),
+      proof_owners: [...graphProofOwners].sort(),
+      profile_evidence,
+      missing_proofs,
+      graph_unresolved: [...new Set(rowGraphUnresolved)].sort(),
       surface_observations,
       availability: resultAvailability,
       reason: rowErrors.length > 0
         ? `${seed.reason} Projection issues: ${rowErrors.join("; ")}.`
         : seed.reason,
       evidence_status,
+      execution_status: "not-run",
     });
   }
+
+  const status = graphIssues.length === 0 ? "complete" : "partial";
 
   return {
     scope: PREFLIGHT_SCOPE,
     generated_projection: true,
     authority: "not-authority",
     evidence_limit: "static-evidence-not-executed-proof",
+    status,
+    graph: graph.metadata,
+    issues: [...new Set(graphIssues)].sort(),
     inventorySize: UGOITE_API_OPERATIONS.length,
     rows,
   };
@@ -1246,19 +1458,34 @@ export function renderMarkdown(report: CapabilityReport): string {
     "",
     "Generated projection. Outcome semantics stay with Mitase Requirements",
     "and Criteria. The inventory comes from the Rust operation registry.",
+    "Proof owners are declarations; this report does not execute tests.",
     "",
     `- Inventory: ${report.inventorySize} operations`,
+    `- Projection status: ${report.status}`,
+    `- Mitase graph: ${report.graph.contractVersion} / ${report.graph.snapshotId}`,
+    `- Active profile: ${report.graph.activeProfile} (${report.graph.inventoryCompleteness})`,
+    `- Execution result: ${report.executionStatus}`,
   ];
+  lines.push("", "## Configured profile assessments", "");
+  for (const profile of report.graph.profiles) {
+    const scopes = profile.scopes.map((scope) =>
+      `${scope.provider}:${scope.scope}=${scope.status}`
+    );
+    lines.push(
+      `- ${profile.profile}: inventory ${profile.inventoryCompleteness}; scopes ${
+        scopes.join(", ") || "none"
+      }; Proof obligations ${profile.obligationCount}; native tests ${profile.nativeTestCount}`,
+    );
+  }
   lines.push(
     "",
-    "| Capability | Frontend | CLI core | CLI remote | Shared semantics | Verification | State |",
+    "| Capability | Frontend | CLI core | CLI remote | Shared semantics | Declared evidence | State |",
     "| --- | --- | --- | --- | --- | --- | --- |",
   );
   for (const row of report.capabilities) {
     const check = (value: boolean): string => value ? "yes" : "no";
-    const verification = row.e2eEvidenceFound.length > 0 ||
-        row.mitaseEvidenceFound.length > 0
-      ? "partial"
+    const verification = row.mitaseEvidenceFound.length > 0
+      ? "declared"
       : "missing";
     lines.push(
       `| ${row.id} | ${check(row.frontend)} | ${check(row.cliCore)} | ${
@@ -1269,6 +1496,44 @@ export function renderMarkdown(report: CapabilityReport): string {
   lines.push("", "## Notes", "");
   for (const row of report.capabilities) {
     lines.push(`- ${row.id} (${row.state}): ${row.note}`);
+    if (row.mitaseEvidenceFound.length > 0) {
+      lines.push(
+        `  Declared Proof owners: ${row.mitaseEvidenceFound.join("; ")}`,
+      );
+    }
+    if (row.mitaseEvidenceMissing.length > 0) {
+      lines.push(
+        `  Missing required Proof owners: ${
+          row.mitaseEvidenceMissing.join("; ")
+        }`,
+      );
+    }
+    for (const profile of row.profileEvidence) {
+      if (!profile.applicable && profile.unresolved.length === 0) continue;
+      lines.push(
+        `  Profile ${profile.profile}: ${
+          profile.applicable ? "applicable" : "not current"
+        }; Proofs ${profile.proof_refs.join(", ") || "none"}; Owners ${
+          profile.proof_owners.join("; ") || "none"
+        }`,
+      );
+      if (profile.unresolved.length > 0) {
+        lines.push(
+          `  Profile ${profile.profile} unresolved: ${
+            profile.unresolved.join("; ")
+          }`,
+        );
+      }
+    }
+    if (row.e2eEvidenceTargets.length > 0) {
+      lines.push(
+        `  Optional E2E owner targets: ${row.e2eEvidenceTargets.join("; ")}`,
+      );
+    }
+  }
+  if (report.issues.length > 0) {
+    lines.push("", "## Projection issues", "");
+    for (const issue of report.issues) lines.push(`- ${issue}`);
   }
   lines.push("");
   return lines.join("\n");
@@ -1282,10 +1547,30 @@ export function renderPreflightMarkdown(report: PreflightReport): string {
     "Outcome semantics remain in Mitase Requirements and Criteria.",
     "",
     `- Portable operation inventory: ${report.inventorySize}`,
+    `- Projection status: ${report.status}`,
+    `- Mitase graph: ${report.graph.contractVersion} / ${report.graph.snapshotId}`,
+    `- Active profile: ${report.graph.activeProfile} (${report.graph.inventoryCompleteness})`,
+    "- Execution result: not-run",
     "",
     "| ID | Capability | Operations / resource | Availability | Evidence | Follow-up |",
     "| --- | --- | --- | --- | --- | --- |",
   ];
+  const configuredProfileLines = report.graph.profiles.map((profile) => {
+    const scopes = profile.scopes.map((scope) =>
+      `${scope.provider}:${scope.scope}=${scope.status}`
+    );
+    return `- ${profile.profile}: inventory ${profile.inventoryCompleteness}; scopes ${
+      scopes.join(", ") || "none"
+    }; Proof obligations ${profile.obligationCount}; native tests ${profile.nativeTestCount}`;
+  });
+  lines.splice(
+    lines.length - 2,
+    0,
+    "## Configured profile assessments",
+    "",
+    ...configuredProfileLines,
+    "",
+  );
   for (const row of report.rows) {
     lines.push(
       `| ${row.id} | ${row.label} | ${
@@ -1305,18 +1590,37 @@ export function renderPreflightMarkdown(report: PreflightReport): string {
       `- Criteria: ${row.requirement_criterion_refs.join(", ") || "missing"}`,
     );
     lines.push(
-      `- Feature bindings: ${row.feature_binding_refs.join(", ") || "missing"}`,
-    );
-    lines.push(`- Artifacts: ${row.artifact_paths.join(", ") || "missing"}`);
-    lines.push(
-      `- Verification claims: ${
-        row.verification_claim_refs.join(", ") || "missing"
+      `- Resolved implementation targets: ${
+        row.implementation_targets.join(", ") || "missing"
       }`,
     );
+    lines.push(`- Artifacts: ${row.artifact_paths.join(", ") || "missing"}`);
+    lines.push(`- Declared Proofs: ${row.proof_refs.join(", ") || "missing"}`);
     lines.push(
-      `- Test selectors: ${
-        row.test_selectors.map((item) => `${item.path} :: ${item.selector}`)
-          .join(", ") || "not wired"
+      `- Resolved Proof owners: ${row.proof_owners.join("; ") || "missing"}`,
+    );
+    for (const profile of row.profile_evidence) {
+      if (!profile.applicable && profile.unresolved.length === 0) continue;
+      lines.push(
+        `- Profile ${profile.profile}: ${
+          profile.applicable ? "applicable" : "not current"
+        }; Proofs ${profile.proof_refs.join(", ") || "none"}; Owners ${
+          profile.proof_owners.join("; ") || "none"
+        }`,
+      );
+      if (profile.unresolved.length > 0) {
+        lines.push(`  Unresolved: ${profile.unresolved.join("; ")}`);
+      }
+    }
+    lines.push(
+      `- Unresolved graph references: ${
+        row.graph_unresolved.join("; ") || "none"
+      }`,
+    );
+    lines.push(`- Execution result: ${row.execution_status}`);
+    lines.push(
+      `- Missing required graph Proof owners: ${
+        row.missing_proofs.join("; ") || "none"
       }`,
     );
     for (const observation of row.surface_observations) {
@@ -1334,6 +1638,10 @@ export function renderPreflightMarkdown(report: PreflightReport): string {
     if (row.follow_up_issue) lines.push(`- Follow-up: ${row.follow_up_issue}`);
     lines.push("");
   }
+  if (report.issues.length > 0) {
+    lines.push("## Projection issues", "");
+    for (const issue of report.issues) lines.push(`- ${issue}`);
+  }
   return lines.join("\n");
 }
 
@@ -1346,9 +1654,10 @@ if (import.meta.main) {
       throw new Error(`unknown scope: ${scope}`);
     }
     const preflight = scope === PREFLIGHT_SCOPE;
+    const graph = await readMitaseGraphReport();
     const report = preflight
-      ? await buildPreflightReport()
-      : await buildReport();
+      ? await buildPreflightReport(graph)
+      : await buildReport(graph);
     if (args.has("--json")) {
       console.log(JSON.stringify(report, null, 2));
     } else {
@@ -1358,6 +1667,7 @@ if (import.meta.main) {
           : renderMarkdown(report as CapabilityReport),
       );
     }
+    if (report.status !== "complete") Deno.exit(1);
   } catch (error) {
     console.error(
       `capability projection failed: ${

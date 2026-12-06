@@ -52,33 +52,10 @@ if [[ "$REUSE_ROOT" != true ]]; then
     --owner "Startup Measurement Owner" --scenario renewable-ops \
     --entry-count 4000 --seed 3144001
 fi
-python3 - "$MEASURE_ROOT" "$FIXTURE_MARKER_CONTENT" "$REUSE_ROOT" <<'PY'
-import hashlib
-import json
-import sys
-from pathlib import Path
-
-root = Path(sys.argv[1])
-expected = json.loads(sys.argv[2])
-reuse = sys.argv[3] == "true"
-marker_path = root / ".ugoite-startup-measurement-fixture.json"
-digest = hashlib.sha256()
-for path in sorted((root / "spaces").rglob("*")):
-    if path.is_file():
-        digest.update(path.relative_to(root).as_posix().encode())
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-actual_digest = digest.hexdigest()
-if reuse:
-    marker = json.loads(marker_path.read_text())
-    if any(marker.get(key) != value for key, value in expected.items()):
-        raise SystemExit("Retained startup fixture does not match the expected seeds and counts")
-    if marker.get("space_contents_sha256") != actual_digest:
-        raise SystemExit("Retained startup fixture contents changed since it was seeded")
-else:
-    marker = {**expected, "space_contents_sha256": actual_digest}
-    marker_path.write_text(json.dumps(marker, sort_keys=True) + "\n")
-PY
+deno run -A "$ROOT_DIR/tools/startup_measurement.ts" verify-fixture \
+  --root "$MEASURE_ROOT" \
+  --expected "$FIXTURE_MARKER_CONTENT" \
+  --reuse "$REUSE_ROOT"
 
 if [[ "$REUSE_ROOT" == true && ! -f "$SECRET_FILE" ]]; then
   echo "A retained Node secret file is required to reuse the startup fixture: $SECRET_FILE" >&2
@@ -146,72 +123,15 @@ for ((run = 1; run <= RUNS; run++)); do
   wait "$server_pid" || true
 done
 
-python3 - "$OUTPUT_FILE" "$SOURCE_SHA" "$RUNS" "$MEASURE_ROOT" "$LOG_DIR" "$SOURCE_COMMIT_SHA" "$SOURCE_TREE_SHA" "$SOURCE_ID_KIND" <<'PY'
-import json
-import platform
-import sys
-from datetime import datetime, timezone
-from pathlib import Path
-
-args = sys.argv[1:]
-output, source_sha, runs, root, log_dir = args[:5]
-source_commit_sha, source_tree_sha, source_id_kind = args[5:]
-measurements = []
-audit_event_count = 0
-audit_event_counts_by_space = {}
-for path in sorted(Path(log_dir).glob("run-*.log")):
-    run_number = int(path.stem.split("-")[-1])
-    events = []
-    for line in path.read_text(errors="replace").splitlines():
-        try:
-            value = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if value.get("event") == "ugoite.startup.phase":
-            events.append(value)
-    checkpoint_phase = next(
-        (event for event in events if event.get("phase") == "audit_chain_verification"),
-        None,
-    )
-    checkpoint_used = (
-        checkpoint_phase.get("checkpoint_used") if checkpoint_phase else None
-    )
-    measurements.append({
-        "run": run_number,
-        "cache_state": "first_process" if run_number == 1 else "subsequent_process",
-        "audit_checkpoint": (
-            "verified" if checkpoint_used is True else
-            "full_verification" if checkpoint_used is False else
-            "not_reported"
-        ),
-        "phases": events,
-    })
-for audit_path in Path(root).glob("spaces/*/audit/events.jsonl"):
-    event_count = sum(1 for line in audit_path.open() if line.strip())
-    audit_event_count += event_count
-    audit_event_counts_by_space[audit_path.parent.parent.name] = event_count
-report = {
-    "schema_version": 1,
-    "measured_at": datetime.now(timezone.utc).isoformat(),
-    "command": "mise run measure:startup",
-    "source_sha": source_sha,
-    "source_commit_sha": source_commit_sha,
-    "source_tree_sha": source_tree_sha,
-    "source_id_kind": source_id_kind,
-    "fixture": {
-        "seed": {"startup-space-a": 3146001, "startup-space-b": 3144001},
-        "entries": 10000,
-        "space_entry_counts": {"startup-space-a": 6000, "startup-space-b": 4000},
-        "audit_event_count": audit_event_count,
-        "audit_event_counts_by_space_uid": audit_event_counts_by_space,
-    },
-    "runner": {"os": platform.platform(), "architecture": platform.machine()},
-    "process_runs": measurements,
-    "scope": "Process-cold and subsequent-process timings; OS page cache is not controlled.",
-}
-Path(output).write_text(json.dumps(report, indent=2) + "\n")
-print(f"Wrote startup measurement: {output}", file=sys.stderr)
-PY
+deno run -A "$ROOT_DIR/tools/startup_measurement.ts" write-report \
+  --output "$OUTPUT_FILE" \
+  --source-sha "$SOURCE_SHA" \
+  --runs "$RUNS" \
+  --root "$MEASURE_ROOT" \
+  --log-dir "$LOG_DIR" \
+  --source-commit-sha "$SOURCE_COMMIT_SHA" \
+  --source-tree-sha "$SOURCE_TREE_SHA" \
+  --source-id-kind "$SOURCE_ID_KIND"
 
 if [[ "$KEEP_ROOT" == true ]]; then
   echo "Seeded Space root kept at: $MEASURE_ROOT" >&2

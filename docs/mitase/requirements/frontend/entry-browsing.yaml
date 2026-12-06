@@ -1,201 +1,115 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Frontend route, component, and interaction requirements
 requirements:
-  - id: REQ-FE-004
-    title: Entry Browser Display
-    description: The frontend displays current Entry results with human-readable content and available projected fields, including explicit loading and empty states.
-    priority: high
-    status: implemented
+  REQ-FE-004:
+    description: The frontend displays current Entry results with human-readable content and available projected
+      fields, including explicit loading and empty states.
     criteria:
-      - id: display
-        kind: behavior
-        statement: The frontend renders current Entry results and available Form-projected values without failing when a projected value is absent.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-      - id: identifier-not-label
-        kind: behavior
-        statement: Entry results do not render the stable Entry identifier as visible text when an Entry lacks a human-authored title or name.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: entry-browser-display-verification
-        role: verification
-        facet: verification
-        responsibility: Verify Form-scoped projected result fields and neutral labels; the shared async-state requirement binds the browser's empty and error cases.
-        targets:
-          - id: projected-fields
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "renders form-scoped projected fields as explicit columns in projection order" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-004#criterion.display
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "renders form-scoped projected fields as explicit columns in projection order" } }
-              - kind: verifies
-                criterion: REQ-FE-004#criterion.identifier-not-label
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "renders form-scoped projected fields as explicit columns in projection order" } }
-          - id: form-entries-route
-            adapter: typescript
-            path: "frontend/src/routes/spaces/[space_id]/forms/[form_ref]/entries.test.tsx"
-            selector: { kind: test, name: "selects a row to open its Entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-004#criterion.display
-                covers: [FEAT-FE-002#binding.frontend/target.form-entries-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/forms/[form_ref]/entries.test.tsx", test: "selects a row to open its Entry" } }
-  - id: REQ-FE-008
-    title: Entry Selection and Open Action
+      display:
+        statement: The frontend renders current Entry results and available Form-projected values without failing
+          when a projected value is absent.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-FE-002#target.form-entries-route
+        - spec:FEAT-FE-002#target.form-entry-browser
+        verifies:
+        - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20renders%20form-scoped%20projected%20fields%20as%20explicit%20columns%20in%20projection%20order
+        - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20shows%20an%20error%20with%20retry%20and%20no%20table
+        - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20shows%20the%20empty%20state%20without%20a%20table
+        - frontend/src/routes/spaces/[space_id]/forms/[form_ref]/entries.test.tsx#test=%2Fspaces%2F%3Aspace_id%2Fforms%2F%3Aform_ref%2Fentries%20%3E%20selects%20a%20row%20to%20open%20its%20Entry
+      identifier-not-label:
+        statement: Entry results do not render the stable Entry identifier as visible text when an Entry lacks a
+          human-authored title or name.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-002#target.form-entry-browser
+        verifies: frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20renders%20form-scoped%20projected%20fields%20as%20explicit%20columns%20in%20projection%20order
+  REQ-FE-008:
     description: The frontend highlights a selected Entry and keeps selection separate from opening its detail view.
-    priority: high
-    status: implemented
-    criteria:
-      - id: selection
-        kind: behavior
-        statement: The frontend marks a selected Entry when its row is selected and opens the Entry detail view only through the row's trailing open action.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-  - id: REQ-FE-033
-    title: Entry Detail Navigation
+    statement: The frontend marks a selected Entry when its row is selected and opens the Entry detail view only
+      through the row's trailing open action.
+    governed_by:
+    - POL-006#rule.default
+    - POL-009#rule.default
+    - POL-013#rule.default
+    - POL-014#rule.default
+    implements: spec:FEAT-FE-002#target.form-entry-browser
+    verifies:
+    - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20keeps%20selection%20separate%20from%20server%20mutation
+    - frontend/src/components/EntryBrowser.test.tsx#test=EntryBrowser%20%3E%20navigates%20only%20from%20the%20shared%20trailing%20chevron%20action
+  REQ-FE-033:
     description: Selecting or opening an Entry reaches the detail view and correctly handles encoded Entry identifiers.
-    priority: high
-    status: implemented
     criteria:
-      - id: detail-route
-        kind: behavior
+      detail-route:
         statement: The frontend Entry detail route renders the Entry workspace instead of a not-found page.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-      - id: encoded-entry-id
-        kind: behavior
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-003#target.entry-detail-route
+        verifies: e2e/entries.test.ts#test=REQ-FE-033%3A%20frontend%20entry%20detail%20route%20renders%20%28not%20SolidJS%20Not%20Found%29
+      encoded-entry-id:
         statement: Entry detail navigation preserves identifiers containing special characters when they are URL-encoded.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: detail-navigation-verification
-        role: verification
-        facet: verification
-        responsibility: Verify Entry detail route rendering and encoded identifier handling through exact Playwright evidence.
-        targets:
-          - id: detail-route-renders
-            adapter: typescript
-            path: e2e/entries.test.ts
-            selector: { kind: test, name: "REQ-FE-033: frontend entry detail route renders (not SolidJS Not Found)" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-033#criterion.detail-route
-                covers: [FEAT-FE-003#binding.frontend/target.entry-detail-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entries.test.ts, test: "REQ-FE-033: frontend entry detail route renders (not SolidJS Not Found)" } }
-          - id: special-character-id
-            adapter: typescript
-            path: e2e/entries.test.ts
-            selector: { kind: test, name: "REQ-FE-033: Retrieve entry with special characters" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-033#criterion.encoded-entry-id
-                covers: [FEAT-FE-003#binding.frontend/target.entry-detail-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entries.test.ts, test: "REQ-FE-033: Retrieve entry with special characters" } }
-  - id: REQ-FE-034
-    title: Entry Detail Loading State Management
-    description: Navigating between Entries clears loading state and displays the selected Entry without requiring a page reload.
-    priority: high
-    status: implemented
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-003#target.entry-detail-route
+        verifies: e2e/entries.test.ts#test=REQ-FE-033%3A%20Retrieve%20entry%20with%20special%20characters
+  REQ-FE-034:
+    description: Navigating between Entries clears loading state and displays the selected Entry without requiring
+      a page reload.
+    statement: Sequential Entry detail navigation does not remain stuck in an Entry loading state.
+    governed_by:
+    - POL-006#rule.default
+    - POL-009#rule.default
+    - POL-013#rule.default
+    - POL-014#rule.default
+    implements: spec:FEAT-FE-003#target.entry-detail-route
+    verifies: e2e/entries.test.ts#test=REQ-FE-034%3A%20Multi-entry%20navigation%20should%20not%20get%20stuck%20in%20loading%20state
+  REQ-FE-035:
+    description: Entry navigation resolves failed or slow loading states within a bounded flow and leaves the user
+      able to retry or return to a stable route.
     criteria:
-      - id: navigation-loading
-        kind: behavior
-        statement: Sequential Entry detail navigation does not remain stuck in an Entry loading state.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: loading-state-verification
-        role: verification
-        facet: verification
-        responsibility: Verify sequential Entry detail navigation through the exact Playwright test.
-        targets:
-          - id: sequential-navigation
-            adapter: typescript
-            path: e2e/entries.test.ts
-            selector: { kind: test, name: "REQ-FE-034: Multi-entry navigation should not get stuck in loading state" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-034#criterion.navigation-loading
-                covers: [FEAT-FE-003#binding.frontend/target.entry-detail-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entries.test.ts, test: "REQ-FE-034: Multi-entry navigation should not get stuck in loading state" } }
-  - id: REQ-FE-035
-    title: Robust Entry Navigation and Recovery
-    description: Entry navigation resolves failed or slow loading states within a bounded flow and leaves the user able to retry or return to a stable route.
-    priority: high
-    status: implemented
-    criteria:
-      - id: navigation-recovery
-        kind: behavior
-        statement: Entry navigation does not remain in an unresolved loading state and provides a recoverable path when navigation cannot complete normally.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-      - id: failed-load-identifiers
-        kind: quality
-        statement: A failed Entry load keeps retry and return actions available without exposing the Space ID or Entry ID in the visible error state.
-        governed_by: [POL-UI-005#rule.governance]
-    bindings:
-      - id: navigation-recovery-verification
-        role: verification
-        facet: verification
-        responsibility: Verify bounded Entry navigation and recovery through the exact Playwright test.
-        targets:
-          - id: navigation-timeout-recovery
-            adapter: typescript
-            path: e2e/entries.test.ts
-            selector: { kind: test, name: "REQ-FE-035: Navigation timeout handling and recovery" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-035#criterion.navigation-recovery
-                covers: [FEAT-FE-003#binding.frontend/target.entry-detail-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entries.test.ts, test: "REQ-FE-035: Navigation timeout handling and recovery" } }
-          - id: failed-load-identifiers
-            adapter: typescript
-            path: frontend/src/components/EntryDetailPane.safety.test.tsx
-            selector: { kind: test, name: "REQ-FE-035: hides internal identifiers when Entry loading fails and keeps recovery actions" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-035#criterion.failed-load-identifiers
-                covers: [FEAT-FE-003#binding.frontend/target.entry-detail-pane]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryDetailPane.safety.test.tsx, test: "REQ-FE-035: hides internal identifiers when Entry loading fails and keeps recovery actions" } }
-  - id: REQ-FE-043
-    title: Sample data error formatting
-    description: Frontend API and creation dialogs present structured validation failures as human-readable messages without exposing object placeholders.
-    priority: medium
-    status: implemented
-    criteria:
-      - id: readable-errors
-        kind: quality
-        statement: Structured API validation failures are rendered as readable user-facing messages and never as the literal string [object Object].
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-013#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: error-formatting-verification
-        role: verification
-        facet: verification
-        responsibility: Verify structured API error formatting in the API client and creation dialogs through exact frontend tests.
-        targets:
-          - id: api-validation-error
-            adapter: typescript
-            path: frontend/src/lib/client.test.ts
-            selector: { kind: test, name: "should surface validation errors without object placeholders [REQ-FE-043]" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-043#criterion.readable-errors
-                covers: [FEAT-API-001#binding.frontend-implementation/target.space-api]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/client.test.ts, test: "should surface validation errors without object placeholders [REQ-FE-043]" } }
-          - id: form-submit-error
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-FE-043: create-form dialog renders rejected submit errors inline" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-043#criterion.readable-errors
-                covers: [FEAT-FE-004#binding.frontend/target.create-dialogs]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-FE-043: create-form dialog renders rejected submit errors inline" } }
-          - id: entry-submit-error
-            adapter: typescript
-            path: frontend/src/components/create-dialogs.test.tsx
-            selector: { kind: test, name: "REQ-FE-043: create-entry dialog renders rejected submit errors inline" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-043#criterion.readable-errors
-                covers: [FEAT-FE-004#binding.frontend/target.entry-dialog]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/create-dialogs.test.tsx, test: "REQ-FE-043: create-entry dialog renders rejected submit errors inline" } }
+      navigation-recovery:
+        statement: Entry navigation does not remain in an unresolved loading state and provides a recoverable path
+          when navigation cannot complete normally.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-003#target.entry-detail-route
+        verifies: e2e/entries.test.ts#test=REQ-FE-035%3A%20Navigation%20timeout%20handling%20and%20recovery
+      failed-load-identifiers:
+        statement: A failed Entry load keeps retry and return actions available without exposing the Space ID or
+          Entry ID in the visible error state.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-FE-003#target.entry-detail-pane
+        verifies: frontend/src/components/EntryDetailPane.safety.test.tsx#test=EntryDetailPane%20safety%2Frecovery%20%3E%20REQ-FE-035%3A%20hides%20internal%20identifiers%20when%20Entry%20loading%20fails%20and%20keeps%20recovery%20actions
+  REQ-FE-043:
+    description: Frontend API and creation dialogs present structured validation failures as human-readable messages
+      without exposing object placeholders.
+    statement: Structured API validation failures are rendered as readable user-facing messages and never as the
+      literal string [object Object].
+    governed_by:
+    - POL-006#rule.default
+    - POL-009#rule.default
+    - POL-013#rule.default
+    - POL-014#rule.default
+    implements:
+    - spec:FEAT-API-001#target.space-api
+    - spec:FEAT-FE-004#target.create-dialogs
+    - spec:FEAT-FE-004#target.entry-dialog
+    verifies:
+    - frontend/src/components/create-dialogs.test.tsx#test=CreateEntryDialog%20%3E%20REQ-FE-043%3A%20create-entry%20dialog%20renders%20rejected%20submit%20errors%20inline
+    - frontend/src/components/create-dialogs.test.tsx#test=CreateFormDialog%20%3E%20REQ-FE-043%3A%20create-form%20dialog%20renders%20rejected%20submit%20errors%20inline
+    - frontend/src/lib/client.test.ts#test=spaceApi%20%3E%20create%20%3E%20should%20surface%20validation%20errors%20without%20object%20placeholders%20%5BREQ-FE-043%5D

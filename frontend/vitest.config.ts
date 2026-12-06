@@ -1,9 +1,29 @@
 import { defineConfig } from "vitest/config";
 import solidPlugin from "vite-plugin-solid";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const frontendRoot = fileURLToPath(new URL(".", import.meta.url));
+const mitaseEvidenceRoot = process.env.UGOITE_MITASE_EVIDENCE_DIR;
+const mitaseEvidenceLane = process.env.UGOITE_MITASE_EVIDENCE_LANE;
+if (mitaseEvidenceRoot && (!mitaseEvidenceLane || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(mitaseEvidenceLane))) {
+  throw new Error("UGOITE_MITASE_EVIDENCE_LANE must name the current CI lane");
+}
+const mitaseEvidenceDir = mitaseEvidenceRoot && mitaseEvidenceLane
+  ? join(mitaseEvidenceRoot, mitaseEvidenceLane)
+  : undefined;
+if (mitaseEvidenceDir) mkdirSync(mitaseEvidenceDir, { recursive: true });
+const mitaseReporters = mitaseEvidenceDir
+  ? [
+    "default",
+    ...(process.env.GITHUB_ACTIONS === "true" ? ["github-actions"] : []),
+    ["json", { outputFile: join(mitaseEvidenceDir, "vitest-frontend.json") }] as [
+      "json",
+      { outputFile: string },
+    ],
+  ]
+  : undefined;
 const frontendTestOrigin = process.env.FRONTEND_TEST_ORIGIN ??
   "http://localhost:3000";
 const materializedSolidJs = fileURLToPath(
@@ -36,6 +56,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    ...(mitaseReporters ? { reporters: mitaseReporters } : {}),
+    ...(mitaseEvidenceDir ? { includeTaskLocation: true } : {}),
     setupFiles: ["./src/test/setup.ts"],
     env: {
       FRONTEND_TEST_ORIGIN: frontendTestOrigin,

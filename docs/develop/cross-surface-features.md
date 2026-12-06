@@ -64,7 +64,7 @@ current projection at any time:
 
 ```bash
 ./scripts/mitase report facets FEAT-ENTRY-001 . --format json
-./scripts/mitase report facets 'REQ-ENTRY-001#criterion.creation' . --format json
+./scripts/mitase report facets 'REQ-ENTRY-001#criterion.default' . --format json
 ```
 
 ## Capability versus Journey responsibilities

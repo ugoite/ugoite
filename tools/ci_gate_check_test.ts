@@ -11,6 +11,7 @@ function environment(
     IMPACT_PLAN_STATUS: "ok",
     IMPACT_PLAN_SCOPE: "all",
     IMPACT_JOBS_SKIPPED: "false",
+    PLAN_NATIVE_INVENTORY: "true",
     RUST_CHECK_RESULT: "success",
     RUST_TEST_RESULT: "success",
     S3_SHARED_AUTHORIZATION_RESULT: "success",
@@ -31,6 +32,8 @@ function environment(
     PLAN_DOCSITE_NAV: "true",
     PLAN_CP1_ACCEPTANCE: "true",
     PR_CONTEXT_RESULT: "skipped",
+    NATIVE_INVENTORY_RESULT: "success",
+    MITASE_VALIDATION_RESULT: "success",
     ...overrides,
   };
 }
@@ -82,6 +85,39 @@ Deno.test("required gate accepts only the lanes planned for a docs-only pull req
   );
 });
 
+Deno.test("required gate rejects a scoped plan that skips native inventory", async () => {
+  assertEquals(
+    await check(environment({
+      EVENT_NAME: "pull_request",
+      IMPACT_PLAN_SCOPE: "scoped",
+      IMPACT_JOBS_SKIPPED: "true",
+      PLAN_NATIVE_INVENTORY: "false",
+      NATIVE_INVENTORY_RESULT: "skipped",
+      RUST_CHECK_RESULT: "skipped",
+      RUST_TEST_RESULT: "skipped",
+      S3_SHARED_AUTHORIZATION_RESULT: "skipped",
+      WEB_RESULT: "skipped",
+      ARTIFACT_BUILD_RESULT: "skipped",
+      E2E_SMOKE_MOBILE_RESULT: "skipped",
+      E2E_COMPOSITION_STUDIO_RESULT: "skipped",
+      E2E_OWNER_COMPOSITION_RESULT: "skipped",
+      E2E_PORTABLE_RESULT: "skipped",
+      DOCSITE_NAV_RESULT: "skipped",
+      CP1_FIXTURES_RESULT: "skipped",
+      CP1_QUERY_RESULT: "skipped",
+      CP1_EXPORT_RESULT: "skipped",
+      PLAN_RUST_CHECK: "false",
+      PLAN_RUST_TEST: "false",
+      PLAN_WEB: "false",
+      PLAN_ARTIFACTS: "false",
+      PLAN_DOCSITE_NAV: "false",
+      PLAN_CP1_ACCEPTANCE: "false",
+      PR_CONTEXT_RESULT: "success",
+    })),
+    false,
+  );
+});
+
 Deno.test("required gate accepts metadata-only pull request edits without validation lanes", async () => {
   const metadataEdit = environment({
     EVENT_NAME: "pull_request",
@@ -105,6 +141,8 @@ Deno.test("required gate accepts metadata-only pull request edits without valida
     CP1_QUERY_RESULT: "skipped",
     CP1_EXPORT_RESULT: "skipped",
     PR_CONTEXT_RESULT: "skipped",
+    NATIVE_INVENTORY_RESULT: "skipped",
+    MITASE_VALIDATION_RESULT: "skipped",
   });
   assertEquals(await check(metadataEdit), true);
 
@@ -112,6 +150,8 @@ Deno.test("required gate accepts metadata-only pull request edits without valida
     { IMPACT_RESULT: "success" },
     { WEB_RESULT: "success" },
     { PR_CONTEXT_RESULT: "success" },
+    { NATIVE_INVENTORY_RESULT: "success" },
+    { MITASE_VALIDATION_RESULT: "success" },
   ];
   for (const overrides of unexpectedResults) {
     assertEquals(
@@ -248,10 +288,12 @@ Deno.test("required gate rejects lane failures, cancellation, and invalid plans"
     { IMPACT_PLAN_STATUS: "" },
     { IMPACT_PLAN_SCOPE: "unknown" },
     { IMPACT_JOBS_SKIPPED: "true" },
+    { PLAN_NATIVE_INVENTORY: "false", NATIVE_INVENTORY_RESULT: "skipped" },
     { PLAN_RUST_CHECK: "false" },
     { PLAN_ARTIFACTS: "maybe" },
     { PLAN_CP1_ACCEPTANCE: "maybe" },
     { PLAN_WEB: "false", IMPACT_JOBS_SKIPPED: "true" },
+    { PLAN_NATIVE_INVENTORY: "maybe" },
     { EVENT_NAME: "merge_group", IMPACT_PLAN_SCOPE: "scoped" },
     {
       EVENT_NAME: "push",
@@ -260,6 +302,10 @@ Deno.test("required gate rejects lane failures, cancellation, and invalid plans"
     },
     { EVENT_NAME: "pull_request", PR_CONTEXT_RESULT: "skipped" },
     { EVENT_NAME: "push", PR_CONTEXT_RESULT: "failure" },
+    { MITASE_VALIDATION_RESULT: "skipped" },
+    { EVENT_NAME: "merge_group", MITASE_VALIDATION_RESULT: "failure" },
+    { NATIVE_INVENTORY_RESULT: "skipped" },
+    { EVENT_NAME: "push", NATIVE_INVENTORY_RESULT: "failure" },
   ];
   for (const overrides of cases) {
     assertEquals(

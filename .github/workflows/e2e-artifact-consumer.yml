@@ -46,6 +46,11 @@ jobs:
       UGOITE_IMAGE_TAG: ugoite:e2e
       UGOITE_IMAGE_PLATFORM: linux/amd64
       UGOITE_SKIP_PLAYWRIGHT_DEPS: "1"
+      UGOITE_MITASE_EVIDENCE_DIR: ${{ runner.temp }}/mitase-evidence
+      UGOITE_MITASE_EVIDENCE_LANE: ${{ inputs.lane_name }}
+      UGOITE_CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+      UGOITE_MITASE_PROFILE: default
+      UGOITE_MITASE_LANE: ${{ inputs.lane_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,6 +125,27 @@ jobs:
       - name: Run E2E lane
         id: e2e
         run: scripts/measure-step.sh "${{ inputs.measurement_label || inputs.lane_name }}" mise run "${{ inputs.lane_task }}"
+
+      - name: Normalize E2E execution evidence
+        if: always()
+        run: >-
+          deno run -A tools/mitase_runner_execution.ts
+          --workspace "$GITHUB_WORKSPACE"
+          --revision "$GITHUB_SHA"
+          --run-id "$UGOITE_CI_RUN_ID"
+          --run-attempt "$GITHUB_RUN_ATTEMPT"
+          --profile "$UGOITE_MITASE_PROFILE"
+          --evidence-root "$RUNNER_TEMP/mitase-evidence"
+          --output "$UGOITE_MITASE_EVIDENCE_DIR/$UGOITE_MITASE_EVIDENCE_LANE/execution.json"
+
+      - name: Upload exact E2E execution evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitase-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.lane_name }}
+          path: ${{ runner.temp }}/mitase-evidence/${{ inputs.lane_name }}/execution.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Save Playwright browser cache
         if: inputs.save_browser_cache && success() && github.event_name == 'push' && github.ref == 'refs/heads/main'

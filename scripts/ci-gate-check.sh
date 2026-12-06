@@ -21,7 +21,8 @@ if [[ "${EVENT_NAME:-}" == "pull_request" &&
     WEB_RESULT ARTIFACT_BUILD_RESULT E2E_SMOKE_MOBILE_RESULT \
     E2E_COMPOSITION_STUDIO_RESULT \
     E2E_OWNER_COMPOSITION_RESULT E2E_PORTABLE_RESULT DOCSITE_NAV_RESULT \
-    CP1_FIXTURES_RESULT CP1_QUERY_RESULT CP1_EXPORT_RESULT PR_CONTEXT_RESULT; do
+    CP1_FIXTURES_RESULT CP1_QUERY_RESULT CP1_EXPORT_RESULT PR_CONTEXT_RESULT \
+    NATIVE_INVENTORY_RESULT MITASE_VALIDATION_RESULT; do
     result="${!result_name:-missing}"
     [[ "$result" == "skipped" ]] || fail "metadata edit unexpectedly ran $result_name ($result)"
   done
@@ -45,6 +46,7 @@ validate_lane() {
 
 any_skipped=false
 for planned in \
+  "${PLAN_NATIVE_INVENTORY:-missing}" \
   "${PLAN_RUST_CHECK:-missing}" "${PLAN_RUST_TEST:-missing}" \
   "${PLAN_WEB:-missing}" "${PLAN_ARTIFACTS:-missing}" \
   "${PLAN_DOCSITE_NAV:-missing}" "${PLAN_CP1_ACCEPTANCE:-missing}"; do
@@ -68,6 +70,7 @@ if [[ "${EVENT_NAME:-}" == "pull_request" && "${IMPACT_PLAN_SCOPE:-}" == "all" ]
 fi
 
 validate_lane "rust-check" "${PLAN_RUST_CHECK:-missing}" "${RUST_CHECK_RESULT:-missing}"
+validate_lane "native-inventory" "${PLAN_NATIVE_INVENTORY:-missing}" "${NATIVE_INVENTORY_RESULT:-missing}"
 validate_lane "rust-test" "${PLAN_RUST_TEST:-missing}" "${RUST_TEST_RESULT:-missing}"
 validate_lane "s3-shared-authorization" "${PLAN_RUST_TEST:-missing}" "${S3_SHARED_AUTHORIZATION_RESULT:-missing}"
 validate_lane "web" "${PLAN_WEB:-missing}" "${WEB_RESULT:-missing}"
@@ -108,9 +111,18 @@ validate_cp1_trio "${PLAN_CP1_ACCEPTANCE:-missing}" \
   "${CP1_EXPORT_RESULT:-missing}"
 
 if [[ "${EVENT_NAME:-}" == "pull_request" ]]; then
-  require_success "pr-context-report" "${PR_CONTEXT_RESULT:-missing}"
+  require_success "mitase-pr-context" "${PR_CONTEXT_RESULT:-missing}"
 else
-  [[ "${PR_CONTEXT_RESULT:-}" == "skipped" ]] || fail "pr-context-report result was ${PR_CONTEXT_RESULT:-missing} outside pull_request"
+  [[ "${PR_CONTEXT_RESULT:-}" == "skipped" ]] || fail "mitase-pr-context result was ${PR_CONTEXT_RESULT:-missing} outside pull_request"
 fi
 
-printf 'ci-required: planned lanes matched their results\n'
+if [[ "${EVENT_NAME:-}" == "pull_request" || "${EVENT_NAME:-}" == "merge_group" || "${EVENT_NAME:-}" == "push" ]]; then
+  [[ "${PLAN_NATIVE_INVENTORY:-}" == "true" ]] || fail "native-inventory must be planned for ${EVENT_NAME}"
+  require_success "native-inventory" "${NATIVE_INVENTORY_RESULT:-missing}"
+  require_success "mitase-validation" "${MITASE_VALIDATION_RESULT:-missing}"
+else
+  [[ "${NATIVE_INVENTORY_RESULT:-}" == "skipped" ]] || fail "native-inventory result was ${NATIVE_INVENTORY_RESULT:-missing} for unsupported event"
+  [[ "${MITASE_VALIDATION_RESULT:-}" == "skipped" ]] || fail "mitase-validation result was ${MITASE_VALIDATION_RESULT:-missing} for unsupported event"
+fi
+
+printf 'ci-required: planned lanes and Mitase validation matched their results\n'

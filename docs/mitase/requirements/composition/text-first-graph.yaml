@@ -1,81 +1,259 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: composition
-category: Text-first Composition graph and evaluation
 requirements:
-  - id: REQ-COMP-010
-    title: Text-first Composition graph and evaluation
-    description: >-
-      Define the executable Composition document and graph behavior, and the
-      availability of raw Entry history for inspection and recovery.
-    priority: high
-    status: implemented
+  REQ-COMP-010:
+    description: Define the executable Composition document and graph behavior, and the availability of raw Entry
+      history for inspection and recovery.
     criteria:
-      - id: inline-sql-typed-graph
-        kind: behavior
-        statement: >-
-          Composition variables are typed constants, inputs, or inline-SQL
-          queries with explicit SQL-parameter-to-variable bindings. A query
-          declares either an ordered table result or a scalar result. The
-          executable document parser rejects unrecognized query variants.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: table-text-input-components
-        kind: behavior
-        statement: >-
-          Composition components are Table, Text, or Input. Table references
-          one table-valued query and renders its result columns in SQL
-          projection order without a stored presentation projection. Input
-          references one input variable. Unrecognized component variants are rejected.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: rust-parsed-text-templates
-        kind: behavior
-        statement: >-
-          Text content is one plain template string. Rust parses ordered
-          literal and `{{variable_id}}` parts, with `\{{` representing a
-          literal `{{`. Missing references, table values, and JSON values are
-          rejected. Only displayable scalar values are emitted as text; HTML
-          or expression evaluation is not performed.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: exact-scalar-query-contract
-        kind: behavior
-        statement: >-
-          A scalar query result succeeds only with exactly one result column
-          and one row. Zero rows, a NULL value, multiple rows, multiple columns,
-          type drift, and access denial remain distinguishable. No first row or
-          column is selected implicitly, and supported integer and decimal
-          values retain their exact representation.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: current-query-authority-and-schema
-        kind: security
-        statement: >-
-          Query planning and evaluation recheck current Form identity, ACL,
-          Publication, SQL validity, explicit argument types, and the declared
-          result descriptor. Resolved page SQL and its Count request use the
-          same stable Form relation IDs, so renaming a bound Form or creating a
-          same-name replacement cannot retarget the query. Results are bounded
-          transient Work; stale or unauthorized values are not exposed as
-          current Composition output.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: current-shape-save-validation
-        kind: security
-        statement: >-
-          Before a Composition revision is appended, save validates the current
-          executable document and rebuilds each inline query's Form bindings
-          and result descriptor from current authorized planning. Submitted
+      inline-sql-typed-graph:
+        statement: Composition variables are typed constants, inputs, or inline-SQL queries with explicit SQL-parameter-to-variable
+          bindings. A query declares either an ordered table result or a scalar result, and compiled dependencies
+          preserve explicit binding order.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-query-graph
+        verifies: crates/ugoite-domain/src/composition/variable_graph.rs#test=tests%3A%3Acompiles_explicit_scalar_bindings_to_stable_dependency_order
+        contract: spec:FEAT-COMP-010#contract.typed-graph-and-inline-query-contract
+      query-definition-rejects-unsupported-variants:
+        statement: Inline query definitions reject saved-SQL and unknown query forms rather than accepting unrecognized
+          executable variants.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-query-graph
+        verifies: crates/ugoite-domain/src/composition/variable_graph.rs#test=tests%3A%3Aquery_definition_decoding_rejects_saved_sql_and_unknown_fields
+      document-schema-rejects-unknown-fields:
+        statement: The executable Composition document rejects unknown schema fields instead of silently retaining
+          unsupported document state.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-document
+        verifies: crates/ugoite-domain/src/composition.rs#test=tests%3A%3Aschema_rejects_unknown_fields
+      cli-local-graph-response-shape:
+        statement: Local CLI graph evaluation returns the portable Composition response shape rather than exposing
+          provider-specific result fields.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.cli-composition-response-projection
+        verifies: crates/ugoite-cli/src/commands/composition.rs#test=tests%3A%3Alocal_graph_evaluation_uses_the_portable_response_shape
+      server-evaluates-selected-saved-graph:
+        statement: The server evaluation route executes the selected saved graph and returns the graph's typed result
+          projection.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.evaluation-response-query-projection
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Acomposition_evaluate_route_executes_the_selected_saved_graph
+      table-text-input-components:
+        statement: Composition components are Table, Text, or Input. Table references one table-valued query and
+          Text and Input references must match the compatible shape of their graph variables. Table results follow
+          SQL projection order without a stored presentation projection.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-document
+        verifies: crates/ugoite-domain/src/composition.rs#test=tests%3A%3Acomponents_reference_only_graph_variables_of_compatible_shape
+        contract: spec:FEAT-COMP-010#contract.portable-component-kinds-contract
+      input-components-track-variable-bindings:
+        statement: A graph with Input components compiles explicit variable bindings and retains the component-to-input
+          relation.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.component-binding-graph
+        verifies: crates/ugoite-domain/src/composition/variable_binding.rs#test=tests%3A%3Acompiles_variable_only_bindings_and_tracks_input_components
+      legacy-component-kinds-and-layout-are-rejected:
+        statement: The current Composition document rejects legacy component kinds and stored table presentation layout
+          fields that are not part of the executable graph model.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-document
+        verifies: crates/ugoite-domain/src/composition/canonical.rs#test=tests%3A%3Aold_component_kinds_and_table_presentation_are_rejected
+      rust-parsed-text-templates:
+        statement: Rust parses a plain Composition text template into ordered literal and `{{variable_id}}` parts;
+          malformed template references produce stable syntax errors.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.text-template-parser
+        verifies: crates/ugoite-domain/src/composition/text_template.rs#test=tests%3A%3Amalformed_references_have_stable_syntax_errors
+        contract: spec:FEAT-COMP-010#contract.rust-text-template-contract
+      text-template-orders-literals-and-references:
+        statement: Composition text-template parsing preserves ordered literals, repeated variable references, and
+          escaped opening braces in the parsed template parts.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.text-template-parser
+        verifies: crates/ugoite-domain/src/composition/text_template.rs#test=tests%3A%3Aparses_ordered_literals_variables_and_repeated_references
+      text-references-reject-non-scalar-values:
+        statement: Text components reject missing, table-valued, and otherwise non-displayable variable references
+          instead of evaluating arbitrary values.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-document
+        verifies: crates/ugoite-domain/src/composition.rs#test=tests%3A%3Atext_references_reject_malformed_and_non_scalar_values
+      wasm-text-template-action-uses-domain-parser:
+        statement: The WASM text-template action delegates to the native domain parser and returns the same parser
+          outcome for the shared template input.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.text-template-action
+        verifies: crates/ugoite-wasm/src/lib.rs#test=tests%3A%3Acomposition_text_template_action_matches_the_native_domain_parser
+      exact-scalar-query-contract:
+        statement: A scalar query result succeeds only with exactly one result column and one row. Zero rows, a
+          NULL value, multiple rows, multiple columns, type drift, and access denial remain distinguishable. No
+          first row or column is selected implicitly, and supported integer and decimal values retain their exact
+          representation.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.typed-query-result-validation
+        verifies: crates/ugoite-domain/src/composition/variable_graph.rs#test=tests%3A%3Ascalar_results_distinguish_cardinality_null_and_valid_values
+        contract: spec:FEAT-COMP-010#contract.exact-scalar-result-contract
+      exact-composition-integer-browser-response:
+        statement: The browser protocol preserves typed signed 64-bit Composition response values as exact decimal
+          text across HTTP and WASM decoding, while leaving JSON-typed integers opaque.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.browser-protocol-integer-decoding
+        verifies: frontend/src/lib/ugoite-client/protocol.test.ts#test=portable%20Ugoite%20API%20protocol%20WASM%20%3E%20preserves%20typed%20Composition%20i64%20values%20across%20real%20HTTP%20and%20WASM%20boundaries
+      core-scalar-evaluation-never-selects-first-result:
+        statement: Core scalar evaluation requires exactly one result row and column and never selects an implicit
+          first row or column.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.typed-query-evaluation
+        verifies: crates/ugoite-core/src/composition_query.rs#test=tests%3A%3Ascalar_results_never_choose_a_first_row_or_column
+      core-scalar-schema-is-validated-before-exposure:
+        statement: Inline query planner schema is checked against the declared result descriptor before Core exposes
+          scalar values.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.typed-query-result-ingestion
+        verifies: crates/ugoite-core/src/composition_query.rs#test=tests%3A%3Avalidates_inline_planner_schema_before_exposing_scalar_values
+      current-query-authority-and-schema:
+        statement: Composition evaluation rechecks current Form access before exposing results; revoking access while
+          evaluation is in progress cannot expose stale results as current output.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.authorized-query-evaluation
+        verifies: crates/ugoite-iceberg/tests/test_composition_preview.rs#test=graph_evaluation_drops_query_results_when_form_access_is_revoked_before_final_check
+      inline-count-keeps-stable-form-identity:
+        statement: Inline SQL Count and page planning retain the same Form relation identity after a bound Form is
+          renamed or replaced by a same-name Form.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.authoring-query-resolution
+        verifies: crates/ugoite-iceberg/tests/test_composition_preview.rs#test=portable_inline_sql_count_keeps_form_identity_after_rename_and_replacement
+        contract: spec:FEAT-COMP-010#contract.composition-query-binding-and-count-contract
+      saved-query-ignores-unused-form-field-changes:
+        statement: A saved graph remains valid when an unrelated Form field changes without altering a field that its
+          SQL actually binds.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.authoring-query-resolution
+        verifies: crates/ugoite-iceberg/tests/test_composition_preview.rs#test=saved_graph_ignores_unused_form_field_changes
+      current-shape-save-validation:
+        statement: Before a Composition revision is appended, save validates the current executable document and
+          rebuilds each inline query's Form bindings and result descriptor from current authorized planning. Submitted
           bindings and schema fingerprints are not trusted as authority.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: append-only-save-history
-        kind: security
-        statement: >-
-          Composition save retains the existing idempotent receipt, stale
-          revision conflict, and append-only Entry history behavior. Restore
-          remains supported for revisions in the current Composition shape.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: raw-history-remains-readable
-        kind: behavior
-        statement: >-
-          Raw inspect, export, exact-revision reads, and history continue to
-          return stored fields and revision metadata for Composition records
-          whose document shape is not executable. Reading those records does
-          not require migration.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.append-only-save
+        verifies: crates/ugoite-iceberg/tests/test_composition_preview.rs#test=saves_reject_forged_complete_query_result_descriptors
+      append-only-save-history:
+        statement: Composition save retains the existing idempotent receipt, stale revision conflict, and append-only
+          Entry history behavior.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.append-only-save
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Acomposition_save_route_idempotency_race_replay_and_conflict_preserve_one_publication
+      bounded-history-pages-and-exact-reads:
+        statement: Authorized Composition history pages expose the exact stored revisions beyond the normal read cap,
+          and exact-revision reads can retrieve those same revisions.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-history-page
+        verifies: crates/ugoite-iceberg/src/composition/history_tests.rs#test=authorized_composition_history_pages_and_exact_reads_reach_revisions_after_read_cap
+      restore-appends-exact-history:
+        statement: Restoring a valid historical Composition revision appends a new Entry revision with the exact
+          historical document, a receipt, and restored-from metadata while preserving prior history.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.restore-composition
+        verifies: crates/ugoite-iceberg/tests/test_composition.rs#test=composition_restore_appends_exact_historical_revision_with_receipt
+      restore-replay-rechecks-current-authorization:
+        statement: Replaying a previously authorized Composition restore after the editor is revoked is forbidden
+          and leaves the publication history unchanged.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        - POL-011#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=restore_composition_handler
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Acomposition_restore_route_rechecks_current_authorization_after_revocation
+      raw-history-remains-readable:
+        statement: Authorized raw Composition reads and bounded history pages preserve stored fields and exact
+          revision metadata for documents that cannot be executed, without requiring migration or falling back to the
+          latest revision for an exact read.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements:
+        - spec:FEAT-COMP-010#target.composition-raw-read
+        - spec:FEAT-COMP-010#target.composition-history-page
+        verifies: crates/ugoite-iceberg/src/composition/authorized_raw_read_tests.rs#test=raw_composition_read_preserves_unknown_version_and_exact_history
+      authorized-raw-composition-read-conceals-missing-and-denied-ids:
+        statement: An unauthorized or missing Composition raw-read request returns the same Entry-not-found outcome,
+          without exposing whether the Entry exists.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.composition-raw-read
+        verifies: crates/ugoite-iceberg/src/composition/authorized_raw_read_tests.rs#test=authorized_composition_raw_read_conceals_missing_and_denied_ids
+      cli-raw-history-remains-readable:
+        statement: The CLI exposes bounded raw Composition history with stored fields and revision metadata for
+          unsupported document shapes.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.cli-raw-history
+        verifies: crates/ugoite-cli/src/commands/composition.rs#test=tests%3A%3Ahistory_reads_bounded_local_pages_with_raw_revision_data
+      raw-inspection-selects-exact-revision:
+        statement: Raw Composition inspection addresses the exact requested revision; a missing revision never falls
+          back to the latest stored revision.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.cli-raw-inspection
+        verifies: crates/ugoite-cli/src/commands/composition.rs#test=tests%3A%3Ainspect_missing_exact_revision_does_not_fall_back_to_latest
+      raw-export-preserves-exact-revision:
+        statement: Export writes the selected local historical Composition revision exactly, uses the latest revision
+          when no revision is specified, refuses missing exact revisions, and never replaces an existing output file.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.cli-exact-revision-export
+        verifies: crates/ugoite-cli/src/commands/composition.rs#test=tests%3A%3Aexport_writes_the_exact_local_revision_and_does_not_replace_existing_files
+      unsupported-shape-export-preserves-raw-yaml:
+        statement: Exporting a historical Composition revision with an unsupported document version preserves its
+          stored raw YAML bytes instead of requiring migration or reserialization.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements: spec:FEAT-COMP-010#target.cli-exact-revision-export
+        verifies: crates/ugoite-cli/src/commands/composition.rs#test=tests%3A%3Aexport_remote_selects_exact_revision_and_preserves_unknown_format_yaml
