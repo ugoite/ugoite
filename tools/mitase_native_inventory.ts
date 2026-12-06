@@ -467,7 +467,7 @@ async function testRecord(
   },
   lineCounts: Map<string, number>,
 ): Promise<TestRecord> {
-  const path = await testRecordPath(root, value.path);
+  const path = await testRecordPath(root, value.path, scope.root);
   if (
     scope.root !== "." &&
     !isWithin(resolve(root, scope.root), resolve(root, path))
@@ -528,7 +528,11 @@ async function testRecord(
   };
 }
 
-async function testRecordPath(root: string, raw: unknown): Promise<string> {
+async function testRecordPath(
+  root: string,
+  raw: unknown,
+  relativeRoot = ".",
+): Promise<string> {
   if (typeof raw !== "string" || !raw) {
     throw new Error("native runner omitted its exact source file");
   }
@@ -551,7 +555,14 @@ async function testRecordPath(root: string, raw: unknown): Promise<string> {
     }
     return safeRepoPath(relative(workspace, resolved).split(sep).join("/"));
   }
-  return safeRepoPath(candidate.replace(/^\.\//, ""));
+  candidate = candidate.replace(/^\.\//, "");
+  if (
+    relativeRoot !== "." && candidate !== relativeRoot &&
+    !candidate.startsWith(`${relativeRoot}/`)
+  ) {
+    candidate = `${relativeRoot}/${candidate}`;
+  }
+  return safeRepoPath(candidate);
 }
 
 function stringRecord(value: unknown, label: string): JsonObject {

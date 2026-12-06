@@ -162,6 +162,18 @@ Deno.test("Playwright keeps nested suite identity and recognizes native skips", 
               tests: [{ expectedStatus: "passed", projectName: "" }],
             },
             {
+              file: "test.ts",
+              title: "relative-root test",
+              line: 2,
+              tests: [{ expectedStatus: "passed", projectName: "" }],
+            },
+            {
+              file: "e2e/test.ts",
+              title: "repository-relative test",
+              line: 2,
+              tests: [{ expectedStatus: "passed", projectName: "" }],
+            },
+            {
               file,
               title: "static skip",
               line: 2,
@@ -174,7 +186,44 @@ Deno.test("Playwright keeps nested suite identity and recognizes native skips", 
     });
     assertEquals(records[0].suite, ["Nested suite"]);
     assertEquals(records[0].applicability, "active");
-    assertEquals(records[1].applicability, "inactive");
+    assertEquals(records.map((record) => record.path), [
+      "e2e/test.ts",
+      "e2e/test.ts",
+      "e2e/test.ts",
+      "e2e/test.ts",
+    ]);
+    assertEquals(records[3].applicability, "inactive");
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("Playwright relative paths cannot escape the configured root", async () => {
+  const root = await fixtureRoot();
+  try {
+    const scope: RunnerScope = {
+      provider: "playwright",
+      scope: "e2e/playwright.config.ts",
+      root: "e2e",
+    };
+    await assertRejects(
+      () =>
+        playwrightRecords(root, scope, {
+          suites: [{
+            title: "",
+            line: 0,
+            specs: [{
+              file: "../frontend/test.ts",
+              title: "outside root",
+              line: 1,
+              tests: [{ expectedStatus: "passed", projectName: "" }],
+            }],
+            suites: [],
+          }],
+        }),
+      Error,
+      "invalid repository-relative path",
+    );
   } finally {
     await Deno.remove(root, { recursive: true });
   }
