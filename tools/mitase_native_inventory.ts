@@ -577,36 +577,11 @@ export async function vitestRecords(
     if (typeof native.name !== "string" || !native.name) {
       throw new Error("Vitest output omitted its exact native fullName");
     }
-    const [prefix, ...rest] = native.name.split(" > ");
-    if (rest.length === 0) {
-      throw new Error("Vitest fullName does not include its source file");
-    }
-    const name = rest.join(" > ");
-    const variants = new Set([path, path.split("/").at(-1)!]);
-    if (path.startsWith(`${scope.root}/`)) {
-      variants.add(path.slice(scope.root.length + 1));
-    }
-    const normalizedPrefix = prefix.replaceAll("\\", "/");
-    if (
-      ![...variants].some((candidate) =>
-        normalizedPrefix === candidate ||
-        normalizedPrefix.endsWith(`/${candidate}`)
-      )
-    ) {
-      throw new Error(
-        "Vitest fullName does not bind to its native source file",
-      );
-    }
-    if (!name) {
-      throw new Error(
-        "Vitest fullName omitted the test name after its source file",
-      );
-    }
     const location = object(native.location ?? {}, "Vitest source location");
     result.push(
       await testRecord(root, scope, {
         path,
-        name,
+        name: native.name,
         project: native.projectName || native.project || null,
         line: location.line ?? native.line,
         applicability: "active",

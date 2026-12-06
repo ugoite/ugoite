@@ -115,7 +115,7 @@ Deno.test("Vitest records retain native full title and validate the source line"
     };
     const records = await vitestRecords(root, scope, [{
       file: `${root}/frontend/test.ts`,
-      name: "frontend/test.ts > outer > inner > retains identity",
+      name: "outer > inner > retains identity",
       location: { line: 2 },
     }]);
     assertEquals(records[0].name, "outer > inner > retains identity");
