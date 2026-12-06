@@ -113,6 +113,11 @@ Hosted Playwright lanes install Chromium, which is used by their selected test
 sets; local setup continues to install Chromium and WebKit for the broader E2E
 suite.
 
+Focused Playwright tasks select tagged cases through the runner's native tag
+metadata. Keep a task's filename list only when the complete files define its
+scope; avoid pairing a file allowlist with a tag or title filter that already
+identifies the same cases.
+
 The owner-composition lane keeps the Metric/table-pagination, source ACL, and
 owner-recovery suites in separate Playwright invocations. ACL tests deliberately
 revoke a session, so browser state must not carry into the other suites. The

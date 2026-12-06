@@ -15,7 +15,10 @@ Tests are organized around the shared Rust core and thin adapters.
   report has no hard threshold and is not a merge-quality metric. UI behavior
   remains under behavior tests and E2E. The active `main only pr` repository
   ruleset requires the `ci-required` status check.
-- Playwright end-to-end tests exercise source/container parity.
+- Playwright end-to-end tests exercise source/container parity. Native Playwright
+  tags select overlapping focused lanes such as smoke and Asset ownership; the
+  runner's tag metadata is the selection source when a task targets tagged
+  cases. Keep whole-file selectors only when the entire file defines the lane.
 - A focused docsite-navigation Playwright lane validates the built Starlight
   artifact, repository-level docs SSOT wiring, and GitHub Pages base-path
   navigation without paying the full backend/runtime-image startup cost.

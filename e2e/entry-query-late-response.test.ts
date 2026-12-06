@@ -60,6 +60,7 @@ test.use({ trace: "on" });
 
 test(
   "@smoke EntryQuery ignores delayed superseded responses in Chromium",
+  { tag: "@smoke-core" },
   async ({
     page,
     request,

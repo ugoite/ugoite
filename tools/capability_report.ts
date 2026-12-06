@@ -277,7 +277,7 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
     operations: ["entry.query", "entry.query.count"],
     requirement_criterion_refs: [
       "REQ-SRCH-006#criterion.query-operation",
-      "REQ-FE-020#criterion.entry-query-filtering",
+      "REQ-FE-020#criterion.default",
     ],
     artifact_paths: [
       "frontend/src/lib/entry-query.ts",
@@ -435,7 +435,7 @@ export const PREFLIGHT_ROWS: PreflightRowSeed[] = [
       "REQ-JOURNEY-001#criterion.entry-create",
       "REQ-JOURNEY-001#criterion.entry-edit",
       "REQ-JOURNEY-001#criterion.entry-restore",
-      "REQ-API-002#criterion.entry-lifecycle",
+      "REQ-API-002#criterion.default",
     ],
     artifact_paths: [
       "crates/ugoite-core/src/lib.rs",
@@ -627,13 +627,13 @@ export const JOURNEY_CAPABILITIES: JourneyCapability[] = [
     id: "entry-create",
     checkpoint: "Entry create",
     operations: ["entry.create", "entry.list", "entry.get"],
-    requirement: "REQ-ENTRY-001#criterion.creation",
+    requirement: "REQ-ENTRY-001#criterion.default",
   },
   {
     id: "entry-edit",
     checkpoint: "Entry edit",
     operations: ["entry.update"],
-    requirement: "REQ-ENTRY-003#criterion.update",
+    requirement: "REQ-ENTRY-003#criterion.default",
   },
   {
     id: "search-keyword",
@@ -645,13 +645,13 @@ export const JOURNEY_CAPABILITIES: JourneyCapability[] = [
     id: "entry-history",
     checkpoint: "History",
     operations: ["entry.history", "entry.revision"],
-    requirement: "REQ-ENTRY-005#criterion.history",
+    requirement: "REQ-ENTRY-005#criterion.default",
   },
   {
     id: "entry-restore",
     checkpoint: "Restore",
     operations: ["entry.restore"],
-    requirement: "REQ-ENTRY-005#criterion.history",
+    requirement: "REQ-ENTRY-005#criterion.default",
   },
 ];
 
