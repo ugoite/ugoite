@@ -79,7 +79,7 @@ export interface DenoExecutionReport {
     provider: "deno";
     scope: string;
     project: null;
-    lane: "web";
+    lane: string;
     exit_code: number;
     tests: DenoExecutionTest[];
   }];
@@ -138,12 +138,14 @@ export async function collectDenoToolsInventory(options: {
   workspaceRoot: string;
   revision: string;
   profile: string;
+  lane?: string;
   runId?: string | null;
   runAttempt?: number | null;
 }): Promise<DenoCollectionResult> {
   const workspaceRoot = await Deno.realPath(options.workspaceRoot);
   validateSnapshotContext(options.revision, options.profile);
   validateRunContext(options.runId ?? null, options.runAttempt ?? null);
+  const lane = resolveDenoExecutionLane(options.lane);
 
   const pinnedVersion = await readPinnedDenoVersion(workspaceRoot);
   if (Deno.version.deno !== pinnedVersion) {
@@ -273,7 +275,7 @@ export async function collectDenoToolsInventory(options: {
         provider: "deno",
         scope: DENO_TOOLS_SCOPE,
         project: null,
-        lane: "web",
+        lane,
         exit_code: output.code,
         tests: parsed.tests,
       }],
@@ -1037,6 +1039,14 @@ function validateRunContext(
   }
 }
 
+export function resolveDenoExecutionLane(lane?: string): string {
+  const resolved = lane ?? "web";
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(resolved)) {
+    throw new Error("Deno execution lane must be a non-empty lane identifier");
+  }
+  return resolved;
+}
+
 async function readPinnedDenoVersion(workspaceRoot: string): Promise<string> {
   const mise = await Deno.readTextFile(`${workspaceRoot}/mise.toml`);
   const match = mise.match(/^\s*deno\s*=\s*"([^"]+)"\s*$/m);
@@ -1111,6 +1121,7 @@ function parseArguments(args: string[]): {
   workspaceRoot: string;
   revision: string;
   profile: string;
+  lane: string;
   runId: string | null;
   runAttempt: number | null;
   inventoryOutput: string;
@@ -1139,14 +1150,14 @@ function parseArguments(args: string[]): {
       throw new Error(`Missing required option ${option}`);
     }
   }
-  if (values.size !== required.length) {
-    const allowed = new Set([...required, "--run-id", "--run-attempt"]);
-    if ([...values.keys()].some((option) => !allowed.has(option))) {
-      throw new Error("Unknown Deno inventory option");
-    }
-    if (values.size > required.length + 2) {
-      throw new Error("Unknown Deno inventory option");
-    }
+  const allowed = new Set([
+    ...required,
+    "--lane",
+    "--run-id",
+    "--run-attempt",
+  ]);
+  if ([...values.keys()].some((option) => !allowed.has(option))) {
+    throw new Error("Unknown Deno inventory option");
   }
   const runId = values.get("--run-id") ?? null;
   const runAttemptValue = values.get("--run-attempt");
@@ -1157,6 +1168,7 @@ function parseArguments(args: string[]): {
     workspaceRoot: values.get("--workspace")!,
     revision: values.get("--revision")!,
     profile: values.get("--profile")!,
+    lane: resolveDenoExecutionLane(values.get("--lane")),
     runId,
     runAttempt,
     inventoryOutput: values.get("--inventory-output")!,

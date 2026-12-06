@@ -4,6 +4,7 @@ import {
   assertDenoTestRunIsCollectible,
   collectDenoToolsInventory,
   parseDenoNativeEvidence,
+  resolveDenoExecutionLane,
   snapshotFingerprint,
 } from "./mitase_deno_inventory.ts";
 
@@ -158,6 +159,19 @@ Deno.test("Deno inventory uses the Mitase path-length fingerprint encoding", asy
   );
 });
 
+Deno.test("Deno execution lane defaults locally and validates identifiers", () => {
+  assertEquals(resolveDenoExecutionLane(), "web");
+  assertEquals(
+    resolveDenoExecutionLane("native-inventory"),
+    "native-inventory",
+  );
+  assertThrows(
+    () => resolveDenoExecutionLane("../native-inventory"),
+    Error,
+    "lane identifier",
+  );
+});
+
 Deno.test("Deno execution evidence rejects repeats, retries, and focus", () => {
   assertDenoTestRunIsCollectible(
     'Deno.test(`dynamic ${"name"}`, () => {});\n' +
@@ -214,6 +228,7 @@ Deno.test("Deno collection emits v2 inventory and one-run execution evidence", a
       workspaceRoot: workspace,
       revision: "a".repeat(40),
       profile: "test-profile",
+      lane: "native-inventory",
     });
     assertEquals(result.inventory.schema, "mitase/test-inventory/v2");
     assertEquals(result.inventory.snapshots.length, 1);
@@ -231,6 +246,7 @@ Deno.test("Deno collection emits v2 inventory and one-run execution evidence", a
       applicability: "active",
     }]);
     assertEquals(result.execution.schema, "mitase/test-execution/v1");
+    assertEquals(result.execution.runs[0].lane, "native-inventory");
     assertEquals(result.execution.runs[0].exit_code, 0);
     assertEquals(result.execution.runs[0].tests[0].status, "passed");
     assertEquals(result.execution.runs[0].tests[0].attempts, 1);
