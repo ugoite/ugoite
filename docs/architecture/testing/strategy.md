@@ -4,6 +4,25 @@ title: "Testing strategy"
 
 Tests are organized around the shared Rust core and thin adapters.
 
+Mitase is the source of normative requirements and their resolved Proof owners.
+Author v3 specifications sparsely: keep one statement for each independent
+guarantee, link exact implementation and test identities, and let the official
+graph derive relationships that are unambiguous from those links. Do not add a
+Criterion or Feature for each function or test, mirror runner configuration in
+specification files, or keep a second ownership or quality evaluator in Ugoite.
+When an assertion has no honest current owner, review its meaning and execution
+before changing either the specification or the test.
+
+Native collection, applicability, CI selection, and observed results are
+separate facts. The collector must use the configured runner's full native
+selection and report exact identities and complete scope for every configured
+profile. CI evidence is bound to the source revision and workflow run; a
+successful job with skipped, missing, empty, or stale required test evidence
+does not prove the affected guarantee. Reuse a suite's result report instead of
+rerunning the suite for inventory or each Proof. Keep isolated execution where
+it observes a separate failure boundary, including live storage authorization,
+Browser recovery, portable CLI behavior, and packaged artifacts.
+
 - Rust unit/integration tests cover domain, storage, core, server, CLI, API
   protocol, and WASM.
 - Frontend/docsite/tool tests run through Deno and Vitest.
