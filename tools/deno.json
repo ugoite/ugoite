@@ -6,6 +6,8 @@
     "create-pr": "deno run -A create_pr.ts"
   },
   "imports": {
+    "@std/xml/parse": "jsr:@std/xml@0.2.0/parse",
+    "@std/xml/types": "jsr:@std/xml@0.2.0/types",
     "typescript": "npm:typescript@5.9.3",
     "yaml": "npm:yaml@2.9.1"
   }
