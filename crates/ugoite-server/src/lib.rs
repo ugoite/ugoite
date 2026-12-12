@@ -13419,7 +13419,9 @@ mod canonical_entry_query_tests {
                 get(list_forms).post(upsert_form),
             )
             .route("/spaces/{space_id}/entries/query", post(query_entry_page))
-            .layer(Extension(content_identity(owner, space_uid)))
+            .layer(Extension(
+                super::authentication_regression_tests::content_identity(owner, space_uid),
+            ))
             .with_state(state);
 
         let create = json!({
