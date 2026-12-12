@@ -75,18 +75,15 @@ regenerate it with
 
 ## Requirements and tests
 
-Requirement IDs use `REQ-<CATEGORY>-<NNN>`. Tests should include the relevant ID
-in the test name or nearby source so traceability can be generated from the
-repository. A missing trace is documented as `untraced`, not masked with a
-deleted path.
+Requirement IDs use `REQ-<CATEGORY>-<NNN>`. Use stable IDs when a product
+obligation needs a direct implementation or test reference; test names do not
+need specification IDs for ordinary regression coverage.
 
-New or reworked specifications must keep `mitase:quality-gate` green: read any
-new `MITASE-QUALITY-*` finding, resolve the duplication or split the
-responsibility, or record the design reason in
-`tools/mitase_quality_baseline.json` through a reviewed commit. Never silence a
-warning mechanically — do not move a local acceptance condition into an abstract
-Policy, bulk-reword statements, or delete evidence just to clear the gate.
-Resolved baseline entries are pruned so regressions resurface.
+Use `mise run mitase:check` to validate authored references with the pinned
+Mitase release. Mitase does not run tests; the normal Rust, Deno, Vitest, and
+Playwright tasks own execution and results. Only add a test reference when it
+expresses a useful product verification relationship. Do not add a second
+inventory or permanent audit record for other tests.
 
 ## Pull requests
 

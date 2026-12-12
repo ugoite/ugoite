@@ -2,10 +2,6 @@
 
 -
 
-## Related Issue (required)
-
-close: # (or: closes #)
-
 ## Knowledge Compatibility Review
 
 Review the [v0.1 Knowledge compatibility floor](../docs/architecture/release/v0.1-knowledge-compatibility.md)

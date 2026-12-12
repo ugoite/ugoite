@@ -1,125 +1,13 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: frontend
-category: Frontend Space selection and preference surfaces
 features:
-  - id: FEAT-FE-006
-    title: SQL editor and stateless query clients
-    summary: Connect the browser SQL editor, shared SQL rules, saved-query client, and stateless SQL query result flow.
-    status: implemented
-    bindings:
-      - id: frontend
-        role: implementation
-        facet: frontend
-        responsibility: Keep SQL editing, shared completion rules, saved-query lifecycle calls, and stateless SQL result access connected to the shipped frontend artifacts.
-        targets:
-          - id: sql-editor
-            adapter: typescript
-            path: frontend/src/components/SqlQueryEditor.tsx
-            selector: { kind: symbol, name: SqlQueryEditor }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-036#criterion.editor-contract
-              - kind: satisfies
-                criterion: REQ-FE-036#criterion.schema-completion
-          - id: shared-sql-rules
-            adapter: declared
-            path: shared/sql/ugoite-sql-rules.json
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-036#criterion.shared-rules
-          - id: saved-sql-client
-            adapter: typescript
-            path: frontend/src/lib/sql-api.ts
-            selector: { kind: symbol, name: sqlApi }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-050#criterion.saved-query-lifecycle
-              - kind: satisfies
-                criterion: REQ-FE-050#criterion.typed-errors
-  - id: FEAT-FE-007
-    title: Saved SQL route workflows
-    summary: Connect Saved SQL creation and detail routes to direct text editing, the guarded Form starter, and the ordinary save/run lifecycle.
-    status: implemented
-    bindings:
-      - id: frontend
-        role: implementation
-        facet: frontend
-        responsibility: Keep Saved SQL list and creation actions, direct SQL text editing, detail navigation, editable user-query content, read-only search-history review, stateless variable-free result navigation, and variable-input actions connected to the shipped routes.
-        targets:
-          - id: sql-index-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/index.tsx
-            selector: { kind: symbol, name: SpaceSqlIndexRoute }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-061#criterion.list-and-create-action
-              - kind: satisfies
-                criterion: REQ-FE-061#criterion.empty-state
-              - kind: satisfies
-                criterion: REQ-FE-061#criterion.load-error
-          - id: sql-detail-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/index.tsx
-            selector: { kind: symbol, name: SpaceSqlDetailRoute }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-081#criterion.shared-text-authoring
-              - kind: satisfies
-                criterion: REQ-FE-062#criterion.detail-summary
-              - kind: satisfies
-                criterion: REQ-FE-062#criterion.form-binding-identifiers
-              - kind: satisfies
-                criterion: REQ-FE-062#criterion.supported-actions
-              - kind: satisfies
-                criterion: REQ-FE-062#criterion.revision-aware-save
-              - kind: satisfies
-                criterion: REQ-FE-062#criterion.delete
-              - kind: satisfies
-                criterion: REQ-FE-062#criterion.search-history-read-only
-          - id: sql-create-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/new.tsx
-            selector: { kind: symbol, name: SpaceQueryCreateRoute }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-063#criterion.relation-free-starter
-              - kind: satisfies
-                criterion: REQ-FE-063#criterion.explicit-save-and-run
-              - kind: satisfies
-                criterion: REQ-FE-081#criterion.shared-text-authoring
-          - id: sql-run-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.tsx
-            selector: { kind: symbol, name: SpaceSqlRunRoute }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.no-redundant-result-explanation
-          - id: sql-result-table
-            adapter: typescript
-            path: frontend/src/components/SqlResultTable.tsx
-            selector: { kind: symbol, name: SqlResultTable }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.exact-integer-presentation
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.native-page-rows
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.source-native-table-visual-details
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.table-identity-keyboard-scroll
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
+  FEAT-FE-006:
+    description: Connect the browser SQL editor, saved-query client, and stateless SQL query result flow.
+    targets:
+      sql-editor: frontend/src/components/SqlQueryEditor.tsx#symbol=SqlQueryEditor
+  FEAT-FE-007:
+    description: Connect Saved SQL creation and detail routes to direct text editing, the guarded Form starter,
+      and the ordinary save/run lifecycle.
+    targets:
+      sql-create-route: frontend/src/routes/spaces/[space_id]/sql/new.tsx#symbol=SpaceQueryCreateRoute
+      sql-detail-route: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/index.tsx#symbol=SpaceSqlDetailRoute
+      sql-index-route: frontend/src/routes/spaces/[space_id]/sql/index.tsx#symbol=SpaceSqlIndexRoute
+      sql-run-route: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.tsx#symbol=SpaceSqlRunRoute

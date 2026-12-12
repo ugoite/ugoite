@@ -1,313 +1,41 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: search
-category: Search
 features:
-  - id: FEAT-SRCH-001
-    title: Search core
-    summary: Provide keyword text and structured filters over current authorized Entries through the canonical EntryQuery collection read, with native fallback when derived data cannot be used. Criterion-specific proof for derived projection and fallback behavior remains pending. AssetText derived search is no longer on the Entry read path; the explicit rebuild boundary is unchanged.
-    status: implemented
-    bindings:
-      - id: core
-        role: implementation
-        facet: core
-        responsibility: Own the canonical EntryQuery filter semantics and capability descriptor; implement the exact current Entry keyword scan, authorized AssetText projection, and native fallback behavior used by the operator surfaces.
-        targets:
-          - id: entry-query
-            adapter: rust
-            path: crates/ugoite-core/src/entry_query.rs
-            selector: { kind: symbol, name: EntryQuery }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-001#criterion.keyword-search
-              - kind: satisfies
-                criterion: REQ-SRCH-005#criterion.structured-search-reuse
-              - kind: satisfies
-                criterion: REQ-SRCH-006#criterion.query-operation
-          - id: entry-query-capability
-            adapter: rust
-            path: crates/ugoite-core/src/entry_query.rs
-            selector: { kind: symbol, name: entry_field_capability }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-005#criterion.structured-search-reuse
-          - id: search-entries
-            adapter: rust
-            path: crates/ugoite-iceberg/src/search.rs
-            selector: { kind: symbol, name: search_entries }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-002#criterion.current-entry-scan
-              - kind: satisfies
-                criterion: REQ-SRCH-002#criterion.missing-derived-fallback
-              - kind: satisfies
-                criterion: REQ-SRCH-002#criterion.stale-derived-fallback
-              - kind: satisfies
-                criterion: REQ-SRCH-002#criterion.corrupt-derived-fallback
-      - id: derived
-        role: implementation
-        facet: derived
-        responsibility: Keep explicit AssetText rebuilds, derived-only boundaries, and related operator surfaces connected to the canonical index implementation.
-        targets:
-          - id: reindex
-            adapter: rust
-            path: crates/ugoite-iceberg/src/index.rs
-            selector: { kind: symbol, name: reindex_all }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-007#criterion.derived-rebuild
-              - kind: satisfies
-                criterion: REQ-SRCH-007#criterion.derived-boundary
-          - id: word-count
-            adapter: rust
-            path: crates/ugoite-domain/src/text.rs
-            selector: { kind: symbol, name: compute_word_count }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-007#criterion.word-count-separation
-      - id: server
-        role: operation
-        facet: backend
-        responsibility: Expose the canonical EntryQuery collection reads through the backend adapter; Space authorization remains the security requirement owned by the unmigrated Security domain.
-        targets:
-          - id: entry-query-handler
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: query_entry_page }
-          - id: entry-query-count-handler
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: count_entry_query }
-      - id: server-implementation
-        role: implementation
-        facet: backend
-        responsibility: Implement the authenticated EntryQuery HTTP handlers and delegate text and filter reads to the authorized service boundary.
-        targets:
-          - id: entry-query-handler
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: query_entry_page }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-001#criterion.keyword-search
-              - kind: satisfies
-                criterion: REQ-SRCH-001#criterion.http-search-operation
-              - kind: satisfies
-                criterion: REQ-SRCH-006#criterion.query-operation
-              - kind: satisfies
-                criterion: REQ-SRCH-006#criterion.projected-form-system-fields
-      - id: frontend
-        role: implementation
-        facet: frontend
-        responsibility: Keep the shipped Search route preset and shared EntryBrowser on the canonical EntryQuery controller in the Search feature artifact graph. UI consistency across result surfaces comes from the shared visual and interaction vocabulary; row semantics stay surface-owned and paging stays controller-owned, so consistency never requires one generic result component.
-        targets:
-          - id: search-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/search.tsx
-            selector: { kind: symbol, name: SpaceSearchRoute }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-004#criterion.keyword-first-route
-              - kind: satisfies
-                criterion: REQ-SRCH-005#criterion.structured-search-reuse
-          - id: entry-browser
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-005#criterion.structured-search-reuse
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.source-native-table-visual-details
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.table-identity-keyboard-scroll
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-          - id: entry-result-table
-            adapter: typescript
-            path: frontend/src/components/EntryResultTable.tsx
-            selector: { kind: symbol, name: EntryResultTable }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.native-page-rows
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.source-native-table-visual-details
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.keyboard-row-navigation
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.table-identity-keyboard-scroll
-              - kind: satisfies
-                criterion: REQ-FE-065#criterion.confirm-action
-          - id: result-pagination
-            adapter: typescript
-            path: frontend/src/components/ResultPagination.tsx
-            selector: { kind: symbol, name: ResultPagination }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-          - id: row-action-focus-helper
-            adapter: typescript
-            path: frontend/src/lib/row-action-focus.ts
-            selector: { kind: symbol, name: createRowActionKeyHandler }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-068#criterion.keyboard-row-navigation
-          - id: entry-query-controller
-            adapter: typescript
-            path: frontend/src/lib/entry-query.ts
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-004#criterion.keyword-first-route
-              - kind: satisfies
-                criterion: REQ-SRCH-005#criterion.structured-search-reuse
-      - id: service
-        role: operation
-        facet: service
-        responsibility: Keep the canonical EntryQuery service operations connected to the implementation and operator surfaces.
-        targets:
-          - id: entry-query-service
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: query_entry_page_authorized_for_principals }
-      - id: service-implementation
-        role: implementation
-        facet: service
-        responsibility: Project Form properties independently from system timestamps in the canonical EntryQuery result.
-        targets:
-          - id: entry-query-projection
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: project_entry_fields }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-006#criterion.projected-form-system-fields
-      - id: cli-entry-query
-        role: implementation
-        facet: cli
-        responsibility: Render selected EntryQuery columns from their semantic field source so Form property names cannot collide with system timestamps.
-        targets:
-          - id: entry-query-display
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry_query.rs
-            selector: { kind: symbol, name: display_row }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-006#criterion.cli-projection-values
-      - id: cli-implementation
-        role: implementation
-        facet: cli
-        responsibility: Implement the explicit derived-relation rebuild commands exposed by the Ugoite CLI.
-        targets:
-          - id: index-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/index.rs
-            selector: { kind: symbol, name: run }
-            claims:
-              - kind: satisfies
-                criterion: REQ-SRCH-007#criterion.derived-rebuild
-              - kind: satisfies
-                criterion: REQ-SRCH-007#criterion.derived-boundary
-      - id: cli-contract
-        role: contract-source
-        facet: cli
-        responsibility: Define the local explicit derived-relation rebuild boundary.
-        targets:
-          - id: index-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/index.rs
-            selector: { kind: symbol, name: run }
-      - id: user-search-guide
-        role: documentation
-        facet: documentation
-        responsibility: Record the user search guide as the bounded documentation of keyword search and structured filtering reaching the same Entry set on Browser and CLI. This documents verified behavior; it does not execute verification.
-        targets:
-          - id: search-guide-outcome
-            adapter: markdown
-            path: docs/use/search.mdx
-            selector: { kind: heading, value: "Outcome" }
-            claims:
-              - kind: documents
-                anchor: REQ-SRCH-001#criterion.keyword-search
-              - kind: documents
-                anchor: REQ-SRCH-005#criterion.structured-search-reuse
-      - id: contract
-        role: contract-source
-        facet: api
-        responsibility: Define the authoritative EntryQuery collection-read HTTP operations exposed by the Rust server.
-        owns:
-          - id: openapi-source
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: file }
-        targets:
-          - id: entry-query-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/entries/query' }
-          - id: entry-query-count-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/entries/query/count' }
+  FEAT-SRCH-001:
+    description: Provide keyword text and structured filters over current authorized Entries through the canonical
+      EntryQuery collection read, with native fallback when derived data cannot be used. Criterion-specific proof
+      for derived projection and fallback behavior remains pending. AssetText derived search is no longer on the
+      Entry read path; the explicit rebuild boundary is unchanged.
+    targets:
+      entry-browser: frontend/src/components/EntryBrowser.tsx
+      entry-query: crates/ugoite-core/src/entry_query.rs#symbol=EntryQuery
+      entry-query-projection: crates/ugoite-iceberg/src/service.rs#symbol=project_entry_fields
+      entry-result-table: frontend/src/components/EntryResultTable.tsx#symbol=EntryResultTable
+      index-command: crates/ugoite-cli/src/commands/index.rs#symbol=run
+      reindex: crates/ugoite-iceberg/src/index.rs#symbol=reindex_all
+      result-pagination: frontend/src/components/ResultPagination.tsx#symbol=ResultPagination
+      search-entries: crates/ugoite-iceberg/src/search.rs#symbol=search_entries
+      search-route: frontend/src/routes/spaces/[space_id]/search.tsx#symbol=SpaceSearchRoute
     contracts:
-      - id: keyword-search
-        kind: http
-        source: FEAT-SRCH-001#binding.contract/target.entry-query-contract
+      keyword-search:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1query%2Fpost
         participants:
-          - target: FEAT-SRCH-001#binding.core/target.entry-query
-            role: implementation
-          - target: FEAT-SRCH-001#binding.service/target.entry-query-service
-            role: service
-          - target: FEAT-SRCH-001#binding.server/target.entry-query-handler
-            role: backend
-          - target: FEAT-SRCH-001#binding.server-implementation/target.entry-query-handler
-            role: backend
-          - target: FEAT-SRCH-001#binding.frontend/target.entry-query-controller
-            role: client
-          - target: FEAT-SRCH-001#binding.frontend/target.search-route
-            role: route
-        guarantees: [REQ-SRCH-001#criterion.keyword-search]
-      - id: structured-query
+          backend: spec:FEAT-ENTRY-001#target.entry-options-2
+          client: spec:FEAT-ENTRY-001#target.entry-query-controller
+          implementation: spec:FEAT-SRCH-001#target.entry-query
+          route: spec:FEAT-SRCH-001#target.search-route
+          service: spec:FEAT-ENTRY-001#target.entry-options
         kind: http
-        source: FEAT-SRCH-001#binding.contract/target.entry-query-contract
+      local-index-rebuild:
+        source: crates/ugoite-cli/src/commands/index.rs#symbol=run
         participants:
-          - target: FEAT-SRCH-001#binding.core/target.entry-query
-            role: implementation
-          - target: FEAT-SRCH-001#binding.service/target.entry-query-service
-            role: service
-          - target: FEAT-SRCH-001#binding.service-implementation/target.entry-query-projection
-            role: implementation
-          - target: FEAT-SRCH-001#binding.server/target.entry-query-handler
-            role: backend
-          - target: FEAT-SRCH-001#binding.server-implementation/target.entry-query-handler
-            role: implementation
-          - target: FEAT-SRCH-001#binding.frontend/target.entry-query-controller
-            role: client
-        guarantees:
-          - REQ-SRCH-006#criterion.query-operation
-          - REQ-SRCH-006#criterion.projected-form-system-fields
-      - id: local-index-rebuild
+          implementation: spec:FEAT-SRCH-001#target.reindex
+          operator: spec:FEAT-SRCH-001#target.index-command
         kind: custom
-        source: FEAT-SRCH-001#binding.cli-contract/target.index-command
+      structured-query:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1query%2Fpost
         participants:
-          - target: FEAT-SRCH-001#binding.derived/target.reindex
-            role: implementation
-          - target: FEAT-SRCH-001#binding.cli-implementation/target.index-command
-            role: operator
-        guarantees:
-          - REQ-SRCH-007#criterion.derived-rebuild
-          - REQ-SRCH-007#criterion.derived-boundary
+          backend: spec:FEAT-ENTRY-001#target.entry-options-2
+          client: spec:FEAT-ENTRY-001#target.entry-query-controller
+          implementation: spec:FEAT-SRCH-001#target.entry-query
+          implementation-2: spec:FEAT-SRCH-001#target.entry-query-projection
+          service: spec:FEAT-ENTRY-001#target.entry-options
+        kind: http

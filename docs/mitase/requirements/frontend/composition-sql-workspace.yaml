@@ -1,40 +1,65 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Typed variable graph Composition Studio
 requirements:
-  - id: REQ-FE-082
-    title: Composition SQL templates and Form seeds
-    description: >-
-      Composition SQL source uses Rust-owned template normalization and typed
-      bindings. Form-derived SQL uses explicit projectable user-data columns;
-      the browser does not add metadata or wildcard fallbacks.
-    priority: high
-    status: implemented
+  REQ-FE-082:
     criteria:
-      - id: inline-template-parameters
-        kind: behavior
-        statement: >-
-          Composition inline SQL stores its authored source with `{{name}}`
-          references. Rust derives the execution SQL before graph validation
-          and request compilation, and preserves marker-like text in strings,
-          quoted identifiers, and comments. Every discovered parameter has one
-          explicit binding to a compatible scalar graph variable; malformed,
-          missing, unused, or incompatible bindings fail before query
-          execution.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: form-seed-projectable-columns
-        kind: behavior
-        statement: >-
-          A SQL Form seed explicitly projects every supplied
-          projectable user-data column in source order, uses quoted identifiers
-          and unique aliases, and excludes metadata fields from the projection.
-          The generated SQL contains no `SELECT *` or synthetic `LIMIT`.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-006#rule.governance]
-      - id: form-seed-without-projectable-columns
-        kind: behavior
-        statement: >-
-          A Form with no projectable user-data columns returns the typed Rust
-          diagnostic. The SQL editor applies no partial seed, and metadata
-          such as `_ugoite_id` is not added as a fallback projection.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-006#rule.governance]
+      inline-template-source-is-authored:
+        statement: Editing inline SQL preserves the authored `{{name}}` template in the Composition graph node.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-sql-variable-workspace
+      inline-template-markers-validate:
+        statement: Rust graph validation recognizes `{{name}}` parameters while leaving marker-like text in strings
+          and comments untouched, and rejects malformed or unterminated markers.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-query-graph
+        verifies: crates/ugoite-domain/src/composition/variable_graph.rs#test=composition%3A%3Avariable_graph%3A%3Atests%3A%3Ainline_template_markers_validate_bindings
+      inline-template-parameters-require-exact-bindings:
+        statement: Every inline SQL parameter has one explicit graph binding, and every such binding is used.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-query-graph
+        verifies: crates/ugoite-domain/src/composition/variable_graph.rs#test=composition%3A%3Avariable_graph%3A%3Atests%3A%3Ainline_sql_parameters_require_exact_explicit_bindings
+      inline-template-bindings-require-existing-scalar-variables:
+        statement: Rust graph validation rejects inline SQL bindings to missing variables or Table results.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-COMP-010#target.inline-query-graph
+        verifies: crates/ugoite-domain/src/composition/variable_graph.rs#test=composition%3A%3Avariable_graph%3A%3Atests%3A%3Arejects_missing_references_and_table_to_scalar_bindings
+      inline-template-normalizes-before-execution:
+        statement: Core converts inline `{{name}}` parameters to execution SQL and preserves marker-like text in
+          strings and comments before validating the result source.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-COMP-015#target.composition-query-template-normalization
+        verifies: crates/ugoite-core/src/composition_query.rs#test=composition_query%3A%3Atests%3A%3Ainline_sql_templates_normalize_for_execution_and_result_source_validation
+        contract: spec:FEAT-COMP-015#contract.sql-template-normalization
+      form-seed-projects-explicit-columns:
+        statement: A SQL Form seed projects supplied user-data columns in source order with quoted identifiers and
+          unique aliases, excluding metadata fields and wildcard or synthetic limits.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-006#rule.default
+        implements: spec:FEAT-COMP-015#target.composition-form-query-seed
+        verifies: crates/ugoite-domain/src/composition/form_query.rs#test=composition%3A%3Aform_query%3A%3Atests%3A%3Aform_seed_projects_fields_with_unique_aliases
+        contract: spec:FEAT-COMP-015#contract.form-seed-projection
+      form-seed-requires-projectable-columns:
+        statement: Rust returns a typed diagnostic when a Form has no projectable user-data columns.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-006#rule.default
+        implements: spec:FEAT-COMP-015#target.composition-form-query-seed
+        verifies: crates/ugoite-domain/src/composition/form_query.rs#test=composition%3A%3Aform_query%3A%3Atests%3A%3Aform_seed_rejects_empty_projectable_fields
+        contract: spec:FEAT-COMP-015#contract.form-seed-projection
+      form-seed-error-does-not-apply-a-partial-selection:
+        statement: When a Form has no projectable fields, the SQL Form control shows the Rust diagnostic without
+          applying a partial seed or changing the selection.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-006#rule.default
+        implements: spec:FEAT-COMP-015#target.sql-form-seed-control
+        contract: spec:FEAT-COMP-015#contract.form-seed-projection

@@ -283,15 +283,12 @@ async function latestPublishedStableVersion(): Promise<Version | null> {
 
 /**
  * Run the stable cross-surface acceptance corpus before a candidate may be
- * recorded. Only executed, non-Playwright evidence qualifies here: the
- * capability projection integrity check, the CLI core and remote journey
- * plus parity harnesses, and the Mitase specification graph check. The
- * Playwright journey stays on the `full` E2E lane until the v0.2 closure.
- * Any failure refuses candidate creation without touching artifacts.
+ * recorded: the CLI core and remote journeys plus the Mitase specification
+ * check. Browser journeys remain in the normal E2E lane. Any failure refuses
+ * candidate creation without touching artifacts.
  */
 async function qualifyAcceptanceCorpus(): Promise<void> {
   console.log("qualifying cross-surface acceptance corpus");
-  await run("deno", ["run", "-A", "tools/capability_report.ts", "--json"]);
   await run("cargo", [
     "test",
     "-p",

@@ -202,7 +202,6 @@ test.describe("Result surface narrow viewports", () => {
   });
 
   test("REQ-FE-068: Saved SQL 1-column keeps Count operable at narrow widths", async ({ page }) => {
-    // Mitase evidence: REQ-FE-068#criterion.local-horizontal-overflow.
     test.setTimeout(120_000);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
@@ -239,7 +238,6 @@ test.describe("Result surface narrow viewports", () => {
   });
 
   test("REQ-FE-068: Saved SQL many-column localizes overflow in the result viewport", async ({ page }) => {
-    // Mitase evidence: REQ-FE-068#criterion.local-horizontal-overflow.
     test.setTimeout(120_000);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
@@ -284,7 +282,6 @@ test.describe("Result surface narrow viewports", () => {
   });
 
   test("REQ-FE-068: SQL table reflows at the 640px CSS viewport used by 200% zoom", async ({ page }) => {
-    // Mitase evidence: REQ-FE-068#criterion.local-horizontal-overflow.
     // A 1280px desktop viewport at 200% browser zoom has a 640 CSS-pixel
     // layout viewport; Playwright models that reflow width directly.
     test.setTimeout(120_000);

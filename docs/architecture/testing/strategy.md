@@ -46,9 +46,9 @@ Tests are organized around the shared Rust core and thin adapters.
   seed micro-optimization stays out of the roadmap without
   product-bottleneck evidence from a user-facing path.
 
-Requirement IDs embedded in test names/source provide traceability. A
-requirement without a current test reference is labeled `untraced`; deleted
-paths are not retained as evidence.
+Use exact test references for the obligations that need a primary proof.
+Ordinary regression tests remain owned by their native suite and do not need a
+specification ID or permanent audit assignment.
 
 Focused checks cover required-result gate behavior, changed-path impact
 selection, the frontend protocol coverage contract, and artifact provenance.

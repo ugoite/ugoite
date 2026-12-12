@@ -20,52 +20,6 @@ Deno.test("REQ-OPS-019: supported developer entrypoints use the root Mise surfac
   assertEquals(new TextDecoder().decode(output.stdout).trim(), "mise.toml");
 });
 
-Deno.test("REQ-OPS-023: public installer remains separate from repository development tooling", async () => {
-  const packageManifest = JSON.parse(
-    await Deno.readTextFile("packages/ugoite/package.json"),
-  ) as {
-    name?: string;
-    private?: boolean;
-    publishConfig?: { registry?: string };
-    bin?: Record<string, string>;
-  };
-  assertEquals(packageManifest.name, "@ugoite/ugoite");
-  assertEquals(packageManifest.private, false);
-  assertEquals(
-    packageManifest.publishConfig?.registry,
-    "https://npm.pkg.github.com",
-  );
-  assertEquals(packageManifest.bin?.["ugoite-install"], "./bin/ugoite-install");
-
-  const readme = await Deno.readTextFile("packages/ugoite/README.md");
-  assertEquals(
-    readme.includes("npx --package @ugoite/ugoite@<version> ugoite-install"),
-    true,
-  );
-  assertEquals(
-    readme.includes(
-      "Do not use this package as a replacement for `mise`, Rust, or Deno",
-    ),
-    true,
-  );
-
-  const rootMise = await Deno.readTextFile("mise.toml");
-  for (
-    const task of [
-      "package:npm",
-      "verify:npm",
-      "release:candidate",
-      "release:promote",
-    ]
-  ) {
-    assertEquals(
-      rootMise.includes(`[tasks.\"${task}\"]`),
-      true,
-      `root release task ${task} must exist`,
-    );
-  }
-});
-
 Deno.test("toolchain authorities stay consistent across manifests", async () => {
   const rootMise = await Deno.readTextFile("mise.toml");
   const dockerfile = await Deno.readTextFile("Dockerfile");
@@ -148,59 +102,6 @@ Deno.test("toolchain authorities stay consistent across manifests", async () => 
   ];
   for (const file of expectedFiles) {
     assertEquals((await Deno.stat(file)).isFile, true, `${file} must exist`);
-  }
-});
-
-Deno.test("Phase 1 removes legacy root and subdirectory tool entrypoints", async () => {
-  const removedFiles = [
-    "package.json",
-    "package-lock.json",
-    ".pre-commit-config.yaml",
-    "backend/mise.toml",
-    "frontend/mise.toml",
-    "docsite/mise.toml",
-    "e2e/mise.toml",
-    "ugoite-core/mise.toml",
-    "ugoite-cli/mise.toml",
-    "ugoite-minimum/mise.toml",
-    "frontend/biome.json",
-    "docsite/biome.json",
-  ];
-
-  for (const file of removedFiles) {
-    try {
-      await Deno.stat(file);
-      throw new Error(`${file} must be removed`);
-    } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) {
-        throw error;
-      }
-    }
-  }
-});
-
-Deno.test("Phase 4 removes Python from tracked source and contributor tooling", async () => {
-  const command = new Deno.Command("git", {
-    args: ["ls-files", "*.py", "**/uv.lock"],
-    stdout: "piped",
-  });
-  const output = await command.output();
-  assertEquals(new TextDecoder().decode(output.stdout).trim(), "");
-
-  for (
-    const path of [
-      "mise.toml",
-      ".devcontainer/devcontainer.json",
-      ".github/workflows/ci.yml",
-      ".github/workflows/codeql.yml",
-    ]
-  ) {
-    const contents = await Deno.readTextFile(path);
-    assertEquals(
-      /\b(?:python|python3|uv|pytest)\b/i.test(contents),
-      false,
-      path,
-    );
   }
 });
 

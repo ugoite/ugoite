@@ -17,8 +17,6 @@ test.describe("Docsite onboarding", () => {
   });
 
   test("REQ-E2E-008: the canonical docs landing page gives users concrete start paths", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-008#criterion.landing-content.
-    // Mitase evidence: REQ-E2E-008#criterion.start-paths.
     await page.goto(buildDocsiteUrl("/"), { waitUntil: "networkidle" });
 
     await expect(

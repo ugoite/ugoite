@@ -1,265 +1,47 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: assets
-category: Asset lifecycle and access surfaces
 features:
-  - id: FEAT-ASSET-001
-    title: Asset lifecycle and access
-    summary: Connect the Asset object lifecycle, typed Form references, authorized byte access, logical deletion, and AssetText derivation across exact Ugoite artifacts without introducing a Ugoite-specific specification kind.
-    status: implemented
-    bindings:
-      - id: core
-        role: implementation
-        facet: core
-        responsibility: Implement exact Asset object writes, reads, deletion publication, reference guards, and object-size boundaries.
-        targets:
-          - id: upload-object
-            adapter: rust
-            path: crates/ugoite-iceberg/src/asset.rs
-            selector: { kind: symbol, name: save_asset_with_media_type }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-001#criterion.stable-object
-              - kind: satisfies
-                criterion: REQ-ASSET-001#criterion.typed-reference
-              - kind: satisfies
-                criterion: REQ-ASSET-001#criterion.metadata-safe-name
-              - kind: satisfies
-                criterion: REQ-ASSET-001#criterion.no-entry-side-effect
-          - id: read-object
-            adapter: rust
-            path: crates/ugoite-iceberg/src/asset.rs
-            selector: { kind: symbol, name: read_asset }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-002#criterion.exact-object-read
-              - kind: satisfies
-                criterion: REQ-ASSET-003#criterion.logical-deletion
-          - id: delete-object
-            adapter: rust
-            path: crates/ugoite-iceberg/src/asset.rs
-            selector: { kind: symbol, name: delete_asset }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-003#criterion.exact-catalog-head
-              - kind: satisfies
-                criterion: REQ-ASSET-003#criterion.referenced-asset-protection
-              - kind: satisfies
-                criterion: REQ-ASSET-003#criterion.logical-deletion
-          - id: reference-guard
-            adapter: rust
-            path: crates/ugoite-iceberg/src/asset.rs
-            selector: { kind: symbol, name: current_asset_reference_exists_in_workspace }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-002#criterion.reference-edge-authorization
-              - kind: satisfies
-                criterion: REQ-ASSET-003#criterion.referenced-asset-protection
-      - id: derived
-        role: implementation
-        facet: derived
-        responsibility: Build the replaceable AssetText DerivedRelation from authoritative current Entry references with bounded extraction and independent failure handling.
-        targets:
-          - id: asset-text-rebuild
-            adapter: rust
-            path: crates/ugoite-iceberg/src/derived_relation.rs
-            selector: { kind: symbol, name: rebuild_asset_text }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-004#criterion.durable-entry-source
-              - kind: satisfies
-                criterion: REQ-ASSET-004#criterion.bounded-derived-text
-              - kind: satisfies
-                criterion: REQ-ASSET-004#criterion.independent-durability
-              - kind: satisfies
-                criterion: REQ-ASSET-004#criterion.no-derived-authority
-              - kind: satisfies
-                criterion: REQ-STO-013#criterion.space-local-coordinates
-              - kind: satisfies
-                criterion: REQ-STO-013#criterion.non-authoritative-derived-state
-              - kind: satisfies
-                criterion: REQ-STO-013#criterion.rebuildable-builds
-      - id: service
-        role: operation
-        facet: service
-        responsibility: Keep the canonical Asset service surface connected to storage, authorization, reference context, deletion, and derived refresh behavior.
-        targets:
-          - id: save-asset
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: save_asset }
-          - id: save-asset-with-media-type
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: save_asset_with_media_type }
-          - id: read-asset
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: read_asset_authorized_for_principals }
-          - id: delete-asset
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: delete_asset_with_principals }
-      - id: service-guard
-        role: implementation
-        facet: service
-        responsibility: Enforce the explicit containing Entry and Form context at the canonical authorized Asset read boundary.
-        targets:
-          - id: read-context
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: read_asset_authorized_for_principals }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-002#criterion.containing-entry-context
-      - id: server
-        role: operation
-        facet: backend
-        responsibility: Expose authenticated Asset upload, context-bound byte read, and protected deletion through the REST backend adapter.
-        targets:
-          - id: upload-asset
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: upload_asset }
-          - id: get-asset
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_asset }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-002#criterion.containing-entry-context
-          - id: delete-asset
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: delete_asset }
-      - id: frontend
-        role: operation
-        facet: frontend
-        responsibility: Keep the shipped browser Asset API client connected to multipart upload, context-bound read, and deletion operations.
-        targets:
-          - id: asset-api
-            adapter: typescript
-            path: frontend/src/lib/asset-api.ts
-            selector: { kind: symbol, name: assetApi }
-      - id: frontend-implementation
-        role: implementation
-        facet: frontend
-        responsibility: Implement the shipped browser Asset API client for multipart upload, context-bound reads, and deletion.
-        targets:
-          - id: asset-api
-            adapter: typescript
-            path: frontend/src/lib/asset-api.ts
-            selector: { kind: symbol, name: assetApi }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-001#criterion.typed-reference
-              - kind: satisfies
-                criterion: REQ-ASSET-002#criterion.containing-entry-context
-      - id: cli
-        role: operation
-        facet: cli
-        responsibility: Keep local and remote Asset upload and deletion workflows available through the Ugoite CLI operator surface.
-        targets:
-          - id: asset-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/asset.rs
-            selector: { kind: symbol, name: run }
-      - id: cli-implementation
-        role: implementation
-        facet: cli
-        responsibility: Implement the shipped local and remote Asset upload and deletion commands.
-        targets:
-          - id: asset-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/asset.rs
-            selector: { kind: symbol, name: run }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-001#criterion.metadata-safe-name
-          - id: remote-upload
-            adapter: rust
-            path: crates/ugoite-cli/src/http.rs
-            selector: { kind: symbol, name: execute_multipart_for_target }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ASSET-001#criterion.typed-reference
-      - id: cli-contract
-        role: contract-source
-        facet: cli
-        responsibility: Define the CLI Asset upload relation to the canonical Asset object boundary.
-        targets:
-          - id: asset-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/asset.rs
-            selector: { kind: symbol, name: run }
-      - id: contract
-        role: contract-source
-        facet: api
-        responsibility: Define the authoritative Asset HTTP operations exposed by the Rust server and their exact OpenAPI paths.
-        owns:
-          - id: openapi-source
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: file }
-        targets:
-          - id: upload-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/assets' }
-          - id: read-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/assets/{asset_id}' }
-          - id: delete-contract
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: delete, path: '/spaces/{space_id}/assets/{asset_id}' }
+  FEAT-ASSET-001:
+    description: Connect the Asset object lifecycle, typed Form references, authorized byte access, logical deletion,
+      and AssetText derivation across exact Ugoite artifacts without introducing a Ugoite-specific specification
+      kind.
+    targets:
+      asset-api: frontend/src/lib/asset-api.ts#symbol=assetApi
+      asset-command: crates/ugoite-cli/src/commands/asset.rs#symbol=run
+      asset-text-rebuild: crates/ugoite-iceberg/src/derived_relation.rs#symbol=rebuild_asset_text
+      delete-asset: crates/ugoite-iceberg/src/service.rs#symbol=delete_asset_with_principals
+      delete-asset-2: crates/ugoite-server/src/lib.rs#symbol=delete_asset
+      delete-object: crates/ugoite-iceberg/src/asset.rs#symbol=delete_asset
+      get-asset: crates/ugoite-server/src/lib.rs#symbol=get_asset
+      read-asset: crates/ugoite-iceberg/src/service.rs#symbol=read_asset_authorized_for_principals
+      read-object: crates/ugoite-iceberg/src/asset.rs#symbol=read_asset
+      remote-upload: crates/ugoite-cli/src/http.rs#symbol=execute_multipart_for_target
+      upload-asset: crates/ugoite-server/src/lib.rs#symbol=upload_asset
+      upload-object: crates/ugoite-iceberg/src/asset.rs#symbol=save_asset_with_media_type
     contracts:
-      - id: upload
-        kind: http
-        source: FEAT-ASSET-001#binding.contract/target.upload-contract
+      delete:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1assets~1%7Basset_id%7D%2Fdelete
         participants:
-          - target: FEAT-ASSET-001#binding.service/target.save-asset-with-media-type
-            role: service
-          - target: FEAT-ASSET-001#binding.core/target.upload-object
-            role: core
-          - target: FEAT-ASSET-001#binding.server/target.upload-asset
-            role: backend
-          - target: FEAT-ASSET-001#binding.frontend-implementation/target.asset-api
-            role: client
-          - target: FEAT-ASSET-001#binding.cli-implementation/target.remote-upload
-            role: client
-        guarantees: [REQ-ASSET-001#criterion.typed-reference]
-      - id: read
+          backend: spec:FEAT-ASSET-001#target.delete-asset-2
+          client: spec:FEAT-ASSET-001#target.asset-api
+          service: spec:FEAT-ASSET-001#target.delete-asset
         kind: http
-        source: FEAT-ASSET-001#binding.contract/target.read-contract
+      local-cli-upload:
+        source: crates/ugoite-cli/src/commands/asset.rs#symbol=run
         participants:
-          - target: FEAT-ASSET-001#binding.service/target.read-asset
-            role: service
-          - target: FEAT-ASSET-001#binding.service-guard/target.read-context
-            role: service
-          - target: FEAT-ASSET-001#binding.server/target.get-asset
-            role: backend
-          - target: FEAT-ASSET-001#binding.frontend-implementation/target.asset-api
-            role: client
-        guarantees: [REQ-ASSET-002#criterion.containing-entry-context]
-      - id: delete
-        kind: http
-        source: FEAT-ASSET-001#binding.contract/target.delete-contract
-        participants:
-          - target: FEAT-ASSET-001#binding.service/target.delete-asset
-            role: service
-          - target: FEAT-ASSET-001#binding.server/target.delete-asset
-            role: backend
-          - target: FEAT-ASSET-001#binding.frontend-implementation/target.asset-api
-            role: client
-        guarantees: [REQ-ASSET-003#criterion.logical-deletion]
-      - id: local-cli-upload
+          core: spec:FEAT-ASSET-001#target.upload-object
+          operator: spec:FEAT-ASSET-001#target.asset-command
         kind: custom
-        source: FEAT-ASSET-001#binding.cli-contract/target.asset-command
+      read:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1assets~1%7Basset_id%7D%2Fget
         participants:
-          - target: FEAT-ASSET-001#binding.core/target.upload-object
-            role: core
-          - target: FEAT-ASSET-001#binding.cli-implementation/target.asset-command
-            role: operator
-        guarantees: [REQ-ASSET-001#criterion.metadata-safe-name]
+          backend: spec:FEAT-ASSET-001#target.get-asset
+          client: spec:FEAT-ASSET-001#target.asset-api
+          service: spec:FEAT-ASSET-001#target.read-asset
+        kind: http
+      upload:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1assets%2Fpost
+        participants:
+          backend: spec:FEAT-ASSET-001#target.upload-asset
+          client: spec:FEAT-ASSET-001#target.asset-api
+          client-2: spec:FEAT-ASSET-001#target.remote-upload
+          core: spec:FEAT-ASSET-001#target.upload-object
+        kind: http
