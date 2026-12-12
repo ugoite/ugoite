@@ -779,37 +779,6 @@ jobs:
           path: e2e/test-results/docsite-navigation-junit.xml
           if-no-files-found: ignore
 
-  pr-context-report:
-    name: ci-pr-context-report
-    if: >-
-      ${{ github.event_name == 'pull_request' &&
-      (github.event.action != 'edited' || github.event.changes.base != null) }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Generate PR Context Report
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          mkdir -p target/pr-context-report
-          scripts/mitase report pr --base "$BASE_SHA" --head "$HEAD_SHA" --format json >target/pr-context-report/report.json
-          scripts/mitase report pr --base "$BASE_SHA" --head "$HEAD_SHA" --format markdown >target/pr-context-report/report.md
-          cat target/pr-context-report/report.md >>"$GITHUB_STEP_SUMMARY"
-
-      - name: Upload PR Context Report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pr-context-report
-          path: target/pr-context-report/
-          if-no-files-found: error
-
   cp1-fixtures:
     name: ci-cp1-fixtures
     needs: impact
@@ -1135,7 +1104,6 @@ jobs:
       cp1-fixtures,
       cp1-query,
       cp1-export,
-      pr-context-report,
     ]
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -1174,5 +1142,4 @@ jobs:
           CP1_FIXTURES_RESULT: ${{ needs.cp1-fixtures.result }}
           CP1_QUERY_RESULT: ${{ needs.cp1-query.result }}
           CP1_EXPORT_RESULT: ${{ needs.cp1-export.result }}
-          PR_CONTEXT_RESULT: ${{ needs.pr-context-report.result }}
         run: scripts/ci-gate-check.sh

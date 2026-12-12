@@ -1,359 +1,181 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: search
-category: Search behavior and discoverability
 requirements:
-  - id: REQ-SRCH-001
-    title: Keyword search
-    description: Users must be able to search entries by keyword.
-    priority: high
-    status: implemented
+  REQ-SRCH-001:
     criteria:
-      - id: keyword-search
-        kind: behavior
-        statement: Users can search current authorized entries by keyword and receive matching entry summaries.
-        governed_by: [POL-012#rule.governance, POL-011#rule.governance, POL-016#rule.governance]
-      - id: http-search-operation
-        kind: behavior
-        statement: The Search HTTP operation enforces Space read authorization and returns matching Entry summaries through the documented route.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance, POL-012#rule.governance, POL-016#rule.governance]
-    bindings:
-      - id: keyword-test
-        role: verification
-        facet: verification
-        responsibility: Verify keyword search behavior through the existing exact Iceberg integration test.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_search.rs
-            selector: { kind: test, name: test_search_req_srch_001_keyword_search }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-001#criterion.keyword-search
-                covers: [FEAT-SRCH-001#binding.core/target.entry-query]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_search, test: test_search_req_srch_001_keyword_search } }
-      - id: entry-query-text-test
-        role: verification
-        facet: verification
-        responsibility: Verify keyword text search through the canonical EntryQuery collection read with Space read authorization.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: test, name: authentication_regression_tests::test_search_req_sec_006_authorization_filter_before_search }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-001#criterion.keyword-search
-                covers:
-                  - FEAT-SRCH-001#binding.core/target.entry-query
-                  - FEAT-SRCH-001#binding.server-implementation/target.entry-query-handler
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::test_search_req_sec_006_authorization_filter_before_search } }
-              - kind: verifies
-                criterion: REQ-SRCH-001#criterion.http-search-operation
-                covers: [FEAT-SRCH-001#binding.server-implementation/target.entry-query-handler]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::test_search_req_sec_006_authorization_filter_before_search } }
-      - id: entry-query-typed-field-search-test
-        role: verification
-        facet: verification
-        responsibility: Verify canonical EntryQuery keyword search skips non-searchable UUID columns while matching supported scalar list values.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_entry_query_traversal.rs
-            selector: { kind: test, name: text_search_ignores_uuid_and_matches_scalar_lists }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-001#criterion.keyword-search
-                covers: [FEAT-SRCH-001#binding.core/target.entry-query]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_entry_query_traversal, test: text_search_ignores_uuid_and_matches_scalar_lists } }
-  - id: REQ-SRCH-002
-    title: Content-scan search implementation
-    description: Keyword search scans current Entry rows and the authorized AssetText projection. AssetText is an internal derived Iceberg relation; missing, stale, or corrupt derived state degrades to native Entry search. A persistent inverted index is still absent.
-    priority: medium
-    status: implemented
+      keyword-search:
+        statement: Users can search current entries by keyword and receive matching Entry summaries.
+        governed_by:
+        - POL-012#rule.default
+        - POL-011#rule.default
+        - POL-016#rule.default
+        implements:
+        - spec:FEAT-ENTRY-001#target.entry-query-controller
+        - spec:FEAT-SRCH-001#target.entry-query
+        - spec:FEAT-SRCH-001#target.search-route
+        verifies: crates/ugoite-iceberg/tests/test_search.rs#test=test_search_req_srch_001_keyword_search
+        contract: spec:FEAT-SRCH-001#contract.keyword-search
+      content-not-entry-identity:
+        statement: Keyword search matches scalar and list content without treating a UUID-shaped Entry identifier as
+          searchable content.
+        governed_by:
+        - POL-011#rule.default
+        - POL-012#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-SRCH-001#target.search-entries
+        verifies: crates/ugoite-iceberg/tests/test_entry_query_traversal.rs#test=text_search_ignores_uuid_and_matches_scalar_lists
+  REQ-SRCH-002:
     criteria:
-      - id: current-entry-scan
-        kind: behavior
-        statement: Keyword search scans current Entry content for matching keywords.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: authorized-assettext-projection
-        kind: behavior
-        statement: Keyword search includes matching content from the authorized AssetText projection.
-        governed_by: [POL-012#rule.governance, POL-011#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: missing-derived-fallback
-        kind: behavior
-        statement: Search falls back to native current Entry search when the AssetText projection is missing.
-        governed_by: [POL-012#rule.governance, POL-011#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: stale-derived-fallback
-        kind: behavior
+      current-entry-scan-fallback:
+        statement: When the derived AssetText projection is missing, keyword search still scans current Entry content
+          and returns matching current Entries.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-SRCH-001#target.search-entries
+        verifies: crates/ugoite-iceberg/tests/test_search.rs#test=test_search_req_srch_002_fallback_scan
+      referenced-assettext-projection:
+        statement: Search includes matching text materialized from current Entry AssetReferences and excludes
+          unreferenced Assets from the AssetText projection.
+        governed_by:
+        - POL-012#rule.default
+        - POL-011#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-SRCH-001#target.search-entries
+        verifies: crates/ugoite-iceberg/src/derived_relation.rs#test=derived_relation%3A%3Atests%3A%3Atext_asset_materializes_and_is_searchable
+      stale-derived-fallback:
         statement: Search falls back to native current Entry search when the AssetText projection is stale.
-        governed_by: [POL-012#rule.governance, POL-011#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: corrupt-derived-fallback
-        kind: behavior
-        statement: Search falls back to native current Entry search when the AssetText projection is corrupt or unavailable.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-    bindings:
-      - id: content-scan-test
-        role: verification
-        facet: verification
-        responsibility: Verify current Entry content scanning, authorized AssetText projection, and missing, stale, and corrupt derived-state fallback behavior through the exact domain and integration tests.
-        targets:
-          - id: case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_search.rs
-            selector: { kind: test, name: test_search_req_srch_002_fallback_scan }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-002#criterion.current-entry-scan
-                covers: [FEAT-SRCH-001#binding.core/target.search-entries]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_search, test: test_search_req_srch_002_fallback_scan } }
-              - kind: verifies
-                criterion: REQ-SRCH-002#criterion.missing-derived-fallback
-                covers: [FEAT-SRCH-001#binding.core/target.search-entries]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_search, test: test_search_req_srch_002_fallback_scan } }
-          - id: stale-case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_search.rs
-            selector: { kind: test, name: test_search_req_srch_002_stale_derived_fallback }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-002#criterion.stale-derived-fallback
-                covers: [FEAT-SRCH-001#binding.core/target.search-entries]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_search, test: test_search_req_srch_002_stale_derived_fallback } }
-          - id: corrupt-case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_search.rs
-            selector: { kind: test, name: test_search_req_srch_002_corrupt_derived_fallback }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-002#criterion.corrupt-derived-fallback
-                covers: [FEAT-SRCH-001#binding.core/target.search-entries]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_search, test: test_search_req_srch_002_corrupt_derived_fallback } }
-  - id: REQ-SRCH-003
-    title: Ugoite SQL lint and completion rules
-    description: The system MUST provide shared Ugoite SQL linting and completion rules for UI and CLI usage, sourced from a common config in the project root.
-    priority: medium
-    status: implemented
+        governed_by:
+        - POL-012#rule.default
+        - POL-011#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-SRCH-001#target.search-entries
+        verifies: crates/ugoite-iceberg/tests/test_search.rs#test=test_search_req_srch_002_stale_derived_fallback
+      corrupt-derived-fallback:
+        statement: Search falls back to native current Entry search when the AssetText projection is corrupt or
+          unavailable.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-SRCH-001#target.search-entries
+        verifies: crates/ugoite-iceberg/tests/test_search.rs#test=test_search_req_srch_002_corrupt_derived_fallback
+  REQ-SRCH-004:
     criteria:
-      - id: sql-rules
-        kind: behavior
-        statement: Shared SQL linting and completion rules are available to UI and CLI surfaces from common project configuration.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-  - id: REQ-SRCH-004
-    title: Keyword-first search route
-    description: The /spaces/{space_id}/search route MUST present direct keyword entry search as the default experience so users can find entries without first managing saved queries or writing SQL.
-    priority: high
-    status: implemented
+      direct-keyword-experience:
+        statement: The Search route presents direct keyword search as its default experience without requiring users
+          to create saved queries or write SQL first.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: frontend/src/routes/spaces/[space_id]/search.tsx#symbol=SpaceSearchRoute
+      explicit-submit-draft:
+        statement: The Search route keeps unsubmitted keywords as a draft, does not query until form submission, and
+          commits the trimmed value to both the query and visible field.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: frontend/src/routes/spaces/[space_id]/search.tsx#symbol=SpaceSearchRoute
+      result-form-labels:
+        statement: Search results remain visible while Form metadata loads, known Forms resolve by stable form_id, and
+          unresolved Form IDs use the unknown-Form label without rerunning the query.
+        governed_by:
+        - POL-006#rule.default
+        - POL-012#rule.default
+        - POL-014#rule.default
+        implements: frontend/src/routes/spaces/[space_id]/search.tsx#symbol=SpaceSearchRoute
+  REQ-SRCH-005:
     criteria:
-      - id: keyword-first-route
-        kind: behavior
-        statement: The Search route presents direct keyword search as the default experience.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: no-prerequisite-query-management
-        kind: behavior
-        statement: Direct keyword search is usable without requiring users to create saved queries or write SQL first.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-    bindings:
-      - id: frontend-test
-        role: verification
-        facet: verification
-        responsibility: Verify the keyword-first Search route through the exact search UI journey test.
-        targets:
-          - id: case
-            adapter: typescript
-            path: e2e/search-ui.test.ts
-            selector: { kind: test, name: 'REQ-SRCH-004: search page starts with direct keyword search' }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-004#criterion.keyword-first-route
-                covers:
-                  - FEAT-SRCH-001#binding.frontend/target.search-route
-                  - FEAT-SRCH-001#binding.frontend/target.entry-query-controller
-                runner: { runner: e2e-playwright, arguments: { file: e2e/search-ui.test.ts, test: 'REQ-SRCH-004: search page starts with direct keyword search' } }
-  - id: REQ-SRCH-005
-    title: Structured search reuse through shared query infrastructure
-    description: The search route MUST offer structured conditions that send EntryQuery filters through the shared entry.query execution path, and searches MUST remain reusable in place or from a human-readable search-history UI instead of exposing raw query management as the primary workflow.
-    priority: high
-    status: implemented
+      structured-filter-translation:
+        statement: Structured search maps the filter builder to the shared EntryQuery filter contract.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-ENTRY-001#target.entry-query-controller
+        - spec:FEAT-SRCH-001#target.entry-browser
+      saved-query-history-reuse:
+        statement: Human-readable Saved Queries history keeps expert queries reusable without making raw query
+          management the primary search workflow.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements:
+        - spec:FEAT-SRCH-001#target.entry-query
+        - spec:FEAT-SRCH-001#target.search-route
+  REQ-SRCH-006:
     criteria:
-      - id: structured-search-reuse
-        kind: behavior
-        statement: Structured search sends EntryQuery filters through the shared collection-read path and keeps the resulting search reusable in place; saved expert queries remain reusable through human-readable history.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: history-not-raw-query-workflow
-        kind: behavior
-        statement: Search history remains human-readable and reusable without making raw query management the primary workflow.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-    bindings:
-      - id: frontend-test
-        role: verification
-        facet: verification
-        responsibility: Verify EntryQuery structured filtering and human-readable history reuse through exact frontend tests.
-        targets:
-          - id: compile-case
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: 'maps the filter builder to EntryQuery filters' }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-005#criterion.structured-search-reuse
-                covers:
-                  - FEAT-SRCH-001#binding.core/target.entry-query
-                  - FEAT-SRCH-001#binding.core/target.entry-query-capability
-                  - FEAT-SRCH-001#binding.frontend/target.entry-browser
-                  - FEAT-SRCH-001#binding.frontend/target.entry-query-controller
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/EntryBrowser.test.tsx", test: "maps the filter builder to EntryQuery filters" } }
-          - id: history-case
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/index.test.tsx
-            selector: { kind: test, name: 'keeps search history in Saved and routes direct reruns to stateless results' }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-005#criterion.structured-search-reuse
-                covers: [FEAT-SRCH-001#binding.frontend/target.search-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/index.test.tsx", test: "keeps search history in Saved and routes direct reruns to stateless results" } }
-  - id: REQ-SRCH-006
-    title: EntryQuery operation
-    description: Users and operators can submit a typed EntryQuery for a Space and receive projected current Entries through the supported Ugoite interfaces.
-    priority: high
-    status: implemented
+      query-operation:
+        statement: The EntryQuery operation accepts its typed request and returns current matching Entries in the
+          requested projection; Form property values stay in `properties` while Created and Updated values retain
+          their dedicated top-level fields.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements:
+        - spec:FEAT-ENTRY-001#target.entry-options
+        - spec:FEAT-ENTRY-001#target.entry-options-2
+        - spec:FEAT-ENTRY-001#target.entry-query-controller
+        - spec:FEAT-SRCH-001#target.entry-query
+        - spec:FEAT-SRCH-001#target.entry-query-projection
+        verifies: crates/ugoite-server/src/lib.rs#test=canonical_entry_query_tests%3A%3Acanonical_entry_query_returns_projected_rows_and_separate_count
+        contract: spec:FEAT-SRCH-001#contract.structured-query
+      query-page-pins-publication:
+        statement: EntryQuery continuation pages remain pinned to the publication observed by the first page, while a
+          later independent count observes the newer publication.
+        governed_by:
+        - POL-002#rule.default
+        - POL-004#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=query_entry_page
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Acanonical_entry_query_pins_publication_and_separates_count
+      query-unknown-fields-are-invalid-input:
+        statement: An EntryQuery that names an unknown Form property or unsupported field is rejected as invalid input
+          before execution.
+        governed_by:
+        - POL-004#rule.default
+        - POL-007#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=query_entry_page
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Acanonical_entry_query_rejects_unknown_field_as_invalid_input
+      query-page-rejects-invalid-bounds:
+        statement: EntryQuery rejects page limits outside its supported bounds as invalid input.
+        governed_by:
+        - POL-004#rule.default
+        - POL-012#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=query_entry_page
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aentry_query_rejects_invalid_page_limit
+      cli-projection-values:
+        statement: The EntryQuery CLI table renders each selected Form property and system field from its own semantic
+          source, even when their names overlap.
+        governed_by:
+        - POL-012#rule.default
+        - POL-014#rule.default
+        implements: crates/ugoite-cli/src/commands/entry_query.rs#symbol=display_row
+        verifies: crates/ugoite-cli/src/commands/entry_query.rs#test=commands%3A%3Aentry_query%3A%3Aentry_query_projection_tests%3A%3Aprojected_property_and_system_timestamp_keep_distinct_cli_values
+  REQ-SRCH-007:
     criteria:
-      - id: query-operation
-        kind: behavior
-        statement: The EntryQuery operation accepts its typed request and returns current matching Entries in the requested projection for the selected Space.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: projected-form-system-fields
-        kind: behavior
-        statement: EntryQuery properties contain only projected Form property values; Form identity and projected Created and Updated values remain in their dedicated top-level fields.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance]
-      - id: cli-projection-values
-        kind: behavior
-        statement: The EntryQuery CLI table renders each selected Form property and system field from its own semantic source, even when their names overlap.
-        governed_by: [POL-012#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: entry-query-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the canonical EntryQuery collection read and count through the exact server integration case.
-        targets:
-          - id: page-case
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: test, name: canonical_entry_query_tests::canonical_entry_query_returns_projected_rows_and_separate_count }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-006#criterion.query-operation
-                covers:
-                  - FEAT-SRCH-001#binding.core/target.entry-query
-                  - FEAT-SRCH-001#binding.server-implementation/target.entry-query-handler
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: canonical_entry_query_tests::canonical_entry_query_returns_projected_rows_and_separate_count } }
-              - kind: verifies
-                criterion: REQ-SRCH-006#criterion.projected-form-system-fields
-                covers:
-                  - FEAT-SRCH-001#binding.service-implementation/target.entry-query-projection
-                  - FEAT-SRCH-001#binding.server-implementation/target.entry-query-handler
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: canonical_entry_query_tests::canonical_entry_query_returns_projected_rows_and_separate_count } }
-          - id: cli-projection-case
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry_query.rs
-            selector: { kind: test, name: entry_query_projection_tests::projected_property_and_system_timestamp_keep_distinct_cli_values }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-006#criterion.cli-projection-values
-                covers: [FEAT-SRCH-001#binding.cli-entry-query/target.entry-query-display]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-cli, test: commands::entry_query::entry_query_projection_tests::projected_property_and_system_timestamp_keep_distinct_cli_values } }
-  - id: REQ-SRCH-007
-    title: Derived relation maintenance
-    description: The index operator surface rebuilds the current AssetText DerivedRelation from authoritative Entry references, while derived parsing and word-count helpers remain separate concerns.
-    priority: high
-    status: implemented
-    criteria:
-      - id: derived-rebuild
-        kind: behavior
-        statement: An explicit index rebuild publishes the current AssetText DerivedRelation without creating a legacy ad-hoc index file.
-        governed_by: [POL-001#rule.governance, POL-002#rule.governance, POL-012#rule.governance, POL-014#rule.governance]
-      - id: derived-boundary
-        kind: quality
-        statement: AssetText rebuild keeps the current derived relation distinct from a persistent inverted-index artifact.
-        governed_by: [POL-001#rule.governance, POL-012#rule.governance, POL-014#rule.governance]
-      - id: word-count-separation
-        kind: quality
-        statement: Word counts are computed by a shared pure text helper independently of derived-relation rebuild orchestration.
-        governed_by: [POL-002#rule.governance, POL-012#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: derived-verification
-        role: verification
-        facet: verification
-        responsibility: Verify derived-relation publication, the absence of legacy inverted-index files, and the separation of rebuild and word-count helpers through exact Rust integration cases.
-        targets:
-          - id: rebuild-case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_index.rs
-            selector: { kind: test, name: test_index_req_idx_001_reindex_writes_index_files }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-007#criterion.derived-rebuild
-                covers: [FEAT-SRCH-001#binding.derived/target.reindex]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_index, test: test_index_req_idx_001_reindex_writes_index_files } }
-              - kind: verifies
-                criterion: REQ-SRCH-007#criterion.derived-boundary
-                covers: [FEAT-SRCH-001#binding.derived/target.reindex]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_index, test: test_index_req_idx_001_reindex_writes_index_files } }
-              - kind: verifies
-                criterion: REQ-ASSET-004#criterion.durable-entry-source
-                covers: [FEAT-ASSET-001#binding.derived/target.asset-text-rebuild]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_index, test: test_index_req_idx_001_reindex_writes_index_files } }
-          - id: no-inverted-index-case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_index.rs
-            selector: { kind: test, name: test_index_req_idx_004_inverted_index_generation }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-007#criterion.derived-boundary
-                covers: [FEAT-SRCH-001#binding.derived/target.reindex]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_index, test: test_index_req_idx_004_inverted_index_generation } }
-          - id: cli-rebuild-case
-            adapter: rust
-            path: crates/ugoite-cli/tests/test_indexer.rs
-            selector: { kind: test, name: test_indexer_run_once }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-007#criterion.derived-rebuild
-                covers: [FEAT-SRCH-001#binding.cli-implementation/target.index-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_indexer, test: test_indexer_run_once } }
-              - kind: verifies
-                criterion: REQ-SRCH-007#criterion.derived-boundary
-                covers: [FEAT-SRCH-001#binding.cli-implementation/target.index-command]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-cli, harness: test_indexer, test: test_indexer_run_once } }
-          - id: word-count-case
-            adapter: rust
-            path: crates/ugoite-iceberg/tests/test_index.rs
-            selector: { kind: test, name: test_index_req_idx_005_word_count }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-007#criterion.word-count-separation
-                covers: [FEAT-SRCH-001#binding.derived/target.word-count]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-iceberg, harness: test_index, test: test_index_req_idx_005_word_count } }
-          - id: portable-word-count-case
-            adapter: rust
-            path: crates/ugoite-domain/tests/test_text.rs
-            selector: { kind: test, name: test_text_req_idx_005_word_count_portable }
-            claims:
-              - kind: verifies
-                criterion: REQ-SRCH-007#criterion.word-count-separation
-                covers: [FEAT-SRCH-001#binding.derived/target.word-count]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-domain, harness: test_text, test: test_text_req_idx_005_word_count_portable } }
-  - id: REQ-SRCH-008
-    title: Future incremental index maintenance
-    description: A persistent inverted index and a durable watch loop remain future capabilities. The current product uses explicit AssetText rebuilds and does not claim either capability.
-    priority: low
-    status: planned
-    criteria:
-      - id: persistent-inverted-index
-        kind: behavior
-        statement: A persistent inverted index is not part of the current Search product boundary and requires a future explicit design decision.
-        governed_by: [POL-002#rule.governance, POL-012#rule.governance, POL-014#rule.governance]
-      - id: watch-loop
-        kind: operational
-        statement: A durable incremental watch loop is future work; current derived maintenance is initiated explicitly by the index command.
-        governed_by: [POL-003#rule.governance, POL-005#rule.governance, POL-012#rule.governance]
+      derived-rebuild:
+        statement: An explicit rebuild publishes the current AssetText DerivedRelation without creating legacy
+          ad-hoc or persistent inverted-index files.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        - POL-012#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-SRCH-001#target.index-command
+        - spec:FEAT-SRCH-001#target.reindex
+        contract: spec:FEAT-SRCH-001#contract.local-index-rebuild
+      word-count-separation:
+        statement: Word counts are computed by a shared pure text helper independently of derived-relation rebuild
+          orchestration.
+        governed_by:
+        - POL-002#rule.default
+        - POL-012#rule.default
+        - POL-014#rule.default
+        implements: crates/ugoite-domain/src/text.rs#symbol=compute_word_count
+        verifies: crates/ugoite-domain/tests/test_text.rs#test=test_text_req_idx_005_word_count_portable

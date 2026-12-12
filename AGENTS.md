@@ -52,20 +52,13 @@ development guidance instead of maintaining a feature inventory.
   explicit Ugoite governance decisions, and a Policy claim is `enforces` only
   when a repository validator or required workflow mechanically checks it;
   architectural placement and documented responsibility use `evidences`.
-- Mitase validates declared specification relationships and evidence. It does
+- Mitase validates declared specification relationships. It does
   not execute Ugoite tests, own repository delivery, or become a second
   Knowledge authority.
 - Author new specifications meaning-first: create only layers that carry
   distinct decisions, keep one normative decision in one place, link
-  `governed_by` for derivation rather than topic association, and keep each
-  Criterion falsifiable with matching verification evidence. New Q001-Q004
-  quality findings fail `mitase:quality-gate`; resolve them or record a
-  design reason in `tools/mitase_quality_baseline.json` instead of silencing
-  them mechanically.
-- New cross-surface features follow facet-oriented authoring: one semantic
-  capability feature, one implementation binding per opaque facet from the
-  vocabulary in `docs/architecture/principles/control-surfaces.md`, direct
-  `satisfies` claims against surface-independent criteria, exact verification
-  per facet target in the same change, and no invented parity. Check the
-  projection with `./scripts/mitase report facets <FEAT-*> .` before opening
-  a PR.
+  `governed_by` for derivation rather than topic association. Keep only
+  independently meaningful, falsifiable product obligations and their direct
+  implementation or test references. Do not add inventory, audit, report, or
+  execution metadata to mirror native runners or CI; standard runner results
+  remain the source for test execution.

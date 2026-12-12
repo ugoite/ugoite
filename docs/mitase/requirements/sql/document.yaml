@@ -1,48 +1,58 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: sql
-category: SQL source document protocol
 requirements:
-  - id: REQ-SQL-001
-    title: Bounded SQL source document contract
-    description: Keep the source-preserving Rust SQL document and its published native/WASM protocol stable independently of authoring UI.
-    priority: high
-    status: implemented
+  REQ-SQL-001:
     criteria:
-      - id: lossless-document-draft
-        kind: behavior
-        statement: >-
-          The bounded Rust parser retains the exact SQL source, token trivia and
-          usable syntax ranges, including distinct projection items and nested
-          SELECT ancestry. It preserves invalid drafts for correction and keeps
-          parse diagnostics separate from executor admission.
-        governed_by: [POL-001#rule.governance, POL-002#rule.governance]
-      - id: portable-protocol
-        kind: compatibility
-        statement: >-
-          The existing versioned SQL Document WASM actions and typed protocol
-          for parsing, parameter rename, and Form picker relation selection
-          remain available with their native behavior. Guarded relation edits
-          apply atomically against an exact source snapshot, reject stale or
-          unavailable selections, preserve untouched source text and comments,
-          reparse the resulting draft, and return an inverse edit for undo.
-          These source-preservation rules are protocol obligations; they do not
-          require a production SQL structure editor. Removing or
-          changing these public actions requires a separately planned breaking
-          release.
-        governed_by: [POL-001#rule.governance, POL-002#rule.governance]
-      - id: shared-template-normalization
-        kind: behavior
-        statement: >-
-          Native Rust SQL execution and the browser's actual WASM protocol use
-          one Rust Domain normalization operation for user-facing template
-          markers, preserving marker-like text in SQL strings, quoted
-          identifiers, and comments.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
-      - id: bounded-template-protocol
-        kind: behavior
-        statement: >-
-          The portable WASM template-normalization action applies the SQL
-          Document source and response limits and returns explicit errors
-          instead of partial results when either bound is exceeded.
-        governed_by: [POL-000#rule.foundation-precedence, POL-004#rule.governance]
+      lossless-document-draft:
+        statement: The bounded Rust parser retains exact SQL source, token trivia and usable syntax ranges, including
+          distinct projection items and nested SELECT ancestry; invalid drafts remain available for correction.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        implements: spec:FEAT-SQL-001#target.parser
+        verifies: crates/ugoite-domain/src/sql_document.rs#test=sql_document%3A%3Atests%3A%3Alossless_document_retains_source_tokens_and_syntax_ranges_without_execution_admission
+      semantic-node-projection:
+        statement: The Domain SQL Document exposes parser-derived typed semantic attributes for its modeled query,
+          expression, and relation nodes.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        implements: spec:FEAT-SQL-001#target.parser
+        verifies: crates/ugoite-domain/src/sql_document.rs#test=sql_document%3A%3Atests%3A%3Aattaches_parser_derived_semantic_attributes_without_rewriting_source
+      typed-browser-parser-contract:
+        statement: The browser's typed Rust/WASM client parses a bounded SQL Document while preserving the original source,
+          token kinds and UTF-8 source ranges.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        implements:
+        - spec:FEAT-SQL-001#target.typed-client-contract
+        - spec:FEAT-SQL-001#target.versioned-action-dispatch
+        contract: spec:FEAT-SQL-001#contract.portable-source-document
+      semantic-form-relation-edit:
+        statement: A typed Form relation edit updates or adds its source at the selected syntax node, preserves unrelated
+          SQL text, and returns an inverse edit that restores the exact prior source.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        implements: crates/ugoite-domain/src/sql_document.rs#symbol=apply_sql_document_semantic_edit_transaction
+        verifies: crates/ugoite-domain/src/sql_document.rs#test=sql_document%3A%3Atests%3A%3Asemantic_form_picker_replaces_and_adds_a_relation_losslessly
+      parameter-rename-protocol:
+        statement: The versioned WASM action renames only matching SQL Document parameter tokens, preserving literal,
+          identifier, comment and adjacent-name lookalikes with exact native ranges.
+        governed_by:
+        - POL-001#rule.default
+        - POL-002#rule.default
+        implements: spec:FEAT-SQL-001#target.parameter-rename
+        verifies: crates/ugoite-wasm/src/lib.rs#test=tests%3A%3Asql_document_parameter_rename_protocol_matches_native_tokens_and_ranges
+      shared-template-normalization:
+        statement: Browser editing, native execution, and the versioned WASM action use the Rust Domain template
+          normalizer, preserving SQL token boundaries, malformed-marker diagnostics, and exact normalized output.
+        governed_by:
+        - POL-000#rule.default
+        - POL-004#rule.default
+        implements:
+        - spec:FEAT-SQL-006#target.normalize-template
+        - spec:FEAT-SQL-006#target.editor-adapter
+        - spec:FEAT-SQL-006#target.execution-adapter
+        - spec:FEAT-SQL-006#target.normalize-action
+        verifies: crates/ugoite-domain/src/sql_document.rs#test=sql_document%3A%3Atests%3A%3Asql_template_normalization_uses_tokens_and_preserves_source_ranges
+        contract: spec:FEAT-SQL-006#contract.shared-normalizer

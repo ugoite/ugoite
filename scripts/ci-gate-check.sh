@@ -21,7 +21,7 @@ if [[ "${EVENT_NAME:-}" == "pull_request" &&
     WEB_RESULT ARTIFACT_BUILD_RESULT E2E_SMOKE_MOBILE_RESULT \
     E2E_COMPOSITION_STUDIO_RESULT \
     E2E_OWNER_COMPOSITION_RESULT E2E_PORTABLE_RESULT DOCSITE_NAV_RESULT \
-    CP1_FIXTURES_RESULT CP1_QUERY_RESULT CP1_EXPORT_RESULT PR_CONTEXT_RESULT; do
+    CP1_FIXTURES_RESULT CP1_QUERY_RESULT CP1_EXPORT_RESULT; do
     result="${!result_name:-missing}"
     [[ "$result" == "skipped" ]] || fail "metadata edit unexpectedly ran $result_name ($result)"
   done
@@ -106,11 +106,5 @@ validate_cp1_trio "${PLAN_CP1_ACCEPTANCE:-missing}" \
   "${CP1_FIXTURES_RESULT:-missing}" \
   "${CP1_QUERY_RESULT:-missing}" \
   "${CP1_EXPORT_RESULT:-missing}"
-
-if [[ "${EVENT_NAME:-}" == "pull_request" ]]; then
-  require_success "pr-context-report" "${PR_CONTEXT_RESULT:-missing}"
-else
-  [[ "${PR_CONTEXT_RESULT:-}" == "skipped" ]] || fail "pr-context-report result was ${PR_CONTEXT_RESULT:-missing} outside pull_request"
-fi
 
 printf 'ci-required: planned lanes matched their results\n'

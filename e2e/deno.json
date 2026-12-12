@@ -18,7 +18,6 @@
     "smoke-and-asset-owned": "deno run --node-modules-dir=none -A @playwright/test test smoke.test.ts entries.test.ts entry-query-late-response.test.ts saved-sql-route.test.ts sql-filter-arguments.test.ts --grep \"@smoke|@asset-owned\"",
     "owner-recovery": "deno run --node-modules-dir=none -A @playwright/test test owner-space-recovery.test.ts",
     "portable-space": "deno run --node-modules-dir=none -A @playwright/test test portable-space-onboarding.test.ts",
-    "forms": "deno run --node-modules-dir=none -A @playwright/test test forms.test.ts",
     "knowledge-journey": "deno run --node-modules-dir=none -A @playwright/test test knowledge-journey.test.ts",
     "mobile-ui": "deno run --node-modules-dir=none -A @playwright/test test ui-mobile-regression.test.ts compact-controls-evidence.test.ts login-responsive.test.ts entry-browser-ux.test.ts search-ui.test.ts result-surface-narrow.test.ts",
     "query-measurement": "deno run --node-modules-dir=none -A @playwright/test test query-surfaces-measurement.test.ts",

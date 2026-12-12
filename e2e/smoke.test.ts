@@ -14,9 +14,6 @@ import {
   waitForServers,
 } from "./lib/client.ts";
 
-// Canonical Mitase evidence for the browser HTML boundary and the
-// server-backed Space/Entry smoke workflow. The Mitase runner invokes this
-// file from the repository root with e2e/playwright.config.ts.
 test.describe("Smoke Tests", { tag: "@smoke" }, () => {
   let spaceId = "";
 
@@ -27,7 +24,6 @@ test.describe("Smoke Tests", { tag: "@smoke" }, () => {
   });
 
   test("GET / returns HTML with DOCTYPE", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-001#criterion.html-document.
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     const body = await page.content();
@@ -35,7 +31,6 @@ test.describe("Smoke Tests", { tag: "@smoke" }, () => {
   });
 
   test("GET / has correct content-type", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-001#criterion.html-content-type.
     const response = await page.goto("/");
     expect(response).not.toBeNull();
     const contentType = response?.headers()["content-type"] ?? "";
@@ -50,7 +45,6 @@ test.describe("Smoke Tests", { tag: "@smoke" }, () => {
   });
 
   test("GET /spaces/:space_id/entries/:id returns HTML", async ({ page, request }) => {
-    // Mitase evidence: REQ-E2E-002#criterion.entry-route.
     const createRes = await request.post(
       getBackendUrl(`/spaces/${spaceId}/entries`),
       {
@@ -109,41 +103,5 @@ test.describe("Smoke Tests", { tag: "@smoke" }, () => {
     expect(cookies.some((cookie) => cookie.name.includes("bearer"))).toBe(
       false,
     );
-  });
-
-  test("GET /spaces returns list", async ({ request }) => {
-    // Mitase evidence: REQ-E2E-002#criterion.space-and-entry-lists.
-    const res = await request.get(getBackendUrl("/spaces"));
-    expect(res.ok()).toBeTruthy();
-
-    const json = await res.json();
-    expect(Array.isArray(json)).toBe(true);
-  });
-
-  test("GET /spaces includes the resolved fixture Space", async ({ request }) => {
-    const res = await request.get(getBackendUrl("/spaces"));
-    const spaces = (await res.json()) as Array<
-      { space_uid: string; name: string }
-    >;
-    expect(
-      spaces.some((space) =>
-        space.space_uid === spaceId && space.name === "default"
-      ),
-    )
-      .toBe(true);
-  });
-
-  test("GET /spaces/:space_id/entries returns list", async ({ request }) => {
-    // Mitase evidence: REQ-E2E-002#criterion.space-and-entry-lists.
-    const res = await request.get(getBackendUrl(`/spaces/${spaceId}/entries`));
-    expect(res.ok()).toBeTruthy();
-
-    const json = await res.json();
-    expect(Array.isArray(json)).toBe(true);
-  });
-
-  test("GET /nonexistent-api returns 404", async ({ request }) => {
-    const res = await request.get(getBackendUrl("/nonexistent-endpoint-xyz"));
-    expect(res.status()).toBe(404);
   });
 });

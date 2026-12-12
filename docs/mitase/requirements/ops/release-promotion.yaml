@@ -1,151 +1,36 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ops
-category: Operations, development, and quality-gate requirements
 requirements:
-  - id: REQ-OPS-009
-    title: Deterministic Release Promotion
-    description: An operator-selected verified candidate must keep canonical metadata and published installer paths synchronized with its exact source commit and artifact digests.
-    priority: medium
-    status: implemented
+  REQ-OPS-044:
     criteria:
-      - id: deterministic-release-promotion
-        kind: quality
-        statement: Release candidate creation selects one exact source revision, records candidate and artifact identities, and publication promotes those verified bytes without rebuilding or repackaging.
-        governed_by: [POL-008#rule.governance]
-    bindings:
-      - id: deterministic-release-evidence
-        role: evidence
-        facet: release-promotion
-        responsibility: Connect the release contract, candidate workflow, publish workflow, and release implementation to the deterministic promotion boundary. This slice records the existing contract without moving release execution into Mitase.
-        targets:
-          - id: release-contract
-            adapter: declared
-            path: docs/architecture/release/release-contract.md
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-009#criterion.deterministic-release-promotion
-          - id: candidate-workflow
-            adapter: declared
-            path: .github/workflows/release-candidate.yml
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-009#criterion.deterministic-release-promotion
-          - id: publish-workflow
-            adapter: declared
-            path: .github/workflows/release-publish.yml
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-009#criterion.deterministic-release-promotion
-          - id: release-implementation
-            adapter: typescript
-            path: tools/release.ts
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-009#criterion.deterministic-release-promotion
-
-  - id: REQ-OPS-044
-    title: Repository-Native Candidate Promotion
-    description: Release preparation uses version.txt as the canonical prepared-version authority, records verified candidate identity from exact manifest bytes, and promotes only matching candidate artifacts without rebuilding or repackaging.
-    priority: high
-    status: implemented
-    criteria:
-      - id: repository-native-release-promotion
-        kind: quality
-        statement: Candidate creation and publication preserve one prepared version, one exact source revision, one manifest-derived candidate identity, and the exact verified artifact bytes across promotion surfaces.
-        governed_by: [POL-008#rule.governance]
-    bindings:
-      - id: repository-native-release-evidence
-        role: evidence
-        facet: release-promotion
-        responsibility: Connect the version authority, candidate workflow, publish workflow, and release implementation as generic Artifacts. Release execution remains owned by repository workflows and scripts.
-        targets:
-          - id: version-authority
-            adapter: declared
-            path: version.txt
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-044#criterion.repository-native-release-promotion
-          - id: candidate-workflow
-            adapter: declared
-            path: .github/workflows/release-candidate.yml
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-044#criterion.repository-native-release-promotion
-          - id: publish-workflow
-            adapter: declared
-            path: .github/workflows/release-publish.yml
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-044#criterion.repository-native-release-promotion
-          - id: release-implementation
-            adapter: typescript
-            path: tools/release.ts
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-044#criterion.repository-native-release-promotion
-          - id: release-verifier-core
-            adapter: typescript
-            path: tools/release_verify.ts
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-044#criterion.repository-native-release-promotion
-      - id: repository-native-release-verification
-        role: verification
-        facet: release-test
-        responsibility: Verify version authority, split workflows, exact candidate identity, tamper detection, and candidate manifest coverage through the exact release-contract tests.
-        targets:
-          - id: version-authority-test
-            adapter: typescript
-            path: tools/release_contract_test.ts
-            selector: { kind: test, name: 'REQ-OPS-044: version.txt is the only prepared-version authority' }
-            claims:
-              - kind: verifies
-                criterion: REQ-OPS-044#criterion.repository-native-release-promotion
-                covers: [FEAT-OPS-001#binding.repository-native-release/target.version-authority]
-                runner: { runner: deno-test-file, arguments: { file: tools/release_contract_test.ts, test: 'REQ-OPS-044: version.txt is the only prepared-version authority' } }
-          - id: release-workflow-test
-            adapter: typescript
-            path: tools/release_contract_test.ts
-            selector: { kind: test, name: 'REQ-OPS-044: repository-native release tasks and split workflows are present' }
-            claims:
-              - kind: verifies
-                criterion: REQ-OPS-044#criterion.repository-native-release-promotion
-                covers: [FEAT-OPS-001#binding.repository-native-release/target.candidate-workflow, FEAT-OPS-001#binding.repository-native-release/target.publish-workflow, FEAT-OPS-001#binding.repository-native-release/target.release-implementation]
-                runner: { runner: deno-test-file, arguments: { file: tools/release_contract_test.ts, test: 'REQ-OPS-044: repository-native release tasks and split workflows are present' } }
-          - id: candidate-identity-test
-            adapter: typescript
-            path: tools/release_contract_test.ts
-            selector: { kind: test, name: 'REQ-OPS-044: candidate ID is the exact manifest digest and tampering fails' }
-            claims:
-              - kind: verifies
-                criterion: REQ-OPS-044#criterion.repository-native-release-promotion
-                covers: [FEAT-OPS-001#binding.repository-native-release/target.release-implementation]
-                runner: { runner: deno-test-file, arguments: { file: tools/release_contract_test.ts, test: 'REQ-OPS-044: candidate ID is the exact manifest digest and tampering fails' } }
-          - id: candidate-writer-test
-            adapter: typescript
-            path: tools/release_contract_test.ts
-            selector: { kind: test, name: 'REQ-OPS-044: candidate writer records every promotion surface' }
-            claims:
-              - kind: verifies
-                criterion: REQ-OPS-044#criterion.repository-native-release-promotion
-                covers: [FEAT-OPS-001#binding.repository-native-release/target.release-implementation]
-                runner: { runner: deno-test-file, arguments: { file: tools/release_contract_test.ts, test: 'REQ-OPS-044: candidate writer records every promotion surface' } }
-          - id: verifier-core-test
-            adapter: typescript
-            path: tools/release_verify_test.ts
-            selector: { kind: test, name: release verifier core derives candidate identity from exact manifest bytes }
-            claims:
-              - kind: verifies
-                criterion: REQ-OPS-044#criterion.repository-native-release-promotion
-                covers: [FEAT-OPS-001#binding.repository-native-release/target.release-implementation, FEAT-OPS-001#binding.repository-native-release/target.release-verifier-core]
-                runner: { runner: deno-test-file, arguments: { file: tools/release_verify_test.ts, test: release verifier core derives candidate identity from exact manifest bytes } }
+      prepared-version-authority:
+        statement: version.txt is the only prepared product-version source, and release projections agree with it.
+        governed_by:
+          - POL-008#rule.default
+        implements: version.txt
+        verifies: tools/release_contract_test.ts#test=REQ-OPS-044%3A%20version.txt%20is%20the%20only%20prepared-version%20authority
+      candidate-manifest-identity:
+        statement: Candidate identity is the digest of the exact candidate manifest bytes, and verification rejects
+          a different run or changed listed artifact.
+        governed_by:
+          - POL-008#rule.default
+        implements:
+          - tools/release_verify.ts
+          - spec:FEAT-OPS-001#target.release-implementation
+        verifies: tools/release_contract_test.ts#test=REQ-OPS-044%3A%20candidate%20ID%20is%20the%20exact%20manifest%20digest%20and%20tampering%20fails
+      candidate-manifest-surfaces:
+        statement: Candidate manifest records the source revision, CI provenance, and checksum-backed bytes for each
+          CLI, npm, Helm, image, and release promotion surface.
+        governed_by:
+          - POL-008#rule.default
+        implements:
+          - spec:FEAT-OPS-001#target.candidate-workflow
+          - spec:FEAT-OPS-001#target.release-implementation
+        verifies: tools/release_contract_test.ts#test=REQ-OPS-044%3A%20candidate%20writer%20records%20every%20promotion%20surface
+      buildless-promotion-flow:
+        statement: Publish promotes the existing verified candidate through distribution checks and release-note
+          publication before mutable aliases, without rebuilding or repackaging its artifacts.
+        governed_by:
+          - POL-008#rule.default
+        implements:
+          - spec:FEAT-OPS-001#target.candidate-workflow
+          - spec:FEAT-OPS-001#target.publish-workflow
+        verifies: tools/release_contract_test.ts#test=REQ-OPS-044%3A%20release-publish%20promotion%20flows%20through%20distribution%20verification%20to%20release%20notes%20before%20mutable%20aliases

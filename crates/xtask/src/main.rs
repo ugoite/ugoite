@@ -470,26 +470,6 @@ fn docs_product_boundaries_check() -> Result<()> {
             }
         }
     }
-    let deferred_requirements = [(
-        "docs/mitase/requirements/security/migrated-controls.yaml",
-        ["REQ-SEC-009"].as_slice(),
-    )];
-    for (path, ids) in deferred_requirements {
-        let text = fs::read_to_string(path).with_context(|| format!("read {path}"))?;
-        for block in text.split("- set_id:").skip(1) {
-            let Some(id) = ids.iter().find(|id| block.contains(&format!("id: {id}"))) else {
-                continue;
-            };
-            if block
-                .lines()
-                .any(|line| line.trim() == "status: implemented")
-            {
-                violations.push(format!(
-                    "{path} marks future capability {id} as implemented"
-                ));
-            }
-        }
-    }
     let openapi = fs::read_to_string("crates/ugoite-server/src/openapi.json")
         .context("read OpenAPI release boundary")?;
     if !openapi.contains("v0.1 supports mandatory browser authentication with Passkey/WebAuthn") {

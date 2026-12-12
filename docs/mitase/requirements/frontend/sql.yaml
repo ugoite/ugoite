@@ -1,639 +1,265 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Frontend route, component, and interaction requirements
 requirements:
-  - id: REQ-FE-036
-    title: SQL Query Editor
-    description: The frontend provides a Ugoite SQL editor with syntax highlighting, lint feedback, and schema-backed completion using the shared SQL rules.
-    priority: high
-    status: implemented
+  REQ-FE-036:
     criteria:
-      - id: editor-contract
-        kind: behavior
-        statement: The SQL editor renders without CodeMirror extension errors, propagates document changes, and reports parser and read-only diagnostics for the current query.
-        governed_by: [POL-001#rule.governance, POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: schema-completion
-        kind: behavior
-        statement: Backend Form metadata becomes the SQL schema used by the editor so table and field completion is limited to the current Form relations and columns.
-        governed_by: [POL-001#rule.governance, POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: shared-rules
-        kind: quality
-        statement: The frontend SQL helper loads the repository's shared Ugoite SQL rules rather than defining a second editor-only rule source.
-        governed_by: [POL-001#rule.governance, POL-012#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-    bindings:
-      - id: sql-editor-verification
-        role: verification
-        facet: verification
-        responsibility: Verify SQL editor construction, document updates, diagnostics, Form schema completion data, and shared rule loading through exact frontend tests.
-        targets:
-          - id: editor-rendering
-            adapter: typescript
-            path: frontend/src/components/SqlQueryEditor.test.tsx
-            selector: { kind: test, name: "should render without runtime errors" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-036#criterion.editor-contract
-                covers: [FEAT-FE-006#binding.frontend/target.sql-editor]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlQueryEditor.test.tsx, test: "should render without runtime errors" } }
-          - id: editor-updates
-            adapter: typescript
-            path: frontend/src/components/SqlQueryEditor.test.tsx
-            selector: { kind: test, name: "propagates editor updates through the change listener" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-036#criterion.editor-contract
-                covers: [FEAT-FE-006#binding.frontend/target.sql-editor]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlQueryEditor.test.tsx, test: "propagates editor updates through the change listener" } }
-          - id: sql-schema
-            adapter: typescript
-            path: frontend/src/lib/sql.test.ts
-            selector: { kind: test, name: "should include form fields in schema" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-036#criterion.schema-completion
-                covers: [FEAT-FE-006#binding.frontend/target.sql-editor]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql.test.ts, test: "should include form fields in schema" } }
-          - id: shared-rules
-            adapter: typescript
-            path: frontend/src/lib/sql.test.ts
-            selector: { kind: test, name: "should accept valid select queries" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-036#criterion.shared-rules
-                covers: [FEAT-FE-006#binding.frontend/target.shared-sql-rules]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql.test.ts, test: "should accept valid select queries" } }
-          - id: editor-read-only-diagnostics
-            adapter: typescript
-            path: frontend/src/components/SqlQueryEditor.test.tsx
-            selector: { kind: test, name: reports Rust SQL diagnostics for the current editor value }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-036#criterion.editor-contract
-                covers: [FEAT-FE-006#binding.frontend/target.sql-editor]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlQueryEditor.test.tsx, test: reports Rust SQL diagnostics for the current editor value } }
-
-  - id: REQ-FE-050
-    title: SQL Query Management API Client
-    description: The frontend SQL query API client supports typed list, create, get, update, and delete operations for saved SQL queries and preserves revision conflicts on updates.
-    priority: high
-    status: implemented
+      editor-contract:
+        statement: The SQL editor renders without CodeMirror extension errors, propagates document changes, and
+          reports parser and read-only diagnostics for the current query.
+        governed_by:
+        - POL-001#rule.default
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-FE-006#target.sql-editor
+      schema-completion:
+        statement: Backend Form metadata becomes the SQL schema used by the editor so table and field completion
+          is limited to the current Form relations and columns.
+        governed_by:
+        - POL-001#rule.default
+        - POL-012#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-FE-006#target.sql-editor
+  REQ-FE-050:
     criteria:
-      - id: saved-query-lifecycle
-        kind: behavior
-        statement: The saved SQL client exposes list, create, get, update, and delete operations with the server's saved-query payload and revision contract.
-        governed_by: [POL-001#rule.governance, POL-009#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-      - id: typed-errors
-        kind: quality
-        statement: Saved SQL client failures remain typed protocol errors with server status and detail available to the frontend caller.
-        governed_by: [POL-001#rule.governance, POL-009#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-    bindings:
-      - id: saved-sql-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the saved SQL client lifecycle, revision handling, and typed failure propagation through exact frontend tests.
-        targets:
-          - id: saved-query-list
-            adapter: typescript
-            path: frontend/src/lib/sql-api.test.ts
-            selector: { kind: test, name: "lists SQL entries (empty by default)" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-050#criterion.saved-query-lifecycle
-                covers: [FEAT-FE-006#binding.frontend/target.saved-sql-client]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-api.test.ts, test: "lists SQL entries (empty by default)" } }
-          - id: saved-query-create
-            adapter: typescript
-            path: frontend/src/lib/sql-api.test.ts
-            selector: { kind: test, name: "creates a SQL entry and returns id/revisionId" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-050#criterion.saved-query-lifecycle
-                covers: [FEAT-FE-006#binding.frontend/target.saved-sql-client]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-api.test.ts, test: "creates a SQL entry and returns id/revisionId" } }
-          - id: saved-query-get
-            adapter: typescript
-            path: frontend/src/lib/sql-api.test.ts
-            selector: { kind: test, name: "gets a SQL entry by id" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-050#criterion.saved-query-lifecycle
-                covers: [FEAT-FE-006#binding.frontend/target.saved-sql-client]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-api.test.ts, test: "gets a SQL entry by id" } }
-          - id: saved-query-mutations
-            adapter: typescript
-            path: frontend/src/lib/sql-api.test.ts
-            selector: { kind: test, name: "updates a SQL entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-050#criterion.saved-query-lifecycle
-                covers: [FEAT-FE-006#binding.frontend/target.saved-sql-client]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-api.test.ts, test: "updates a SQL entry" } }
-          - id: saved-query-revision
-            adapter: typescript
-            path: frontend/src/lib/sql-api.test.ts
-            selector: { kind: test, name: "enforces the saved SQL update revision contract in the mock server" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-050#criterion.saved-query-lifecycle
-                covers: [FEAT-FE-006#binding.frontend/target.saved-sql-client]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-api.test.ts, test: "enforces the saved SQL update revision contract in the mock server" } }
-          - id: saved-query-errors
-            adapter: typescript
-            path: frontend/src/lib/sql-api.test.ts
-            selector: { kind: test, name: "throws on list failure" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-050#criterion.typed-errors
-                covers: [FEAT-FE-006#binding.frontend/target.saved-sql-client]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-api.test.ts, test: "throws on list failure" } }
-          - id: saved-query-delete
-            adapter: typescript
-            path: frontend/src/lib/sql-api.test.ts
-            selector: { kind: test, name: "deletes a SQL entry" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-050#criterion.saved-query-lifecycle
-                covers: [FEAT-FE-006#binding.frontend/target.saved-sql-client]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/sql-api.test.ts, test: "deletes a SQL entry" } }
-
-  - id: REQ-FE-063
-    title: Saved SQL Creation and Shared Workspace Flow
-    description: >-
-      The saved SQL creation route opens with a relation-free draft and uses the
-      shared SQL Workspace for editing, preview, and explicit save through the
-      supported API. Authoring uses direct SQL text; SQL structure-construction
-      controls were retired under the text-first contract in REQ-FE-081.
-    priority: medium
-    status: implemented
+      saved-query-lifecycle:
+        statement: The saved SQL client exposes list, create, get, update, and delete operations with the server's
+          saved-query payload and revision contract.
+        governed_by:
+        - POL-001#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-API-001#target.sql-api
+      typed-errors:
+        statement: A failed Saved SQL list request rejects through the shared protocol client rather than resolving
+          as an empty successful result.
+        governed_by:
+        - POL-001#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        - POL-016#rule.default
+        implements: spec:FEAT-API-001#target.sql-api
+  REQ-FE-063:
     criteria:
-      - id: relation-free-starter
-        kind: behavior
-        statement: The saved SQL creation route starts with SELECT 1, keeps Form selection out of the route-specific controls, and leaves request paging and continuation to the stateless SQL request.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: explicit-save-and-run
-        kind: behavior
-        statement: An explicit save submits the normalized saved-query payload and makes the created query available through the supported detail and Entry-result run flow.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: typed-variable-defaults
-        kind: behavior
-        statement: The creation route lets users explicitly set or omit each optional Saved SQL variable default, validates it against the variable type, and persists the typed value on save.
-        governed_by: [POL-001#rule.governance, POL-UI-002#rule.governance]
-    bindings:
-      - id: saved-sql-create-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the relation-free text starter, explicit save/run actions, and text-first browser journeys through exact frontend and browser tests.
-        targets:
-          - id: create-route
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/new.test.tsx
-            selector: { kind: test, name: "REQ-FE-063: starts from a relation-free draft and saves through the shared SQL workspace" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-063#criterion.relation-free-starter
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/new.test.tsx", test: "REQ-FE-063: starts from a relation-free draft and saves through the shared SQL workspace" } }
-              - kind: verifies
-                criterion: REQ-FE-063#criterion.explicit-save-and-run
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/new.test.tsx", test: "REQ-FE-063: starts from a relation-free draft and saves through the shared SQL workspace" } }
-          - id: browser-create
-            adapter: typescript
-            path: e2e/saved-sql-route.test.ts
-            selector: { kind: test, name: "REQ-FE-063 @smoke: Form-seeded SQL saves and runs from the text editor" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-063#criterion.relation-free-starter
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-063 @smoke: Form-seeded SQL saves and runs from the text editor" } }
-              - kind: verifies
-                criterion: REQ-FE-063#criterion.explicit-save-and-run
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-063 @smoke: Form-seeded SQL saves and runs from the text editor" } }
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.shared-text-authoring
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-063 @smoke: Form-seeded SQL saves and runs from the text editor" } }
-          - id: browser-empty-draft-actions
-            adapter: typescript
-            path: e2e/saved-sql-route.test.ts
-            selector: { kind: test, name: "REQ-FE-063 @smoke: relation-free Saved SQL stays text-first" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-063#criterion.relation-free-starter
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-063 @smoke: relation-free Saved SQL stays text-first" } }
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.shared-text-authoring
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-063 @smoke: relation-free Saved SQL stays text-first" } }
-          - id: text-first-create
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/new.test.tsx
-            selector: { kind: test, name: "declares typed parameters for text-authored Saved SQL" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.shared-text-authoring
-                covers: [FEAT-FE-007#binding.frontend/target.sql-create-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/new.test.tsx", test: "declares typed parameters for text-authored Saved SQL" } }
-
-  - id: REQ-FE-061
-    title: Saved SQL List Route Guidance
-    description: The saved SQL list route loads saved queries, provides the supported creation and navigation actions, and explains both the empty and load-error states.
-    priority: medium
-    status: implemented
+      relation-free-starter:
+        statement: Saved SQL creation starts from SELECT 1, keeps Form choice as a separate starter action, and exposes
+          no piecemeal SQL structure controls.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-create-route
+      explicit-save-and-run:
+        statement: An explicit save submits the normalized saved-query payload and makes the created query available
+          through the supported detail and Entry-result run flow.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-create-route
+      typed-variable-defaults:
+        statement: The creation route lets users explicitly set or omit each optional Saved SQL variable default,
+          validates it against the variable type, and persists the typed value on save.
+        governed_by:
+        - POL-001#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-007#target.sql-create-route
+  REQ-FE-061:
     criteria:
-      - id: list-and-create-action
-        kind: behavior
-        statement: The saved SQL route loads the current Space's saved queries and links the user to the supported saved-query creation flow and saved-query detail routes.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: empty-state
-        kind: behavior
-        statement: When no saved SQL exists, the route explains the reusable-query empty state and keeps the explicit create action available.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: load-error
-        kind: quality
-        statement: A saved SQL list load failure is surfaced as a localized, user-facing error instead of an empty successful state.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: saved-sql-list-verification
-        role: verification
-        facet: verification
-        responsibility: Verify saved SQL list loading, creation/navigation actions, empty-state guidance, localized failure feedback, and the browser navigation journey through exact frontend tests.
-        targets:
-          - id: list-actions
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/index.test.tsx
-            selector: { kind: test, name: "REQ-FE-061: saved SQL route provides the v5 list and create action" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-061#criterion.list-and-create-action
-                covers: [FEAT-FE-007#binding.frontend/target.sql-index-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/index.test.tsx", test: "REQ-FE-061: saved SQL route provides the v5 list and create action" } }
-              - kind: verifies
-                criterion: REQ-FE-061#criterion.empty-state
-                covers: [FEAT-FE-007#binding.frontend/target.sql-index-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/index.test.tsx", test: "REQ-FE-061: saved SQL route provides the v5 list and create action" } }
-          - id: list-error
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/index.test.tsx
-            selector: { kind: test, name: "REQ-FE-061: saved SQL route shows a canonical load error" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-061#criterion.load-error
-                covers: [FEAT-FE-007#binding.frontend/target.sql-index-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/index.test.tsx", test: "REQ-FE-061: saved SQL route shows a canonical load error" } }
-          - id: list-detail-link
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/index.test.tsx
-            selector: { kind: test, name: "REQ-FE-061: saved SQL route links a saved query to its detail route" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-061#criterion.list-and-create-action
-                covers: [FEAT-FE-007#binding.frontend/target.sql-index-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/index.test.tsx", test: "REQ-FE-061: saved SQL route links a saved query to its detail route" } }
-          - id: browser-list
-            adapter: typescript
-            path: e2e/saved-sql-route.test.ts
-            selector: { kind: test, name: "REQ-FE-061: saved SQL route shows its empty state and keeps current navigation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-061#criterion.list-and-create-action
-                covers: [FEAT-FE-007#binding.frontend/target.sql-index-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-061: saved SQL route shows its empty state and keeps current navigation" } }
-              - kind: verifies
-                criterion: REQ-FE-061#criterion.empty-state
-                covers: [FEAT-FE-007#binding.frontend/target.sql-index-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-061: saved SQL route shows its empty state and keeps current navigation" } }
-
-  - id: REQ-FE-062
-    title: Saved SQL Detail Route Actions
-    description: >-
-      The saved SQL detail route loads and presents the saved query text and
-      metadata, supports revision-aware direct text edits for user queries,
-      and exposes either inline stateless results or the variable-input flow.
-      Text-first authoring is specified by REQ-FE-081.
-    priority: medium
-    status: implemented
+      list-and-create-action:
+        statement: The saved SQL route displays the current Space's list and links to the supported create action and
+          saved-query detail route.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-index-route
+      empty-state:
+        statement: When no saved SQL exists, the route explains the reusable-query empty state and keeps the explicit
+          create action available.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-index-route
+      load-error:
+        statement: A saved SQL list load failure is surfaced as a localized, user-facing error instead of an empty
+          successful state.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-index-route
+  REQ-FE-062:
     criteria:
-      - id: detail-summary
-        kind: behavior
-        statement: The saved SQL detail route displays the saved query name, timestamps, variables, and query text. For user-query entries it allows the saved query name and SQL body to be edited; search-history entries remain read-only.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: form-binding-identifiers
-        kind: behavior
-        statement: Saved SQL Form-binding status uses the saved and current human-readable Form names. Immutable Form IDs are available only inside a closed per-binding technical-details disclosure and stay out of the default visible and accessible text.
-        governed_by: [POL-UI-005#rule.governance]
-      - id: supported-actions
-        kind: behavior
-        statement: A variable-free saved query uses the canonical stateless SQL query API and renders results in the detail route, while a query with variables links to the existing variable-input flow.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: revision-aware-save
-        kind: behavior
-        statement: Saving a user-query edit derives variables from the SQL body and uses the currently loaded revision as the optimistic concurrency base, then uses the returned revision for subsequent saves. Search-history entries remain read-only.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: typed-variable-defaults
-        kind: behavior
-        statement: The saved SQL detail route preserves typed variable definitions while users explicitly add, edit, or clear optional defaults, and the variables route pre-fills those values without running until the user presses Run.
-        governed_by: [POL-001#rule.governance, POL-UI-002#rule.governance]
-      - id: delete
-        kind: behavior
-        statement: The saved SQL detail route requires the shared destructive confirmation before deleting a user-query entry and returns to the Saved SQL list after a successful deletion. Search-history entries remain read-only.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: search-history-read-only
-        kind: behavior
-        statement: Search-history entries remain read-only in the Saved SQL detail route, which retains their derived display label and does not expose saved-query editing or deletion actions.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: saved-sql-detail-verification
-        role: verification
-        facet: verification
-        responsibility: Verify saved SQL detail rendering, revision-aware text saves, delete confirmation and navigation, variable-input navigation, inline stateless variable-free execution, and the browser journey through exact frontend tests.
-        targets:
-          - id: detail-summary
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: "REQ-FE-062: saved SQL detail renders editable text and variable navigation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.detail-summary
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "REQ-FE-062: saved SQL detail renders editable text and variable navigation" } }
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.supported-actions
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "REQ-FE-062: saved SQL detail renders editable text and variable navigation" } }
-          - id: form-binding-identifiers
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: "REQ-FE-062: keeps Form IDs behind technical details while showing binding status" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.form-binding-identifiers
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "REQ-FE-062: keeps Form IDs behind technical details while showing binding status" } }
-          - id: revision-aware-save
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: "pins an edited query preview to the revision returned by Save" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.revision-aware-save
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "pins an edited query preview to the revision returned by Save" } }
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.detail-summary
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "pins an edited query preview to the revision returned by Save" } }
-              - kind: verifies
-                criterion: REQ-SQL-002#criterion.definition-preflight
-                covers: [FEAT-SQL-003#binding.frontend/target.saved-draft]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "pins an edited query preview to the revision returned by Save" } }
-          - id: delete
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: "deletes only after shared confirmation and returns to the Saved SQL list" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.delete
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "deletes only after shared confirmation and returns to the Saved SQL list" } }
-          - id: search-history-read-only
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: "keeps search-history detail read-only and retains its derived label" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.search-history-read-only
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "keeps search-history detail read-only and retains its derived label" } }
-          - id: detail-run
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id].test.tsx
-            selector: { kind: test, name: "REQ-FE-062: saved SQL detail routes variable-free queries to stateless results" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.supported-actions
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id].test.tsx", test: "REQ-FE-062: saved SQL detail routes variable-free queries to stateless results" } }
-          - id: browser-detail
-            adapter: typescript
-            path: e2e/saved-sql-route.test.ts
-            selector: { kind: test, name: "REQ-FE-062: saved SQL detail loads query text and runs variable-free queries inline" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-062#criterion.supported-actions
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-062: saved SQL detail loads query text and runs variable-free queries inline" } }
-          - id: browser-text-first
-            adapter: typescript
-            path: e2e/saved-sql-route.test.ts
-            selector: { kind: test, name: "REQ-FE-062 @smoke: complex authorized SQL stays text-first and runs with Form guards" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.shared-text-authoring
-                covers: [FEAT-FE-007#binding.frontend/target.sql-detail-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/saved-sql-route.test.ts, test: "REQ-FE-062 @smoke: complex authorized SQL stays text-first and runs with Form guards" } }
-
-  - id: REQ-FE-081
-    title: Text-first SQL authoring
-    description: >-
-      Saved SQL authoring uses directly editable text with Rust-backed static
-      diagnostics. A selected Form can seed a blank Saved SQL draft with
-      explicit projectable fields and an identity guard; no Saved SQL control
-      edits SQL syntax piecemeal or overwrites an edited draft. Composition
-      query-variable controls are specified by REQ-FE-083.
-    priority: high
-    status: implemented
+      detail-summary:
+        statement: The saved SQL detail route displays the query name, timestamps, variables, and SQL text, and links
+          parameterized queries to the variable-input route.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-detail-route
+      form-binding-identifiers:
+        statement: Saved SQL Form-binding status uses the saved and current human-readable Form names. Immutable
+          Form IDs are available only inside a closed per-binding technical-details disclosure and stay out of the
+          default visible and accessible text.
+        governed_by:
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-FE-007#target.sql-detail-route
+      supported-actions:
+        statement: A variable-free saved query uses the canonical stateless SQL query API and renders results in
+          the detail route, while a query with variables links to the existing variable-input flow.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-detail-route
+      revision-aware-save:
+        statement: Saving a user-query edit derives variables from the SQL body and uses the loaded revision as the
+          optimistic concurrency base; subsequent saves use the revision returned by the prior save.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-detail-route
+      typed-default-editing:
+        statement: The saved SQL detail route lets users add, edit, or clear optional defaults while preserving each
+          variable's declared type.
+        governed_by:
+        - POL-001#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-007#target.sql-detail-route
+      typed-default-prefill:
+        statement: The variables route pre-fills saved typed defaults and does not execute the query until the user
+          presses Run.
+        governed_by:
+        - POL-001#rule.default
+        - POL-UI-002#rule.default
+        implements: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/variables.tsx#symbol=SpaceQueryVariablesRoute
+      delete:
+        statement: The saved SQL detail route requires the shared destructive confirmation before deleting a user-query
+          entry and returns to the Saved SQL list after a successful deletion. Search-history entries remain read-only.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-detail-route
+      search-history-read-only:
+        statement: Search-history entries remain read-only in the Saved SQL detail route, which retains their derived
+          display label and does not expose saved-query editing or deletion actions.
+        governed_by:
+        - POL-001#rule.default
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-FE-007#target.sql-detail-route
+  REQ-FE-081:
     criteria:
-      - id: shared-text-authoring
-        kind: behavior
-        statement: >-
-          New Saved SQL and Saved SQL detail/edit use the shared direct text
-          editor and its static SQL diagnostics. The Workspace exposes only
-          owner-supplied actions and preview controls; persistence and query
-          execution remain with the owning route. Composition query variables
-          use local typed graph-variable selectors for Rust-parsed markers
-          under REQ-FE-083 and expose no SQL construction toolbar.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: blank-form-source-starter
-        kind: behavior
-        statement: >-
-          On Saved SQL creation, a Form starter is available only while the
-          SQL draft is the blank starter. Selecting a readable Form inserts
-          Rust-generated SQL with
-          explicit user-projectable columns and a human-readable Form relation,
-          and carries the exact Form ID as a binding guard. The seed is dropped
-          if the SQL or host scope changes before it resolves; it cannot replace
-          an edited SQL draft.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: workspace-presentation-api
-        kind: behavior
-        statement: >-
-          The reusable Workspace is a controlled presentation component. It
-          accepts SQL, schema, diagnostics, preview results, and explicit action
-          callbacks from its owner without implementing persistence or query
-          transport itself.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: adapter-owned-persistence-and-execution
-        kind: behavior
-        statement: >-
-          The owning route or Composition source adapter supplies SQL state,
-          schema, transient parameter values, query preview, count, and page
-          continuation. It owns persistence and execution; the shared Workspace
-          presents those capabilities without creating another SQL authority.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: transient-typed-parameters
-        kind: behavior
-        statement: >-
-          The shared Workspace presents declared typed parameters using their
-          transient Work values or declared defaults. Unset values remain
-          unset instead of being coerced or silently replaced by a default, and
-          the Workspace does not persist parameter values.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: human-form-name-binding
-        kind: behavior
-        statement: >-
-          Form selection authors SQL with the quoted human Form name and carries
-          its immutable Form ID as a compare-only guard through plan, page,
-          count, preview, and save. Rust resolves the name against the current
-          readable Form snapshot and rejects a guard mismatch. Unguarded
-          first-use human names remain valid; unchanged exact-base bindings stay
-          pinned, and a different guard rebinds only when it matches the
-          currently readable Form. Saved SQL exact revisions use their stored
-          bindings and reject draft guards.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: explicit-preview-count-and-paging
-        kind: behavior
-        statement: >-
-          The Workspace makes preview and total counting explicit actions and
-          delegates page continuation to its owner. It presents loading,
-          failure, empty, and typed result states without retaining a stale
-          result as the current preview. The owner explicitly marks a result
-          current only while it matches the SQL and transient parameter values
-          used to run it; results without that confirmation stay hidden.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: current-plan-run-state
-        kind: behavior
-        statement: >-
-          When a Workspace owner supplies planner state, Run Query is enabled
-          only for a current successful plan. Pending, rejected, and stale
-          planner states disable it and expose a concise accessible reason.
-          Once SQL no longer matches the current result, Count rows and page
-          continuation are unavailable until a current preview exists. A host
-          that owns planning through another workflow may omit planner state
-          and continues to control Run Query through its own preview callback
-          and disabled state.
-        governed_by: [POL-000#rule.foundation-precedence, POL-UI-002#rule.governance]
-      - id: editor-accessibility-and-wrapping
-        kind: quality
-        statement: >-
-          The shared SQL editor exposes an accessible name and wraps long lines
-          in the Workspace while preserving the SQL editor's existing default
-          behavior for other consumers.
-        governed_by: [POL-UI-004#rule.governance, POL-UI-005#rule.governance]
-      - id: mobile-sql-editor-and-results
-        kind: quality
-        statement: >-
-          SQL inputs use at least 16px text at narrow widths, only result tables
-          scroll horizontally, icon-only actions have accessible names and
-          at least 44px targets. Primary actions remain reachable without
-          wrapped or horizontal page overflow.
-        governed_by: [POL-UI-004#rule.governance, POL-UI-005#rule.governance, POL-UI-007#rule.governance]
-      - id: workspace-control-size-rules
-        kind: quality
-        statement: >-
-          Shared Workspace SQL and variable inputs use at least 16px text, and
-          primary, paging, and icon-only actions use at least 44px targets.
-        governed_by: [POL-UI-004#rule.governance, POL-UI-005#rule.governance]
-    bindings:
-      - id: verification
-        role: verification
-        facet: verification
-        responsibility: >-
-          Verify shared text editing, adapter ownership, transient typed values,
-          human Form identity guards, explicit preview and paging, current plan
-          state, accessibility, and control sizes through exact tests.
-        targets:
-          - id: shared-workspace-contract
-            adapter: typescript
-            path: frontend/src/components/SQLWorkspace.test.tsx
-            selector: { kind: test, name: "REQ-FE-081: keeps SQL editing controlled and passes the accessible name" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.shared-text-authoring
-                covers: [FEAT-FE-008#binding.frontend/target.sql-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: keeps SQL editing controlled and passes the accessible name" } }
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.workspace-presentation-api
-                covers: [FEAT-FE-008#binding.frontend/target.sql-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: keeps SQL editing controlled and passes the accessible name" } }
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.adapter-owned-persistence-and-execution
-                covers: [FEAT-FE-008#binding.frontend/target.sql-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: keeps SQL editing controlled and passes the accessible name" } }
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.editor-accessibility-and-wrapping
-                covers: [FEAT-FE-008#binding.frontend/target.sql-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: keeps SQL editing controlled and passes the accessible name" } }
-          - id: transient-parameters
-            adapter: typescript
-            path: frontend/src/components/SQLWorkspace.test.tsx
-            selector: { kind: test, name: "REQ-FE-081: presents variable defaults and forwards raw transient values" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.transient-typed-parameters
-                covers: [FEAT-FE-008#binding.frontend/target.sql-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: presents variable defaults and forwards raw transient values" } }
-          - id: explicit-preview-and-paging
-            adapter: typescript
-            path: frontend/src/components/SQLWorkspace.test.tsx
-            selector: { kind: test, name: "REQ-FE-081: keeps count explicit and delegates result paging" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.explicit-preview-count-and-paging
-                covers: [FEAT-FE-008#binding.frontend/target.sql-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: keeps count explicit and delegates result paging" } }
-          - id: current-plan-run-state
-            adapter: typescript
-            path: frontend/src/components/SQLWorkspace.test.tsx
-            selector: { kind: test, name: "keeps Run Query disabled until the supplied plan is current and successful" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.current-plan-run-state
-                covers: [FEAT-FE-008#binding.frontend/target.sql-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "keeps Run Query disabled until the supplied plan is current and successful" } }
-          - id: workspace-control-sizes
-            adapter: typescript
-            path: frontend/src/components/SQLWorkspace.test.tsx
-            selector: { kind: test, name: "REQ-FE-081: uses 16px inputs and 44px action targets" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.mobile-sql-editor-and-results
-                covers:
-                  - FEAT-FE-008#binding.frontend/target.sql-workspace-layout
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: uses 16px inputs and 44px action targets" } }
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.workspace-control-size-rules
-                covers:
-                  - FEAT-FE-008#binding.frontend/target.sql-workspace-layout
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SQLWorkspace.test.tsx, test: "REQ-FE-081: uses 16px inputs and 44px action targets" } }
-          - id: form-binding-service-guard
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service/sql_execution.rs
-            selector: { kind: symbol, name: tests::explicit_guard_binds_a_legacy_shaped_human_form_name }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.human-form-name-binding
-                covers: [FEAT-FE-008#binding.form-name-binding-service/target.sql-form-name-binding]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-iceberg, test: service::sql_execution::tests::explicit_guard_binds_a_legacy_shaped_human_form_name } }
-          - id: form-binding-saved-revision
-            adapter: rust
-            path: crates/ugoite-iceberg/src/saved_sql.rs
-            selector: { kind: symbol, name: name_field_tests::binding_guards_compare_current_name_while_parent_pins_survive_by_default }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-081#criterion.human-form-name-binding
-                covers: [FEAT-FE-008#binding.form-name-binding-service/target.saved-sql-parent-binding]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-iceberg, test: saved_sql::name_field_tests::binding_guards_compare_current_name_while_parent_pins_survive_by_default } }
+      shared-text-authoring:
+        statement: Saved SQL creation and detail/edit use the shared direct text editor; the routes expose text-first
+          controls without piecemeal SQL construction actions.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements:
+        - spec:FEAT-FE-007#target.sql-create-route
+        - spec:FEAT-FE-007#target.sql-detail-route
+        - spec:FEAT-FE-008#target.sql-workspace
+      blank-form-source-starter:
+        statement: On Saved SQL creation, a Form starter is available only while the SQL draft is the blank starter.
+          Selecting a readable Form inserts Rust-generated SQL with explicit user-projectable columns and a human-readable
+          Form relation, and carries the exact Form ID as a binding guard. The seed is dropped if the SQL or host
+          scope changes before it resolves; it cannot replace an edited SQL draft.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-008#target.form-source-control
+      workspace-presentation-api:
+        statement: SQL text is a controlled Workspace input; each edit is sent to the owning route through its change
+          callback.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace
+      adapter-owned-persistence-and-execution:
+        statement: The Workspace follows owner-supplied editability and preview availability; a read-only Saved SQL
+          entry can still be previewed when its owner enables that action.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace
+      transient-typed-parameters:
+        statement: The shared Workspace presents declared typed parameters using their transient Work values or
+          declared defaults. Unset values remain unset instead of being coerced or silently replaced by a default,
+          and the Workspace does not persist parameter values.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace
+      human-form-name-binding:
+        statement: Form selection authors SQL with the quoted human Form name and carries its immutable Form ID
+          as a compare-only guard through plan, page, count, preview, and save. Rust resolves the name against the
+          current readable Form snapshot and rejects a guard mismatch. Unguarded first-use human names remain valid;
+          unchanged exact-base bindings stay pinned, and a different guard rebinds only when it matches the currently
+          readable Form. Saved SQL exact revisions use their stored bindings and reject draft guards.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements:
+        - spec:FEAT-FE-008#target.form-source-control
+        - spec:FEAT-FE-008#target.participant-client-human-form-name-binding
+        - crates/ugoite-iceberg/src/saved_sql.rs#symbol=derive_form_bindings
+        - spec:FEAT-FE-008#target.sql-form-name-binding
+        - spec:FEAT-FE-008#target.sql-query-guard-schema
+        contract: spec:FEAT-FE-008#contract.human-form-name-binding
+      explicit-preview-count-and-paging:
+        statement: The Workspace makes preview and total counting explicit actions and delegates page continuation
+          to its owner. It presents loading, failure, empty, and typed result states without retaining a stale result
+          as the current preview. The owner explicitly marks a result current only while it matches the SQL and
+          transient parameter values used to run it; results without that confirmation stay hidden.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace
+      current-plan-run-state:
+        statement: When a Workspace owner supplies planner state, Run Query is enabled only for a current successful
+          plan. Pending, rejected, and stale planner states disable it and expose a concise accessible reason. Once
+          SQL no longer matches the current result, Count rows and page continuation are unavailable until a current
+          preview exists. A host that owns planning through another workflow may omit planner state and continues
+          to control Run Query through its own preview callback and disabled state.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace
+      editor-accessibility-and-wrapping:
+        statement: The shared SQL editor exposes an accessible name and wraps long lines when its owner requests
+          wrapping.
+        governed_by:
+        - POL-UI-004#rule.default
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace
+      mobile-sql-editor-and-results:
+        statement: At narrow widths, the SQL editor and Form starter remain visible and usable with 16px editor text,
+          a 44px starter target, and no page horizontal overflow.
+        governed_by:
+        - POL-UI-004#rule.default
+        - POL-UI-005#rule.default
+        - POL-UI-007#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace-layout
+      workspace-control-size-rules:
+        statement: Shared Workspace SQL and variable inputs use at least 16px text, and primary, paging, and icon-only
+          actions use at least 44px targets.
+        governed_by:
+        - POL-UI-004#rule.default
+        - POL-UI-005#rule.default
+        implements: spec:FEAT-FE-008#target.sql-workspace-layout

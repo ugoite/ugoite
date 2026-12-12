@@ -1,141 +1,22 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: composition
-category: Text-first Composition SQL and Form seeds
 features:
-  - id: FEAT-COMP-015
-    title: Text-first Composition SQL and Form seeds
-    summary: Preserve authored Composition SQL templates for Rust validation and execution, and seed Form queries from explicit projectable user-data columns.
-    status: implemented
-    bindings:
-      - id: domain-implementation
-        role: implementation
-        facet: core
-        responsibility: Generate safe Form SQL from the supplied projectable fields; inline graph parameter validation is owned by the Composition graph feature.
-        targets:
-          - id: composition-form-query-seed
-            adapter: rust
-            path: crates/ugoite-domain/src/composition/form_query.rs
-            selector: { kind: symbol, name: composition_form_query_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-082#criterion.form-seed-projectable-columns
-              - kind: satisfies
-                criterion: REQ-FE-082#criterion.form-seed-without-projectable-columns
-      - id: core-service-implementation
-        role: implementation
-        facet: service
-        responsibility: Normalize authored inline SQL before query request compilation and result validation.
-        targets:
-          - id: composition-query-template-normalization
-            adapter: rust
-            path: crates/ugoite-core/src/composition_query.rs
-            selector: { kind: symbol, name: compile_variable_graph_query_request }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-082#criterion.inline-template-parameters
-      - id: frontend-implementation
-        role: implementation
-        facet: frontend
-        responsibility: Seed standalone SQL from explicit Form fields with Rust-owned SQL generation.
-        targets:
-          - id: sql-form-seed-control
-            adapter: typescript
-            path: frontend/src/components/SqlFormSourceControl.tsx
-            selector: { kind: symbol, name: SqlFormSourceControl }
-            claims:
-              - kind: satisfies
-                criterion: REQ-FE-082#criterion.form-seed-projectable-columns
-              - kind: satisfies
-                criterion: REQ-FE-082#criterion.form-seed-without-projectable-columns
-      - id: verification
-        role: verification
-        facet: verification
-        responsibility: Verify authored SQL and explicit Form projection and empty-field failure across Domain and the standalone SQL editor.
-        targets:
-          - id: evaluation-template-request
-            adapter: rust
-            path: crates/ugoite-core/src/composition_query.rs
-            selector: { kind: test, name: tests::inline_sql_templates_normalize_for_execution_and_result_source_validation }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-082#criterion.inline-template-parameters
-                covers: [FEAT-COMP-015#binding.core-service-implementation/target.composition-query-template-normalization]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-core, test: composition_query::tests::inline_sql_templates_normalize_for_execution_and_result_source_validation } }
-          - id: browser-authored-template-source
-            adapter: typescript
-            path: frontend/src/components/CompositionStudioSync.test.tsx
-            selector: { kind: test, name: writes inline SQL template source back to the graph node }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-082#criterion.inline-template-parameters
-                covers: [FEAT-COMP-010#binding.frontend/target.inline-sql-variable-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/CompositionStudioSync.test.tsx, test: "writes inline SQL template source back to the graph node" } }
-          - id: variables-local-sql-diagnostics
-            adapter: typescript
-            path: frontend/src/components/CompositionVariableGraphWorkspace.test.tsx
-            selector: { kind: test, name: "keeps SQL lint, parameter bindings, and execution errors local to the selected query" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-083#criterion.variables-show-local-sql-diagnostics
-                covers: [FEAT-COMP-010#binding.frontend/target.inline-sql-variable-workspace]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/CompositionVariableGraphWorkspace.test.tsx, test: "keeps SQL lint, parameter bindings, and execution errors local to the selected query" } }
-          - id: explicit-form-projection
-            adapter: rust
-            path: crates/ugoite-domain/src/composition/form_query.rs
-            selector: { kind: test, name: tests::form_seed_projects_fields_with_unique_aliases }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-082#criterion.form-seed-projectable-columns
-                covers: [FEAT-COMP-015#binding.domain-implementation/target.composition-form-query-seed]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-domain, test: composition::form_query::tests::form_seed_projects_fields_with_unique_aliases } }
-          - id: empty-form-seed-diagnostic
-            adapter: rust
-            path: crates/ugoite-domain/src/composition/form_query.rs
-            selector: { kind: test, name: tests::form_seed_rejects_empty_projectable_fields }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-082#criterion.form-seed-without-projectable-columns
-                covers: [FEAT-COMP-015#binding.domain-implementation/target.composition-form-query-seed]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-domain, test: composition::form_query::tests::form_seed_rejects_empty_projectable_fields } }
-          - id: empty-form-sql-picker
-            adapter: typescript
-            path: frontend/src/components/SqlFormSourceControl.test.tsx
-            selector: { kind: test, name: shows the Rust validation when a Form has no projectable fields }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-082#criterion.form-seed-without-projectable-columns
-                covers: [FEAT-COMP-015#binding.frontend-implementation/target.sql-form-seed-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlFormSourceControl.test.tsx, test: "shows the Rust validation when a Form has no projectable fields" } }
-          - id: projectable-form-seed
-            adapter: typescript
-            path: frontend/src/components/SqlFormSourceControl.test.tsx
-            selector: { kind: test, name: seeds explicit projectable columns and retains the selected Form identity }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-082#criterion.form-seed-projectable-columns
-                covers: [FEAT-COMP-015#binding.frontend-implementation/target.sql-form-seed-control]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlFormSourceControl.test.tsx, test: "seeds explicit projectable columns and retains the selected Form identity" } }
+  FEAT-COMP-015:
+    description: Preserve authored Composition SQL templates for Rust validation and execution, and seed Form queries
+      from explicit projectable user-data columns.
+    targets:
+      composition-form-query-seed: crates/ugoite-domain/src/composition/form_query.rs#symbol=composition_form_query_sql
+      composition-query-template-normalization: crates/ugoite-core/src/composition_query.rs#symbol=compile_variable_graph_query_request
+      sql-form-seed-control: frontend/src/components/SqlFormSourceControl.tsx#symbol=SqlFormSourceControl
     contracts:
-      - id: sql-template-normalization
-        kind: custom
-        source: FEAT-COMP-010#binding.sql-first-composition-contract/target.sql-first-semantic-contract
+      form-seed-projection:
+        source: docs/architecture/contracts/composition.md
         participants:
-          - target: FEAT-COMP-010#binding.core/target.inline-query-graph
-            role: rust-graph-validation
-          - target: FEAT-COMP-015#binding.core-service-implementation/target.composition-query-template-normalization
-            role: application-core
-          - target: FEAT-COMP-010#binding.frontend/target.inline-sql-variable-workspace
-            role: browser-authoring
-        guarantees: [REQ-FE-082#criterion.inline-template-parameters]
-      - id: form-seed-projection
+          browser-form-seed: spec:FEAT-COMP-015#target.sql-form-seed-control
+          rust-domain: spec:FEAT-COMP-015#target.composition-form-query-seed
         kind: custom
-        source: FEAT-COMP-010#binding.sql-first-composition-contract/target.sql-first-semantic-contract
+      sql-template-normalization:
+        source: docs/architecture/contracts/composition.md
         participants:
-          - target: FEAT-COMP-015#binding.domain-implementation/target.composition-form-query-seed
-            role: rust-domain
-          - target: FEAT-COMP-015#binding.frontend-implementation/target.sql-form-seed-control
-            role: browser-form-seed
-        guarantees:
-          - REQ-FE-082#criterion.form-seed-projectable-columns
-          - REQ-FE-082#criterion.form-seed-without-projectable-columns
+          application-core: spec:FEAT-COMP-015#target.composition-query-template-normalization
+          browser-authoring: spec:FEAT-COMP-010#target.inline-sql-variable-workspace
+          rust-graph-validation: spec:FEAT-COMP-010#target.inline-query-graph
+        kind: custom

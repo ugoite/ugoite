@@ -15,8 +15,6 @@ test.describe("Fixed surface palette", () => {
   });
 
   test("REQ-E2E-003: the fixed surface palette follows the light system color mode", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-003#criterion.fixed-palette-workflows.
-    // Mitase evidence: REQ-E2E-003#criterion.system-color-mode.
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(`/spaces/${spaceId}/dashboard`, {
       waitUntil: "networkidle",
@@ -33,8 +31,6 @@ test.describe("Fixed surface palette", () => {
   });
 
   test("REQ-E2E-003: the fixed surface palette follows the dark system color mode", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-003#criterion.fixed-palette-workflows.
-    // Mitase evidence: REQ-E2E-003#criterion.system-color-mode.
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(`/spaces/${spaceId}/dashboard`, {
       waitUntil: "networkidle",
@@ -51,8 +47,6 @@ test.describe("Fixed surface palette", () => {
   });
 
   test("REQ-E2E-003: Search navigation keeps its destinations and contrast in dark mode", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-003#criterion.fixed-palette-workflows.
-    // Mitase evidence: REQ-E2E-003#criterion.system-color-mode.
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(`/spaces/${spaceId}/search`, {
       waitUntil: "domcontentloaded",

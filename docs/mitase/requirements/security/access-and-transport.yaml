@@ -1,0 +1,319 @@
+requirements:
+  REQ-SEC-009:
+    criteria:
+      agent-token-principal:
+        statement: Autonomous Agent tokens identify the Agent principal; delegated tokens retain the Human principal
+          as subject and attribute the Agent as actor. Both bind to the issuing Node, requested Space, authorized
+          actions, and exact MCP audience, expire after five minutes, and reject an expired Agent credential.
+        implements:
+        - crates/ugoite-identity/src/node_identity.rs#symbol=register_agent_credential
+        - crates/ugoite-identity/src/node_identity.rs#symbol=agent_credential
+        - crates/ugoite-server/src/lib.rs#symbol=issue_autonomous_agent_token
+        - crates/ugoite-server/src/lib.rs#symbol=issue_delegated_agent_token
+        - crates/ugoite-server/src/lib.rs#symbol=build_agent_token_claims
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aautonomous_and_delegated_agent_endpoints_issue_exact_mcp_audience_tokens
+      agent-authorization-boundary:
+        statement: An Agent receives only explicit granted actions, cannot manage Space members, owners, or Agents,
+          and loses effective authorization when it or its sponsoring principal is revoked.
+        implements:
+        - crates/ugoite-iceberg/src/authorization.rs#symbol=effective_actions
+        - crates/ugoite-iceberg/src/authorization.rs#symbol=add_human_member
+        - crates/ugoite-iceberg/src/authorization.rs#symbol=change_role
+        - crates/ugoite-iceberg/src/authorization.rs#symbol=create_agent
+        - crates/ugoite-iceberg/src/authorization.rs#symbol=revoke_agent
+        verifies: crates/ugoite-iceberg/src/authorization.rs#test=authorization%3A%3Atests%3A%3Aagent_never_inherits_sponsor_rights_and_stops_with_sponsor
+      delegated-action-intersection:
+        statement: A delegated Agent's effective actions are the intersection of its granted actions and the Human
+          principal's authorized actions.
+        implements: crates/ugoite-server/src/lib.rs#symbol=delegated_agent_actions
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Adelegated_permissions_are_an_intersection_and_cli_defaults_are_accepted
+      delete-approval-operation-binding:
+        statement: Entry, Saved SQL, and Asset delete approvals bind to the corresponding resource kind and Delete
+          action.
+        implements: crates/ugoite-server/src/lib.rs#symbol=approval_request_binding
+        verifies: crates/ugoite-server/src/lib.rs#test=human_approval_tests%3A%3Aapproval_request_derives_operation_specific_delete_bindings
+      access-approval-policy-binding:
+        statement: An access-policy approval binds the complete canonical policy mutation to its Entry resource and
+          Share action.
+        implements: crates/ugoite-server/src/lib.rs#symbol=approval_request_binding
+        verifies: crates/ugoite-server/src/lib.rs#test=human_approval_tests%3A%3Aapproval_request_binds_the_complete_access_policy
+      approval-intent-single-use:
+        statement: A human approval cannot be consumed with a different mutation intent; the exact approved intent
+          succeeds once and replay is rejected.
+        implements: crates/ugoite-iceberg/src/authorization.rs#symbol=consume_human_approval
+        verifies: crates/ugoite-iceberg/src/authorization.rs#test=authorization%3A%3Atests%3A%3Ahuman_approval_is_bound_and_single_use
+      approval-current-acl:
+        statement: Approval consumption rechecks the current resource ACL under the authorization lock, so revoked
+          permission cannot authorize the pending mutation.
+        implements: crates/ugoite-iceberg/src/authorization.rs#symbol=consume_human_approval_with_audit_and
+        verifies: crates/ugoite-iceberg/src/authorization.rs#test=authorization%3A%3Atests%3A%3Ahuman_approval_rechecks_current_acl_under_the_consume_lock
+      approval-principal-revocation:
+        statement: Revoking an actor principal invalidates its outstanding human approval before consumption.
+        implements: crates/ugoite-iceberg/src/authorization.rs#symbol=consume_human_approval
+        verifies: crates/ugoite-iceberg/src/authorization.rs#test=authorization%3A%3Atests%3A%3Ahuman_approval_is_invalidated_by_principal_lifecycle_change
+      approval-concurrent-replay:
+        statement: Concurrent consumption of one approval has exactly one winner; the other attempt is rejected as
+          replay.
+        implements: crates/ugoite-iceberg/src/authorization.rs#symbol=consume_human_approval
+        verifies: crates/ugoite-iceberg/src/authorization.rs#test=authorization%3A%3Atests%3A%3Ahuman_approval_concurrent_replay_has_one_winner
+      approval-expiry:
+        statement: An expired human approval is rejected by the protected mutation route.
+        implements: crates/ugoite-server/src/lib.rs#symbol=execute_approved_mutation
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Adangerous_route_returns_gone_for_an_expired_approval
+      approval-ambiguous-outcome:
+        statement: If durable approval consumption has an ambiguous write outcome, the protected mutation callback
+          is not run and the result remains unknown.
+        implements: crates/ugoite-iceberg/src/authorization.rs#symbol=consume_human_approval_with_audit_and
+        verifies: crates/ugoite-iceberg/src/authorization.rs#test=authorization%3A%3Atests%3A%3Ahuman_approval_ambiguous_commit_fails_closed_before_mutation
+      approval-rejection-audit:
+        statement: A rejected approval audit event attributes the actor, credential, operation, canonical resource, and
+          intent, while omitting secret tokens and unavailable target or approval identifiers.
+        implements: crates/ugoite-server/src/lib.rs#symbol=human_approval_audit_event
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aunknown_approval_token_audit_keeps_operation_attribution
+      approval-input-resource-validation:
+        statement: Human approval issuance rejects a malformed canonical target resource as unprocessable input.
+        governed_by:
+        - POL-004#rule.default
+        - POL-011#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=approval_request_binding
+        verifies: crates/ugoite-server/src/lib.rs#test=human_approval_tests%3A%3Aapproval_input_resource_validation_is_unprocessable
+      approval-error-status-mapping:
+        statement: Human approval invalid, expired, and replayed results retain their forbidden, gone, and conflict
+          HTTP statuses.
+        governed_by:
+        - POL-004#rule.default
+        - POL-011#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=approval_binding_error
+        verifies: crates/ugoite-server/src/lib.rs#test=human_approval_tests%3A%3Aapproval_error_codes_keep_security_precedence_stable
+      approval-issue-rejects-unknown-fields:
+        statement: The REST human-approval issue route rejects unknown top-level payload fields with HTTP 422.
+        governed_by:
+        - POL-004#rule.default
+        - POL-011#rule.default
+        implements: crates/ugoite-server/src/lib.rs#symbol=issue_human_approval
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aapproval_issue_route_rejects_unknown_top_level_fields
+      entry-delete-approval-header-transport:
+        statement: An Entry deletion request sends a supplied human-approval token in the X-Ugoite-Human-Approval
+          header and has no request body.
+        governed_by:
+        - POL-004#rule.default
+        - POL-011#rule.default
+        implements:
+        - crates/ugoite-api-client/src/lib.rs#symbol=prepare_request
+        - crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D%2Fdelete
+        verifies: crates/ugoite-api-client/src/lib.rs#test=tests%3A%3Adangerous_operations_put_human_approval_in_a_header_only
+  REQ-SEC-010:
+    criteria:
+      cors-default-off:
+        statement: When UGOITE_CORS_ALLOWED_ORIGINS is unset, responses include no CORS grant headers.
+        implements: crates/ugoite-server/src/lib.rs#symbol=app_layers
+        verifies: crates/ugoite-server/tests/api_contract.rs#test=req_sec_010_keeps_cors_disabled_when_origin_allowlist_is_unset
+      credentialed-allowed-origin:
+        statement: A response to an allowed origin includes that exact origin and permits credentials.
+        implements: crates/ugoite-server/src/lib.rs#symbol=app_layers
+        verifies: crates/ugoite-server/tests/api_contract.rs#test=req_sec_010_allows_credentials_for_an_allowed_safe_response
+      preflight-contract:
+        statement: Configured CORS preflight advertises GET, POST, PUT, PATCH, DELETE, and OPTIONS plus Accept,
+          Authorization, Content-Type, Idempotency-Key, DPoP, X-Request-Id, MCP-Method, MCP-Name,
+          MCP-Protocol-Version, and X-Ugoite-Human-Approval, without wildcard grants.
+        implements: crates/ugoite-server/src/lib.rs#symbol=app_layers
+        verifies: crates/ugoite-server/tests/api_contract.rs#test=req_sec_010_allows_configured_preflight_method_and_header_contract
+      unlisted-origin-denied:
+        statement: Requests from an origin outside the configured allowlist receive no Access-Control-Allow-Origin header.
+        implements: crates/ugoite-server/src/lib.rs#symbol=app_layers
+        verifies: crates/ugoite-server/tests/api_contract.rs#test=req_sec_010_omits_allow_origin_for_unlisted_actual_and_preflight_requests
+      csrf-origin-remains-separate:
+        statement: An allowed CORS origin does not bypass the canonical UGOITE_PUBLIC_ORIGIN check for cookie-authenticated unsafe requests.
+        implements: crates/ugoite-server/src/lib.rs#symbol=validate_unsafe_origin
+        verifies: crates/ugoite-server/tests/api_contract.rs#test=req_sec_010_keeps_canonical_origin_csrf_guard_separate_from_cors_allowlist
+  REQ-SEC-011:
+    statement: CLI configuration admits valid secure remote URLs and safe local loopback URLs, and resolves only
+      validated endpoints into active topology.
+    implements:
+    - crates/ugoite-cli/src/cli_config/model.rs#symbol=validate_remote_url
+    - crates/ugoite-cli/src/cli_config/resolve.rs#symbol=resolve_cli_context
+    verifies: crates/ugoite-cli/tests/test_cli_context_safety.rs#test=malformed_remote_urls_fail
+  REQ-SEC-012:
+    criteria:
+      owner-and-target-scope:
+        statement: Only the Space Owner may reserve the recovery operation, and the reservation is scoped to the
+          target principal and account in that Space.
+        implements: crates/ugoite-iceberg/src/authorization.rs#symbol=reserve_recovery_fence
+        verifies: crates/ugoite-server/tests/owner_recovery.rs#test=test_req_sec_012_owner_only_space_scope_and_target_binding
+      approval-binding-and-redaction:
+        statement: The issued approval persists its target and issuer bindings without storing the plaintext token or
+          recording completion audit data before completion.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=issue_owner_recovery_approval_with_snapshot_and_credential
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Atest_req_sec_012_approval_is_binding_scoped_and_audit_is_completion_only
+      registration-challenge-expiry:
+        statement: An owner-recovery registration challenge expires five minutes after start and cannot finish after
+          expiry.
+        implements:
+        - crates/ugoite-identity/src/node_identity.rs#symbol=start_owner_recovery_registration
+        - crates/ugoite-identity/src/node_identity.rs#symbol=finish_owner_recovery_registration
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Atest_req_sec_012_approval_is_binding_scoped_and_audit_is_completion_only
+      approval-expiry:
+        statement: An expired owner approval is invalidated and releases its recovery fence.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=expire_owner_recovery_approval
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Aexpired_owner_approval_is_terminal_and_releases_node_fence
+      approval-one-use:
+        statement: A successfully consumed owner approval cannot complete a second recovery or change Space membership again.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=finish_owner_recovery_registration
+      binding-replacement-postconditions:
+        statement: Owner-approved recovery creates a fresh HumanAccount and replaces only the target Space binding,
+          preserving the principal, role, ACL, resource ownership, old account credentials, sessions, and unrelated
+          Space binding. It retains the old account's OIDC methods, delivers one secret-free audit event, returns audit
+          status and one-time recovery codes, and rejects replay without account, session, or code material.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=finish_owner_recovery_registration
+      fence-pair-reconciliation:
+        statement: If an owner-recovery request is durable in Node before its Space-side fence is visible,
+          reconciliation retains the Node fence, retrying the same request reuses the same fence, and Node cleanup
+          follows only a terminal Space result.
+        implements:
+        - crates/ugoite-server/src/recovery_workflow.rs#symbol=reconcile_recovery_fences
+        - crates/ugoite-server/src/recovery_workflow.rs#symbol=reserve_recovery_pair
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Arecovery_coordinator_retries_missing_space_half_and_stays_fail_closed
+      node-fence-ambiguous-commit:
+        statement: If the Node fence CAS commits but its response is lost, the operation returns an ambiguous failure
+          while the exact provisional request and fence remain readable for safe reconciliation.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=acquire_recovery_fence
+      space-fence-ambiguous-commit:
+        statement: If the Space fence CAS commits but its response is lost, approval issuance fails closed and retains
+          the Node fence as provisional; retrying the same request reads back and reuses the exact Space fence before
+          promoting the Node fence to paired.
+        implements:
+        - crates/ugoite-server/src/recovery_workflow.rs#symbol=reserve_recovery_pair
+        - crates/ugoite-server/src/recovery_workflow.rs#symbol=reconcile_recovery_fences
+      replacement-attempt-preserves-approval:
+        statement: A replacement request that cannot acquire its recovery fence leaves the previous approval token and
+          active fence valid.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=issue_owner_recovery_approval_unchecked
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Atest_req_sec_012_replacement_failure_preserves_previous_approval
+      replacement-node-state-atomicity:
+        statement: Creating the replacement HumanAccount and updating its Node principal binding commit in one
+          Node-state update; a failed pre-commit write leaves the previous binding active without a replacement
+          account or recovery marker.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=finish_owner_recovery_registration
+  REQ-SEC-013:
+    criteria:
+      node-outbox-status-and-redaction:
+        statement: A queued Space binding replacement event is durable with pending status, null actor identity for
+          the recovery operation, issuer attribution, and no secret token in the persisted event.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=queue_recovery_audit
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Atest_req_sec_013_recovery_outbox_status_and_redaction
+      cross-process-event-deduplication:
+        statement: Concurrent appends of the same recovery event ID from separate filesystem operators produce one
+          Space audit record.
+        implements: crates/ugoite-iceberg/src/audit.rs#symbol=append_audit_event
+        verifies: crates/ugoite-server/tests/owner_recovery.rs#test=test_req_sec_013_recovery_audit_replay_is_idempotent_on_filesystem_storage
+      conflicting-event-replay:
+        statement: Reusing a recovery event ID with a conflicting payload is rejected without appending a second event.
+        implements: crates/ugoite-iceberg/src/audit.rs#symbol=append_audit_event
+        verifies: crates/ugoite-iceberg/src/audit.rs#test=audit%3A%3Atests%3A%3Atest_req_sec_013_replay_with_same_event_id_but_different_payload_is_rejected
+      restart-reconciliation:
+        statement: A failed Space audit delivery remains recoverable, and restart reconciliation commits exactly one
+          canonical event.
+        implements: crates/ugoite-server/src/recovery_workflow.rs#symbol=reconcile_recovery_audit_outbox
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Arecovery_audit_delivery_failure_reloads_and_reconciles_exactly_once
+  REQ-SEC-015:
+    criteria:
+      browser-device-approval-prompt:
+        statement: The CLI presents the one-time device code only in the interactive approval prompt; machine output
+          omits the bare code field and uses the server verification URI.
+        implements: crates/ugoite-cli/src/commands/auth.rs#symbol=device_authorization_prompt
+        verifies: crates/ugoite-cli/src/commands/auth.rs#test=commands%3A%3Aauth%3A%3Atests%3A%3Adevice_prompt_marks_the_secret_for_interactive_entry_only
+      browser-device-approval-server-flow-gap:
+        statement: Browser approval accepts only the requested Space and a subset of the requested actions, then
+          binds the approved grant to the authenticated human's effective permissions.
+        implements: crates/ugoite-server/src/lib.rs#symbol=oauth_device_approve
+      fresh-p256-device-key:
+        statement: CLI device authorization creates a P-256 signing key whose public JWK matches the generated key.
+        implements: crates/ugoite-cli/src/commands/auth.rs#symbol=generate_signing_key
+        verifies: crates/ugoite-cli/src/commands/auth.rs#test=commands%3A%3Aauth%3A%3Atests%3A%3Agenerated_device_key_signs_and_exposes_its_matching_public_jwk
+      rest-resource-omission:
+        statement: REST OAuth requests omit the resource parameter.
+        implements: crates/ugoite-cli/src/commands/auth.rs#symbol=oauth_payload
+        verifies: crates/ugoite-cli/src/commands/auth.rs#test=commands%3A%3Aauth%3A%3Atests%3A%3Arest_oauth_payload_omits_resource
+      mcp-resource-discovery-and-login:
+        statement: MCP login discovers the exact protected resource, sends it to device authorization and token exchange,
+          and retains it in the resulting credential profile.
+        implements: crates/ugoite-cli/src/commands/auth.rs#symbol=login
+        verifies: crates/ugoite-cli/src/commands/auth.rs#test=commands%3A%3Aauth%3A%3Atests%3A%3Amcp_login_carries_resource_through_discovery_device_and_exchange
+      mcp-resource-refresh:
+        statement: MCP token refresh sends the saved resource and retains it in the refreshed credential profile.
+        implements: crates/ugoite-cli/src/commands/auth.rs#symbol=refresh_session
+        verifies: crates/ugoite-cli/src/commands/auth.rs#test=commands%3A%3Aauth%3A%3Atests%3A%3Amcp_refresh_carries_the_saved_resource
+      rest-action-default:
+        statement: Device authorization with no requested actions defaults to read, create, and update for REST.
+        implements: crates/ugoite-server/src/lib.rs#symbol=oauth_device_authorization
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aoauth_device_authorization_defaults_to_read_create_update
+      mcp-action-default:
+        statement: MCP device authorization with no requested actions defaults to read only.
+        implements: crates/ugoite-server/src/lib.rs#symbol=oauth_device_authorization
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aoauth_mcp_device_authorization_defaults_to_read_only
+      dpop-request-path-binding:
+        statement: DPoP proofs bind to the external REST path for normal and static GET and POST requests.
+        implements: crates/ugoite-server/src/lib.rs#symbol=require_auth
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Arest_dpop_binds_to_external_path_for_normal_and_static_get_and_post
+      resource-mismatch-preserves-grants:
+        statement: A resource mismatch is rejected without consuming the authorization-code, device, or refresh grant.
+        implements: crates/ugoite-server/src/lib.rs#symbol=oauth_token
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Aoauth_resource_mismatch_preserves_authorization_code_device_and_refresh_grants
+      authenticated-rest-asset-upload:
+        statement: Remote CLI Asset upload sends the file through the authenticated REST multipart route and verifies
+          the returned digest.
+        implements:
+        - crates/ugoite-cli/src/commands/asset.rs#symbol=run
+        - spec:FEAT-ASSET-001#target.remote-upload
+        verifies: crates/ugoite-cli/tests/test_journey_remote.rs#test=journey_cli_remote_asset_upload_digest
+      node-binding-short-lived-credentials-and-refresh-rotation-gap:
+        statement: REST and MCP access credentials use the issuing Node, approved Space and actions, exact audience,
+          and a five-minute lifetime; refresh rotates once and replay revokes that device grant.
+        implements: crates/ugoite-server/src/lib.rs#symbol=oauth_token
+      local-logout-deletion-gap:
+        statement: CLI logout removes only the selected local credential profile and deletes its device key from the
+          operating-system keychain only when that profile stores the key there.
+        implements: crates/ugoite-cli/src/commands/auth.rs#symbol=logout_named
+  REQ-SEC-017:
+    criteria:
+      mutation-binding-and-single-use:
+        statement: An approved step-up challenge authorizes one matching Space mutation, then rejects status lookup and
+          replay of that challenge.
+        implements:
+        - crates/ugoite-server/src/lib.rs#symbol=consume_step_up_binding
+        - crates/ugoite-server/src/lib.rs#symbol=start_step_up
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astep_up_challenge_enables_one_bound_space_mutation
+      authorization-precedes-consumption:
+        statement: A mutation denied by Space authorization leaves its approved step-up challenge available for the
+          intended authorized operation.
+        implements: crates/ugoite-server/src/lib.rs#symbol=consume_step_up_binding
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astep_up_denied_mutation_does_not_burn_challenge
+      consumed-before-mutation-result:
+        statement: Once authorization admits a protected mutation, its approved step-up challenge remains consumed
+          even when the mutation itself fails.
+        implements: crates/ugoite-server/src/lib.rs#symbol=consume_step_up_binding
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astep_up_consumed_challenge_stays_consumed_when_mutation_fails
+      eligible-operation-and-space-binding:
+        statement: Step-up start accepts only the shared canonical operation set, requires a valid Space when the
+          operation needs one, and a challenge cannot authorize a mutation for another Space.
+        implements:
+        - crates/ugoite-server/src/lib.rs#symbol=start_step_up
+        - crates/ugoite-identity/src/node_identity.rs#symbol=STEP_UP_ELIGIBLE_OPERATIONS
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astep_up_start_rejects_ineligible_and_mismatched_intents
+      normalized-space-id-binding:
+        statement: Step-up start trims the supplied Space ID before binding, so the resulting challenge authorizes a
+          mutation addressed by the canonical Space ID.
+        implements:
+        - crates/ugoite-server/src/lib.rs#symbol=start_step_up
+        - crates/ugoite-server/src/lib.rs#symbol=consume_step_up_binding
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astep_up_challenge_enables_one_bound_space_mutation
+      status-route-no-oracle:
+        statement: Step-up status lookup returns HTTP 403 STEP_UP_INVALID for malformed and unknown challenge IDs
+          alike.
+        implements: crates/ugoite-server/src/lib.rs#symbol=step_up_status
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astep_up_status_rejects_unknown_and_malformed_without_oracle
+      invalid-challenge-no-oracle:
+        statement: Identity step-up errors are normalized to HTTP 403 STEP_UP_INVALID without exposing their internal
+          cause through distinct public challenge states.
+        implements: crates/ugoite-server/src/lib.rs#symbol=step_up_error
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Astep_up_failures_map_to_forbidden_invalid_without_oracle

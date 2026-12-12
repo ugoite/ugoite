@@ -1,553 +1,195 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: e2e
-category: Browser smoke, cross-layer integration, and navigation stability
 requirements:
-  - id: REQ-E2E-001
-    title: Browser HTML boundary
-    description: Public and authenticated browser routes return real HTML documents, and the root response declares the HTML media type.
-    priority: high
-    status: implemented
+  REQ-E2E-001:
     criteria:
-      - id: html-document
-        kind: behavior
+      html-document:
         statement: The browser root route returns a complete HTML document with a DOCTYPE.
-        governed_by: [POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: html-content-type
-        kind: behavior
+        governed_by:
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-E2E-001#target.root-route
+      html-content-type:
         statement: The browser root response declares a text/html content type.
-        governed_by: [POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: browser-smoke-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the root browser document and response media type through exact Playwright smoke cases.
-        targets:
-          - id: doctype-case
-            adapter: typescript
-            path: e2e/smoke.test.ts
-            selector: { kind: test, name: GET / returns HTML with DOCTYPE }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-001#criterion.html-document
-                covers: [FEAT-E2E-001#binding.frontend/target.root-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/smoke.test.ts, test: GET / returns HTML with DOCTYPE } }
-          - id: content-type-case
-            adapter: typescript
-            path: e2e/smoke.test.ts
-            selector: { kind: test, name: GET / has correct content-type }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-001#criterion.html-content-type
-                covers: [FEAT-E2E-001#binding.frontend/target.root-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/smoke.test.ts, test: GET / has correct content-type } }
-
-  - id: REQ-E2E-002
-    title: API and frontend integration
-    description: 'The browser and server work together across Space and Entry routes: the browser renders an Entry returned by the API, and the Spaces and Entries API surfaces return list data that the browser can use.'
-    priority: high
-    status: implemented
+        governed_by:
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-E2E-001#target.root-route
+  REQ-E2E-002:
+    statement: A newly created Entry opens through its browser route as an HTML document with its title and navigation
+      back to the owning Form.
+    governed_by:
+    - POL-004#rule.default
+    - POL-006#rule.default
+    - POL-014#rule.default
+    implements: spec:FEAT-E2E-001#target.entry-route
+  REQ-E2E-003:
     criteria:
-      - id: entry-route
-        kind: behavior
-        statement: A newly created Entry can be opened through its browser route and rendered as an HTML document with its title and Form navigation.
-        governed_by: [POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: space-and-entry-lists
-        kind: behavior
-        statement: The Space and Entry list operations return successful JSON arrays that can seed the browser-backed workflow.
-        governed_by: [POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: api-frontend-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the server-backed browser route and list responses through exact Playwright smoke cases.
-        targets:
-          - id: entry-route-case
-            adapter: typescript
-            path: e2e/smoke.test.ts
-            selector: { kind: test, name: GET /spaces/:space_id/entries/:id returns HTML }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-002#criterion.entry-route
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.entry-route
-                runner: { runner: e2e-playwright, arguments: { file: e2e/smoke.test.ts, test: GET /spaces/:space_id/entries/:id returns HTML } }
-          - id: space-list-case
-            adapter: typescript
-            path: e2e/smoke.test.ts
-            selector: { kind: test, name: GET /spaces returns list }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-002#criterion.space-and-entry-lists
-                covers:
-                  - FEAT-E2E-001#binding.server/target.list-spaces
-                runner: { runner: e2e-playwright, arguments: { file: e2e/smoke.test.ts, test: GET /spaces returns list } }
-          - id: entry-list-case
-            adapter: typescript
-            path: e2e/smoke.test.ts
-            selector: { kind: test, name: GET /spaces/:space_id/entries returns list }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-002#criterion.space-and-entry-lists
-                covers:
-                  - FEAT-E2E-001#binding.server/target.list-entries
-                runner: { runner: e2e-playwright, arguments: { file: e2e/smoke.test.ts, test: GET /spaces/:space_id/entries returns list } }
-
-  - id: REQ-E2E-003
-    title: Fixed surface palette UI flows
-    description: The UI keeps the approved v5 surface palette usable across the operating system light and dark color modes, including Space navigation and the dashboard route.
-    priority: high
-    status: implemented
+      dashboard-system-color-mode:
+        statement: The dashboard remains usable with the single approved v5 surface palette under both light and dark
+          operating-system preferences; product-specific theme variants are not part of the v0.1 UI contract.
+        governed_by:
+        - POL-004#rule.default
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-E2E-002#target.fixed-palette
+      search-dark-navigation:
+        statement: Search navigation keeps its destinations visible and its foreground distinguishable from the
+          background in dark mode.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: frontend/src/lib/color-mode.ts
+      responsive-mobile-workflows:
+        statement: The server-backed Space workflow remains usable at 390x844 and 360x800, with mobile navigation,
+          one-column Entry layout, wrapping Form controls, safe-area spacing, and touch-sized controls.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-014#rule.default
+        implements: e2e/ui-mobile-regression.test.ts
+  REQ-E2E-004:
     criteria:
-      - id: fixed-palette-workflows
-        kind: behavior
-        statement: The dashboard remains usable with the single approved v5 surface palette; product-specific theme variants are not part of the v0.1 UI contract.
-        governed_by: [POL-004#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-      - id: system-color-mode
-        kind: quality
-        statement: The fixed surface palette follows the operating system's light or dark color preference without losing the active Space workflow.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: responsive-mobile-workflows
-        kind: quality
-        statement: The server-backed Space workflow remains usable at 390x844 and 360x800, with mobile navigation, one-column Entry layout, wrapping Form controls, safe-area spacing, and touch-sized controls.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: surface-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the fixed surface palette, Space navigation, and operating system light/dark color modes through exact Playwright cases.
-        targets:
-          - id: light-mode-case
-            adapter: typescript
-            path: e2e/ui-surface.test.ts
-            selector: { kind: test, name: 'REQ-E2E-003: the fixed surface palette follows the light system color mode' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-003#criterion.fixed-palette-workflows
-                covers:
-                  - FEAT-E2E-002#binding.application/target.fixed-palette
-                runner: { runner: e2e-playwright, arguments: { file: e2e/ui-surface.test.ts, test: 'REQ-E2E-003: the fixed surface palette follows the light system color mode' } }
-              - kind: verifies
-                criterion: REQ-E2E-003#criterion.system-color-mode
-                covers:
-                  - FEAT-E2E-002#binding.application/target.system-color-mode
-                runner: { runner: e2e-playwright, arguments: { file: e2e/ui-surface.test.ts, test: 'REQ-E2E-003: the fixed surface palette follows the light system color mode' } }
-          - id: mobile-390-case
-            adapter: typescript
-            path: e2e/ui-mobile-regression.test.ts
-            selector: { kind: test, name: 'REQ-E2E-003: preserves the Space UI at 390x844' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-003#criterion.responsive-mobile-workflows
-                covers:
-                  - FEAT-E2E-002#binding.application/target.mobile-regression
-                runner: { runner: e2e-playwright, arguments: { file: e2e/ui-mobile-regression.test.ts, test: 'REQ-E2E-003: preserves the Space UI at 390x844' } }
-          - id: mobile-360-case
-            adapter: typescript
-            path: e2e/ui-mobile-regression.test.ts
-            selector: { kind: test, name: 'REQ-E2E-003: preserves the Space UI at 360x800' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-003#criterion.responsive-mobile-workflows
-                covers:
-                  - FEAT-E2E-002#binding.application/target.mobile-regression
-                runner: { runner: e2e-playwright, arguments: { file: e2e/ui-mobile-regression.test.ts, test: 'REQ-E2E-003: preserves the Space UI at 360x800' } }
-          - id: dark-mode-case
-            adapter: typescript
-            path: e2e/ui-surface.test.ts
-            selector: { kind: test, name: 'REQ-E2E-003: the fixed surface palette follows the dark system color mode' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-003#criterion.fixed-palette-workflows
-                covers:
-                  - FEAT-E2E-002#binding.application/target.fixed-palette
-                runner: { runner: e2e-playwright, arguments: { file: e2e/ui-surface.test.ts, test: 'REQ-E2E-003: the fixed surface palette follows the dark system color mode' } }
-              - kind: verifies
-                criterion: REQ-E2E-003#criterion.system-color-mode
-                covers:
-                  - FEAT-E2E-002#binding.application/target.system-color-mode
-                runner: { runner: e2e-playwright, arguments: { file: e2e/ui-surface.test.ts, test: 'REQ-E2E-003: the fixed surface palette follows the dark system color mode' } }
-
-  - id: REQ-E2E-004
-    title: Dynamic navigation stability
-    description: Traversing the current browser routes must not produce browser console errors, runtime page errors, or SolidJS fallback screens.
-    priority: high
-    status: implemented
+      dynamic-route-resilience:
+        statement: Dynamic traversal of seeded Space routes and discovered internal links remains free of browser
+          console/runtime errors and framework fallback screens; one simulated route-preload failure recovers once,
+          repeated failure is bounded, and navigating away permits a later recovery attempt.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.entry-route
+        - spec:FEAT-E2E-001#target.spaces-route
+        - spec:FEAT-E2E-001#target.app-boundary-route-chunk-recovery
+        - spec:FEAT-E2E-001#target.route-module-recovery
+      real-preload-recovery:
+        statement: A manifest-discovered route chunk request that fails once recovers through one same-URL reload.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.app-boundary-route-chunk-recovery
+        - spec:FEAT-E2E-001#target.route-module-recovery
+      repeated-preload-failure-is-bounded:
+        statement: Repeated failure of a real manifest-discovered route chunk reaches the app boundary without an
+          automatic reload loop.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.app-boundary-route-chunk-recovery
+        - spec:FEAT-E2E-001#target.route-module-recovery
+      diagnostic-sanitization:
+        statement: Error diagnostics expose only an allowlisted error type, stable fingerprint, route family, and
+          normalized source positions; raw messages, stack text, filenames, paths, resource identifiers, Knowledge,
+          credentials, origin, and query data are excluded.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - frontend/src/lib/client-error-diagnostics.ts
+      fallback-logs-locally-once:
+        statement: After the fallback persists, the app boundary logs one sanitized diagnostic to the local console and
+          does not send it in an HTTP request.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-E2E-001#target.app-boundary-route-chunk-recovery
+  REQ-E2E-005:
+    statement: The documentation homepage exposes its canonical paths at small and desktop viewports, and users
+      can follow the beginner route from Get started to Quickstart and the primary Architecture & Specification
+      route.
+    governed_by:
+    - POL-006#rule.default
+    - POL-009#rule.default
+    - POL-014#rule.default
+    implements:
+    - spec:FEAT-E2E-002#target.docsite-config
+    - spec:FEAT-E2E-002#target.homepage
+    - spec:FEAT-E2E-002#target.get-started-path
+  REQ-E2E-006:
     criteria:
-      - id: route-traversal
-        kind: behavior
-        statement: Dynamic traversal visits at least the seeded Space routes and discovered internal links without falling into a missing-page or framework fallback screen.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: console-stability
-        kind: quality
-        statement: Dynamic traversal completes without browser console errors.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: runtime-stability
-        kind: quality
-        statement: Dynamic traversal completes without uncaught browser runtime errors.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: preload-recovery
-        kind: quality
-        statement: A failed dynamic route import retries through one same-URL reload, repeated failures on the same route reach the app boundary without an automatic reload loop, and navigating to another route resets the retry state.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: real-preload-recovery
-        kind: quality
-        statement: A manifest-discovered route chunk request that fails once can recover through one same-URL reload, and a repeated real request failure reaches the app boundary without an automatic reload loop.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: fallback-diagnostic-privacy
-        kind: quality
-        statement: When the app error fallback mounts after the route-chunk recovery check declines recovery, including for ordinary uncaught route errors, the client writes a local console diagnostic containing a fixed category, an allowlisted error type, a stable fingerprint over normalized source kinds and positions, an allowlisted route family, and normalized source positions. The diagnostic excludes raw messages, stack text, source filenames and paths, Space and Entry identifiers, Knowledge content, credentials, origin, and query data, and is never sent over the network.
-        governed_by: [POL-006#rule.governance]
-    bindings:
-      - id: navigation-verification
-        role: verification
-        facet: verification
-        responsibility: Verify SPA route traversal, browser/runtime error invariants, and bounded recovery from failed dynamic imports through the exact dynamic-navigation Playwright case.
-        targets:
-          - id: traversal-case
-            adapter: typescript
-            path: e2e/navigation.test.ts
-            selector: { kind: test, name: 'REQ-E2E-004: dynamic traversal has no console or SolidJS errors' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.route-traversal
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.spaces-route
-                  - FEAT-E2E-001#binding.frontend/target.entry-route
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-004: dynamic traversal has no console or SolidJS errors' } }
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.console-stability
-                covers: [FEAT-E2E-001#binding.frontend/target.spaces-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-004: dynamic traversal has no console or SolidJS errors' } }
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.runtime-stability
-                covers: [FEAT-E2E-001#binding.frontend/target.spaces-route]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-004: dynamic traversal has no console or SolidJS errors' } }
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.preload-recovery
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.route-module-recovery
-                  - FEAT-E2E-001#binding.frontend/target.app-boundary-route-chunk-recovery
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-004: dynamic traversal has no console or SolidJS errors' } }
-          - id: real-chunk-recovery-case
-            adapter: typescript
-            path: e2e/navigation.test.ts
-            selector: { kind: test, name: 'REQ-E2E-004: recovers after a failed route chunk request' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.real-preload-recovery
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.route-module-recovery
-                  - FEAT-E2E-001#binding.frontend/target.app-boundary-route-chunk-recovery
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-004: recovers after a failed route chunk request' } }
-          - id: repeated-real-chunk-failure-case
-            adapter: typescript
-            path: e2e/navigation.test.ts
-            selector: { kind: test, name: 'REQ-E2E-004: bounds retries when the real route chunk keeps failing' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.real-preload-recovery
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.route-module-recovery
-                  - FEAT-E2E-001#binding.frontend/target.app-boundary-route-chunk-recovery
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-004: bounds retries when the real route chunk keeps failing' } }
-          - id: client-error-diagnostic-case
-            adapter: typescript
-            path: frontend/src/components/AppErrorBoundary.test.tsx
-            selector: { kind: test, name: logs one privacy-safe local diagnostic after the fallback persists }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.fallback-diagnostic-privacy
-                covers: [FEAT-E2E-001#binding.frontend/target.app-boundary-route-chunk-recovery]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/AppErrorBoundary.test.tsx, test: logs one privacy-safe local diagnostic after the fallback persists } }
-          - id: client-error-diagnostic-sanitization
-            adapter: typescript
-            path: frontend/src/lib/client-error-diagnostics.test.ts
-            selector: { kind: test, name: "keeps only an allowlisted type, route family, and source positions" }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-004#criterion.fallback-diagnostic-privacy
-                covers: [FEAT-E2E-001#binding.frontend/target.client-error-diagnostic-helper]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/client-error-diagnostics.test.ts, test: "keeps only an allowlisted type, route family, and source positions" } }
-
-  - id: REQ-E2E-005
-    title: Canonical docsite navigation
-    description: The documentation homepage and Get started path expose the canonical Ugoite information architecture at both small and desktop viewports.
-    priority: high
-    status: implemented
+      base-path-integrity:
+        statement: Internal docsite links remain within the configured non-root base path and resolve without 404
+          responses.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        implements: spec:FEAT-E2E-002#target.link-rewriter
+      repository-docs-source:
+        statement: The docsite content loader reads the repository-level docs directory directly and provides no second
+          hand-authored route tree.
+        governed_by:
+        - POL-006#rule.default
+        - POL-013#rule.default
+        implements:
+        - docsite/src/content.config.ts
+        - docsite/src/docs-ssot.mjs
+        - spec:FEAT-E2E-002#target.docsite-config
+      native-satteri-processing:
+        statement: Repository documentation is processed through Starlight's native Sätteri Markdown pipeline.
+        governed_by:
+        - POL-006#rule.default
+        - POL-013#rule.default
+        implements: spec:FEAT-E2E-002#target.docsite-config
+      link-rewrite:
+        statement: Repository Markdown links are rewritten to Starlight directory routes while external links remain
+          unchanged.
+        governed_by:
+        - POL-006#rule.default
+        - POL-013#rule.default
+        implements: spec:FEAT-E2E-002#target.link-rewriter
+  REQ-E2E-007:
+    statement: The docsite exposes one Starlight light/dark/auto selector, persists the framework-owned preference, and
+      does not add product-specific theme controls.
+    governed_by:
+    - POL-006#rule.default
+    - POL-013#rule.default
+    implements: spec:FEAT-E2E-002#target.docsite-config
+  REQ-E2E-008:
+    statement: The docs landing page identifies Ugoite, explains its durable Knowledge and current browser boundaries,
+      exposes source-of-truth and start-path guidance, and opens the Get started path.
+    governed_by:
+    - POL-001#rule.default
+    - POL-005#rule.default
+    - POL-006#rule.default
+    - POL-013#rule.default
+    implements:
+    - spec:FEAT-E2E-002#target.homepage
+    - spec:FEAT-E2E-002#target.get-started-path
+  REQ-E2E-010:
     criteria:
-      - id: mobile-sidebar
-        kind: behavior
-        statement: At a small viewport, the documentation homepage exposes links to the canonical Ugoite documentation paths.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance, POL-014#rule.governance]
-      - id: desktop-sidebar
-        kind: quality
-        statement: At a desktop viewport, the documentation homepage exposes links to the canonical Ugoite documentation paths.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance]
-      - id: beginner-path
-        kind: behavior
-        statement: The Get started page exposes the canonical Quickstart path for the documented beginner journey.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: homepage-navigation
-        kind: behavior
-        statement: The documentation homepage preserves its hero content and canonical top-level paths at both mobile and desktop viewport sizes.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: responsive-navigation-verification
-        role: verification
-        facet: verification
-        responsibility: Verify canonical documentation route reachability at small and desktop viewport sizes through one Ugoite-owned Playwright smoke case.
-        targets:
-          - id: canonical-paths-case
-            adapter: typescript
-            path: e2e/docsite-mobile-nav.test.ts
-            selector: { kind: test, name: 'REQ-E2E-005: homepage exposes canonical documentation paths' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-005#criterion.mobile-sidebar
-                covers: [FEAT-E2E-002#binding.docsite/target.docsite-config]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-mobile-nav.test.ts, test: 'REQ-E2E-005: homepage exposes canonical documentation paths' } }
-              - kind: verifies
-                criterion: REQ-E2E-005#criterion.desktop-sidebar
-                covers: [FEAT-E2E-002#binding.docsite/target.docsite-config]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-mobile-nav.test.ts, test: 'REQ-E2E-005: homepage exposes canonical documentation paths' } }
-              - kind: verifies
-                criterion: REQ-E2E-009#criterion.desktop-layout
-                covers: [FEAT-E2E-002#binding.docsite/target.docsite-config]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-mobile-nav.test.ts, test: 'REQ-E2E-005: homepage exposes canonical documentation paths' } }
-              - kind: verifies
-                criterion: REQ-E2E-005#criterion.beginner-path
-                covers:
-                  - FEAT-E2E-002#binding.docsite/target.docsite-config
-                  - FEAT-E2E-002#binding.docsite/target.get-started-path
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-mobile-nav.test.ts, test: 'REQ-E2E-005: homepage exposes canonical documentation paths' } }
-              - kind: verifies
-                criterion: REQ-E2E-005#criterion.homepage-navigation
-                covers:
-                  - FEAT-E2E-002#binding.docsite/target.homepage
-                  - FEAT-E2E-002#binding.docsite/target.docsite-config
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-mobile-nav.test.ts, test: 'REQ-E2E-005: homepage exposes canonical documentation paths' } }
-              - kind: verifies
-                criterion: REQ-E2E-009#criterion.responsive-layout
-                covers: [FEAT-E2E-002#binding.docsite/target.docsite-config]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-mobile-nav.test.ts, test: 'REQ-E2E-005: homepage exposes canonical documentation paths' } }
-
-  - id: REQ-E2E-006
-    title: Docsite internal link integrity
-    description: Docsite internal page links resolve without 404 responses under a non-root base path, and the build shell loads the repository-level docs directory directly through the native Starlight and Sätteri pipeline.
-    priority: high
-    status: implemented
-    criteria:
-      - id: base-path-integrity
-        kind: behavior
-        statement: Internal docsite links remain within the configured non-root base path and resolve without 404 responses.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance]
-      - id: repository-docs-source
-        kind: quality
-        statement: The docsite content loader and Starlight integration read the repository-level docs directory directly without a hand-authored second route tree.
-        governed_by: [POL-006#rule.governance, POL-013#rule.governance]
-      - id: link-rewrite
-        kind: behavior
-        statement: Repository Markdown links are rewritten to Starlight directory routes while external links remain unchanged.
-        governed_by: [POL-006#rule.governance, POL-013#rule.governance]
-    bindings:
-      - id: link-integrity-verification
-        role: verification
-        facet: verification
-        responsibility: Verify non-root docsite crawling, direct repository docs loading, and Sätteri link rewriting through exact Vitest and Playwright cases.
-        targets:
-          - id: crawl-case
-            adapter: typescript
-            path: e2e/docsite-links.test.ts
-            selector: { kind: test, name: 'REQ-E2E-006: docsite internal page links resolve without 404s' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-006#criterion.base-path-integrity
-                covers: [FEAT-E2E-002#binding.docsite/target.link-rewriter]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-links.test.ts, test: 'REQ-E2E-006: docsite internal page links resolve without 404s' } }
-          - id: loader-case
-            adapter: typescript
-            path: docsite/src/ssot.test.ts
-            selector: { kind: test, name: 'Starlight loads the repository docs directory directly' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-006#criterion.repository-docs-source
-                covers:
-                  - FEAT-E2E-002#binding.docsite/target.content-config
-                  - FEAT-E2E-002#binding.docsite/target.docs-source
-                runner: { runner: docsite-vitest, arguments: { test: 'Starlight loads the repository docs directory directly' } }
-          - id: pipeline-case
-            adapter: typescript
-            path: docsite/src/ssot.test.ts
-            selector: { kind: test, name: "external docs use Starlight's native Sätteri pipeline" }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-006#criterion.repository-docs-source
-                covers: [FEAT-E2E-002#binding.docsite/target.docsite-config]
-                runner: { runner: docsite-vitest, arguments: { test: "external docs use Starlight's native Sätteri pipeline" } }
-          - id: rewrite-case
-            adapter: typescript
-            path: docsite/src/ssot.test.ts
-            selector: { kind: test, name: 'REQ-E2E-006: Sätteri link plugin rewrites authored links' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-006#criterion.link-rewrite
-                covers: [FEAT-E2E-002#binding.docsite/target.link-rewriter]
-                runner: { runner: docsite-vitest, arguments: { test: 'REQ-E2E-006: Sätteri link plugin rewrites authored links' } }
-
-  - id: REQ-E2E-007
-    title: Framework-owned docsite theme controls
-    description: The docsite uses Starlight's single light, dark, and system color-mode selector and does not maintain product-specific theme-switching code.
-    priority: medium
-    status: implemented
-    criteria:
-      - id: single-framework-selector
-        kind: behavior
-        statement: The docsite exposes exactly one Starlight light, dark, and auto selector and persists its selected mode through the framework-owned preference.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: no-product-selector
-        kind: quality
-        statement: The docsite does not expose product-specific theme-selector attributes alongside Starlight's framework-owned selector.
-        governed_by: [POL-006#rule.governance, POL-013#rule.governance]
-    bindings:
-      - id: theme-controls-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the single Starlight selector, its three modes, persistence, and absence of product-specific selector controls through the exact Playwright case.
-        targets:
-          - id: selector-case
-            adapter: typescript
-            path: e2e/docsite-theme-controls.test.ts
-            selector: { kind: test, name: 'REQ-E2E-007: Starlight owns the single light/dark/auto selector' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-007#criterion.single-framework-selector
-                covers: [FEAT-E2E-002#binding.docsite/target.docsite-config]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-theme-controls.test.ts, test: 'REQ-E2E-007: Starlight owns the single light/dark/auto selector' } }
-              - kind: verifies
-                criterion: REQ-E2E-007#criterion.no-product-selector
-                covers: [FEAT-E2E-002#binding.docsite/target.docsite-config]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-theme-controls.test.ts, test: 'REQ-E2E-007: Starlight owns the single light/dark/auto selector' } }
-
-  - id: REQ-E2E-008
-    title: Canonical documentation landing page
-    description: The canonical docs/index.md landing page explains Ugoite, exposes concrete operator and developer start paths, and states the current browser boundary and source-of-truth rules.
-    priority: high
-    status: implemented
-    criteria:
-      - id: landing-content
-        kind: behavior
-        statement: The documentation landing page identifies Ugoite and communicates its durable Knowledge boundary, current browser boundary, and source-of-truth rules.
-        governed_by: [POL-001#rule.governance, POL-006#rule.governance, POL-013#rule.governance]
-      - id: start-paths
-        kind: behavior
-        statement: The documentation landing page exposes the canonical Get started, Vision, GitHub, and top-level documentation paths, and its primary action opens Get started.
-        governed_by: [POL-005#rule.governance, POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: landing-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the canonical landing content and primary Get started navigation through exact docsite assertions.
-        targets:
-          - id: landing-case
-            adapter: typescript
-            path: e2e/docsite-onboarding.test.ts
-            selector: { kind: test, name: 'REQ-E2E-008: the canonical docs landing page gives users concrete start paths' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-008#criterion.landing-content
-                covers: [FEAT-E2E-002#binding.docsite/target.homepage]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-onboarding.test.ts, test: 'REQ-E2E-008: the canonical docs landing page gives users concrete start paths' } }
-              - kind: verifies
-                criterion: REQ-E2E-008#criterion.start-paths
-                covers:
-                  - FEAT-E2E-002#binding.docsite/target.homepage
-                  - FEAT-E2E-002#binding.docsite/target.get-started-path
-                runner: { runner: e2e-playwright, arguments: { file: e2e/docsite-onboarding.test.ts, test: 'REQ-E2E-008: the canonical docs landing page gives users concrete start paths' } }
-  - id: REQ-E2E-009
-    title: Responsive canonical documentation navigation
-    description: Ugoite's documentation homepage keeps its canonical navigation paths reachable at desktop and small viewport sizes without making Starlight layout internals a product contract.
-    priority: high
-    status: implemented
-    criteria:
-      - id: desktop-layout
-        kind: quality
-        statement: A desktop documentation homepage renders the canonical Ugoite navigation paths and a readable primary heading.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance]
-      - id: responsive-layout
-        kind: quality
-        statement: A small documentation viewport renders the same canonical Ugoite navigation paths without requiring framework-specific selectors.
-        governed_by: [POL-006#rule.governance, POL-009#rule.governance]
-
-  - id: REQ-E2E-010
-    title: Safe service worker updates for open clients
-    description: The production SPA entrypoint registers its service worker, and an update does not replace the worker controlling an open client while that client may still need to load lazy route modules from its current build.
-    priority: high
-    status: implemented
-    criteria:
-      - id: active-client-safety
-        kind: behavior
-        statement: The production SPA entrypoint registers the generated service worker, which waits while existing clients remain open so each client can continue traversing lazy routes with its current worker and assets.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-      - id: root-scoped-worker
-        kind: behavior
-        statement: The generated worker at the client asset path can request root scope, while the registration helper does not receive wider-scope permission.
-        governed_by: [POL-006#rule.governance, POL-014#rule.governance]
-    bindings:
-      - id: production-update-verification
-        role: verification
-        facet: verification
-        responsibility: Verify that the production worker policy defers activation for open clients and that the root-scoped worker keeps an open page on its current controller while it loads a previously unvisited lazy route.
-        targets:
-          - id: deferred-update-policy
-            adapter: typescript
-            path: frontend/src/lib/pwa-update-policy.test.ts
-            selector: { kind: test, name: 'REQ-E2E-010: update policy waits for existing clients' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-010#criterion.active-client-safety
-                covers: [FEAT-E2E-001#binding.frontend/target.pwa-update-policy]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/pwa-update-policy.test.ts, test: 'REQ-E2E-010: update policy waits for existing clients' } }
-          - id: open-client-lazy-navigation
-            adapter: typescript
-            path: e2e/navigation.test.ts
-            selector: { kind: test, name: 'REQ-E2E-010: a root-scoped production worker keeps lazy navigation on the current client' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-010#criterion.active-client-safety
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.pwa-update-lifecycle
-                  - FEAT-E2E-001#binding.frontend/target.static-pwa-bootstrap
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-010: a root-scoped production worker keeps lazy navigation on the current client' } }
-              - kind: verifies
-                criterion: REQ-E2E-010#criterion.root-scoped-worker
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.pwa-update-lifecycle
-                  - FEAT-E2E-001#binding.frontend/target.static-pwa-bootstrap
-                  - FEAT-E2E-001#binding.server/target.pwa-worker-scope-header
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-010: a root-scoped production worker keeps lazy navigation on the current client' } }
-          - id: updated-worker-cached-route-navigation
-            adapter: typescript
-            path: e2e/navigation.test.ts
-            selector: { kind: test, name: 'REQ-E2E-010: a waiting update keeps a cached lazy route available to an open client' }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-010#criterion.active-client-safety
-                covers:
-                  - FEAT-E2E-001#binding.frontend/target.pwa-update-lifecycle
-                  - FEAT-E2E-001#binding.frontend/target.static-pwa-bootstrap
-                runner: { runner: e2e-playwright, arguments: { file: e2e/navigation.test.ts, test: 'REQ-E2E-010: a waiting update keeps a cached lazy route available to an open client' } }
-      - id: root-scope-response-header
-        role: verification
-        facet: cargo-test
-        responsibility: Verify that only the generated worker asset permits registration scope at the origin root.
-        targets:
-          - id: root-scope-worker-header
-            adapter: rust
-            path: crates/ugoite-server/tests/api_contract.rs
-            selector: { kind: test, name: req_e2e_010_allows_root_scope_only_for_the_generated_service_worker }
-            claims:
-              - kind: verifies
-                criterion: REQ-E2E-010#criterion.root-scoped-worker
-                covers: [FEAT-E2E-001#binding.server/target.pwa-worker-scope-header]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-server, harness: api_contract, test: req_e2e_010_allows_root_scope_only_for_the_generated_service_worker } }
+      active-client-route-continuity:
+        statement: An active client can navigate to a lazy route under the root-scoped generated worker while the
+          document, controller, and worker registration remain on the same build.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.pwa-update-lifecycle
+        - spec:FEAT-E2E-001#target.static-pwa-bootstrap
+      waiting-update-preserves-cached-route:
+        statement: An update waits while a client is open, and that client can still navigate to a previously cached lazy
+          route if the current network copy is unavailable.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.pwa-update-lifecycle
+        - spec:FEAT-E2E-001#target.pwa-update-policy
+      update-waits-for-open-clients:
+        statement: The service-worker update policy waits while existing clients remain open.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements: spec:FEAT-E2E-001#target.pwa-update-policy
+      root-scoped-worker-header:
+        statement: The generated service worker can request root scope through the server response header.
+        governed_by:
+        - POL-006#rule.default
+        - POL-014#rule.default
+        implements:
+        - spec:FEAT-E2E-001#target.pwa-worker-scope-header
+        - spec:FEAT-E2E-001#target.static-pwa-bootstrap
+        verifies: crates/ugoite-server/tests/api_contract.rs#test=req_e2e_010_allows_root_scope_only_for_the_generated_service_worker
+        contract: spec:FEAT-E2E-001#contract.pwa-root-scope
