@@ -36,7 +36,7 @@ const ALL_LANES = [
 
 const ZERO_SHA = /^0{40}$/;
 const SHA = /^[0-9a-f]{40}$/i;
-const MAX_DIFF_FILES = 100;
+const MAX_SELECTIVE_DIFF_FILES = 100;
 
 function isCrateTestPath(path: string): boolean {
   return /^crates\/[^/]+\/tests\/.+/.test(path) ||
@@ -67,16 +67,6 @@ function affectsDockerRustSourceBuild(path: string): boolean {
     path === ".dockerignore" ||
     /^crates\/.+\/(Cargo\.toml|build\.rs)$/.test(path) ||
     path === "vendor" || path.startsWith("vendor/");
-}
-
-function isKnownDockerRustSourceBuildUnrelatedGlobalPath(
-  path: string,
-): boolean {
-  return path.startsWith("docs/architecture/") ||
-    path.startsWith("docs/mitase/") ||
-    path === "tools/ci-impact.ts" ||
-    /^tools\/[^/]+_test\.ts$/.test(path) ||
-    /^e2e\/.+\.test\.ts$/.test(path);
 }
 
 export function classifyPaths(paths: string[]): ImpactCategories {
@@ -196,8 +186,8 @@ export function makeImpactReport(input: {
     reason = "changed paths are unavailable";
     categories = allCategories();
     scope = "all";
-  } else if (paths.length > MAX_DIFF_FILES) {
-    reason = `diff exceeds ${MAX_DIFF_FILES} files`;
+  } else if (paths.length > MAX_SELECTIVE_DIFF_FILES) {
+    reason = `diff exceeds ${MAX_SELECTIVE_DIFF_FILES} files`;
     categories = allCategories();
     scope = "all";
   } else if (categories.global) {
@@ -251,15 +241,11 @@ export function makeImpactReport(input: {
   const canSkipOlderCliPreservation = event === "pull_request" &&
     scope === "scoped" && paths !== undefined &&
     !paths.some(affectsOlderCliPreservation);
-  const pullRequestDockerDiffIsCertain = event === "pull_request" &&
-    (scope === "scoped" || paths !== undefined && paths.length > 0 &&
-        paths.every(isKnownDockerRustSourceBuildUnrelatedGlobalPath));
-  const dockerDiffIsCertain = (pullRequestDockerDiffIsCertain ||
-    event === "merge_group" || event === "push") &&
+  const dockerDiffIsCertain =
+    (event === "pull_request" || event === "merge_group" || event === "push") &&
     paths !== undefined && paths.length > 0 && !diffError &&
     Boolean(baseSha && headSha && SHA.test(baseSha) && SHA.test(headSha)) &&
-    !ZERO_SHA.test(baseSha ?? "") && !ZERO_SHA.test(headSha ?? "") &&
-    paths.length <= MAX_DIFF_FILES;
+    !ZERO_SHA.test(baseSha ?? "") && !ZERO_SHA.test(headSha ?? "");
   const runDockerRustSourceBuild = !dockerDiffIsCertain ||
     paths.some(affectsDockerRustSourceBuild);
 
