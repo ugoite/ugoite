@@ -89,6 +89,17 @@
       "groupSlug": "docker"
     },
     {
+      "description": "Keep the Docker Deno image tag and immutable digest in the existing mise tool update group",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchPackageNames": [
+        "denoland/deno"
+      ],
+      "groupName": "mise-tools",
+      "groupSlug": "mise-tools"
+    },
+    {
       "description": "One daily update group for the Dev Containers ecosystem",
       "matchManagers": [
         "devcontainer"
