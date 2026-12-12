@@ -136,15 +136,6 @@ requirements:
     - spec:FEAT-OPS-001#target.ci-workflow
     - spec:FEAT-OPS-001#target.root-mise
     verifies: tools/coverage_gates_test.ts#test=docsite%20suite%20remains%20in%20root%20and%20hosted%20web%20validation
-  REQ-OPS-008:
-    statement: The trusted pull-request workflow requires the Summary, Related Issue, and Testing sections with a
-      closing issue link for eligible human pull requests.
-    governed_by:
-    - POL-008#rule.default
-    implements:
-    - .github/workflows/pr-require-close-issue.yml
-    - tools/pr_body_gate.ts#symbol=validatePrBody
-    verifies: tools/pr_body_gate_test.ts#test=pr_body_gate%20accepts%20a%20complete%20PR%20body
   REQ-OPS-011:
     statement: Repository-owned Rust task and workflow surfaces use the portable root target directory contract
       and locked dependency resolution rather than silently creating an alternate repository cache contract.

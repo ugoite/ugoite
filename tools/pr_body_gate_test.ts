@@ -1,20 +1,10 @@
 import { assertEquals } from "@std/assert/equals";
-import {
-  extractPrNumberFromMergeGroupRef,
-  isExemptAuthor,
-  resolvePullRequestPointer,
-  sectionText,
-  validatePrBody,
-} from "./pr_body_gate.ts";
+import { sectionText, validatePrBody } from "./pr_body_gate.ts";
 
 const validBody = [
   "## Summary",
   "",
   "Migrate the timestamp contract.",
-  "",
-  "## Related Issue (required)",
-  "",
-  "close: #2462",
   "",
   "## Knowledge Compatibility Review",
   "",
@@ -36,10 +26,6 @@ Deno.test("pr_body_gate accepts a complete PR body", () => {
 
 Deno.test("pr_body_gate requires every template section", () => {
   const errors = validatePrBody("## Summary\n\nFilled.\n");
-  assertEquals(
-    errors.some((error) => error.includes("## Related Issue (required)")),
-    true,
-  );
   assertEquals(
     errors.some((error) => error.includes("## Knowledge Compatibility Review")),
     true,
@@ -118,22 +104,6 @@ Deno.test("REQ-OPS-060: maintenance classification is selected from the PR templ
   assertEquals(validatePrBody(body), []);
 });
 
-Deno.test("pr_body_gate accepts close and closes issue links", () => {
-  assertEquals(
-    validatePrBody(validBody.replace("close: #2462", "closes #2462")),
-    [],
-  );
-});
-
-Deno.test("pr_body_gate rejects a missing issue link", () => {
-  assertEquals(
-    validatePrBody(validBody.replace("close: #2462", "see #2462")).some(
-      (error) => error.includes("Related Issue must include"),
-    ),
-    true,
-  );
-});
-
 Deno.test("pr_body_gate delegates classification to the canonical validator", () => {
   const twoChecked = validBody.replace(
     "- [x] No effect on the v0.1 Knowledge semantic contract.",
@@ -166,79 +136,4 @@ Deno.test("pr_body_gate extracts sections case-insensitively", () => {
     "Migrate the timestamp contract.",
   );
   assertEquals(sectionText("no headings", "Summary"), "");
-});
-
-Deno.test("pr_body_gate exempts Dependabot and the configured Renovate App", () => {
-  const appSlug = "ugoite-renovate";
-  assertEquals(isExemptAuthor("dependabot[bot]", appSlug), true);
-  assertEquals(isExemptAuthor("ugoite-renovate[bot]", appSlug), true);
-  assertEquals(isExemptAuthor("renovate[bot]", appSlug), false);
-  assertEquals(isExemptAuthor("ugoite-renovate-extra[bot]", appSlug), false);
-  assertEquals(isExemptAuthor("tohboeh5", appSlug), false);
-  assertEquals(isExemptAuthor(undefined, appSlug), false);
-  assertEquals(isExemptAuthor("[bot]", undefined), false);
-});
-
-Deno.test("pr_body_gate parses merge-group refs for PR numbers", () => {
-  assertEquals(
-    extractPrNumberFromMergeGroupRef(
-      "refs/heads/gh-readonly-queue/main/pr-2462-abc123",
-    ),
-    2462,
-  );
-  assertEquals(extractPrNumberFromMergeGroupRef("refs/heads/main"), null);
-});
-
-Deno.test("pr_body_gate resolves pull_request event bodies", async () => {
-  const eventPath = await Deno.makeTempFile({ prefix: "pr-event-" });
-  try {
-    await Deno.writeTextFile(
-      eventPath,
-      JSON.stringify({
-        pull_request: { body: validBody, user: { login: "tohboeh5" } },
-      }),
-    );
-    const pointer = await resolvePullRequestPointer({
-      GITHUB_EVENT_NAME: "pull_request_target",
-      GITHUB_EVENT_PATH: eventPath,
-    });
-    assertEquals(pointer.body, validBody);
-    assertEquals(pointer.author, "tohboeh5");
-    assertEquals(validatePrBody(pointer.body), []);
-  } finally {
-    await Deno.remove(eventPath);
-  }
-});
-
-Deno.test("pr_body_gate yields an empty body without a merge-group PR number", async () => {
-  const pointer = await resolvePullRequestPointer({
-    GITHUB_EVENT_NAME: "merge_group",
-    GITHUB_REF: "refs/heads/gh-readonly-queue/main",
-    GITHUB_REPOSITORY: "ugoite/ugoite",
-    GITHUB_TOKEN: "test-token",
-  });
-  assertEquals(pointer, { body: "" });
-  assertEquals(validatePrBody(pointer.body).length > 0, true);
-});
-
-Deno.test("pr_body_gate resolves the configured App author from a merge group", async () => {
-  const pointer = await resolvePullRequestPointer({
-    GITHUB_EVENT_NAME: "merge_group",
-    GITHUB_REF: "refs/heads/gh-readonly-queue/main/pr-2462-abc123",
-    GITHUB_REPOSITORY: "ugoite/ugoite",
-    GITHUB_TOKEN: "test-token",
-  }, async () =>
-    new Response(
-      JSON.stringify({
-        body: "generated dependency update body",
-        user: { login: "ugoite-renovate[bot]" },
-      }),
-      { status: 200 },
-    ));
-
-  assertEquals(pointer, {
-    body: "generated dependency update body",
-    author: "ugoite-renovate[bot]",
-  });
-  assertEquals(isExemptAuthor(pointer.author, "ugoite-renovate"), true);
 });

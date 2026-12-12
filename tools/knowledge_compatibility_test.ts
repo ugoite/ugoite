@@ -5,27 +5,6 @@ const contract = await Deno.readTextFile(
   "docs/architecture/release/v0.1-knowledge-compatibility.md",
 );
 const template = await Deno.readTextFile(".github/pull_request_template.md");
-const validator = await Deno.readTextFile("tools/create_pr.ts");
-const compatibilityValidator = await Deno.readTextFile(
-  "tools/knowledge_compatibility.ts",
-);
-const workflow = await Deno.readTextFile(
-  ".github/workflows/pr-require-close-issue.yml",
-);
-const gate = await Deno.readTextFile("tools/pr_body_gate.ts");
-const ciWorkflow = await Deno.readTextFile(".github/workflows/ci.yml");
-const codeqlWorkflow = await Deno.readTextFile(".github/workflows/codeql.yml");
-const requiredStatusChecks = JSON.parse(
-  await Deno.readTextFile(".github/required-status-checks.json"),
-) as {
-  required_status_checks?: Array<{
-    context?: string;
-    workflow?: string;
-    job_id?: string;
-    events?: string[];
-  }>;
-};
-
 function requireText(source: string, expected: string, owner: string): void {
   assertEquals(
     source.includes(expected),
@@ -33,119 +12,6 @@ function requireText(source: string, expected: string, owner: string): void {
     `${owner} must contain ${expected}`,
   );
 }
-
-// REQ-OPS-043
-Deno.test("Knowledge Compatibility Review is a checked PR gate", () => {
-  requireText(template, "Knowledge Compatibility Review", "PR template");
-  requireText(
-    template,
-    "No effect on the v0.1 Knowledge semantic contract",
-    "PR template",
-  );
-  requireText(template, "Preserving implementation change", "PR template");
-  requireText(template, "Breaking semantic change", "PR template");
-  requireText(validator, "pr_body_gate.ts", "PR validator");
-  requireText(
-    compatibilityValidator,
-    "select exactly one valid classification",
-    "canonical validator",
-  );
-  requireText(workflow, "actions/checkout@", "PR validator");
-  requireText(
-    workflow,
-    "ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}",
-    "PR validator",
-  );
-  requireText(workflow, "mise.toml", "PR validator");
-  requireText(workflow, "tools/knowledge_compatibility.ts", "PR validator");
-  requireText(workflow, "tools/pr_body_gate.ts", "PR validator");
-  requireText(workflow, "jdx/mise-action@", "PR validator");
-  requireText(workflow, "deno run", "PR validator");
-  requireText(workflow, "--allow-net=api.github.com", "PR validator");
-  requireText(workflow, "GITHUB_TOKEN", "PR validator");
-  assertEquals(
-    workflow.includes("actions/github-script@"),
-    false,
-    "PR validator must not execute the gate through Node",
-  );
-  assertEquals(
-    workflow.includes("process.versions"),
-    false,
-    "PR validator must not require a Node runtime",
-  );
-  assertEquals(
-    workflow.includes("validateKnowledgeCompatibilityReview(body)"),
-    false,
-    "PR validator must not implement classification semantics in YAML",
-  );
-  assertEquals(
-    workflow.includes("knowledge_compatibility_node_fixture.ts"),
-    false,
-    "privileged workflow must not execute PR-added fixture code",
-  );
-  assertEquals(
-    workflow.includes("No effect on the v0\\.1 Knowledge semantic contract"),
-    false,
-    "workflow must not duplicate classification regexes",
-  );
-  assertEquals(
-    workflow.includes("checkedClassifications"),
-    false,
-    "workflow must not implement classification semantics",
-  );
-  requireText(gate, "validateKnowledgeCompatibilityReview", "PR gate");
-  requireText(gate, "pr-(\\d+)", "PR gate");
-  requireText(gate, "api.github.com/repos/", "PR gate");
-  requireText(gate, "dependabot[bot]", "PR gate");
-  requireText(
-    gate,
-    "skipping the human PR template gate",
-    "PR gate",
-  );
-  requireText(gate, "## Summary", "PR gate");
-  requireText(gate, "close: #123", "PR gate");
-  const requiredStatus = requiredStatusChecks.required_status_checks?.find(
-    (check) => check.context === "require-close-issue-link",
-  );
-  assertEquals(
-    requiredStatus?.workflow,
-    ".github/workflows/pr-require-close-issue.yml",
-  );
-  assertEquals(requiredStatus?.job_id, "require-close-issue-link");
-  assertEquals(requiredStatus?.events, ["pull_request", "merge_group"]);
-  requireText(workflow, "merge_group:", "PR validator");
-  requireText(
-    contract,
-    "Every pull request that can affect Space ownership",
-    "compatibility contract",
-  );
-  requireText(
-    contract,
-    "breaking semantic change",
-    "compatibility contract",
-  );
-  requireText(
-    contract,
-    "template placeholder",
-    "compatibility contract",
-  );
-  const webJobStart = ciWorkflow.indexOf("  web:\n");
-  const artifactsJobStart = ciWorkflow.indexOf(
-    "  artifact-build:\n",
-    webJobStart,
-  );
-  assertEquals(webJobStart >= 0, true, "CI web job must exist");
-  assertEquals(
-    artifactsJobStart > webJobStart,
-    true,
-    "CI artifact build job must exist",
-  );
-  requireText(
-    codeqlWorkflow,
-    "upload: ${{ github.event_name == 'merge_group' && 'never' || 'always' }}",
-    "CodeQL workflow",
-  );
-});
 
 const compatibilityReviewCases = [
   {
@@ -229,6 +95,7 @@ const compatibilityReviewCases = [
   },
 ];
 
+// REQ-OPS-043
 Deno.test("Knowledge Compatibility Review uses one canonical validation matrix", () => {
   for (const testCase of compatibilityReviewCases) {
     const body = `## Knowledge Compatibility Review\n\n${testCase.review}`;

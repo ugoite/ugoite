@@ -3,7 +3,7 @@ title: "CI and release gates"
 ---
 
 The required build/test gate is `.github/workflows/ci.yml`. Separate workflows
-run CodeQL, validate required pull-request body sections/issue links, promote
+run CodeQL, promote
 docsite Pages, and publish versioned non-docsite release artifacts.
 
 | Event                               | Hosted CI behavior                                                                                                     |
@@ -304,10 +304,7 @@ metric. The active `main only pr` repository ruleset must require the
 `ci-required` status-check context; a successful push-to-`main` run alone is not
 merge enforcement.
 
-The other required merge-queue checks preserve their event-specific contracts:
-the PR body gate resolves the associated pull request from the temporary queue
-ref and keeps the existing Dependabot exemption, while CodeQL still analyzes the
-queued source but does not upload SARIF to the temporary ref.
+CodeQL analyzes the queued source and skips SARIF uploads for the temporary ref.
 
 `mise run ci` and `mise run ci:merge` are the developer-facing aggregate
 interfaces. The root task and hosted workflow configuration may evolve while

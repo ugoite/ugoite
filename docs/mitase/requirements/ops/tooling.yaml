@@ -48,7 +48,6 @@ requirements:
     - .github/workflows/devcontainer-validation.yml
     - .github/workflows/docsite-pages.yml
     - .github/workflows/e2e-artifact-consumer.yml
-    - .github/workflows/pr-require-close-issue.yml
     - .github/workflows/release-candidate.yml
     - .github/workflows/release-publish.yml
     - .github/workflows/renovate.yml

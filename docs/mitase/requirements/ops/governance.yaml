@@ -1,11 +1,11 @@
 requirements:
   REQ-OPS-043:
-    statement: The trusted pull-request validation path checks exactly one valid Knowledge Compatibility Review
-      classification against the repository's v0.1 semantic contract before merge.
+    statement: The repository PR creation tool requires exactly one Knowledge Compatibility Review classification
+      and any supporting evidence or decision required by the v0.1 semantic contract.
     governed_by:
     - POL-008#rule.default
     - POL-013#rule.default
     - POL-014#rule.default
     - POL-016#rule.default
-    implements: tools/knowledge_compatibility_test.ts
-    verifies: tools/knowledge_compatibility_test.ts#test=Knowledge%20Compatibility%20Review%20is%20a%20checked%20PR%20gate
+    implements: tools/knowledge_compatibility.ts#symbol=validateKnowledgeCompatibilityReview
+    verifies: tools/knowledge_compatibility_test.ts#test=Knowledge%20Compatibility%20Review%20uses%20one%20canonical%20validation%20matrix
