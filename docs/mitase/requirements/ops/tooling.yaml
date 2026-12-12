@@ -1,0 +1,69 @@
+requirements:
+  REQ-OPS-027:
+    criteria:
+      root-rust-resolution:
+        statement: Root Rust quality, build, test, and release workflow commands that resolve workspace dependencies use Cargo's locked mode.
+        governed_by:
+        - POL-008#rule.default
+        implements:
+        - mise.toml
+        - Dockerfile
+        - .github/workflows/release-candidate.yml
+        - tools/dev.ts
+        - crates/ugoite-wasm/tests/composition_parity.ts
+        - tools/verify_older_cli_knowledge_preservation.ts
+      frozen-deno-installs:
+        statement: Root Mise and the image build install Deno-managed npm dependencies with frozen lockfile resolution.
+        governed_by:
+        - POL-008#rule.default
+        implements:
+        - mise.toml
+        - Dockerfile
+        - deno.lock
+      release-lockfile-refresh:
+        statement: Release version synchronization updates workspace package entries in Cargo.lock, then validates the lockfile with locked Cargo metadata.
+        governed_by:
+        - POL-008#rule.default
+        implements: tools/release.ts#symbol=synchronizeVersion
+  REQ-OPS-028:
+    statement: The Helm chart must deploy the single image, persistent `/data`, non-root defaults, and explicit
+      auth secrets.
+    governed_by:
+    - POL-003#rule.default
+    - POL-008#rule.default
+    implements:
+    - charts/ugoite/values.yaml
+    - charts/ugoite/templates/deployment.yaml
+    - charts/ugoite/templates/pvc.yaml
+    - charts/ugoite/README.md
+    verifies: tools/helm_chart_contract_test.ts#test=REQ-OPS-028%3A%20Helm%20deploys%20one%20image%20with%20persistent%20data%20and%20an%20explicit%20Secret%20reference
+  REQ-OPS-031:
+    statement: Every external action reference in a GitHub workflow is pinned to a full commit SHA.
+    governed_by:
+    - POL-008#rule.default
+    implements:
+    - .github/workflows/ci.yml
+    - .github/workflows/codeql.yml
+    - .github/workflows/dependency-review.yml
+    - .github/workflows/devcontainer-validation.yml
+    - .github/workflows/docsite-pages.yml
+    - .github/workflows/e2e-artifact-consumer.yml
+    - .github/workflows/release-candidate.yml
+    - .github/workflows/release-publish.yml
+    - .github/workflows/renovate.yml
+  REQ-OPS-034:
+    statement: Direct-process E2E scripts must only stop processes they started and fail clearly on occupied ports.
+    governed_by:
+    - POL-008#rule.default
+    implements:
+    - e2e/scripts/run-e2e.sh
+  REQ-OPS-035:
+    statement: Container and Helm defaults must run as non-root, drop capabilities, and protect persistent storage.
+    governed_by:
+    - POL-008#rule.default
+    implements:
+    - Dockerfile
+    - charts/ugoite/values.yaml
+    - charts/ugoite/templates/deployment.yaml
+    - charts/ugoite/templates/pvc.yaml
+    verifies: tools/helm_chart_contract_test.ts#test=REQ-OPS-035%3A%20image%20and%20chart%20defaults%20run%20non-root%20with%20reduced%20capabilities%20and%20persistent%20data

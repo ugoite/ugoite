@@ -19,12 +19,6 @@ test.describe("Docsite navigation smoke", () => {
   });
 
   test("REQ-E2E-005: homepage exposes canonical documentation paths", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-005#criterion.mobile-sidebar.
-    // Mitase evidence: REQ-E2E-005#criterion.desktop-sidebar.
-    // Mitase evidence: REQ-E2E-005#criterion.beginner-path.
-    // Mitase evidence: REQ-E2E-005#criterion.homepage-navigation.
-    // Mitase evidence: REQ-E2E-009#criterion.desktop-layout.
-    // Mitase evidence: REQ-E2E-009#criterion.responsive-layout.
     for (
       const viewport of [
         { width: 390, height: 844 },

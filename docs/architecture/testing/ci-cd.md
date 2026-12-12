@@ -3,7 +3,7 @@ title: "CI and release gates"
 ---
 
 The required build/test gate is `.github/workflows/ci.yml`. Separate workflows
-run CodeQL, validate required pull-request body sections/issue links, promote
+run CodeQL, promote
 docsite Pages, and publish versioned non-docsite release artifacts.
 
 | Event                               | Hosted CI behavior                                                                                                     |
@@ -117,18 +117,6 @@ separate invocations preserve their HTTP, scalar-cardinality, pagination,
 authorization, and recovery checks while sharing one hosted artifact consumer
 and verified runtime image load. Rust test sharding remains out of scope until
 runtime, compile/link, cache, and shard-comparison data show a clear improvement.
-
-Pull requests also run a separate `ci-pr-context-report` job. It checks out
-the exact PR base and head commits, writes Mitase PR-context JSON and Markdown
-reports, and uploads both as an artifact. This report job is an additional
-PR-only lane; `ci-required` validates its success (or skip for non-PR events).
-The report keeps Binding-derived direct impact and upstream specifications
-separate from the path-triggered `review.always` context. The latter covers
-frontend implementation/configuration and `docs/spec/ui/**` with POL-006 and
-PHIL-INTERACTION-001, and bounded Knowledge authority/compatibility surfaces
-with PHIL-000, POL-000, POL-016, and POL-017. These are reviewer prompts; they
-do not mechanically decide compatibility or replace the PR's Knowledge
-Compatibility Review and its Evidence/Decision.
 
 The required Rust suite covers the memory and filesystem implementations. The
 `mise run test:s3-storage` task also runs as a required CI lane for Rust test
@@ -295,9 +283,9 @@ verifies Starlight navigation semantics before the heavier runtime-backed smoke
 suite runs.
 
 The canonical `mitase:check` task invokes `scripts/mitase check .`. The wrapper
-reads `tools/mitase.lock.toml`, selects the host target, downloads the exact
-Mitase `v0.2.5` release archive when it is not cached, verifies its SHA-256,
-checks the packaged binary version, and then execs it. The default path does not
+reads `tools/mitase.lock.toml`, selects the host target, downloads the pinned
+Mitase release archive when it is not cached, verifies its SHA-256, checks the
+packaged binary version, and then execs it. The default path does not
 build Mitase from Git; `MITASE_BIN` remains available as an explicit local
 development override.
 
@@ -308,9 +296,7 @@ merge queues, and pushes to `main`. It checks the planned results for
 `artifact-build`, the E2E consumer jobs, `ci-docsite-nav`, and the `ci-cp1-fixtures`, `ci-cp1-query`,
 and `ci-cp1-export` trio (planned and required as a unit by the single cp1
 flag), and fails on
-unexpected skips or executions. The PR
-context report must succeed for pull requests and is accepted as skipped for
-other events. The canonical
+unexpected skips or executions. The canonical
 `test` Mise task and `ci:lane:web` run the normal docsite test suite; only
 frontend coverage remains a hard coverage gate. The docsite coverage task is
 intentionally separate developer convenience and is not a merge-quality
@@ -318,10 +304,7 @@ metric. The active `main only pr` repository ruleset must require the
 `ci-required` status-check context; a successful push-to-`main` run alone is not
 merge enforcement.
 
-The other required merge-queue checks preserve their event-specific contracts:
-the PR body gate resolves the associated pull request from the temporary queue
-ref and keeps the existing Dependabot exemption, while CodeQL still analyzes the
-queued source but does not upload SARIF to the temporary ref.
+CodeQL analyzes the queued source and skips SARIF uploads for the temporary ref.
 
 `mise run ci` and `mise run ci:merge` are the developer-facing aggregate
 interfaces. The root task and hosted workflow configuration may evolve while

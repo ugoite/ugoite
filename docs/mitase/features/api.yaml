@@ -1,996 +1,185 @@
-schema: mitase/authoring/v2
-kind: features
-namespace: api
-category: API contract surfaces
 features:
-  - id: FEAT-API-001
-    title: API contract and operator surfaces
-    summary: Map the shipped API domain across canonical service, backend, frontend, CLI, and exact OpenAPI operation artifacts without introducing a Ugoite-specific specification kind.
-    status: implemented
-    bindings:
-      - id: core
-        role: implementation
-        facet: core
-        responsibility: Implement saved SQL persistence and stateless SQL query evaluation at the canonical Iceberg boundary.
-        targets:
-          - id: list-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/saved_sql.rs
-            selector: { kind: symbol, name: list_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-name-field
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: get-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/saved_sql.rs
-            selector: { kind: symbol, name: get_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-name-field
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: create-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/saved_sql.rs
-            selector: { kind: symbol, name: create_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.saved-sql-revision-binding
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-007#criterion.declared-template-bindings
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-name-field
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: update-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/saved_sql.rs
-            selector: { kind: symbol, name: update_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.saved-sql-revision-binding
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-name-field
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: delete-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/saved_sql.rs
-            selector: { kind: symbol, name: delete_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-lifecycle
-      - id: sql-name-resolution
-        role: implementation
-        facet: core
-        responsibility: Resolve exact quoted Form names through parsed SQL relation references while preserving authorized Form views and legacy relation identifiers.
-        targets:
-          - id: resolve-form-name-references
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: resolve_form_name_references_with_used }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.quoted-form-name-resolution
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.legacy-saved-sql-preservation
-      - id: service
-        role: operation
-        facet: service
-        responsibility: Connect the canonical Iceberg service methods to saved SQL and stateless SQL query implementations.
-        targets:
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_structured_entry_with_receipt }
-          - id: list-entries
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: list_entries }
-          - id: get-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: get_entry }
-          - id: create-entry-authorized
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_structured_entry_authorized_for_principals }
-          - id: update-entry-authorized
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: update_structured_entry_authorized_for_principals }
-          - id: get-preferences
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: get_user_preferences }
-          - id: patch-preferences
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: patch_user_preferences }
-          - id: list-saved-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: list_saved_sql_operator_unscoped }
-          - id: create-saved-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_saved_sql }
-          - id: get-saved-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: get_saved_sql }
-          - id: update-saved-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: update_saved_sql }
-          - id: delete-saved-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: delete_saved_sql }
-      - id: sql-service-implementation
-        role: implementation
-        facet: service
-        responsibility: Resolve and execute authorized SQL and revision-bound Saved SQL through the shared Iceberg service.
-        targets:
-          - id: core-function-policy
-            adapter: rust
-            path: crates/ugoite-core/src/query.rs
-            selector: { kind: symbol, name: SqlFunctionPolicy }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.function-class-policy
-          - id: function-registration
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: allowed_aggregate_functions }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.function-class-policy
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.grouped-numeric-aggregates
-          - id: function-policy-validation
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: validate_sql_function_policy }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.function-class-policy
-          - id: query-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: query_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.quoted-form-name-resolution
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.saved-sql-revision-binding
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.current-form-authorization
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.legacy-saved-sql-preservation
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.typed-result-schema
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.exact-integer-presentation
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.function-class-policy
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: result-schema-mapping
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: sql_result_column_type }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.typed-result-schema
-          - id: decimal-result-encoding
-            adapter: rust
-            path: crates/ugoite-iceberg/src/index.rs
-            selector: { kind: symbol, name: sql_result_batches_to_values_bounded }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.typed-result-schema
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.exact-decimal-results
-          - id: exact-integer-result-encoding
-            adapter: rust
-            path: crates/ugoite-iceberg/src/index.rs
-            selector: { kind: symbol, name: sql_result_batches_to_values_with_exact_integers_bounded }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.exact-integer-presentation
-          - id: checked-sum-aggregates
-            adapter: rust
-            path: crates/ugoite-iceberg/src/safe_aggregates.rs
-            selector: { kind: symbol, name: checked_sum_udaf }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.checked-numeric-aggregates
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.grouped-numeric-aggregates
-          - id: checked-count-aggregates
-            adapter: rust
-            path: crates/ugoite-iceberg/src/safe_aggregates.rs
-            selector: { kind: symbol, name: checked_count_udaf }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.checked-numeric-aggregates
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.grouped-numeric-aggregates
-          - id: checked-avg-aggregates
-            adapter: rust
-            path: crates/ugoite-iceberg/src/safe_aggregates.rs
-            selector: { kind: symbol, name: checked_avg_udaf }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.checked-numeric-aggregates
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.grouped-numeric-aggregates
-          - id: checked-count-aggregate-memory-state
-            adapter: rust
-            path: crates/ugoite-iceberg/src/safe_aggregates.rs
-            selector: { kind: symbol, name: CheckedCountAccumulator }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.bounded-aggregate-state
-          - id: checked-numeric-aggregate-memory-state
-            adapter: rust
-            path: crates/ugoite-iceberg/src/safe_aggregates.rs
-            selector: { kind: symbol, name: CheckedNumericAccumulator }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.bounded-aggregate-state
-          - id: aggregate-query-execution
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: execute_with_parameters }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.bounded-aggregate-state
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.grouped-numeric-aggregates
-          - id: aggregate-memory-budget
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: bounded_session_context }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.bounded-aggregate-state
-          - id: aggregate-result-row-limit
-            adapter: rust
-            path: crates/ugoite-iceberg/src/query_context.rs
-            selector: { kind: symbol, name: execute_with_permit_and_byte_limit }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.bounded-aggregate-state
-          - id: aggregate-error-mapping
-            adapter: rust
-            path: crates/ugoite-iceberg/src/index.rs
-            selector: { kind: symbol, name: map_sql_error }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.checked-numeric-aggregates
-          - id: count-sql
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: count_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.current-form-authorization
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.function-class-policy
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.canonical-sql-count
-      - id: space-service-implementation
-        role: implementation
-        facet: service
-        responsibility: Implement the Space service lifecycle used by the canonical API operations and immutable identity boundary.
-        targets:
-          - id: create-space
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_space_for_principal_with_name }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-001#criterion.space-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-001#criterion.stable-space-identity
-          - id: get-space
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: get_space }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-001#criterion.space-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-001#criterion.stable-space-identity
-      - id: service-implementation
-        role: implementation
-        facet: service
-        responsibility: Implement the API Entry service paths exercised by the canonical service-boundary tests.
-        targets:
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_structured_entry_with_receipt }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-002#criterion.entry-lifecycle
-          - id: list-entries
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: list_entries }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-002#criterion.entry-lifecycle
-          - id: get-entry
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: get_entry }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-002#criterion.entry-lifecycle
-          - id: create-entry-authorized
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: create_structured_entry_authorized_for_principals }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-002#criterion.entry-lifecycle
-          - id: update-entry-authorized
-            adapter: rust
-            path: crates/ugoite-iceberg/src/service.rs
-            selector: { kind: symbol, name: update_structured_entry_authorized_for_principals }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-002#criterion.entry-lifecycle
-      - id: backend
-        role: operation
-        facet: backend
-        responsibility: Expose the API-owned operations through the Rust server adapter.
-        targets:
-          - id: list-entries
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: list_entries }
-          - id: create-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: create_entry }
-          - id: get-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_entry }
-          - id: update-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: update_entry }
-          - id: delete-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: delete_entry }
-          - id: get-preferences
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_preferences }
-          - id: patch-preferences
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: patch_preferences }
-          - id: list-sql
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: list_sql }
-          - id: create-sql
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: create_sql }
-          - id: get-sql
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_sql }
-          - id: update-sql
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: update_sql }
-          - id: delete-sql
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: delete_sql }
-      - id: space-backend-implementation
-        role: implementation
-        facet: backend
-        responsibility: Implement the authenticated Space HTTP handlers exercised by the canonical Space lifecycle contract.
-        targets:
-          - id: get-space
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_space }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-001#criterion.space-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-001#criterion.stable-space-identity
-      - id: backend-implementation
-        role: implementation
-        facet: backend
-        responsibility: Implement the API Entry retrieve handler exercised by the canonical backend route tests. Entry create, update, and delete semantics are owned by FEAT-ENTRY-001.
-        targets:
-          - id: get-entry
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: get_entry }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-002#criterion.entry-lifecycle
-          - id: query-sql
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: query_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.canonical-sql-page
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.ordered-pagination
-          - id: count-sql
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: symbol, name: count_sql }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.canonical-sql-count
-      - id: frontend
-        role: operation
-        facet: frontend
-        responsibility: Keep the shipped TypeScript API adapters connected to the same protocol and HTTP contracts.
-        targets:
-          - id: preferences-api
-            adapter: typescript
-            path: frontend/src/lib/preferences-api.ts
-            selector: { kind: symbol, name: preferencesApi }
-          - id: sql-api
-            adapter: typescript
-            path: frontend/src/lib/sql-api.ts
-            selector: { kind: symbol, name: sqlApi }
-      - id: frontend-implementation
-        role: implementation
-        facet: frontend
-        responsibility: Implement the Space API adapter used by the shipped frontend client. Entry semantics are owned by FEAT-ENTRY-001.
-        targets:
-          - id: space-api
-            adapter: typescript
-            path: frontend/src/lib/space-api.ts
-            selector: { kind: symbol, name: spaceApi }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-001#criterion.space-lifecycle
-              - kind: satisfies
-                criterion: REQ-FE-043#criterion.readable-errors
-      - id: cli-implementation
-        role: implementation
-        facet: cli
-        responsibility: Implement the CLI operator paths exercised by exact API routing and saved SQL lifecycle tests.
-        targets:
-          - id: entry-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry.rs
-            selector: { kind: symbol, name: run }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-002#criterion.entry-lifecycle
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-create
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-edit
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-history
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.entry-restore
-              - kind: satisfies
-                criterion: REQ-JOURNEY-001#criterion.reopen
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.invalid-field
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.missing-required
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.stale-revision
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.restore-unknown-revision
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.missing-form
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.remote-authorization
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.entry-delete
-              - kind: satisfies
-                criterion: REQ-JOURNEY-002#criterion.delete-requires-approval
-          - id: sql-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/sql.rs
-            selector: { kind: symbol, name: run }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-018#criterion.saved-sql-revision-binding
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-lifecycle
-              - kind: satisfies
-                criterion: REQ-API-006#criterion.saved-sql-name-field
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.saved-revision-parameter-types
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.canonical-sql-page
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.canonical-sql-count
-              - kind: satisfies
-                criterion: REQ-API-015#criterion.local-remote-parity
-              - kind: satisfies
-                criterion: REQ-API-016#criterion.bounded-complete-export
-              - kind: satisfies
-                criterion: REQ-API-016#criterion.stateless-query-only
-              - kind: satisfies
-                criterion: REQ-API-016#criterion.partial-output-is-failure
-              - kind: satisfies
-                criterion: REQ-API-016#criterion.local-remote-parity
-          - id: entry-query-command
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/entry_query.rs
-            selector: { kind: symbol, name: list }
-            claims:
-              - kind: satisfies
-                criterion: REQ-ENTRY-012#criterion.canonical-query
-              - kind: satisfies
-                criterion: REQ-ENTRY-012#criterion.typed-options
-              - kind: satisfies
-                criterion: REQ-ENTRY-012#criterion.human-machine-output
-      - id: konase-host
-        role: implementation
-        facet: client-host
-        responsibility: Connect the shipped resource-backed Konase Context flow to the MCP resource trust boundary. These host bindings do not add an MCP operation or move Knowledge ownership into Konase.
-        targets:
-          - id: portable-engine
-            adapter: rust
-            path: crates/ugoite-konase/src/engine.rs
-            selector: { kind: symbol, name: step }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-012#criterion.selected-context-admission
-          - id: wasm-protocol
-            adapter: rust
-            path: crates/ugoite-wasm/src/lib.rs
-            selector: { kind: symbol, name: invoke_konase }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-012#criterion.selected-context-admission
-          - id: cli-host
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/konase.rs
-            selector: { kind: symbol, name: run_turn_with_selected_context }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-012#criterion.selected-context-admission
-          - id: cli-write-host
-            adapter: rust
-            path: crates/ugoite-cli/src/commands/konase.rs
-            selector: { kind: symbol, name: run_turn }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-017#criterion.request-scoped-write-approval
-              - kind: satisfies
-                criterion: REQ-API-017#criterion.receipt-gated-knowledge-outcome
-          - id: browser-host
-            adapter: typescript
-            path: frontend/src/lib/konase/host.ts
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-012#criterion.selected-context-admission
-          - id: browser-write-host
-            adapter: typescript
-            path: frontend/src/lib/konase/host.ts
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-017#criterion.request-scoped-write-approval
-              - kind: satisfies
-                criterion: REQ-API-017#criterion.receipt-gated-knowledge-outcome
-          - id: browser-panel
-            adapter: typescript
-            path: frontend/src/components/konase/KonasePanel.tsx
-            selector: { kind: file }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-012#criterion.selected-context-admission
-              - kind: satisfies
-                criterion: REQ-API-019#criterion.current-space-authorization
-              - kind: satisfies
-                criterion: REQ-API-017#criterion.request-scoped-write-approval
-              - kind: satisfies
-                criterion: REQ-API-017#criterion.receipt-gated-knowledge-outcome
-      - id: contract
-        role: contract-source
-        facet: api
-        responsibility: Define the API-owned HTTP operations using the generated OpenAPI snapshot produced from the Rust server.
-        owns:
-          - id: openapi-source
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: file }
-        targets:
-          - id: list-spaces
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: /spaces }
-          - id: create-space
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: /spaces }
-          - id: get-space
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}' }
-          - id: list-entries
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/entries' }
-          - id: create-entry
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/entries' }
-          - id: get-entry
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/entries/{entry_id}' }
-          - id: update-entry
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: put, path: '/spaces/{space_id}/entries/{entry_id}' }
-          - id: delete-entry
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: delete, path: '/spaces/{space_id}/entries/{entry_id}' }
-          - id: get-preferences
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: /preferences/me }
-          - id: patch-preferences
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: patch, path: /preferences/me }
-          - id: list-sql
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/sql' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: create-sql
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/sql' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: get-sql
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: get, path: '/spaces/{space_id}/sql/{sql_id}' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: update-sql
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: put, path: '/spaces/{space_id}/sql/{sql_id}' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: delete-sql
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: delete, path: '/spaces/{space_id}/sql/{sql_id}' }
-          - id: query-sql
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/sql/query' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
-          - id: count-sql
-            adapter: openapi
-            path: crates/ugoite-server/src/openapi.json
-            selector: { kind: operation, method: post, path: '/spaces/{space_id}/sql/query/count' }
-            claims:
-              - kind: satisfies
-                criterion: REQ-API-020#criterion.typed-variable-default
+  FEAT-API-001:
+    description: Map the shipped API domain across canonical service, backend, frontend, CLI, and exact OpenAPI
+      operation artifacts without introducing a Ugoite-specific specification kind.
+    targets:
+      aggregate-memory-budget: crates/ugoite-iceberg/src/query_context.rs#symbol=bounded_session_context
+      aggregate-query-execution: crates/ugoite-iceberg/src/query_context.rs#symbol=execute_with_parameters
+      browser-host: frontend/src/lib/konase/host.ts
+      browser-panel: frontend/src/components/konase/KonasePanel.tsx
+      checked-avg-aggregates: crates/ugoite-iceberg/src/safe_aggregates.rs#symbol=checked_avg_udaf
+      checked-count-aggregates: crates/ugoite-iceberg/src/safe_aggregates.rs#symbol=checked_count_udaf
+      checked-sum-aggregates: crates/ugoite-iceberg/src/safe_aggregates.rs#symbol=checked_sum_udaf
+      cli-write-host: crates/ugoite-cli/src/commands/konase.rs#symbol=run_turn
+      count-sql: crates/ugoite-iceberg/src/service.rs#symbol=count_sql
+      count-sql-2: crates/ugoite-server/src/lib.rs#symbol=count_sql
+      create-entry: crates/ugoite-iceberg/src/service.rs#symbol=create_structured_entry_with_receipt
+      create-saved-sql: crates/ugoite-iceberg/src/service.rs#symbol=create_saved_sql
+      create-sql: crates/ugoite-iceberg/src/saved_sql.rs#symbol=create_sql
+      delete-saved-sql: crates/ugoite-iceberg/src/service.rs#symbol=delete_saved_sql
+      delete-sql: crates/ugoite-iceberg/src/saved_sql.rs#symbol=delete_sql
+      entry-command: crates/ugoite-cli/src/commands/entry.rs#symbol=run
+      entry-query-command: crates/ugoite-cli/src/commands/entry_query.rs#symbol=list
+      exact-integer-result-encoding: crates/ugoite-iceberg/src/index.rs#symbol=sql_result_batches_to_values_with_exact_integers_bounded
+      function-registration: crates/ugoite-iceberg/src/query_context.rs#symbol=allowed_aggregate_functions
+      get-entry: crates/ugoite-iceberg/src/service.rs#symbol=get_entry
+      get-entry-2: crates/ugoite-server/src/lib.rs#symbol=get_entry
+      get-preferences: crates/ugoite-server/src/lib.rs#symbol=get_preferences
+      get-saved-sql: crates/ugoite-iceberg/src/service.rs#symbol=get_saved_sql
+      get-space: crates/ugoite-iceberg/src/service.rs#symbol=get_space
+      get-space-2: crates/ugoite-server/src/lib.rs#symbol=get_space
+      get-sql: crates/ugoite-iceberg/src/saved_sql.rs#symbol=get_sql
+      list-entries: crates/ugoite-iceberg/src/service.rs#symbol=list_entries
+      list-entries-2: crates/ugoite-server/src/lib.rs#symbol=list_entries
+      list-saved-sql: crates/ugoite-iceberg/src/service.rs#symbol=list_saved_sql_operator_unscoped
+      list-sql: crates/ugoite-iceberg/src/saved_sql.rs#symbol=list_sql
+      participant-backend-create-entry: crates/ugoite-server/src/lib.rs#symbol=create_entry
+      participant-backend-create-space: crates/ugoite-server/src/lib.rs#symbol=create_space
+      participant-backend-list-spaces: crates/ugoite-server/src/lib.rs#symbol=list_spaces
+      participant-backend-update-entry: crates/ugoite-server/src/lib.rs#symbol=update_entry
+      participant-client-query-sql: frontend/src/components/SqlResultTable.tsx#symbol=SqlResultTable
+      participant-operator-list-spaces: crates/ugoite-cli/src/commands/space.rs#symbol=run
+      patch-preferences: crates/ugoite-server/src/lib.rs#symbol=patch_preferences
+      portable-engine: crates/ugoite-konase/src/engine.rs#symbol=step
+      preferences-api: frontend/src/lib/preferences-api.ts#symbol=preferencesApi
+      query-sql: crates/ugoite-iceberg/src/service.rs#symbol=query_sql
+      query-sql-2: crates/ugoite-server/src/lib.rs#symbol=query_sql
+      resolve-form-name-references: crates/ugoite-iceberg/src/query_context.rs#symbol=resolve_form_name_references_with_used
+      result-schema-mapping: crates/ugoite-iceberg/src/query_context.rs#symbol=sql_result_column_type
+      space-api: frontend/src/lib/space-api.ts#symbol=spaceApi
+      sql-api: frontend/src/lib/sql-api.ts#symbol=sqlApi
+      sql-command: crates/ugoite-cli/src/commands/sql.rs#symbol=run
+      update-entry-authorized: crates/ugoite-iceberg/src/service.rs#symbol=update_structured_entry_authorized_for_principals
+      update-saved-sql: crates/ugoite-iceberg/src/service.rs#symbol=update_saved_sql
+      update-sql: crates/ugoite-iceberg/src/saved_sql.rs#symbol=update_sql
     contracts:
-      - id: query-sql
-        kind: http
-        source: FEAT-API-001#binding.contract/target.query-sql
+      count-sql:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1sql~1query~1count%2Fpost
         participants:
-          - target: FEAT-API-001#binding.sql-service-implementation/target.query-sql
-            role: service
-          - target: FEAT-API-001#binding.sql-service-implementation/target.exact-integer-result-encoding
-            role: service
-          - target: FEAT-API-001#binding.sql-name-resolution/target.resolve-form-name-references
-            role: service
-          - target: FEAT-API-001#binding.core/target.create-sql
-            role: service
-          - target: FEAT-API-001#binding.core/target.update-sql
-            role: service
-          - target: FEAT-API-001#binding.backend-implementation/target.query-sql
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.sql-api
-            role: client
-          - target: FEAT-FE-007#binding.frontend/target.sql-result-table
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.sql-command
-            role: operator
-        guarantees:
-          - REQ-API-018#criterion.quoted-form-name-resolution
-          - REQ-API-018#criterion.saved-sql-revision-binding
-          - REQ-API-018#criterion.current-form-authorization
-          - REQ-API-018#criterion.legacy-saved-sql-preservation
-          - REQ-API-015#criterion.exact-integer-presentation
-          - REQ-API-020#criterion.typed-variable-default
-      - id: count-sql
+          backend: spec:FEAT-API-001#target.count-sql-2
+          client: spec:FEAT-API-001#target.sql-api
+          operator: spec:FEAT-API-001#target.sql-command
+          service: spec:FEAT-API-001#target.count-sql
         kind: http
-        source: FEAT-API-001#binding.contract/target.count-sql
+      create-entry:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries%2Fpost
         participants:
-          - target: FEAT-API-001#binding.sql-service-implementation/target.count-sql
-            role: service
-          - target: FEAT-API-001#binding.core/target.create-sql
-            role: service
-          - target: FEAT-API-001#binding.core/target.update-sql
-            role: service
-          - target: FEAT-API-001#binding.backend-implementation/target.count-sql
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.sql-api
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.sql-command
-            role: operator
-        guarantees:
-          - REQ-API-018#criterion.current-form-authorization
-          - REQ-API-020#criterion.typed-variable-default
-      - id: list-spaces
+          backend: spec:FEAT-API-001#target.participant-backend-create-entry
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-API-001#target.create-entry
         kind: http
-        source: FEAT-API-001#binding.contract/target.list-spaces
+      create-saved-sql:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1sql%2Fpost
         participants:
-          - target: FEAT-STO-001#binding.service/target.list-space-ids
-            role: service
-          - target: FEAT-E2E-001#binding.server/target.list-spaces
-            role: backend
-          - target: FEAT-API-001#binding.frontend-implementation/target.space-api
-            role: client
-          - target: FEAT-STO-001#binding.routing/target.space-command-routing
-            role: operator
-        guarantees: [REQ-API-001#criterion.space-lifecycle, REQ-API-001#criterion.authorized-space-list]
-      - id: create-space
+          client: spec:FEAT-API-001#target.sql-api
+          core: spec:FEAT-API-001#target.create-sql
+          operator: spec:FEAT-API-001#target.sql-command
+          service: spec:FEAT-API-001#target.create-saved-sql
         kind: http
-        source: FEAT-API-001#binding.contract/target.create-space
+      create-space:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces%2Fpost
         participants:
-          - target: FEAT-API-001#binding.space-service-implementation/target.create-space
-            role: service
-          - target: FEAT-STO-001#binding.space-api/target.create-space-api
-            role: backend
-          - target: FEAT-API-001#binding.frontend-implementation/target.space-api
-            role: client
-          - target: FEAT-STO-001#binding.routing/target.space-command-routing
-            role: operator
-        guarantees: [REQ-API-001#criterion.space-lifecycle, REQ-API-001#criterion.stable-space-identity]
-      - id: get-space
+          client: spec:FEAT-API-001#target.space-api
+          operator: spec:FEAT-API-001#target.participant-operator-list-spaces
         kind: http
-        source: FEAT-API-001#binding.contract/target.get-space
+      delete-saved-sql:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1sql~1%7Bsql_id%7D%2Fdelete
         participants:
-          - target: FEAT-API-001#binding.space-service-implementation/target.get-space
-            role: service
-          - target: FEAT-API-001#binding.space-backend-implementation/target.get-space
-            role: backend
-          - target: FEAT-API-001#binding.frontend-implementation/target.space-api
-            role: client
-          - target: FEAT-STO-001#binding.routing/target.space-command-routing
-            role: operator
-        guarantees: [REQ-API-001#criterion.space-lifecycle, REQ-API-001#criterion.stable-space-identity]
-      - id: space-lifecycle
+          client: spec:FEAT-API-001#target.sql-api
+          core: spec:FEAT-API-001#target.delete-sql
+          operator: spec:FEAT-API-001#target.sql-command
+          service: spec:FEAT-API-001#target.delete-saved-sql
         kind: http
-        source: FEAT-API-001#binding.contract/target.list-spaces
+      get-entry:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D%2Fget
         participants:
-          - target: FEAT-STO-001#binding.service/target.list-space-ids
-            role: service
-          - target: FEAT-API-001#binding.space-service-implementation/target.create-space
-            role: service
-          - target: FEAT-API-001#binding.space-service-implementation/target.get-space
-            role: service
-          - target: FEAT-E2E-001#binding.server/target.list-spaces
-            role: backend
-          - target: FEAT-STO-001#binding.space-api/target.create-space-api
-            role: backend
-          - target: FEAT-API-001#binding.space-backend-implementation/target.get-space
-            role: backend
-          - target: FEAT-API-001#binding.frontend-implementation/target.space-api
-            role: client
-          - target: FEAT-STO-001#binding.routing/target.space-command-routing
-            role: operator
-        guarantees: [REQ-API-001#criterion.space-lifecycle, REQ-API-001#criterion.stable-space-identity]
-      - id: create-entry
+          backend: spec:FEAT-API-001#target.get-entry-2
+          operator: spec:FEAT-API-001#target.entry-command
+          service: spec:FEAT-API-001#target.get-entry
         kind: http
-        source: FEAT-API-001#binding.contract/target.create-entry
+      get-preferences:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1preferences~1me%2Fget
         participants:
-          - target: FEAT-API-001#binding.service-implementation/target.create-entry
-            role: service
-          - target: FEAT-ENTRY-001#binding.backend/target.create-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.entry-command
-            role: operator
-        guarantees: [REQ-API-002#criterion.entry-lifecycle]
-      - id: list-entries
+          backend: spec:FEAT-API-001#target.get-preferences
+          client: spec:FEAT-API-001#target.preferences-api
         kind: http
-        source: FEAT-API-001#binding.contract/target.list-entries
+      get-saved-sql:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1sql~1%7Bsql_id%7D%2Fget
         participants:
-          - target: FEAT-API-001#binding.service-implementation/target.list-entries
-            role: service
-          - target: FEAT-API-001#binding.backend/target.list-entries
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-        guarantees: [REQ-API-002#criterion.entry-lifecycle]
-      - id: get-entry
+          client: spec:FEAT-API-001#target.sql-api
+          core: spec:FEAT-API-001#target.get-sql
+          operator: spec:FEAT-API-001#target.sql-command
+          service: spec:FEAT-API-001#target.get-saved-sql
         kind: http
-        source: FEAT-API-001#binding.contract/target.get-entry
+      get-space:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D%2Fget
         participants:
-          - target: FEAT-API-001#binding.service-implementation/target.get-entry
-            role: service
-          - target: FEAT-API-001#binding.backend-implementation/target.get-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-        guarantees: [REQ-API-002#criterion.entry-lifecycle]
-      - id: update-entry
+          backend: spec:FEAT-API-001#target.get-space-2
+          client: spec:FEAT-API-001#target.space-api
+          operator: spec:FEAT-API-001#target.participant-operator-list-spaces
+          service: spec:FEAT-API-001#target.get-space
         kind: http
-        source: FEAT-API-001#binding.contract/target.update-entry
+      list-entries:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries%2Fget
         participants:
-          - target: FEAT-API-001#binding.service-implementation/target.update-entry-authorized
-            role: service
-          - target: FEAT-ENTRY-001#binding.backend/target.update-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-        guarantees: [REQ-API-002#criterion.entry-lifecycle]
-      - id: delete-entry
+          backend: spec:FEAT-API-001#target.list-entries-2
+          service: spec:FEAT-API-001#target.list-entries
         kind: http
-        source: FEAT-API-001#binding.contract/target.delete-entry
+      list-saved-sql:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1sql%2Fget
         participants:
-          - target: FEAT-ENTRY-001#binding.backend/target.delete-entry
-            role: backend
-          - target: FEAT-ENTRY-001#binding.frontend-implementation/target.entry-api
-            role: client
-        guarantees: [REQ-API-002#criterion.entry-lifecycle]
-      - id: entry-lifecycle
+          client: spec:FEAT-API-001#target.sql-api
+          core: spec:FEAT-API-001#target.list-sql
+          operator: spec:FEAT-API-001#target.sql-command
+          service: spec:FEAT-API-001#target.list-saved-sql
         kind: http
-        source: FEAT-API-001#binding.contract/target.get-entry
+      list-spaces:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces%2Fget
         participants:
-          - target: FEAT-API-001#binding.service-implementation/target.create-entry
-            role: service
-          - target: FEAT-API-001#binding.backend-implementation/target.get-entry
-            role: backend
-          - target: FEAT-API-001#binding.cli-implementation/target.entry-command
-            role: operator
-        guarantees: [REQ-API-002#criterion.entry-lifecycle]
-      - id: get-preferences
+          backend: spec:FEAT-API-001#target.participant-backend-list-spaces
+          client: spec:FEAT-API-001#target.space-api
+          operator: spec:FEAT-API-001#target.participant-operator-list-spaces
         kind: http
-        source: FEAT-API-001#binding.contract/target.get-preferences
+      patch-preferences:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1preferences~1me%2Fpatch
         participants:
-          - target: FEAT-API-001#binding.backend/target.get-preferences
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.preferences-api
-            role: client
-        guarantees: [REQ-API-011#criterion.preferences-roundtrip]
-      - id: patch-preferences
+          backend: spec:FEAT-API-001#target.patch-preferences
+          client: spec:FEAT-API-001#target.preferences-api
         kind: http
-        source: FEAT-API-001#binding.contract/target.patch-preferences
+      query-sql:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1sql~1query%2Fpost
         participants:
-          - target: FEAT-API-001#binding.backend/target.patch-preferences
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.preferences-api
-            role: client
-        guarantees: [REQ-API-011#criterion.preferences-roundtrip, REQ-API-011#criterion.selected-space-validation]
-      - id: list-saved-sql
+          backend: spec:FEAT-API-001#target.query-sql-2
+          client: spec:FEAT-API-001#target.sql-api
+          client-2: spec:FEAT-API-001#target.participant-client-query-sql
+          operator: spec:FEAT-API-001#target.sql-command
+          service: spec:FEAT-API-001#target.query-sql
+          service-2: spec:FEAT-API-001#target.exact-integer-result-encoding
+          service-3: spec:FEAT-API-001#target.resolve-form-name-references
+          service-4: spec:FEAT-API-001#target.create-sql
+          service-5: spec:FEAT-API-001#target.update-sql
         kind: http
-        source: FEAT-API-001#binding.contract/target.list-sql
+      space-lifecycle:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces%2Fget
         participants:
-          - target: FEAT-API-001#binding.core/target.list-sql
-            role: core
-          - target: FEAT-API-001#binding.service/target.list-saved-sql
-            role: service
-          - target: FEAT-API-001#binding.backend/target.list-sql
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.sql-api
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.sql-command
-            role: operator
-        guarantees:
-          - REQ-API-006#criterion.saved-sql-lifecycle
-          - REQ-API-020#criterion.typed-variable-default
-      - id: create-saved-sql
+          backend: spec:FEAT-API-001#target.participant-backend-list-spaces
+          backend-2: spec:FEAT-API-001#target.participant-backend-create-space
+          backend-3: spec:FEAT-API-001#target.get-space-2
+          client: spec:FEAT-API-001#target.space-api
+          operator: spec:FEAT-API-001#target.participant-operator-list-spaces
+          service-3: spec:FEAT-API-001#target.get-space
         kind: http
-        source: FEAT-API-001#binding.contract/target.create-sql
+      update-entry:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1entries~1%7Bentry_id%7D%2Fput
         participants:
-          - target: FEAT-API-001#binding.core/target.create-sql
-            role: core
-          - target: FEAT-API-001#binding.service/target.create-saved-sql
-            role: service
-          - target: FEAT-API-001#binding.backend/target.create-sql
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.sql-api
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.sql-command
-            role: operator
-        guarantees:
-          - REQ-API-006#criterion.saved-sql-lifecycle
-          - REQ-API-006#criterion.saved-sql-variable-validation
-          - REQ-API-020#criterion.typed-variable-default
-      - id: get-saved-sql
+          backend: spec:FEAT-API-001#target.participant-backend-update-entry
+          service: spec:FEAT-API-001#target.update-entry-authorized
         kind: http
-        source: FEAT-API-001#binding.contract/target.get-sql
+      update-saved-sql:
+        source: crates/ugoite-server/src/openapi.json#pointer=%2Fpaths%2F~1spaces~1%7Bspace_id%7D~1sql~1%7Bsql_id%7D%2Fput
         participants:
-          - target: FEAT-API-001#binding.core/target.get-sql
-            role: core
-          - target: FEAT-API-001#binding.service/target.get-saved-sql
-            role: service
-          - target: FEAT-API-001#binding.backend/target.get-sql
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.sql-api
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.sql-command
-            role: operator
-        guarantees:
-          - REQ-API-006#criterion.saved-sql-lifecycle
-          - REQ-API-020#criterion.typed-variable-default
-      - id: update-saved-sql
+          client: spec:FEAT-API-001#target.sql-api
+          core: spec:FEAT-API-001#target.update-sql
+          operator: spec:FEAT-API-001#target.sql-command
+          service: spec:FEAT-API-001#target.update-saved-sql
         kind: http
-        source: FEAT-API-001#binding.contract/target.update-sql
-        participants:
-          - target: FEAT-API-001#binding.core/target.update-sql
-            role: core
-          - target: FEAT-API-001#binding.service/target.update-saved-sql
-            role: service
-          - target: FEAT-API-001#binding.backend/target.update-sql
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.sql-api
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.sql-command
-            role: operator
-        guarantees:
-          - REQ-API-006#criterion.saved-sql-lifecycle
-          - REQ-API-006#criterion.saved-sql-variable-validation
-          - REQ-API-020#criterion.typed-variable-default
-      - id: delete-saved-sql
-        kind: http
-        source: FEAT-API-001#binding.contract/target.delete-sql
-        participants:
-          - target: FEAT-API-001#binding.core/target.delete-sql
-            role: core
-          - target: FEAT-API-001#binding.service/target.delete-saved-sql
-            role: service
-          - target: FEAT-API-001#binding.backend/target.delete-sql
-            role: backend
-          - target: FEAT-API-001#binding.frontend/target.sql-api
-            role: client
-          - target: FEAT-API-001#binding.cli-implementation/target.sql-command
-            role: operator
-        guarantees: [REQ-API-006#criterion.saved-sql-lifecycle]

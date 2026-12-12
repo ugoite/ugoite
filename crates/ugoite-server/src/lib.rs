@@ -13404,6 +13404,81 @@ mod canonical_entry_query_tests {
     use tower::ServiceExt;
 
     #[tokio::test]
+    async fn newly_created_form_is_immediately_queryable() -> anyhow::Result<()> {
+        let state = AppState::new_for_tests("memory://server-immediate-form-query")?;
+        let owner = Uuid::from_u128(0x2976101);
+        let space_id = state
+            .service
+            .create_space_for_principal("immediate-form-query", owner, "Query test")
+            .await?
+            .to_string();
+        let space_uid = state.service.space_uid(&space_id).await?;
+        let route = Router::new()
+            .route(
+                "/spaces/{space_id}/forms",
+                get(list_forms).post(upsert_form),
+            )
+            .route("/spaces/{space_id}/entries/query", post(query_entry_page))
+            .layer(Extension(
+                super::authentication_regression_tests::content_identity(owner, space_uid),
+            ))
+            .with_state(state);
+
+        let create = json!({
+            "name": "ImmediateQueryForm",
+            "version": 1,
+            "template": "# ImmediateQueryForm\n\n## Status\n",
+            "fields": {"Status": {"type": "string"}}
+        });
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/forms"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(create.to_string()))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::CREATED);
+
+        let response = route
+            .clone()
+            .oneshot(Request::get(format!("/spaces/{space_id}/forms")).body(Body::empty())?)
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let forms = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let forms: Value = serde_json::from_slice(&forms)?;
+        let form_id = forms
+            .as_array()
+            .and_then(|forms| {
+                forms
+                    .iter()
+                    .find(|form| form["name"] == "ImmediateQueryForm")
+            })
+            .and_then(|form| form["id"].as_str())
+            .expect("created Form should be returned by the list route");
+
+        let response = route
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/entries/query"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "query": {"scope": {"kind": "form", "form_id": form_id}},
+                            "projection": {"kind": "preview"},
+                            "limit": 100
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let page = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let page: Value = serde_json::from_slice(&page)?;
+        assert_eq!(page["rows"], json!([]));
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn canonical_entry_query_returns_projected_rows_and_separate_count() -> anyhow::Result<()>
     {
         let state = AppState::new_for_tests("memory://server-canonical-entry-query")?;

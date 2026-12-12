@@ -1,0 +1,18 @@
+requirements:
+  REQ-API-023:
+    criteria:
+      operation-registry:
+        statement: The browser client accepts only a matching portable WASM protocol version and exposes the operation
+          set implemented by the embedded module.
+        governed_by:
+        - POL-004#rule.default
+        - POL-008#rule.default
+        - POL-014#rule.default
+        implements:
+        - crates/ugoite-api-client/src/lib.rs#symbol=PROTOCOL_VERSION
+        - frontend/src/lib/ugoite-client/protocol.ts#symbol=loadExports
+        - frontend/src/lib/ugoite-client/protocol.ts#symbol=getWasmSupportedOperations
+      json-command-boundary:
+        statement: The portable WASM JSON command bridge prepares a typed API request and decodes its corresponding
+          JSON response through the operation-specific protocol.
+        implements: crates/ugoite-api-client/src/lib.rs#symbol=invoke_json

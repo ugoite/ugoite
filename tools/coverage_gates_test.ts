@@ -54,7 +54,7 @@ Deno.test("root quality entrypoints retain required validation suites", async ()
 Deno.test("required CI aggregator waits for every required lane", async () => {
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
   assertEquals(
-    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-composition-studio,\s*e2e-owner-composition,\s*e2e-portable,\s*docsite-nav,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,\s*pr-context-report,?\s*\]/
+    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-composition-studio,\s*e2e-owner-composition,\s*e2e-portable,\s*docsite-nav,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,?\s*\]/
       .test(workflow),
     true,
     "required CI aggregator must wait for every required lane",
@@ -81,7 +81,6 @@ Deno.test("required CI aggregator waits for every required lane", async () => {
       "CP1_FIXTURES_RESULT: ${{ needs.cp1-fixtures.result }}",
       "CP1_QUERY_RESULT: ${{ needs.cp1-query.result }}",
       "CP1_EXPORT_RESULT: ${{ needs.cp1-export.result }}",
-      "PR_CONTEXT_RESULT: ${{ needs.pr-context-report.result }}",
       "run: scripts/ci-gate-check.sh",
     ],
     "required CI job invokes the fail-closed gate with CI and plan results",
@@ -203,13 +202,12 @@ Deno.test("base-ref edits remain in required validation workflows", async () => 
   );
 
   // A title/body-only edit may take the metadata path, but a changed base ref
-  // must schedule the normal planner, PR context, and CodeQL analysis.
+  // must schedule normal validation and CodeQL analysis.
   assertContainsAll(
     ci,
     [
       "github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'metadata' || 'validation'",
       "github.event_name != 'pull_request' ||\n      github.event.action != 'edited' ||\n      github.event.changes.base != null",
-      "github.event_name == 'pull_request' &&\n      (github.event.action != 'edited' || github.event.changes.base != null)",
       "PR_BASE_CHANGED: ${{ github.event.changes.base != null }}",
     ],
     "CI base-ref and metadata event routing",

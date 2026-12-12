@@ -1,68 +1,11 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: ops
-category: Operations, development, and quality-gate requirements
 requirements:
-  - id: REQ-OPS-014
-    title: CLI Language Classification Consistency
-    description: Documentation and automation must classify the CLI as Rust.
-    priority: medium
-    status: implemented
-    criteria:
-      - id: cli-language-classification
-        kind: quality
-        statement: Repository architecture, build, and release surfaces consistently identify `ugoite-cli` as the Rust CLI adapter.
-        governed_by: [POL-008#rule.governance]
-    bindings:
-      - id: cli-language-evidence
-        role: evidence
-        facet: language-classification
-        responsibility: Connect the architecture documentation, Rust workspace membership, and Rust build/release automation that establish the CLI language classification.
-        targets:
-          - id: repository-map
-            adapter: declared
-            path: docs/develop/repository-map.md
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-014#criterion.cli-language-classification
-          - id: rust-workspace
-            adapter: declared
-            path: Cargo.toml
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-014#criterion.cli-language-classification
-          - id: cli-release-workflow
-            adapter: declared
-            path: .github/workflows/release-candidate.yml
-            selector: { kind: file }
-            claims:
-              - kind: evidences
-                anchor: REQ-OPS-014#criterion.cli-language-classification
-
-  - id: REQ-OPS-043
-    title: Knowledge Compatibility Review Gate
-    description: Pull requests that can affect v0.1 Space ownership, authority, append-only history, adapter authority, or the canonical fixture must include a checked Knowledge Compatibility Review classification before merge.
-    priority: high
-    status: implemented
-    criteria:
-      - id: knowledge-compatibility-gate
-        kind: quality
-        statement: The trusted pull-request validation path checks exactly one valid Knowledge Compatibility Review classification against the repository's v0.1 semantic contract before merge.
-        governed_by: [POL-008#rule.governance, POL-013#rule.governance, POL-014#rule.governance, POL-016#rule.governance]
-    bindings:
-      - id: knowledge-compatibility-verification
-        role: verification
-        facet: deno-test
-        responsibility: Verify that the PR template, trusted validator, workflow, and required status declaration enforce the Knowledge Compatibility Review gate through the exact repository test.
-        targets:
-          - id: knowledge-compatibility-test
-            adapter: typescript
-            path: tools/knowledge_compatibility_test.ts
-            selector: { kind: file }
-            claims:
-              - kind: verifies
-                criterion: REQ-OPS-043#criterion.knowledge-compatibility-gate
-                covers: [FEAT-OPS-001#binding.migrated-ops-verification/target.knowledge-compatibility]
-                runner: { runner: deno-test-file, arguments: { file: tools/knowledge_compatibility_test.ts, test: Knowledge Compatibility Review is a checked PR gate } }
+  REQ-OPS-043:
+    statement: The repository PR creation tool requires exactly one Knowledge Compatibility Review classification
+      and any supporting evidence or decision required by the v0.1 semantic contract.
+    governed_by:
+    - POL-008#rule.default
+    - POL-013#rule.default
+    - POL-014#rule.default
+    - POL-016#rule.default
+    implements: tools/knowledge_compatibility.ts#symbol=validateKnowledgeCompatibilityReview
+    verifies: tools/knowledge_compatibility_test.ts#test=Knowledge%20Compatibility%20Review%20uses%20one%20canonical%20validation%20matrix

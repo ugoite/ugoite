@@ -1,367 +1,98 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: frontend
-category: Frontend route, component, and interaction requirements
 requirements:
-  - id: REQ-FE-068
-    title: Semantic Result Surface Rendering
-    description: Semantic result surfaces render already-fetched pages with a shared visual and interaction vocabulary while preserving surface-owned row semantics and controller-owned paging. UI consistency does not require one generic result component.
-    priority: medium
-    status: implemented
+  REQ-FE-068:
     criteria:
-      - id: native-page-rows
-        kind: behavior
-        statement: Every row in the already-fetched page is rendered as a native table row; changing table rendering does not change page requests or represent a server total.
-        governed_by: [POL-006#rule.governance]
-      - id: semantic-row-ownership
-        kind: behavior
-        statement: Entry, Saved SQL, History Change, and Composition source rows keep surface-owned selection and open semantics; shared presentation never reinterprets one surface row as another surface row.
-        governed_by: [POL-006#rule.governance]
-      - id: shared-result-visual-language
-        kind: behavior
-        statement: Result surfaces share header typography, row height, dividers, cell padding, scroll containment, focus rings, and Previous/Next touch targets without sharing row semantics or paging state.
-        governed_by: [POL-006#rule.governance]
-      - id: source-native-table-visual-details
-        kind: behavior
-        statement: SQL and EntryQuery native tables use legible headers and shared cell spacing, right-align numeric columns with tabular figures, render null values as an em dash, and truncate long cell text to one line while keeping the complete value available in text and a title.
-        governed_by: [POL-006#rule.governance]
-      - id: table-identity-keyboard-scroll
-        kind: behavior
-        statement: SQL and EntryQuery result viewports are keyboard-focusable named regions with a visible focus indicator, and their native tables carry the surface-localized or component-provided table name; row actions and pagination remain keyboard-operable with 44px action targets.
-        governed_by: [POL-006#rule.governance]
-      - id: controller-owned-paging
-        kind: behavior
-        statement: Cursors, continuations, request generation, fetch, retry identity, and query identity stay in the surface controller or query handle; table presenters render the current page only.
-        governed_by: [POL-006#rule.governance]
-      - id: keyboard-row-navigation
-        kind: behavior
-        statement: Native table headers and cells remain available, and keyboard focus can move between row actions.
-        governed_by: [POL-006#rule.governance]
-      - id: local-horizontal-overflow
-        kind: behavior
-        statement: Horizontal scrolling is contained in the result viewport; pages do not overflow horizontally at 320px, 390px, or the 640 CSS-pixel layout width corresponding to 200% zoom at 1280px, and narrow one- or two-column tables fit without a fixed giant minimum width.
-        governed_by: [POL-006#rule.governance]
-      - id: no-redundant-result-explanation
-        kind: behavior
-        statement: A result surface gives query identity, results, and operative controls their visible owners without persistent explanatory copy that repeats already-established context or the result's transient state.
-        governed_by: [POL-UI-002#rule.governance]
-    bindings:
-      - id: result-surface-verification
-        role: verification
-        facet: verification
-        responsibility: Verify complete native row rendering, shared visual language, row actions, and keyboard focus using deterministic component tests.
-        targets:
-          - id: result-pagination-shared-control
-            adapter: typescript
-            path: frontend/src/components/ResultPagination.test.tsx
-            selector: { kind: test, name: "moves to the previous page through the shared control" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-                covers: [FEAT-SRCH-001#binding.frontend/target.result-pagination]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ResultPagination.test.tsx, test: "moves to the previous page through the shared control" } }
-          - id: result-pagination-single-page
-            adapter: typescript
-            path: frontend/src/components/ResultPagination.test.tsx
-            selector: { kind: test, name: "renders no navigation for a single page" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-                covers: [FEAT-SRCH-001#binding.frontend/target.result-pagination]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/ResultPagination.test.tsx, test: "renders no navigation for a single page" } }
-          - id: row-action-keyboard-helper
-            adapter: typescript
-            path: frontend/src/lib/row-action-focus.test.tsx
-            selector: { kind: test, name: "moves focus to the action in the next and previous rows" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.keyboard-row-navigation
-                covers: [FEAT-SRCH-001#binding.frontend/target.row-action-focus-helper]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/lib/row-action-focus.test.tsx, test: "moves focus to the action in the next and previous rows" } }
-          - id: entry-browser-selection
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "keeps selection separate from server mutation" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "keeps selection separate from server mutation" } }
-              - kind: verifies
-                criterion: REQ-FE-008#criterion.selection
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "keeps selection separate from server mutation" } }
-          - id: entry-shared-trailing-action
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "navigates only from the shared trailing chevron action" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "navigates only from the shared trailing chevron action" } }
-              - kind: verifies
-                criterion: REQ-FE-008#criterion.selection
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "navigates only from the shared trailing chevron action" } }
-          - id: entry-browser-paging
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "advances pages through the shared controls while the controller owns the query" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "advances pages through the shared controls while the controller owns the query" } }
-          - id: entry-browser-single-page
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "hides pagination for a single page" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "hides pagination for a single page" } }
-          - id: entry-result-table-rendering
-            adapter: typescript
-            path: frontend/src/components/EntryResultTable.test.tsx
-            selector: { kind: test, name: "renders the current page as a native table with Entry identity" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.native-page-rows
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryResultTable.test.tsx, test: "renders the current page as a native table with Entry identity" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryResultTable.test.tsx, test: "renders the current page as a native table with Entry identity" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.table-identity-keyboard-scroll
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryResultTable.test.tsx, test: "renders the current page as a native table with Entry identity" } }
-          - id: entry-result-table-visual-details
-            adapter: typescript
-            path: frontend/src/components/EntryResultTable.test.tsx
-            selector: { kind: test, name: "aligns numeric columns without changing Entry row actions" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.source-native-table-visual-details
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryResultTable.test.tsx, test: "aligns numeric columns without changing Entry row actions" } }
-          - id: entry-browser-numeric-alignment
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "right-aligns projected numeric fields using EntryQuery capability types" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.source-native-table-visual-details
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "right-aligns projected numeric fields using EntryQuery capability types" } }
-          - id: entry-result-table-selection
-            adapter: typescript
-            path: frontend/src/components/EntryResultTable.test.tsx
-            selector: { kind: test, name: "selects on row click and opens only from the trailing control" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryResultTable.test.tsx, test: "selects on row click and opens only from the trailing control" } }
-          - id: entry-result-table-trailing
-            adapter: typescript
-            path: frontend/src/components/EntryResultTable.test.tsx
-            selector: { kind: test, name: "keeps the open action in a sticky trailing cell" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryResultTable.test.tsx, test: "keeps the open action in a sticky trailing cell" } }
-          - id: entry-result-table-keyboard
-            adapter: typescript
-            path: frontend/src/components/EntryResultTable.test.tsx
-            selector: { kind: test, name: "moves keyboard focus between row actions" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.keyboard-row-navigation
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryResultTable.test.tsx, test: "moves keyboard focus between row actions" } }
-          - id: history-change-table-rendering
-            adapter: typescript
-            path: frontend/src/components/HistoryChangeTable.test.tsx
-            selector: { kind: test, name: "renders the current Change page as a native table" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.native-page-rows
-                covers: [FEAT-JOURNEY-001#binding.history-result-surface/target.history-change-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/HistoryChangeTable.test.tsx", test: "renders the current Change page as a native table" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-                covers: [FEAT-JOURNEY-001#binding.history-result-surface/target.history-change-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/HistoryChangeTable.test.tsx", test: "renders the current Change page as a native table" } }
-          - id: history-change-table-selection
-            adapter: typescript
-            path: frontend/src/components/HistoryChangeTable.test.tsx
-            selector: { kind: test, name: "selects on row click and opens only from the trailing control" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-                covers: [FEAT-JOURNEY-001#binding.history-result-surface/target.history-change-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/HistoryChangeTable.test.tsx", test: "selects on row click and opens only from the trailing control" } }
-          - id: history-change-table-trailing
-            adapter: typescript
-            path: frontend/src/components/HistoryChangeTable.test.tsx
-            selector: { kind: test, name: "keeps the open action in a sticky trailing cell" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-                covers: [FEAT-JOURNEY-001#binding.history-result-surface/target.history-change-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/HistoryChangeTable.test.tsx", test: "keeps the open action in a sticky trailing cell" } }
-          - id: history-change-table-keyboard
-            adapter: typescript
-            path: frontend/src/components/HistoryChangeTable.test.tsx
-            selector: { kind: test, name: "moves keyboard focus between row actions" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.keyboard-row-navigation
-                covers: [FEAT-JOURNEY-001#binding.history-result-surface/target.history-change-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/components/HistoryChangeTable.test.tsx", test: "moves keyboard focus between row actions" } }
-          - id: sql-result-table
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx
-            selector: { kind: test, name: "renders arbitrary SQL rows and keeps pagination client-held" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-                covers: [FEAT-FE-007#binding.frontend/target.sql-run-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx", test: "renders arbitrary SQL rows and keeps pagination client-held" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-                covers: [FEAT-FE-007#binding.frontend/target.sql-run-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx", test: "renders arbitrary SQL rows and keeps pagination client-held" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-                covers: [FEAT-FE-007#binding.frontend/target.sql-run-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx", test: "renders arbitrary SQL rows and keeps pagination client-held" } }
-          - id: sql-results-no-explanatory-copy
-            adapter: typescript
-            path: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx
-            selector: { kind: test, name: "REQ-FE-068: omits persistent explanatory copy from saved SQL results" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.no-redundant-result-explanation
-                covers: [FEAT-FE-007#binding.frontend/target.sql-run-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: "src/routes/spaces/[space_id]/sql/[sql_id]/run.test.tsx", test: "REQ-FE-068: omits persistent explanatory copy from saved SQL results" } }
-          - id: sql-result-table-rendering
-            adapter: typescript
-            path: frontend/src/components/SqlResultTable.test.tsx
-            selector: { kind: test, name: "renders the 100-row page as a complete native table" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.native-page-rows
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlResultTable.test.tsx, test: "renders the 100-row page as a complete native table" } }
-          - id: sql-result-table-ownership
-            adapter: typescript
-            path: frontend/src/components/SqlResultTable.test.tsx
-            selector: { kind: test, name: "formats scalar and structured values without selection semantics" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.semantic-row-ownership
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlResultTable.test.tsx, test: "formats scalar and structured values without selection semantics" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.controller-owned-paging
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlResultTable.test.tsx, test: "formats scalar and structured values without selection semantics" } }
-          - id: sql-result-table-viewport
-            adapter: typescript
-            path: frontend/src/components/SqlResultTable.test.tsx
-            selector: { kind: test, name: "fits narrow results without a fixed giant width" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.shared-result-visual-language
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlResultTable.test.tsx, test: "fits narrow results without a fixed giant width" } }
-          - id: sql-result-table-visual-details
-            adapter: typescript
-            path: frontend/src/components/SqlResultTable.test.tsx
-            selector: { kind: test, name: "names the table, exposes keyboard scroll, and marks numeric and long cells" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.source-native-table-visual-details
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlResultTable.test.tsx, test: "names the table, exposes keyboard scroll, and marks numeric and long cells" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.table-identity-keyboard-scroll
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlResultTable.test.tsx, test: "names the table, exposes keyboard scroll, and marks numeric and long cells" } }
-          - id: sql-result-schema-null-numeric
-            adapter: typescript
-            path: frontend/src/components/SqlResultTable.test.tsx
-            selector: { kind: test, name: "uses result schema types to align all-null numeric columns" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.source-native-table-visual-details
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/SqlResultTable.test.tsx, test: "uses result schema types to align all-null numeric columns" } }
-          - id: entry-overflow-containment
-            adapter: typescript
-            path: frontend/src/components/EntryBrowser.test.tsx
-            selector: { kind: test, name: "keeps the table structure inside a horizontal scroll container" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
-                covers: [FEAT-FE-002#binding.frontend/target.form-entry-browser]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/components/EntryBrowser.test.tsx, test: "keeps the table structure inside a horizontal scroll container" } }
-          - id: result-surface-narrow-sql-one-column
-            adapter: typescript
-            path: e2e/result-surface-narrow.test.ts
-            selector: { kind: test, name: "REQ-FE-068: Saved SQL 1-column keeps Count operable at narrow widths" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/result-surface-narrow.test.ts, test: "REQ-FE-068: Saved SQL 1-column keeps Count operable at narrow widths" } }
-          - id: result-surface-narrow-sql-many-column
-            adapter: typescript
-            path: e2e/result-surface-narrow.test.ts
-            selector: { kind: test, name: "REQ-FE-068: Saved SQL many-column localizes overflow in the result viewport" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/result-surface-narrow.test.ts, test: "REQ-FE-068: Saved SQL many-column localizes overflow in the result viewport" } }
-          - id: result-surface-zoom-sql
-            adapter: typescript
-            path: e2e/result-surface-narrow.test.ts
-            selector: { kind: test, name: "REQ-FE-068: SQL table reflows at the 640px CSS viewport used by 200% zoom" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/result-surface-narrow.test.ts, test: "REQ-FE-068: SQL table reflows at the 640px CSS viewport used by 200% zoom" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.table-identity-keyboard-scroll
-                covers: [FEAT-FE-007#binding.frontend/target.sql-result-table]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/result-surface-narrow.test.ts, test: "REQ-FE-068: SQL table reflows at the 640px CSS viewport used by 200% zoom" } }
-          - id: result-surface-zoom-entry
-            adapter: typescript
-            path: e2e/entry-browser-ux.test.ts
-            selector: { kind: test, name: "REQ-FE-068: Entry table stays locally scrollable at a 200% zoom viewport" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entry-browser-ux.test.ts, test: "REQ-FE-068: Entry table stays locally scrollable at a 200% zoom viewport" } }
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.table-identity-keyboard-scroll
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entry-browser-ux.test.ts, test: "REQ-FE-068: Entry table stays locally scrollable at a 200% zoom viewport" } }
-          - id: result-surface-single-column-entry-phone
-            adapter: typescript
-            path: e2e/entry-browser-ux.test.ts
-            selector: { kind: test, name: "REQ-FE-068: a single-column Entry table fits phone widths" }
-            claims:
-              - kind: verifies
-                criterion: REQ-FE-068#criterion.local-horizontal-overflow
-                covers: [FEAT-SRCH-001#binding.frontend/target.entry-browser]
-                runner: { runner: e2e-playwright, arguments: { file: e2e/entry-browser-ux.test.ts, test: "REQ-FE-068: a single-column Entry table fits phone widths" } }
+      native-page-rows:
+        statement: Every row in the already-fetched page is rendered as a native table row; changing table rendering
+          does not change page requests or represent a server total.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-client-query-sql
+        - frontend/src/components/HistoryChangeTable.tsx#symbol=HistoryChangeTable
+        - spec:FEAT-SRCH-001#target.entry-result-table
+      semantic-row-ownership:
+        statement: Entry, Saved SQL, History Change, and Composition source rows keep surface-owned selection and
+          open semantics; shared presentation never reinterprets one surface row as another surface row.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-client-query-sql
+        - spec:FEAT-FE-007#target.sql-run-route
+        - frontend/src/components/HistoryChangeTable.tsx#symbol=HistoryChangeTable
+        - spec:FEAT-SRCH-001#target.entry-browser
+        - spec:FEAT-SRCH-001#target.entry-result-table
+      shared-result-visual-language:
+        statement: Result surfaces share header typography, row height, dividers, cell padding, scroll containment,
+          focus rings, and Previous/Next touch targets without sharing row semantics or paging state.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-client-query-sql
+        - spec:FEAT-FE-007#target.sql-run-route
+        - frontend/src/components/HistoryChangeTable.tsx#symbol=HistoryChangeTable
+        - spec:FEAT-SRCH-001#target.entry-browser
+        - spec:FEAT-SRCH-001#target.entry-result-table
+        - spec:FEAT-SRCH-001#target.result-pagination
+      source-native-table-visual-details:
+        statement: SQL and EntryQuery native tables use legible headers and shared cell spacing, right-align numeric
+          columns with tabular figures, render null values as an em dash, and truncate long cell text to one line
+          while keeping the complete value available in text and a title.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-client-query-sql
+        - spec:FEAT-SRCH-001#target.entry-browser
+        - spec:FEAT-SRCH-001#target.entry-result-table
+      exact-integer-sidecar-presentation:
+        statement: SQL result cells prefer exact base-10 integer sidecar values when present and keep the legacy
+          numeric fallback for responses without the sidecar.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - frontend/src/components/SqlResultTable.tsx#symbol=SqlResultTable
+        - spec:FEAT-API-001#target.participant-client-query-sql
+      table-identity-keyboard-scroll:
+        statement: SQL and EntryQuery result viewports are keyboard-focusable named regions, and their native tables
+          carry the component-provided table name.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-client-query-sql
+        - spec:FEAT-SRCH-001#target.entry-browser
+        - spec:FEAT-SRCH-001#target.entry-result-table
+      controller-owned-paging:
+        statement: Cursors, continuations, request generation, fetch, retry identity, and query identity stay in
+          the surface controller or query handle; table presenters render the current page only.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-client-query-sql
+        - spec:FEAT-FE-007#target.sql-run-route
+        - frontend/src/components/HistoryChangeTable.tsx#symbol=HistoryChangeTable
+        - spec:FEAT-SRCH-001#target.entry-browser
+        - spec:FEAT-SRCH-001#target.entry-result-table
+        - spec:FEAT-SRCH-001#target.result-pagination
+      keyboard-row-navigation:
+        statement: Keyboard focus can move between available row actions in the native result tables.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - frontend/src/components/HistoryChangeTable.tsx#symbol=HistoryChangeTable
+        - spec:FEAT-SRCH-001#target.entry-result-table
+        - frontend/src/lib/row-action-focus.ts#symbol=createRowActionKeyHandler
+      local-horizontal-overflow:
+        statement: Horizontal scrolling is contained in the result viewport; pages do not overflow horizontally
+          at 320px, 390px, or the 640 CSS-pixel layout width corresponding to 200% zoom at 1280px, and narrow one-
+          or two-column tables fit without a fixed giant minimum width.
+        governed_by:
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-API-001#target.participant-client-query-sql
+        - spec:FEAT-FE-002#target.form-entry-browser
+        - spec:FEAT-SRCH-001#target.entry-browser
+      no-redundant-result-explanation:
+        statement: A result surface gives query identity, results, and operative controls their visible owners without
+          persistent explanatory copy that repeats already-established context or the result's transient state.
+        governed_by:
+        - POL-UI-002#rule.default
+        implements: spec:FEAT-FE-007#target.sql-run-route

@@ -17,8 +17,8 @@ under `docsite/`.
 
 ## Reuse before adding
 
-Before writing a new page, check whether OpenAPI, Clap help, Mitase, the
-capability report, or an existing repository check already answers the question.
+Before writing a new page, check whether OpenAPI, Clap help, Mitase, or an
+existing repository check already answers the question.
 Link to that authority instead of copying endpoints, flags, schemas, or
 requirement graphs into prose. Do not copy routine PR, CI, dependency-dashboard,
 latest-SHA, or run-status updates into documentation. Keep execution results on

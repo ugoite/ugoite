@@ -45,12 +45,3 @@ and authorized AssetText search latency are current metrics. A persistent
 inverted-index rebuild and watch-loop lag remain **future** metrics because
 AssetText is still a scan-oriented searchable-text projection with no relevance
 ranking.
-
-## Developer experience
-
-- every feature-registry file/function reference resolves;
-- every OpenAPI operation is intentionally represented or explicitly excluded
-  from the feature registry;
-- requirement trace status distinguishes traced from untraced items;
-- Markdown links, documented `mise` tasks, YAML parsing, and current-stack
-  terminology pass repository checks.

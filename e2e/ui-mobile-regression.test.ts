@@ -90,7 +90,6 @@ test.describe("Mobile UI regression @screenshot", () => {
   });
 
   test("REQ-E2E-003: keeps one Forms workspace list across desktop and mobile viewports", async ({ page }) => {
-    // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/spaces/${spaceId}/forms`, {
@@ -134,7 +133,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/dashboard`,
       ready: ".bottomNav",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         await expect(page.getByRole("heading", { name: "Home" }))
           .toBeVisible();
         await expectMobileTouchTargets(page);
@@ -145,7 +143,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/forms`,
       ready: ".formsPage",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         await expect(page.getByRole("heading", { name: "Forms" }))
           .toBeVisible();
         await expect(page.locator(".rowListItem").first()).toBeVisible();
@@ -159,7 +156,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/search`,
       ready: "#search-keywords",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         await expect(page.getByLabel("Search keywords")).toBeVisible();
         await expect(page.getByRole("link", { name: "Open saved queries" }))
           .toHaveAttribute("href", `/spaces/${spaceId}/sql`);
@@ -183,7 +179,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/forms/Entry/entries`,
       ready: ".entry-browser",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         await expect(page.getByRole("heading", { name: "Entry" }))
           .toBeVisible();
         await expect(
@@ -199,7 +194,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/assets`,
       ready: ".assetInventory",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         await expect(page.getByRole("heading", { name: "Files" }))
           .toBeVisible();
         await expect(page.locator(".assetInventory .ui-card")).toHaveCount(0);
@@ -210,7 +204,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/settings`,
       ready: ".settingsMenuButton",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         // Categories hide behind the menu button on mobile; the drawer
         // reveals them and closes on selection or Escape.
         const menuButton = page.getByRole("button", {
@@ -233,7 +226,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/history`,
       ready: ".history-change-table",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         await expect(page.locator(".history-change-table tbody tr").first())
           .toBeVisible();
       },
@@ -243,7 +235,6 @@ async function runMobileRegression(
       path: `/spaces/${spaceId}/entries/${entryId}`,
       ready: ".ui-entry-workspace",
       assert: async () => {
-        // Mitase evidence: REQ-E2E-003#criterion.responsive-mobile-workflows.
         const columns = await page.locator(".ui-entry-workspace")
           .evaluate((element) =>
             getComputedStyle(element).gridTemplateColumns.trim().split(

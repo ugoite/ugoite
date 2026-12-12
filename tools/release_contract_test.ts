@@ -57,6 +57,29 @@ Deno.test("REQ-OPS-044: version.txt is the only prepared-version authority", asy
   }
 });
 
+Deno.test("public npm package exposes the installer command", async () => {
+  const packageJson = JSON.parse(
+    await readText("packages/ugoite/package.json"),
+  ) as {
+    name?: string;
+    private?: boolean;
+    publishConfig?: { registry?: string };
+    bin?: Record<string, string>;
+  };
+  assertEquals(packageJson.name, "@ugoite/ugoite");
+  assertEquals(packageJson.private, false);
+  assertEquals(
+    packageJson.publishConfig?.registry,
+    "https://npm.pkg.github.com",
+  );
+  assertEquals(packageJson.bin, { "ugoite-install": "./bin/ugoite-install" });
+  assertEquals(
+    (await Deno.stat(new URL("packages/ugoite/bin/ugoite-install", root)))
+      .isFile,
+    true,
+  );
+});
+
 Deno.test("source Docker build includes the frontend brand asset manifest", async () => {
   const dockerfile = await readText("Dockerfile");
   const frontendBuildStart = dockerfile.indexOf("FROM denoland/deno:");
@@ -78,7 +101,6 @@ Deno.test("REQ-OPS-044: candidate creation qualifies the acceptance corpus first
   for (
     const marker of [
       "qualifyAcceptanceCorpus",
-      "tools/capability_report.ts",
       "test_journey_core",
       "test_journey_remote",
       "./scripts/mitase",

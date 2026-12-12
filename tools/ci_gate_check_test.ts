@@ -30,7 +30,6 @@ function environment(
     PLAN_ARTIFACTS: "true",
     PLAN_DOCSITE_NAV: "true",
     PLAN_CP1_ACCEPTANCE: "true",
-    PR_CONTEXT_RESULT: "skipped",
     ...overrides,
   };
 }
@@ -45,14 +44,9 @@ async function check(env: Record<string, string>): Promise<boolean> {
   return (await command.output()).success;
 }
 
-Deno.test("required gate accepts all successful lanes and event-specific report skips", async () => {
+Deno.test("required gate accepts all successful lanes", async () => {
   assertEquals(await check(environment()), true);
-  assertEquals(
-    await check(
-      environment({ EVENT_NAME: "pull_request", PR_CONTEXT_RESULT: "success" }),
-    ),
-    true,
-  );
+  assertEquals(await check(environment({ EVENT_NAME: "pull_request" })), true);
 });
 
 Deno.test("required gate accepts only the lanes planned for a docs-only pull request", async () => {
@@ -76,7 +70,6 @@ Deno.test("required gate accepts only the lanes planned for a docs-only pull req
       PLAN_RUST_TEST: "false",
       PLAN_ARTIFACTS: "false",
       PLAN_CP1_ACCEPTANCE: "false",
-      PR_CONTEXT_RESULT: "success",
     })),
     true,
   );
@@ -104,14 +97,12 @@ Deno.test("required gate accepts metadata-only pull request edits without valida
     CP1_FIXTURES_RESULT: "skipped",
     CP1_QUERY_RESULT: "skipped",
     CP1_EXPORT_RESULT: "skipped",
-    PR_CONTEXT_RESULT: "skipped",
   });
   assertEquals(await check(metadataEdit), true);
 
   const unexpectedResults: Record<string, string>[] = [
     { IMPACT_RESULT: "success" },
     { WEB_RESULT: "success" },
-    { PR_CONTEXT_RESULT: "success" },
   ];
   for (const overrides of unexpectedResults) {
     assertEquals(
@@ -128,18 +119,8 @@ Deno.test("required gate validates base-ref edits through the ordinary PR lanes"
       EVENT_NAME: "pull_request",
       EVENT_ACTION: "edited",
       PR_BASE_CHANGED: "true",
-      PR_CONTEXT_RESULT: "success",
     })),
     true,
-  );
-  assertEquals(
-    await check(environment({
-      EVENT_NAME: "pull_request",
-      EVENT_ACTION: "edited",
-      PR_BASE_CHANGED: "true",
-      PR_CONTEXT_RESULT: "skipped",
-    })),
-    false,
   );
 });
 
@@ -148,7 +129,6 @@ Deno.test("required gate rejects a contradictory all-scope pull request plan", a
   assertEquals(
     await check(environment({
       EVENT_NAME: "pull_request",
-      PR_CONTEXT_RESULT: "success",
     })),
     true,
   );
@@ -196,7 +176,6 @@ Deno.test("required gate rejects a contradictory all-scope pull request plan", a
       await check(environment({
         EVENT_NAME: "pull_request",
         IMPACT_PLAN_SCOPE: "all",
-        PR_CONTEXT_RESULT: "success",
         ...overrides,
       })),
       false,
@@ -242,7 +221,6 @@ Deno.test("required gate rejects lane failures, cancellation, and invalid plans"
       PLAN_RUST_CHECK: "false",
       PLAN_RUST_TEST: "false",
       PLAN_ARTIFACTS: "false",
-      PR_CONTEXT_RESULT: "success",
     },
     { IMPACT_RESULT: "failure" },
     { IMPACT_PLAN_STATUS: "" },
@@ -258,8 +236,6 @@ Deno.test("required gate rejects lane failures, cancellation, and invalid plans"
       PLAN_RUST_CHECK: "false",
       IMPACT_JOBS_SKIPPED: "true",
     },
-    { EVENT_NAME: "pull_request", PR_CONTEXT_RESULT: "skipped" },
-    { EVENT_NAME: "push", PR_CONTEXT_RESULT: "failure" },
   ];
   for (const overrides of cases) {
     assertEquals(

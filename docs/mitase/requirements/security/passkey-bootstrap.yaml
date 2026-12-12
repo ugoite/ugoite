@@ -1,208 +1,70 @@
-schema: mitase/authoring/v2
-kind: requirements
-namespace: security
-category: Server security boundaries
 requirements:
-  - id: REQ-SEC-004
-    title: Passwordless Passkey authentication
-    description: The supported primary human authenticator is passwordless Passkey/WebAuthn. Registration requests discoverable credentials, and authentication is completed by server-side WebAuthn assertion validation against an enrolled active credential.
-    priority: high
-    status: implemented
+  REQ-SEC-004:
+    governed_by:
+    - POL-004#rule.default
+    - POL-011#rule.default
     criteria:
-      - id: passwordless-primary
-        kind: security
-        statement: The browser login flow starts and finishes Passkey authentication and creates the ordinary opaque browser session; passwords and default credentials are not part of the primary login surface.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-      - id: discoverable-credentials
-        kind: security
-        statement: Passkey registration requests discoverable credentials and allocates distinct user handles for additional credentials belonging to the same account.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-      - id: server-side-assertion-validation
-        kind: security
-        statement: The server validates the WebAuthn assertion, resolves the enrolled credential to an active account, and only then creates an authenticated session.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-    bindings:
-      - id: passkey-verification
-        role: verification
-        facet: verification
-        responsibility: Verify the discoverable credential contract, browser Passkey login surface, and published authentication operations through exact repository tests.
-        targets:
-          - id: discoverable-registration-case
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: test, name: tests::added_passkeys_use_distinct_discoverable_user_handles }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-004#criterion.discoverable-credentials
-                covers: [FEAT-SEC-002#binding.identity/target.passkey-registration]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-identity, test: node_identity::tests::added_passkeys_use_distinct_discoverable_user_handles } }
-          - id: server-registration-start-case
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: test, name: authentication_regression_tests::req_sec_004_server_registration_starts_discoverable_credentials }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-004#criterion.discoverable-credentials
-                covers: [FEAT-SEC-002#binding.server/target.passkey-registration-start]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::req_sec_004_server_registration_starts_discoverable_credentials } }
-          - id: server-registration-finish-case
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: test, name: authentication_regression_tests::req_sec_004_server_registration_finish_rejects_invalid_credential }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-004#criterion.discoverable-credentials
-                covers: [FEAT-SEC-002#binding.server/target.passkey-registration-finish]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::req_sec_004_server_registration_finish_rejects_invalid_credential } }
-          - id: login-route-case
-            adapter: typescript
-            path: frontend/src/routes/login.test.tsx
-            selector: { kind: test, name: keeps the requested route after Passkey login }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-004#criterion.passwordless-primary
-                covers: [FEAT-SEC-002#binding.client/target.auth-client, FEAT-SEC-002#binding.client/target.login-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/login.test.tsx, test: keeps the requested route after Passkey login } }
-              - kind: verifies
-                criterion: REQ-FE-069#criterion.post-authentication-navigation
-                covers: [FEAT-SEC-002#binding.client/target.login-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/login.test.tsx, test: keeps the requested route after Passkey login } }
-          - id: assertion-validation-case
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: test, name: tests::invalid_passkey_assertion_is_rejected_before_session_creation }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-004#criterion.server-side-assertion-validation
-                covers: [FEAT-SEC-002#binding.identity/target.passkey-authentication]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-identity, test: node_identity::tests::invalid_passkey_assertion_is_rejected_before_session_creation } }
-          - id: server-assertion-validation-case
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: test, name: authentication_regression_tests::req_sec_004_server_authentication_finish_rejects_unverified_assertion }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-004#criterion.server-side-assertion-validation
-                covers: [FEAT-SEC-002#binding.server/target.passkey-finish]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::req_sec_004_server_authentication_finish_rejects_unverified_assertion } }
-          - id: authentication-surface-case
-            adapter: rust
-            path: crates/ugoite-server/tests/api_contract.rs
-            selector: { kind: test, name: req_sec_004_openapi_publishes_passkey_surfaces }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-004#criterion.passwordless-primary
-                covers: [FEAT-SEC-002#binding.server/target.passkey-start]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-server, harness: api_contract, test: req_sec_004_openapi_publishes_passkey_surfaces } }
-
-  - id: REQ-SEC-005
-    title: Initial owner bootstrap controls
-    description: Initial setup uses an expiring one-use secret stored only as a hash, creates the administrator account and initial Passkey, emits bootstrap-only recovery-code material once, and establishes an authenticated opaque browser session. Account Self-Recovery is a separate enrolled flow.
-    priority: high
-    status: implemented
+      login-continuation:
+        statement: After Passkey login, the browser returns to the requested protected route.
+        implements: frontend/src/routes/login.tsx
+      discoverable-registration-options:
+        statement: The server's Passkey registration options request a resident credential and use distinct user handles
+          for repeated registrations for one account.
+        implements: crates/ugoite-server/src/lib.rs#symbol=start_add_passkey
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Areq_sec_004_server_registration_starts_discoverable_credentials
+      invalid-registration-rejected:
+        statement: The server rejects an invalid Passkey registration finish request.
+        implements: crates/ugoite-server/src/lib.rs#symbol=finish_add_passkey
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Areq_sec_004_server_registration_finish_rejects_invalid_credential
+      invalid-assertion-rejected-before-session:
+        statement: The identity service rejects an unverified WebAuthn assertion before creating an authenticated session.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=finish_authentication
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Ainvalid_passkey_assertion_is_rejected_before_session_creation
+  REQ-SEC-005:
+    governed_by:
+    - POL-003#rule.default
+    - POL-004#rule.default
+    - POL-011#rule.default
     criteria:
-      - id: setup-secret-hash-once
-        kind: security
-        statement: Node bootstrap creates an expiring setup secret whose persisted representation is only a hash, emits the plaintext only for the initial bootstrap result, and does not emit a second setup result.
-        governed_by: [POL-003#rule.governance, POL-004#rule.governance, POL-011#rule.governance]
-      - id: initial-owner-passkey
-        kind: security
-        statement: The setup finish flow validates the one-time secret and Passkey ceremony, creates the active node administrator, and establishes the initial Passkey state without a default identity.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-      - id: bootstrap-recovery-material
-        kind: security
-        statement: Successful initial setup returns bootstrap-only recovery-code material for offline storage and the setup UI does not present it as a reusable login method.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-      - id: bootstrap-recovery-account-identity
-        kind: security
-        statement: After successful initial setup, the setup UI presents the returned account ID alongside the one-time recovery codes because Account Self-Recovery requires both values.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-      - id: setup-strengthening
-        kind: security
-        statement: The initial setup UI requires registration of a second Passkey before enabling its Continue action. This UI strengthening step is separate from the server's initial Passkey ceremony and from later recovery-only TOTP enrollment.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-      - id: opaque-bootstrap-session
-        kind: security
-        statement: Successful setup creates the ordinary opaque browser session, while session expiry and revocation invalidate its server-side authority without exposing a verifier.
-        governed_by: [POL-004#rule.governance, POL-011#rule.governance]
-    bindings:
-      - id: bootstrap-verification
-        role: verification
-        facet: verification
-        responsibility: Verify setup-secret storage, setup API publication, setup UI continuation, and opaque browser-session behavior through exact repository tests.
-        targets:
-          - id: setup-secret-case
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: test, name: tests::setup_secret_is_hashed_and_only_emitted_once }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.setup-secret-hash-once
-                covers: [FEAT-SEC-002#binding.identity/target.setup-secret]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-identity, test: node_identity::tests::setup_secret_is_hashed_and_only_emitted_once } }
-          - id: setup-registration-case
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: test, name: tests::invalid_setup_passkey_is_rejected_before_owner_creation }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.initial-owner-passkey
-                covers: [FEAT-SEC-002#binding.identity/target.setup-finish]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-identity, test: node_identity::tests::invalid_setup_passkey_is_rejected_before_owner_creation } }
-          - id: setup-api-case
-            adapter: rust
-            path: crates/ugoite-server/tests/api_contract.rs
-            selector: { kind: test, name: req_sec_005_openapi_publishes_setup_surfaces }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.initial-owner-passkey
-                covers: [FEAT-SEC-002#binding.server/target.setup-start, FEAT-SEC-002#binding.server/target.setup-finish]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-server, harness: api_contract, test: req_sec_005_openapi_publishes_setup_surfaces } }
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.bootstrap-recovery-material
-                covers: [FEAT-SEC-002#binding.server/target.setup-finish]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-server, harness: api_contract, test: req_sec_005_openapi_publishes_setup_surfaces } }
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.opaque-bootstrap-session
-                covers: [FEAT-SEC-002#binding.server/target.setup-finish]
-                runner: { runner: cargo-test-integration, arguments: { package: ugoite-server, harness: api_contract, test: req_sec_005_openapi_publishes_setup_surfaces } }
-          - id: server-setup-registration-case
-            adapter: rust
-            path: crates/ugoite-server/src/lib.rs
-            selector: { kind: test, name: authentication_regression_tests::req_sec_005_server_setup_rejects_invalid_registration_before_consuming_secret }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.initial-owner-passkey
-                covers: [FEAT-SEC-002#binding.server/target.setup-start, FEAT-SEC-002#binding.server/target.setup-finish]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-server, test: authentication_regression_tests::req_sec_005_server_setup_rejects_invalid_registration_before_consuming_secret } }
-          - id: setup-route-case
-            adapter: typescript
-            path: frontend/src/routes/setup.test.tsx
-            selector: { kind: test, name: keeps the protected route after setup strengthening }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.bootstrap-recovery-material
-                covers: [FEAT-SEC-002#binding.client/target.auth-client, FEAT-SEC-002#binding.client/target.setup-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/setup.test.tsx, test: keeps the protected route after setup strengthening } }
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.setup-strengthening
-                covers: [FEAT-SEC-002#binding.client/target.setup-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/setup.test.tsx, test: keeps the protected route after setup strengthening } }
-          - id: setup-recovery-handoff-case
-            adapter: typescript
-            path: frontend/src/routes/setup.test.tsx
-            selector: { kind: test, name: "REQ-SEC-005: presents the bootstrap account ID with recovery codes" }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.bootstrap-recovery-account-identity
-                covers: [FEAT-SEC-002#binding.client/target.setup-route]
-                runner: { runner: frontend-vitest-file, arguments: { file: src/routes/setup.test.tsx, test: "REQ-SEC-005: presents the bootstrap account ID with recovery codes" } }
-          - id: opaque-session-case
-            adapter: rust
-            path: crates/ugoite-identity/src/node_identity.rs
-            selector: { kind: test, name: tests::browser_sessions_expire_and_are_revoked_without_exposing_verifiers }
-            claims:
-              - kind: verifies
-                criterion: REQ-SEC-005#criterion.opaque-bootstrap-session
-                covers: [FEAT-SEC-002#binding.identity/target.session-validation]
-                runner: { runner: cargo-test-unit, arguments: { package: ugoite-identity, test: node_identity::tests::browser_sessions_expire_and_are_revoked_without_exposing_verifiers } }
+      setup-secret-hash-once:
+        statement: Node bootstrap creates an expiring one-use setup secret whose persisted representation is only a
+          hash, emits the plaintext only for the initial bootstrap result, rejects it after expiration, and does not
+          emit a second setup result.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=bootstrap_if_needed
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Asetup_secret_is_hashed_and_only_emitted_once
+      invalid-setup-passkey-rejected:
+        statement: The identity service rejects an invalid initial Passkey registration without creating the initial
+          owner account, recovery state, or browser session, and leaves the setup secret unused.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=finish_setup_registration
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Ainvalid_setup_passkey_is_rejected_before_owner_creation
+      server-invalid-setup-registration:
+        statement: The server setup finish route rejects an invalid registration before creating an owner account.
+        implements: crates/ugoite-server/src/lib.rs#symbol=auth_setup_finish
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Areq_sec_005_server_setup_rejects_invalid_registration_before_consuming_secret
+      bootstrap-recovery-material-and-account-identity:
+        statement: After initial setup, the browser presents the returned account ID with the bootstrap-only recovery
+          codes for offline storage.
+        implements: frontend/src/routes/setup.tsx
+      setup-strengthening:
+        statement: The initial setup UI requires registration of a second Passkey before enabling its Continue action;
+          this is separate from the server's initial Passkey ceremony and later recovery-only TOTP enrollment.
+        implements: frontend/src/routes/setup.tsx
+      opaque-session-lifecycle:
+        statement: Browser session verifiers are not exposed, and server-side expiry and revocation invalidate the session.
+        implements: crates/ugoite-identity/src/node_identity.rs#symbol=authenticate_session
+        verifies: crates/ugoite-identity/src/node_identity.rs#test=node_identity%3A%3Atests%3A%3Abrowser_sessions_expire_and_are_revoked_without_exposing_verifiers
+      successful-setup-postconditions:
+        statement: Successful initial setup creates an active administrator account and first Passkey, returns eight
+          distinct bootstrap recovery codes to the browser, and establishes an HttpOnly opaque session for that
+          account.
+        implements: crates/ugoite-server/src/lib.rs#symbol=auth_setup_finish
+      initial-space-claim-retry:
+        statement: A failed initial Space claim reconciliation remains pending and blocks login; after repair and
+          restart, reconciliation binds the persisted principal without changing existing Space history.
+        implements: crates/ugoite-server/src/lib.rs#symbol=complete_pending_initial_space_claims
+        verifies: crates/ugoite-server/src/lib.rs#test=initial_space_claim_recovery_tests%3A%3Areconciliation_failure_keeps_claim_pending_and_restart_resumes
+      pending-initial-claim-admission:
+        statement: While an initial Space claim is pending, authenticated Space reads and writes return HTTP 503 with
+          INITIAL_SETUP_RECOVERY_PENDING.
+        implements: crates/ugoite-server/src/lib.rs#symbol=require_auth
+        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Apending_initial_claim_blocks_authenticated_space_reads_and_writes

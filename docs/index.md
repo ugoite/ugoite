@@ -69,9 +69,6 @@ maintained.
 - [Development](develop/index.md): build and extend the repository.
 - [Architecture & Specification](spec/index.md): inspect architecture, vision,
   requirements, policies, and evidence.
-- [Product journey evidence](architecture/testing/cross-surface-acceptance.md#product-journeys-for-the-v021-candidate):
-  see observable outcomes and current verification gaps.
-
 ## Current product boundary
 
 :::caution[Browser caveat today] The browser application is server-backed and
