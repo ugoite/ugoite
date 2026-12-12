@@ -405,12 +405,6 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
       }),
       makeImpactReport({
         event: "pull_request",
-        baseSha,
-        headSha,
-        paths: ["mise.toml"],
-      }),
-      makeImpactReport({
-        event: "pull_request",
         baseSha: "invalid",
         headSha,
         paths: [],
@@ -420,12 +414,6 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
         baseSha,
         headSha,
         diffError: "git failed",
-      }),
-      makeImpactReport({
-        event: "pull_request",
-        baseSha,
-        headSha,
-        paths: Array.from({ length: 101 }, (_, index) => `docs/${index}.md`),
       }),
       makeImpactReport({ event: "merge_group" }),
       makeImpactReport({
@@ -440,16 +428,51 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
         headSha,
         diffError: "git failed",
       }),
-      makeImpactReport({
-        event: "merge_group",
-        baseSha,
-        headSha,
-        paths: Array.from({ length: 101 }, (_, index) => `docs/${index}.md`),
-      }),
     ]
   ) {
     assertEquals(report.runDockerRustSourceBuild, true);
   }
+
+  const largeUnrelatedDiff = makeImpactReport({
+    event: "pull_request",
+    baseSha,
+    headSha,
+    paths: Array.from({ length: 179 }, (_, index) => `docs/guide-${index}.md`),
+  });
+  assertEquals(largeUnrelatedDiff.scope, "all");
+  assertEquals(largeUnrelatedDiff.candidateLanes, [
+    "artifacts",
+    "cp1-acceptance",
+    "docsite-nav",
+    "rust-check",
+    "rust-test",
+    "web",
+  ]);
+  assertEquals(largeUnrelatedDiff.runDockerRustSourceBuild, false);
+  for (const path of ["mise.toml", "renovate.json", "tools/ci-impact.ts"]) {
+    assertEquals(
+      makeImpactReport({
+        event: "pull_request",
+        baseSha,
+        headSha,
+        paths: [path],
+      }).runDockerRustSourceBuild,
+      false,
+      `${path} is outside the Docker source build inputs`,
+    );
+  }
+
+  const largeDiffWithDockerInput = makeImpactReport({
+    event: "pull_request",
+    baseSha,
+    headSha,
+    paths: [
+      ...Array.from({ length: 178 }, (_, index) => `docs/guide-${index}.md`),
+      "Cargo.lock",
+    ],
+  });
+  assertEquals(largeDiffWithDockerInput.scope, "all");
+  assertEquals(largeDiffWithDockerInput.runDockerRustSourceBuild, true);
 
   assertEquals(
     makeImpactReport({
@@ -480,6 +503,20 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
     }).runDockerRustSourceBuild,
     true,
   );
+
+  for (const event of ["merge_group", "push"] as const) {
+    const largeUnrelatedDiff = makeImpactReport({
+      event,
+      baseSha,
+      headSha,
+      paths: Array.from(
+        { length: 179 },
+        (_, index) => `docs/guide-${index}.md`,
+      ),
+    });
+    assertEquals(largeUnrelatedDiff.scope, "all");
+    assertEquals(largeUnrelatedDiff.runDockerRustSourceBuild, false);
+  }
 });
 
 Deno.test("merge groups, uncertain inputs, large diffs, and global paths plan all", () => {
