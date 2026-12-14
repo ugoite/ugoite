@@ -97,7 +97,7 @@ jobs:
           npm exec --yes --package="renovate@${RENOVATE_VERSION}" -- renovate-config-validator --strict renovate.json
           echo "Renovate ${RENOVATE_VERSION} strict configuration validation passed." >>"${GITHUB_STEP_SUMMARY}"
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -125,7 +125,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -194,7 +194,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -259,7 +259,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -289,7 +289,7 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         run: git fetch --no-tags --depth=1 origin "$UGOITE_FRONTEND_TYPECHECK_BASE"
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -386,7 +386,7 @@ jobs:
           echo "epoch=$(date +%s)" >>"$GITHUB_OUTPUT"
           echo "DENO_DIR=${RUNNER_TEMP}/deno-cache" >>"$GITHUB_ENV"
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -727,7 +727,7 @@ jobs:
           echo "DENO_DIR=${RUNNER_TEMP}/deno-cache" >>"$GITHUB_ENV"
           echo "PLAYWRIGHT_BROWSERS_PATH=${RUNNER_TEMP}/playwright-browsers" >>"$GITHUB_ENV"
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -794,7 +794,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -887,7 +887,7 @@ jobs:
           echo "DENO_DIR=${RUNNER_TEMP}/deno-cache" >>"$GITHUB_ENV"
           echo "PLAYWRIGHT_BROWSERS_PATH=${RUNNER_TEMP}/playwright-browsers" >>"$GITHUB_ENV"
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
@@ -1011,7 +1011,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           persist_github_token: true
           install: true
