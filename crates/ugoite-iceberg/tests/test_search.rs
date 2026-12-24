@@ -91,6 +91,7 @@ async fn append_entries_at_search_cap(op: &opendal::Operator, ws_path: &str) -> 
         actor_principal_id: "author".to_owned(),
         message: Some("populate search cap boundary".to_owned()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 1,
     };
     workspace

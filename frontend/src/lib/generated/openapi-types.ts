@@ -89,6 +89,18 @@ export const OPENAPI_SCHEMA_NAMES = [
   "SqlSourceRange",
   "StorageConnectionTestRequest",
   "StorageConnectionTestResponse",
+  "ToolAccessScope",
+  "ToolCapabilityRequest",
+  "ToolEntryCreateRequest",
+  "ToolEntryGetRequest",
+  "ToolEntryGrant",
+  "ToolEntryPatchRequest",
+  "ToolEntryQueryRequest",
+  "ToolFieldValue",
+  "ToolFormAccess",
+  "ToolFormGetRequest",
+  "ToolRunOpenRequest",
+  "ToolRunOpenResponse",
   "WebAuthnCreationChallengeResponse",
   "WebAuthnRegistrationCredential"
 ] as const;
@@ -191,6 +203,13 @@ export const OPENAPI_PATHS = [
   "/spaces/{space_id}/sql/query/plan",
   "/spaces/{space_id}/sql/{sql_id}",
   "/spaces/{space_id}/test-connection",
+  "/spaces/{space_id}/tools/entries",
+  "/spaces/{space_id}/tools/entries/get",
+  "/spaces/{space_id}/tools/entries/patch",
+  "/spaces/{space_id}/tools/entries/query",
+  "/spaces/{space_id}/tools/forms/get",
+  "/spaces/{space_id}/tools/forms/list",
+  "/spaces/{space_id}/tools/runs/open",
   "/sql/lint"
 ] as const;
 export type OpenApiPath = typeof OPENAPI_PATHS[number];

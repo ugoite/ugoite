@@ -355,6 +355,8 @@ impl<'a> SampleEntryBatch<'a> {
         self.pending.push(EntryDraftRequest {
             entry_id: entry_id.into(),
             draft,
+
+            expected_form: None,
         });
         if self.pending.len() >= entry::MAX_ENTRY_CREATE_BATCH_SIZE {
             self.flush().await?;

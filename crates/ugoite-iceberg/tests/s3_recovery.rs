@@ -995,6 +995,7 @@ async fn s3_run_undo_stops_after_revoke_between_inverse_changes() -> Result<()> 
             actor_principal_id: editor.to_string(),
             message: Some("S3 grouped edit".to_string()),
             reverts_change_id: None,
+            source: None,
             created_at_micros: chrono::Utc::now().timestamp_micros(),
         };
         let updated = service

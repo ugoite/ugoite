@@ -101,6 +101,8 @@ pub async fn list(target: &SpaceTarget, fmt: &Format, options: EntryListOptions)
             projection: projection.projection.clone(),
             limit: (target_rows - emitted).min(CLI_ENTRY_PAGE_SIZE),
             after: after.clone(),
+
+            tool_access: None,
         };
         let page = query_page(target, space_id, request).await?;
         if *fmt == Format::Json {

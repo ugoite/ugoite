@@ -937,7 +937,6 @@
         }
       }
     },
-
     "/preferences/me": {
       "get": {
         "summary": "Read current user preferences",
@@ -11639,6 +11638,667 @@
           }
         }
       }
+    },
+    "/spaces/{space_id}/tools/runs/open": {
+      "post": {
+        "operationId": "tool.runs.open",
+        "summary": "Open a Tool run",
+        "description": "Checks the selected Tool revision under the caller current permissions and returns an opaque, signed capability containing the launch access ceiling. Tool code cannot change the signed ceiling.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SpaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolRunOpenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolRunOpenResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not authorized for this Tool operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tool, capability, Form, or Entry is not available to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tool, Form, or Entry revision changed after the operation was prepared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Tool operation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Tool operation could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/spaces/{space_id}/tools/forms/list": {
+      "post": {
+        "operationId": "tool.forms.list",
+        "summary": "List Forms available to a Tool run",
+        "description": "Returns caller-readable Forms intersected with the immutable access ceiling in the Tool run capability.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SpaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolCapabilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Form"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not authorized for this Tool operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tool, capability, Form, or Entry is not available to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tool, Form, or Entry revision changed after the operation was prepared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Tool operation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Tool operation could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/spaces/{space_id}/tools/forms/get": {
+      "post": {
+        "operationId": "tool.forms.get",
+        "summary": "Read a Form for a Tool run",
+        "description": "Reads a caller-readable Form definition within the immutable access ceiling in the Tool run capability.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SpaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolFormGetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Form"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not authorized for this Tool operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tool, capability, Form, or Entry is not available to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tool, Form, or Entry revision changed after the operation was prepared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Tool operation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Tool operation could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/spaces/{space_id}/tools/entries/query": {
+      "post": {
+        "operationId": "tool.entries.query",
+        "summary": "Query Entries for a Tool run",
+        "description": "Runs the canonical EntryQuery contract intersected with the immutable access ceiling and the caller current ACL.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SpaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolEntryQueryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryQueryPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not authorized for this Tool operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tool, capability, Form, or Entry is not available to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tool, Form, or Entry revision changed after the operation was prepared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Tool operation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Tool operation could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/spaces/{space_id}/tools/entries/get": {
+      "post": {
+        "operationId": "tool.entries.get",
+        "summary": "Read an Entry for a Tool run",
+        "description": "Reads an Entry revision within the immutable access ceiling and the caller current ACL.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SpaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolEntryGetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonValue"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not authorized for this Tool operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tool, capability, Form, or Entry is not available to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tool, Form, or Entry revision changed after the operation was prepared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Tool operation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Tool operation could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/spaces/{space_id}/tools/entries": {
+      "post": {
+        "operationId": "tool.entries.create",
+        "summary": "Create an Entry for a Tool run",
+        "description": "Creates a Form-backed Entry within the immutable access ceiling and the caller current ACL. The server records the caller and source Tool revision in Change provenance.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SpaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolEntryCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonValue"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not authorized for this Tool operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tool, capability, Form, or Entry is not available to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tool, Form, or Entry revision changed after the operation was prepared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Tool operation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Tool operation could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/spaces/{space_id}/tools/entries/patch": {
+      "post": {
+        "operationId": "tool.entries.patch",
+        "summary": "Update an Entry for a Tool run",
+        "description": "Applies a partial Form-backed update within the immutable access ceiling and the caller current ACL. The server records the caller and source Tool revision in Change provenance.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SpaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolEntryPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonValue"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not authorized for this Tool operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tool, capability, Form, or Entry is not available to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tool, Form, or Entry revision changed after the operation was prepared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid Tool operation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Tool operation could not be completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11850,7 +12510,6 @@
           "maxLength": 256
         }
       },
-
       "StepUpHeader": {
         "name": "X-Ugoite-Step-Up",
         "in": "header",
@@ -13185,7 +13844,6 @@
           "continuation": {
             "type": "string"
           },
-
           "form_binding_guards": {
             "type": "array",
             "items": {
@@ -14190,44 +14848,6 @@
           "additionalProperties": false
         }
       },
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       "SavedSqlSearchHistoryFieldCondition": {
         "type": "object",
         "required": [
@@ -14488,12 +15108,6 @@
         },
         "additionalProperties": false
       },
-
-
-
-
-
-
       "SqlFormBindingGuard": {
         "type": "object",
         "properties": {
@@ -14508,6 +15122,337 @@
           "name",
           "form_id"
         ],
+        "additionalProperties": false
+      },
+      "ToolAccessScope": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "caller"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "forms"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "restricted"
+              },
+              "forms": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ToolFormAccess"
+                },
+                "maxProperties": 1024
+              }
+            },
+            "additionalProperties": false
+          }
+        ],
+        "description": "Per-launch ceiling. Current caller ACLs are intersected again for every operation."
+      },
+      "ToolEntryGrant": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "none"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "all_current"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "entry_ids"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "only"
+              },
+              "entry_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true,
+                "maxItems": 10000
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ToolFormAccess": {
+        "type": "object",
+        "required": [
+          "read",
+          "create",
+          "update"
+        ],
+        "properties": {
+          "read": {
+            "$ref": "#/components/schemas/ToolEntryGrant"
+          },
+          "create": {
+            "type": "boolean"
+          },
+          "update": {
+            "$ref": "#/components/schemas/ToolEntryGrant",
+            "description": "Must be a subset of read. Tool updates require reading the current Entry."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolRunOpenRequest": {
+        "type": "object",
+        "required": [
+          "tool_entry_id",
+          "tool_revision_id",
+          "access"
+        ],
+        "properties": {
+          "tool_entry_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool_revision_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "access": {
+            "$ref": "#/components/schemas/ToolAccessScope"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolRunOpenResponse": {
+        "type": "object",
+        "required": [
+          "capability"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "description": "Opaque Ugoite-signed run capability bound to the caller and selected access ceiling."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolCapabilityRequest": {
+        "type": "object",
+        "required": [
+          "capability"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolFormGetRequest": {
+        "type": "object",
+        "required": [
+          "capability",
+          "form_id"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "form_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolEntryQueryRequest": {
+        "type": "object",
+        "required": [
+          "capability",
+          "request"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request": {
+            "$ref": "#/components/schemas/EntryQueryPageRequest"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolEntryGetRequest": {
+        "type": "object",
+        "required": [
+          "capability",
+          "form_id",
+          "entry_id"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "form_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entry_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolFieldValue": {
+        "type": "object",
+        "required": [
+          "field_id",
+          "value"
+        ],
+        "properties": {
+          "field_id": {
+            "type": "integer",
+            "minimum": 100
+          },
+          "value": {}
+        },
+        "additionalProperties": false
+      },
+      "ToolEntryCreateRequest": {
+        "type": "object",
+        "required": [
+          "capability",
+          "form_id",
+          "form_version",
+          "change_id"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "form_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "form_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolFieldValue"
+            }
+          },
+          "change_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolEntryPatchRequest": {
+        "type": "object",
+        "required": [
+          "capability",
+          "form_id",
+          "form_version",
+          "entry_id",
+          "base_revision_id",
+          "change_id"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "form_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "form_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "entry_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_revision_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolFieldValue"
+            }
+          },
+          "change_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "additionalProperties": false
       }
     }

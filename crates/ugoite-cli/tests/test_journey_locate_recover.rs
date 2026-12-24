@@ -344,6 +344,7 @@ fn test_journey_cli_core_locate_recover_durable_outcome() {
                 actor_principal_id: grouped[0].author_id.clone(),
                 message: Some("CLI cursor continuation fixture".to_string()),
                 reverts_change_id: None,
+                source: None,
                 created_at_micros: committed_at_micros,
             };
             let publication =
@@ -604,6 +605,7 @@ async fn run_undo_dry_run_is_read_only_and_reports_authoritative_states() {
             actor_principal_id: revision.author_id.clone(),
             message: Some("Run preview fixture".to_string()),
             reverts_change_id: None,
+            source: None,
             created_at_micros: revision.committed_at_micros,
         };
         let publication =

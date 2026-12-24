@@ -545,6 +545,7 @@ mod tests {
             actor_principal_id: "actor-1".into(),
             message: Some("Travel 交通費の更新".into()),
             reverts_change_id: None,
+            source: None,
             created_at_micros: 1_000,
         }
     }

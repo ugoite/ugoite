@@ -7,13 +7,15 @@ use common::LegacyServiceEntryExt;
 use anyhow::Result;
 use chrono::Utc;
 use serde_json::{json, Map};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use ugoite_core::entry_query::{EntryPageRequest, EntryProjection, EntryQuery, EntryQueryScope};
 use ugoite_core::error::{AppError, ErrorCode};
 use ugoite_core::sql_query::{SavedSqlRevisionRef, SqlQueryCountRequest, SqlQueryRequest};
+use ugoite_domain::id::{RevisionId, SpaceId};
 use ugoite_domain::identity::{
     AccessPolicy, PrincipalKind, PrincipalState, SpacePrincipal, SpaceRole,
 };
+use ugoite_domain::tool::{ToolAccessScope, ToolRunCapabilityClaims, ToolRunContext};
 use ugoite_iceberg::authorization::{Authorizer, ResourceKind, ResourceRef};
 use ugoite_iceberg::saved_sql::{SqlKind, SqlPayload};
 use ugoite_iceberg::service::UgoiteService;
@@ -24,6 +26,43 @@ fn semantic_error_code(error: anyhow::Error) -> ErrorCode {
         .downcast::<AppError>()
         .expect("entry write failures must be typed AppErrors")
         .code()
+}
+
+#[tokio::test]
+async fn tool_run_capabilities_preserve_scope_and_reject_tampering() -> Result<()> {
+    let service = UgoiteService::new("memory://tool-run-capability")?;
+    let principal_id = Uuid::from_u128(801);
+    let space_id = service
+        .create_space_for_principal("tool-capability", principal_id, "Owner")
+        .await?;
+    let claims = ToolRunCapabilityClaims {
+        context: ToolRunContext {
+            space_id: SpaceId::from_uuid(space_id),
+            tool_entry_id: "expense-tool".to_string(),
+            tool_revision_id: RevisionId::from_uuid(Uuid::now_v7()),
+            access: ToolAccessScope::Caller,
+        },
+        principal_id,
+    };
+    let token = service
+        .issue_tool_run_capability(&space_id.to_string(), &claims)
+        .await?;
+    assert_eq!(
+        service
+            .verify_tool_run_capability(&space_id.to_string(), &token)
+            .await?,
+        claims
+    );
+
+    let mut tampered = token.into_bytes();
+    let last = tampered.last_mut().expect("token has a signature");
+    *last = if *last == b'a' { b'b' } else { b'a' };
+    let tampered = String::from_utf8(tampered)?;
+    assert!(service
+        .verify_tool_run_capability(&space_id.to_string(), &tampered)
+        .await
+        .is_err());
+    Ok(())
 }
 
 /// Raw and structured writes share one admission/auth prelude, so the same
@@ -264,6 +303,8 @@ async fn test_service_boundary_covers_primary_adapter_operations() -> Result<()>
                 projection: EntryProjection::Preview,
                 limit: 10,
                 after: None,
+
+                tool_access: None,
             },
         )
         .await?;
@@ -946,6 +987,8 @@ async fn authorized_entry_query_has_exact_policy_filtered_rows_and_no_form_leak(
         projection: EntryProjection::Preview,
         limit: 100,
         after: None,
+
+        tool_access: None,
     };
     let direct = service.query_entry_page(&space_id, request.clone()).await?;
     let direct_ids = direct
@@ -988,7 +1031,7 @@ async fn authorized_entry_query_has_exact_policy_filtered_rows_and_no_form_leak(
         .await?;
 
     let viewer_page = service
-        .query_entry_page_authorized_for_principals(&space_id, &[viewer], request)
+        .query_entry_page_authorized_for_principals(&space_id, &[viewer], request.clone())
         .await?;
     let viewer_ids = viewer_page
         .rows
@@ -996,6 +1039,67 @@ async fn authorized_entry_query_has_exact_policy_filtered_rows_and_no_form_leak(
         .map(|row| row.id.clone())
         .collect::<Vec<_>>();
     assert_eq!(viewer_ids, vec!["visible-task"]);
+
+    let mut restricted_request = request.clone();
+    restricted_request.tool_access = Some(ugoite_domain::tool::ToolAccessScope::Restricted {
+        forms: BTreeMap::from([(
+            form_id,
+            ugoite_domain::tool::ToolFormAccess {
+                read: ugoite_domain::tool::ToolEntryGrant::Only {
+                    entry_ids: BTreeSet::from([
+                        "visible-task".to_string(),
+                        "hidden-task".to_string(),
+                    ]),
+                },
+                create: false,
+                update: ugoite_domain::tool::ToolEntryGrant::None,
+            },
+        )]),
+    });
+    let tool_restricted_page = service
+        .query_entry_page_authorized_for_principals(
+            &space_id,
+            &[viewer],
+            restricted_request.clone(),
+        )
+        .await?;
+    assert_eq!(
+        tool_restricted_page
+            .rows
+            .iter()
+            .map(|row| row.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["visible-task"],
+        "Tool scope intersects the current Entry ACL before the result is paged"
+    );
+
+    let mut first_page_request = restricted_request.clone();
+    first_page_request.limit = 1;
+    let first_page = service
+        .query_entry_page_authorized_for_principals(&space_id, &[owner], first_page_request)
+        .await?;
+    let cursor = first_page
+        .next
+        .expect("two owner-visible rows have a next page");
+    let mut changed_scope_request = restricted_request;
+    changed_scope_request.limit = 1;
+    changed_scope_request.after = Some(cursor);
+    changed_scope_request.tool_access = Some(ugoite_domain::tool::ToolAccessScope::Restricted {
+        forms: BTreeMap::from([(
+            form_id,
+            ugoite_domain::tool::ToolFormAccess {
+                read: ugoite_domain::tool::ToolEntryGrant::Only {
+                    entry_ids: BTreeSet::from(["visible-task".to_string()]),
+                },
+                create: false,
+                update: ugoite_domain::tool::ToolEntryGrant::None,
+            },
+        )]),
+    });
+    assert!(service
+        .query_entry_page_authorized_for_principals(&space_id, &[owner], changed_scope_request)
+        .await
+        .is_err());
 
     // An unknown Form scope reveals nothing: no rows and no typed leak.
     let unknown_request = EntryPageRequest {
@@ -1010,6 +1114,8 @@ async fn authorized_entry_query_has_exact_policy_filtered_rows_and_no_form_leak(
         projection: EntryProjection::Preview,
         limit: 100,
         after: None,
+
+        tool_access: None,
     };
     let authorized_unknown = service
         .query_entry_page_authorized_for_principals(&space_id, &[viewer], unknown_request)
@@ -1065,6 +1171,8 @@ async fn authorized_entry_query_rejects_invalid_input_before_space_lookup() -> R
         projection: EntryProjection::Preview,
         limit: 0,
         after: None,
+
+        tool_access: None,
     };
     let error = service
         .query_entry_page_authorized_for_principals(

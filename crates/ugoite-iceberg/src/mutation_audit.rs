@@ -2138,6 +2138,7 @@ mod tests {
             actor_principal_id: principal.to_string(),
             message: Some("authorized delete".to_string()),
             reverts_change_id: None,
+            source: None,
             created_at_micros: chrono::Utc::now().timestamp_micros(),
         };
         let deleted = service

@@ -7,12 +7,38 @@
 use crate::entry::FieldValue;
 use crate::form::{FieldType, FormField, ListItemDefinition};
 use crate::id::FieldId;
+use crate::id::{validate_entry_id, RevisionId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 pub const MAX_CHANGE_ID_BYTES: usize = 128;
 pub const MAX_CHANGE_MESSAGE_BYTES: usize = 4 * 1024;
+
+/// The Knowledge Entry that caused a Change. Source provenance describes the
+/// request context; it never grants access to the referenced resource.
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum ChangeSource {
+    Tool {
+        entry_id: String,
+        revision_id: RevisionId,
+    },
+}
+
+impl ChangeSource {
+    fn validate(&self) -> Result<(), ChangeValidationError> {
+        match self {
+            Self::Tool { entry_id, .. } => {
+                validate_entry_id(entry_id).map_err(|_| ChangeValidationError {
+                    field: "source.entry_id",
+                    reason: "is invalid",
+                    kind: ChangeValidationErrorKind::InvalidText,
+                })
+            }
+        }
+    }
+}
 
 /// Correlation only. A Run has no durable status of its own.
 #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
@@ -51,6 +77,8 @@ pub struct ChangeDescriptor {
     pub message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reverts_change_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ChangeSource>,
     pub created_at_micros: i64,
 }
 
@@ -66,6 +94,9 @@ impl ChangeDescriptor {
         }
         if let Some(change_id) = &self.reverts_change_id {
             validate_text(change_id, "reverts_change_id", MAX_CHANGE_ID_BYTES)?;
+        }
+        if let Some(source) = &self.source {
+            source.validate()?;
         }
         Ok(())
     }
@@ -83,6 +114,8 @@ pub struct ChangeCommand {
     pub message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reverts_change_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ChangeSource>,
     pub created_at_micros: i64,
 }
 
@@ -108,6 +141,7 @@ impl ChangeCommand {
             actor_principal_id: self.actor_principal_id.clone(),
             message: self.message.clone(),
             reverts_change_id: self.reverts_change_id.clone(),
+            source: self.source.clone(),
             created_at_micros: self.created_at_micros,
         }
     }
@@ -497,6 +531,7 @@ mod tests {
             actor_principal_id: " ".into(),
             message: None,
             reverts_change_id: None,
+            source: None,
             created_at_micros: 1,
         };
         assert!(command.validate().is_err());
@@ -510,11 +545,42 @@ mod tests {
             actor_principal_id: "principal:claimed".into(),
             message: None,
             reverts_change_id: None,
+            source: None,
             created_at_micros: 1,
         };
         assert!(command
             .into_context("principal:authenticated", None)
             .is_err());
+    }
+
+    #[test]
+    fn tool_source_is_part_of_the_portable_change_descriptor() {
+        let source = ChangeSource::Tool {
+            entry_id: "saved-tool".to_owned(),
+            revision_id: RevisionId::from_uuid(uuid::Uuid::from_u128(9)),
+        };
+        let command = ChangeCommand {
+            change_id: "tool-change-1".to_owned(),
+            run_id: None,
+            actor_principal_id: "principal:human".to_owned(),
+            message: Some("Ugoite Tool operation".to_owned()),
+            reverts_change_id: None,
+            source: Some(source.clone()),
+            created_at_micros: 1,
+        };
+
+        assert_eq!(command.descriptor().source, Some(source));
+        let encoded = serde_json::to_value(&command).expect("Change JSON");
+        let decoded: ChangeCommand = serde_json::from_value(encoded.clone()).expect("decode");
+        assert_eq!(decoded, command);
+        assert_eq!(
+            encoded["source"],
+            serde_json::json!({
+                "kind": "tool",
+                "entry_id": "saved-tool",
+                "revision_id": uuid::Uuid::from_u128(9).to_string(),
+            })
+        );
     }
 
     #[test]

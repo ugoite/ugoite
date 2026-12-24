@@ -1248,6 +1248,8 @@ async fn search(
         projection: ugoite_core::entry_query::EntryProjection::Preview,
         limit,
         after: input.cursor,
+
+        tool_access: None,
     };
     // Shared EntryQuery admission before any Storage/state access: invalid
     // queries fail with their canonical code, never as a service outage.
@@ -1341,6 +1343,7 @@ async fn save(
                     actor_principal_id: mutation_actor.clone(),
                     message: Some("Konase Work".into()),
                     reverts_change_id: None,
+                    source: None,
                     created_at_micros: chrono::Utc::now().timestamp_micros(),
                 };
                 state
@@ -1391,6 +1394,7 @@ async fn save(
                     actor_principal_id: mutation_actor.clone(),
                     message: Some("Konase Work".into()),
                     reverts_change_id: None,
+                    source: None,
                     created_at_micros: chrono::Utc::now().timestamp_micros(),
                 };
                 state

@@ -104,6 +104,12 @@ pub struct EntryContent {
     #[serde(default)]
     pub timestamp: f64,
     pub form: String,
+    /// Stable Form identity and schema version captured by this exact Entry
+    /// revision. Together with `revision_id`, these fields let clients read a
+    /// historical Form definition without guessing from the current Form.
+    pub form_id: String,
+    pub form_version: u32,
+    pub form_definition: Value,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -457,6 +463,7 @@ async fn append_revision_rows_to_workspace_authorized_with_change(
             actor_principal_id: revisions[0].entry.updated_by.clone(),
             message: None,
             reverts_change_id: None,
+            source: None,
             created_at_micros: revisions
                 .iter()
                 .map(|revision| revision.committed_at_micros)
@@ -478,6 +485,7 @@ async fn append_revision_rows_to_workspace_authorized_with_change(
         actor_principal_id: descriptor.actor_principal_id,
         message: descriptor.message,
         reverts_change_id: descriptor.reverts_change_id,
+        source: descriptor.source,
         created_at_micros: descriptor.created_at_micros,
     };
     let command = crate::publication_context_for_change(&command, "entry.append", &revisions)
@@ -1031,6 +1039,13 @@ pub async fn append_revision_batch_for_form(
 pub struct EntryDraftRequest {
     pub entry_id: String,
     pub draft: core_entry::StructuredEntryDraft,
+    pub expected_form: Option<ExpectedFormCoordinate>,
+}
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub struct ExpectedFormCoordinate {
+    pub form_id: FormId,
+    pub form_version: u32,
 }
 
 /// Structured single create converging on the shared structured draft path.
@@ -1087,6 +1102,7 @@ pub async fn create_structured_entry_with_scopes_and_change_with_receipt<I: Inte
         vec![EntryDraftRequest {
             entry_id: entry_id.to_string(),
             draft,
+            expected_form: None,
         }],
         author,
         integrity,
@@ -1162,6 +1178,7 @@ pub async fn create_draft_entries_with_scopes_and_change_with_receipts<I: Integr
             ws_path,
             &request.entry_id,
             request.draft,
+            request.expected_form.as_ref(),
             author,
             integrity,
         )
@@ -1397,6 +1414,7 @@ async fn prepare_entry_from_draft<I: IntegrityProvider>(
     ws_path: &str,
     entry_id: &str,
     draft: core_entry::StructuredEntryDraft,
+    expected_form: Option<&ExpectedFormCoordinate>,
     author: &str,
     integrity: &I,
 ) -> Result<(EntryMeta, String, Value, RevisionRow)> {
@@ -1406,6 +1424,17 @@ async fn prepare_entry_from_draft<I: IntegrityProvider>(
         .ok_or_else(|| invalid_entry_input("Form is required for entry creation"))?;
     let form_def = form::read_form_definition(op, ws_path, &form_name).await?;
     let domain_form = form::to_domain_form_from_storage(&form_def)?;
+    if let Some(expected_form) = expected_form {
+        if domain_form.id != expected_form.form_id
+            || domain_form.version.get() != expected_form.form_version
+        {
+            return Err(AppError::conflict(
+                ErrorCode::RevisionConflict,
+                "Form changed after the Tool prepared this Entry",
+            )
+            .into());
+        }
+    }
     let normalized = core_entry::normalize_and_validate_draft(&domain_form, &draft)
         .map_err(anyhow::Error::from)?;
 
@@ -1690,30 +1719,11 @@ pub async fn get_entry_content(
     ws_path: &str,
     entry_id: &str,
 ) -> Result<EntryContent> {
-    let form_name = find_entry_form(op, ws_path, entry_id)
+    let form_name = find_entry_form_with_deleted(op, ws_path, entry_id, true)
         .await?
         .ok_or_else(|| entry_content_not_found(entry_id))?;
     let row = read_entry_row(op, ws_path, &form_name, entry_id).await?;
-    let form_def = form::read_form_definition(op, ws_path, &form_name).await?;
-    let field_order = form_field_names(&form_def);
-    let merged_fields = merge_entry_fields(&row.fields, &row.extra_attributes);
-    let markdown = render_markdown(&form_name, &row.tags, &merged_fields, &field_order);
-    let fields = canonical_fields(&row);
-    Ok(EntryContent {
-        revision_id: row.revision_id,
-        parent_revision_id: row.parent_revision_id,
-        timestamp: row.updated_at,
-        form: form_name.clone(),
-        tags: row.tags.clone(),
-        operation: "upsert".to_string(),
-        restored_from: None,
-        author: row.author,
-        updated_by: row.updated_by,
-        deleted_by: row.deleted_by,
-        markdown,
-        fields,
-        extra_attributes: row.extra_attributes,
-    })
+    get_entry_revision_content(op, ws_path, entry_id, &row.revision_id).await
 }
 
 pub async fn get_entry_revision_content(
@@ -1754,6 +1764,9 @@ pub async fn get_entry_revision_content(
         parent_revision_id: revision.parent_revision_id,
         timestamp: revision.timestamp,
         form: form_name.clone(),
+        form_id: revision_form.id.to_string(),
+        form_version: revision_form.version.get(),
+        form_definition: form::from_domain_form(revision_form),
         tags: revision_tags.to_vec(),
         operation,
         restored_from,
@@ -2057,6 +2070,9 @@ pub(crate) async fn get_entry_revision_at_checkpoint(
         parent_revision_id: row.parent_revision_id,
         timestamp,
         form: form_name.clone(),
+        form_id: revision_form.id.to_string(),
+        form_version: revision_form.version.get(),
+        form_definition: form::from_domain_form(revision_form),
         tags: row.tags.clone(),
         operation,
         restored_from,
@@ -2285,6 +2301,42 @@ pub async fn update_structured_entry_authorized_with_change<I: IntegrityProvider
     relation_scopes: Option<&BTreeMap<String, ugoite_core::query::EntryScope>>,
     change: Option<ChangeCommand>,
 ) -> Result<Value> {
+    update_structured_entry_authorized_with_expected_form_and_change(
+        op,
+        ws_path,
+        entry_id,
+        form_name,
+        tags,
+        fields,
+        extra_attributes,
+        parent_revision_id,
+        author,
+        integrity,
+        relation_scopes,
+        None,
+        change,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn update_structured_entry_authorized_with_expected_form_and_change<
+    I: IntegrityProvider,
+>(
+    op: &Operator,
+    ws_path: &str,
+    entry_id: &str,
+    form_name: Option<String>,
+    tags: Option<Vec<String>>,
+    fields: BTreeMap<String, Value>,
+    extra_attributes: BTreeMap<String, Value>,
+    parent_revision_id: Option<&str>,
+    author: &str,
+    integrity: &I,
+    relation_scopes: Option<&BTreeMap<String, ugoite_core::query::EntryScope>>,
+    expected_form: Option<ExpectedFormCoordinate>,
+    change: Option<ChangeCommand>,
+) -> Result<Value> {
     crate::authorization::Authorizer::new(op.clone()).ensure_authoritative_mutation_contract()?;
     let stored_form = find_entry_form(op, ws_path, entry_id)
         .await?
@@ -2310,6 +2362,7 @@ pub async fn update_structured_entry_authorized_with_change<I: IntegrityProvider
         author,
         integrity,
         relation_scopes,
+        expected_form,
         change,
     )
     .await
@@ -2325,6 +2378,7 @@ async fn apply_update_from_draft<I: IntegrityProvider>(
     author: &str,
     integrity: &I,
     relation_scopes: Option<&BTreeMap<String, ugoite_core::query::EntryScope>>,
+    expected_form: Option<ExpectedFormCoordinate>,
     change: Option<ChangeCommand>,
 ) -> Result<Value> {
     crate::authorization::Authorizer::new(op.clone()).ensure_authoritative_mutation_contract()?;
@@ -2359,6 +2413,17 @@ async fn apply_update_from_draft<I: IntegrityProvider>(
 
     let form_def = form::read_form_definition(op, ws_path, &form_name).await?;
     let domain_form = form::to_domain_form_from_storage(&form_def)?;
+    if let Some(expected_form) = expected_form {
+        if domain_form.id != expected_form.form_id
+            || domain_form.version.get() != expected_form.form_version
+        {
+            return Err(AppError::conflict(
+                ErrorCode::RevisionConflict,
+                "Form changed after the Tool prepared this Entry",
+            )
+            .into());
+        }
+    }
     let normalized = core_entry::normalize_and_validate_draft(&domain_form, &draft)
         .map_err(anyhow::Error::from)?;
     let mut fields = Map::new();

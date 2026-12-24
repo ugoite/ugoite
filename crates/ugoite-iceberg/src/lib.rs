@@ -898,6 +898,7 @@ pub(crate) fn system_publication_context<T: Serialize>(
             actor_principal_id: "system".to_owned(),
             message: None,
             reverts_change_id: None,
+            source: None,
             created_at_micros: chrono::Utc::now().timestamp_micros(),
         })
         .map_err(|error| anyhow!(error.to_string()))
@@ -5722,6 +5723,7 @@ mod invariant_tests {
             actor_principal_id: "principal:one".into(),
             message: Some("original".into()),
             reverts_change_id: None,
+            source: None,
             created_at_micros: 1,
         };
         let same = publication_context_for_change(&command, "entry.append", &payload)?;
