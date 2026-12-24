@@ -182,7 +182,6 @@ async fn published_v011_named_saved_sql_reads_history_and_preserves_bytes() -> R
                     include_exact_integer_values: false,
                     limit: 10,
                     continuation: None,
-                    execution_id: None,
                     saved_sql: Some(SavedSqlRevisionRef {
                         id: expected.saved_sql_id.clone(),
                         revision_id: revision_id.clone(),

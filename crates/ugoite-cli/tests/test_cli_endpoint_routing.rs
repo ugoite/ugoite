@@ -540,7 +540,7 @@ fn test_sql_lint_returns_portable_diagnostics_without_a_connection() {
             "sql",
             "lint",
             "--profile",
-            "composition",
+            "standard",
             "SELECT * FROM tasks",
         ],
     );
@@ -553,10 +553,10 @@ fn test_sql_lint_returns_portable_diagnostics_without_a_connection() {
     let response: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("lint result is JSON");
     assert_eq!(response["contract_version"], 1);
-    assert_eq!(response["profile"], "composition");
-    assert_eq!(response["diagnostics"][0]["code"], "wildcard_projection");
-    assert_eq!(response["diagnostics"][0]["range"]["start"], 7);
-    assert_eq!(response["diagnostics"][0]["range"]["end"], 8);
+    assert_eq!(response["profile"], "standard");
+    assert!(response["diagnostics"]
+        .as_array()
+        .is_some_and(Vec::is_empty));
 }
 
 #[test]

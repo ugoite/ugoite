@@ -17,12 +17,10 @@ packaging, support, and product claims stay aligned with the implementation.
 The boundary below is the one this documentation build describes. Stable claims
 resolve to the versioned release note, not to this page.
 
-Current main includes the Text-first Composition authoring and runtime described
-in the [Composition contract](../contracts/composition.md), targeting unreleased
-v0.2.2. Composition was not shipped in v0.2.1; its
-[published release note](../../version/releases/v0.2.1.md) remains the stable
-source. The View/Application renderer exclusion below concerns general
-Knowledge-to-tools application rendering, not Text-first Composition.
+Current main removes the unreleased Composition authoring and runtime. The
+published v0.2.1 release note remains the stable source for released behavior.
+Replacement Tools are being designed as Space-owned Knowledge opened by Ugoite;
+they are not part of the v0.2.1 release contract.
 
 ## Included
 

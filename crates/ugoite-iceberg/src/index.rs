@@ -1693,8 +1693,6 @@ pub(crate) async fn query_form_entry_rows_authorized(
 }
 
 /// One current Entry with only the requested stable fields materialized.
-/// Composition listing uses this to avoid reading its potentially large YAML
-/// carrier while retaining the normal authorized current-Entry query path.
 #[derive(Debug, Clone)]
 pub(crate) struct AuthorizedProjectedEntryRow {
     pub entry_id: String,

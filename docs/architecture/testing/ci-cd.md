@@ -44,16 +44,14 @@ Root task composition:
   source without running E2E;
 - `ci:artifacts:load`: verify the same-run manifest, source SHA, CI run ID, and
   selected CLI or image digests, then selectively load or extract those files;
-- `ci:lane:e2e-smoke-mobile`, `ci:lane:e2e-composition-studio`,
-  `ci:lane:e2e-owner-composition`, and
+- `ci:lane:e2e-smoke-mobile`, `ci:lane:e2e-owner-recovery`, and
   `ci:lane:e2e-portable`: separate hosted E2E groups that consume the prepared
   build artifact;
 - `ci:merge`: the complete local reproduction of hosted merge evidence. It
   includes `ci`, frontend coverage, released older-CLI Knowledge preservation,
   the isolated S3 publication/recovery lane, the integrated CP1 acceptance
   entry, and artifact-backed E2E lanes. The E2E groups include smoke/mobile,
-  Composition Studio, Table pagination, source ACL isolation, owner recovery,
-  and portable Space onboarding. The S3 lane starts the same pinned Silo image
+  owner recovery, and portable Space onboarding. The S3 lane starts the same pinned Silo image
   used by Hosted CI when no explicit endpoint is configured; configured
   endpoints remain caller-owned.
 - `ci:cp1:fixtures`: hosted fixtures entry that builds the fixture seeder
@@ -110,13 +108,11 @@ Hosted Playwright lanes install Chromium, which is used by their selected test
 sets; local setup continues to install Chromium and WebKit for the broader E2E
 suite.
 
-The owner-composition lane keeps the Metric/table-pagination, source ACL, and
-owner-recovery suites in separate Playwright invocations. ACL tests deliberately
-revoke a session, so browser state must not carry into the other suites. The
-separate invocations preserve their HTTP, scalar-cardinality, pagination,
-authorization, and recovery checks while sharing one hosted artifact consumer
-and verified runtime image load. Rust test sharding remains out of scope until
-runtime, compile/link, cache, and shard-comparison data show a clear improvement.
+The owner-recovery lane runs the access-recovery suite in its own Playwright
+invocation so browser state is isolated from other E2E suites. It shares one
+hosted artifact consumer and verified runtime image load. Rust test sharding
+remains out of scope until runtime, compile/link, cache, and shard-comparison
+data show a clear improvement.
 
 The required Rust suite covers the memory and filesystem implementations. The
 `mise run test:s3-storage` task also runs as a required CI lane for Rust test

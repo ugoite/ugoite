@@ -164,8 +164,7 @@ pub(crate) async fn ensure_form_tables_with_receipt(
 }
 
 /// The Saved SQL adapter is the only internal caller allowed to create its
-/// reserved metadata Form through the generic Form storage path. Composition
-/// uses its dedicated validated system-Form path instead.
+/// reserved metadata Form through the generic Form storage path.
 pub(crate) async fn ensure_saved_sql_form_tables(
     operator: &Operator,
     workspace_path: &str,
@@ -202,21 +201,11 @@ async fn ensure_form_tables_inner(
                 .name
                 .eq_ignore_ascii_case(crate::saved_sql::SQL_FORM_NAME_FOR_AUDIT))
     {
-        let (code, message) = if form
-            .name
-            .eq_ignore_ascii_case(crate::composition::COMPOSITION_REGISTRY_FORM_NAME)
-        {
-            (
-                ErrorCode::CompositionRegistryConflict,
-                "composition_registry_conflict: generic Form creation cannot create the Composition registry",
-            )
-        } else {
-            (
-                ErrorCode::FormValidationFailed,
-                "Form name is reserved for an internal metadata Form",
-            )
-        };
-        return Err(AppError::conflict(code, message).into());
+        return Err(AppError::conflict(
+            ErrorCode::FormValidationFailed,
+            "Form name is reserved for an internal metadata Form",
+        )
+        .into());
     }
     // SQL helpers may call this function from read paths that lazily create
     // the system Form. That creation is still authoritative and must not

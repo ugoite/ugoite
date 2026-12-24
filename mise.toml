@@ -289,14 +289,6 @@ run = [
   "cargo check -p ugoite-wasm --target wasm32-unknown-unknown --locked",
 ]
 
-[tasks."check:wasm:composition-parity"]
-description = "Verify Composition canonicalization, diagnostics, and typed Input parsing in the actual WASM runtime"
-run = "deno run -A crates/ugoite-wasm/tests/composition_parity.ts"
-
-[tasks."profile:composition:parser"]
-description = "Measure the Composition YAML fixture parser budget and local throughput"
-run = "cargo test -p ugoite-domain --locked profile_monthly_expense_fixture -- --ignored --nocapture"
-
 [tasks."check:deno"]
 description = "Run Deno workspace type and framework checks"
 run = "deno task check"
@@ -325,7 +317,6 @@ run = "./scripts/mitase check ."
 description = "Run all repository checks"
 run = [
   { task = "check:rust" },
-  { task = "check:wasm:composition-parity" },
   { task = "check:deno" },
   { task = "check:frontend-changed-types" },
   { task = "check:repo" },
@@ -351,7 +342,7 @@ run = [
 ]
 
 [tasks."test:older-cli-knowledge-preservation"]
-description = "Verify older CLI updates to unrelated Knowledge preserve raw Composition history"
+description = "Verify the released CLI reads and updates published Knowledge"
 run = "deno run -A tools/verify_older_cli_knowledge_preservation.ts"
 
 [tasks."test:tools"]
@@ -479,21 +470,6 @@ description = "Run the merge-gated mobile browser visual regression suite"
 env = { PLAYWRIGHT_JUNIT_OUTPUT_FILE = "test-results/mobile-ui-junit.xml", PLAYWRIGHT_OUTPUT_DIR = "test-results/mobile-ui-results" }
 run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:mobile-ui"
 
-[tasks."test:e2e:composition-studio"]
-description = "Verify Composition authoring, runtime, recovery, and mobile journeys"
-env = { PLAYWRIGHT_JUNIT_OUTPUT_FILE = "test-results/composition-studio-junit.xml", PLAYWRIGHT_OUTPUT_DIR = "test-results/composition-studio-results" }
-run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:composition-studio"
-
-[tasks."test:e2e:composition-table-pagination"]
-description = "Run Composition Table pagination E2E"
-env = { PLAYWRIGHT_JUNIT_OUTPUT_FILE = "test-results/composition-table-pagination-junit.xml", PLAYWRIGHT_OUTPUT_DIR = "test-results/composition-table-pagination-results" }
-run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:composition-table-pagination"
-
-[tasks."test:e2e:composition-source-acl-isolation"]
-description = "Run Composition source ACL revocation and Space isolation E2E"
-env = { PLAYWRIGHT_JUNIT_OUTPUT_FILE = "test-results/composition-source-acl-isolation-junit.xml", PLAYWRIGHT_OUTPUT_DIR = "test-results/composition-source-acl-isolation-results" }
-run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:composition-source-acl-isolation"
-
 [tasks."test:e2e:owner-recovery"]
 description = "Run the required owner-approved Space access recovery E2E"
 run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:owner-recovery"
@@ -526,42 +502,16 @@ run = [
   { task = "test:frontend" },
 ]
 
-[tasks."test:composition-adapter"]
-description = "Run focused Composition graph protocol, Server adapter, and CLI parity tests"
-run = [
-  "cargo nextest run -p ugoite-api-client --lib --locked -E 'test(unknown_operation_is_rejected_by_the_protocol) | test(composition_evaluation_uses_the_stateless_portable_operation) | test(composition_operations_prepare_and_decode_through_the_portable_protocol)'",
-  { task = "test:composition-query" },
-  "cargo nextest run -p ugoite-iceberg --lib --locked -E 'test(graph_metadata_tests::)'",
-  "cargo nextest run -p ugoite-server --lib --locked -E 'test(composition_evaluate_route_executes_the_selected_saved_graph) | test(composition_save_derives_inline_sql_schema_with_date_parameters) | test(composition_save_rejects_projection_wildcard_from_non_browser_client) | test(composition_restore_route_rechecks_current_authorization_after_revocation)'",
-  "cargo nextest run -p ugoite-server --test api_contract --locked -E 'test(openapi_exposes_graph_composition_operations_without_legacy_adapters)'",
-  "cargo nextest run -p ugoite-iceberg --test test_composition_preview --locked -E 'test(local_graph_table_pages_keep_query_continuations_across_unrelated_input_changes) | test(saved_graph_ignores_unused_form_field_changes) | test(portable_inline_sql_count_keeps_form_identity_after_rename_and_replacement)'",
-  { task = "test:composition-entry-acl" },
-  "cargo nextest run -p ugoite-cli --lib --locked -E 'test(local_graph_evaluation_uses_the_portable_response_shape)'",
-  "cargo nextest run -p ugoite-cli --test test_journey_remote --locked -E 'test(test_cli_composition_inspect_query_export_match_core_remote)'",
-]
-
-[tasks."test:composition-entry-acl"]
-description = "Verify Composition and Form ACL revocation before the final graph authorization check"
-run = "cargo nextest run -p ugoite-iceberg --test test_composition_preview --locked -E 'test(graph_evaluation_drops_query_results_when_form_access_is_revoked_before_final_check) | test(graph_evaluation_drops_query_results_when_composition_access_is_revoked_before_final_check)'"
-
-[tasks."test:composition:domain"]
-description = "Run the typed Composition domain contract tests"
-run = "cargo nextest run -p ugoite-domain --locked -E 'test(composition::)'"
-
 [tasks."test:sql-lint"]
 description = "Run portable SQL lint and native/WASM parity tests"
 run = [
   "cargo nextest run -p ugoite-domain --locked -E 'test(sql_lint::)'",
-  "cargo nextest run -p ugoite-wasm --locked -E 'test(tests::portable_sql_lint_matches_domain_profiles)'",
+  "cargo nextest run -p ugoite-wasm --locked -E 'test(tests::portable_sql_lint_matches_domain_profile)'",
   "cargo nextest run -p ugoite-cli --locked --lib -E 'test(sql_cli_tests::)'",
   "cargo nextest run -p ugoite-cli --locked --test test_cli_endpoint_routing -E 'test(test_sql_lint_returns_portable_diagnostics_without_a_connection)'",
   "cargo nextest run -p ugoite-cli --locked --test test_cli_endpoint_routing -E 'test(test_sql_lint_default_preserves_v021_stdout_and_success_status)'",
-  "cargo nextest run -p ugoite-server --lib --locked -E 'test(sql_lint_route_matches_composition_profile_without_space)'",
+  "cargo nextest run -p ugoite-server --test api_contract --locked -E 'test(openapi_documents_versioned_sql_lint_without_space_authorization)'",
 ]
-
-[tasks."test:composition-query"]
-description = "Run Composition query graph compilation and evaluation tests"
-run = "cargo nextest run -p ugoite-core --lib --locked -E 'test(composition_query::)'"
 
 [tasks."test:sql-check"]
 description = "Verify local and remote SQL check use schema-only planning"
@@ -686,9 +636,6 @@ run = [
   { task = "test:e2e:smoke-and-asset-owned" },
   { task = "test:e2e:navigation" },
   { task = "test:e2e:mobile-ui" },
-  { task = "test:e2e:composition-studio" },
-  { task = "test:e2e:composition-table-pagination" },
-  { task = "test:e2e:composition-source-acl-isolation" },
   { task = "test:e2e:owner-recovery" },
   { task = "test:e2e:portable-space", env = { UGOITE_PORTABLE_CLI_BINARY = "target/rust/release/ugoite" } },
 ]
@@ -711,17 +658,9 @@ run = [
   { task = "test:e2e:mobile-ui" },
 ]
 
-[tasks."ci:lane:e2e-composition-studio"]
-description = "Run Composition Studio authoring E2E against the loaded CI image"
-run = [{ task = "test:e2e:composition-studio" }]
-
-[tasks."ci:lane:e2e-owner-composition"]
-description = "Run Composition Table pagination, source ACL, and owner recovery E2E against the loaded CI image"
-run = [
-  { task = "test:e2e:composition-table-pagination" },
-  { task = "test:e2e:composition-source-acl-isolation" },
-  { task = "test:e2e:owner-recovery" },
-]
+[tasks."ci:lane:e2e-owner-recovery"]
+description = "Run owner-approved Space access recovery E2E against the loaded CI image"
+run = [{ task = "test:e2e:owner-recovery" }]
 
 [tasks."ci:lane:e2e-portable"]
 description = "Run portable Space E2E against the loaded CI image and release CLI"
@@ -755,7 +694,6 @@ run = [
   { task = "lint:rust" },
   { task = "check:rust:wasm" },
   { task = "check:repo" },
-  { task = "check:wasm:composition-parity" },
 ]
 
 [tasks."ci:lane:rust-test"]

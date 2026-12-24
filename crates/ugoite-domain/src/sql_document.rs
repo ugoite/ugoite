@@ -63,10 +63,6 @@ impl SqlSourceRange {
     }
 }
 
-pub(crate) fn source_range_from_span(source: &str, span: Span) -> Option<SqlSourceRange> {
-    SqlSourceRange::from_span(source, &SqlSourceMap::new(source), span)
-}
-
 /// Maps parser line/character locations to UTF-8 byte offsets in linear time.
 struct SqlSourceMap {
     line_boundary_indices: Vec<usize>,

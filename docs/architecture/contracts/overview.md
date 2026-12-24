@@ -86,8 +86,3 @@ deterministic state machine returns host effects for model, MCP, and
 confirmation boundaries; it does not perform those operations itself. The
 initial WASM actions are a JSON adapter for this state machine, not a browser
 local persistence implementation.
-
-Composition saves one Space-owned definition while browser page and query
-state remains transient Work. Rust Domain and Core own its semantics for native
-and WASM callers. See the [Composition contract](composition.md) and
-[ADR-027](adr-027-text-first-composition.md).

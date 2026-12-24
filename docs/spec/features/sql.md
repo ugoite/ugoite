@@ -23,8 +23,7 @@ request DTOs and semantics. `ugoite sql lint --diagnostics`, an explicit
 lint contract. Bare `ugoite sql lint <SQL>` retains the v0.2.1 syntax-only JSON
 result and exit status. Structured lint requires one read-only `SELECT`,
 returns typed diagnostics with source ranges, and does not read Space data,
-resolve a Form, or authorize execution. The `composition` profile additionally
-rejects wildcard output projections; the standard profile preserves ordinary
+resolve a Form, or authorize execution. The standard profile preserves ordinary
 `SELECT *` SQL. `ugoite sql check` uses
 the authorized plan operation and returns the output schema without reading
 result rows; `sql query` is the separate execution path.
@@ -114,12 +113,8 @@ They are never converted through binary floating point. Integer and float
 columns retain their portable types. Clients may opt in to `exact_integer_rows`
 for column-aligned base-10 strings that preserve integer digits beyond
 JavaScript's safe integer range; this leaves `rows` and the `integer` schema
-unchanged. Composition may include an optional request `execution_id` to bind
-its server-side result to the exact request coordinate, including any
-continuation, and discard a delayed page after the inputs have changed. Ordinary
-SQL clients may omit it; the public page shape remains unchanged. Numeric
-overflow and non-finite-result failures use stable SQL aggregate error codes
-with safe messages.
+unchanged. Numeric overflow and non-finite-result failures use stable SQL
+aggregate error codes with safe messages.
 
 SQL results are not automatically materialized as Knowledge. A SELECT cannot
 write a publication, derived relation, or execution metadata. Future SQL DML
