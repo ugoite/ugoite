@@ -2873,7 +2873,8 @@ mod tests {
             || operation.starts_with("agent.")
             || operation.starts_with("approval.")
             || operation.starts_with("access.")
-            || operation.starts_with("asset.");
+            || operation.starts_with("asset.")
+            || operation.starts_with("tool.");
         if needs_space_id && !matches!(operation, "space.list" | "space.create") {
             arguments.insert("space_id".into(), json!("demo"));
         }
