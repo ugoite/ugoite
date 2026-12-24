@@ -9769,6 +9769,7 @@
           "npm:fontace@0.4.1",
           "npm:html-escaper@3.0.3",
           "npm:marked@18.3.0",
+          "npm:parse5@8.1.1",
           "npm:piccolore@0.1.3",
           "npm:prismjs@1.30.0",
           "npm:shiki@4.6.0",
