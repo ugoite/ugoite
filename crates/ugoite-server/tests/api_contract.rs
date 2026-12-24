@@ -596,16 +596,40 @@ async fn req_sec_002_covers_the_static_browser_root() {
     ));
     std::fs::create_dir_all(&static_dir).unwrap();
     std::fs::write(static_dir.join("index.html"), "<!doctype html>").unwrap();
+    let tool_runner_html = include_str!("../../../frontend/public/tool-runner.html");
+    std::fs::write(static_dir.join("tool-runner.html"), tool_runner_html).unwrap();
     let _static_dir = EnvVarGuard::set("UGOITE_STATIC_DIR", &static_dir);
     let app = initialized_app_without_env_lock("security-headers-static").await;
     let response = app
+        .clone()
         .oneshot(Request::get("/").body(Body::empty()).unwrap())
         .await
         .unwrap();
-    std::fs::remove_dir_all(static_dir).unwrap();
-
     assert_eq!(response.status(), StatusCode::OK);
     assert_common_security_headers(&response, false);
+
+    let runner = app
+        .oneshot(
+            Request::get("/_ugoite/tool-runner")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(runner.status(), StatusCode::OK);
+    assert_eq!(runner.headers().get("content-type").unwrap(), "text/html");
+    assert_eq!(runner.headers().get("cache-control").unwrap(), "no-store");
+    assert_eq!(
+        runner.headers().get("x-frame-options").unwrap(),
+        "SAMEORIGIN"
+    );
+    assert_eq!(
+        runner.headers().get("content-security-policy").unwrap(),
+        include_str!("../../../frontend/src/lib/tool-runtime/runner-csp.txt").trim()
+    );
+    let body = runner.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body.as_ref(), tool_runner_html.as_bytes());
+    std::fs::remove_dir_all(static_dir).unwrap();
 }
 
 #[tokio::test]

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="referrer" content="no-referrer">
+  </head>
+  <body>
+    <script>
+      "use strict";
+
+      function workerBootstrap() {
+        const allowedApiOperations = new Set([
+          "tool.forms.list",
+          "tool.forms.get",
+          "tool.entries.query",
+          "tool.entries.get",
+          "tool.entries.create",
+          "tool.entries.patch",
+        ]);
+        const allowedUiEvents = new Set(["click", "change", "input", "submit"]);
+
+        const blockNetworkGlobals = () => {
+          for (const name of [
+            "fetch",
+            "XMLHttpRequest",
+            "WebSocket",
+            "WebTransport",
+            "EventSource",
+            "RTCPeerConnection",
+            "Worker",
+            "SharedWorker",
+            "BroadcastChannel",
+            "importScripts",
+            "indexedDB",
+            "caches",
+            "CacheStorage",
+            "localStorage",
+            "sessionStorage",
+            "navigator",
+          ]) {
+            try {
+              Object.defineProperty(self, name, {
+                configurable: false,
+                enumerable: false,
+                value: undefined,
+                writable: false,
+              });
+            } catch (_) {}
+          }
+        };
+
+        const createToolApi = (port) => {
+          let nextRequestId = 0;
+          const pending = new Map();
+          const listeners = new Map();
+
+          const request = (kind, operation, args) => {
+            if (pending.size >= 128) {
+              return Promise.reject(new Error("Too many pending Tool calls"));
+            }
+            const requestId = ++nextRequestId;
+            return new Promise((resolve, reject) => {
+              pending.set(requestId, { resolve, reject });
+              try {
+                port.postMessage({ kind, request_id: requestId, operation, args });
+              } catch (error) {
+                pending.delete(requestId);
+                reject(error);
+              }
+            });
+          };
+
+          port.addEventListener("message", (event) => {
+            const message = event.data;
+            if (!message || typeof message !== "object") return;
+            if (message.kind === "tool.ping" && Number.isSafeInteger(message.ping_id)) {
+              port.postMessage({ kind: "tool.pong", ping_id: message.ping_id });
+              return;
+            }
+            if (message.kind === "tool.result" && Number.isSafeInteger(message.request_id)) {
+              const waiter = pending.get(message.request_id);
+              if (!waiter) return;
+              pending.delete(message.request_id);
+              if (message.ok === true) waiter.resolve(message.value);
+              else waiter.reject(new Error(String(message.error ?? "Tool operation failed")));
+              return;
+            }
+            if (message.kind !== "tool.ui.event" || typeof message.event_type !== "string") return;
+            const key = message.event_type + "\u0000" + String(message.target_id ?? "");
+            for (const listener of listeners.get(key) ?? []) {
+              try {
+                Promise.resolve(listener(message.event)).catch(() => undefined);
+              } catch (_) {}
+            }
+          });
+          port.start();
+
+          const on = (eventType, targetId, listener) => {
+            if (!allowedUiEvents.has(eventType)) {
+              throw new TypeError("Unsupported Tool UI event");
+            }
+            if (typeof targetId !== "string" || targetId.length === 0 || typeof listener !== "function") {
+              throw new TypeError("Tool UI event needs an element ID and callback");
+            }
+            const key = eventType + "\u0000" + targetId;
+            const group = listeners.get(key) ?? new Set();
+            group.add(listener);
+            listeners.set(key, group);
+            return () => {
+              group.delete(listener);
+              if (group.size === 0) listeners.delete(key);
+            };
+          };
+
+          const apiCall = (operation, args = {}) => {
+            if (!allowedApiOperations.has(operation)) {
+              return Promise.reject(new TypeError("Unsupported Tool API operation"));
+            }
+            return request("tool.api.call", operation, args);
+          };
+
+          return Object.freeze({
+            ui: Object.freeze({
+              render: (markup) => {
+                if (typeof markup !== "string") return Promise.reject(new TypeError("Tool UI markup must be text"));
+                return request("tool.ui.render", "ui.render", { markup });
+              },
+              on,
+            }),
+            forms: Object.freeze({
+              list: () => apiCall("tool.forms.list"),
+              get: (formId) => apiCall("tool.forms.get", { form_id: formId }),
+            }),
+            entries: Object.freeze({
+              query: (requestValue) => apiCall("tool.entries.query", { request: requestValue }),
+              get: (formId, entryId) => apiCall("tool.entries.get", { form_id: formId, entry_id: entryId }),
+              create: (payload) => apiCall("tool.entries.create", payload),
+              patch: (payload) => apiCall("tool.entries.patch", payload),
+            }),
+          });
+        };
+
+        async function runTool(tool) {
+          /*__TOOL_SOURCE__*/
+        }
+
+        self.addEventListener("message", function startTool(event) {
+          if (event.data?.kind !== "tool.start" || event.ports.length !== 1) return;
+          const port = event.ports[0];
+          blockNetworkGlobals();
+          const tool = createToolApi(port);
+          Promise.resolve(runTool(tool)).then(
+            () => port.postMessage({ kind: "tool.complete" }),
+            (error) => port.postMessage({
+              kind: "tool.runtime.error",
+              error: String(error?.message ?? error).slice(0, 2048),
+            }),
+          );
+        }, { once: true });
+      }
+
+      (() => {
+        const MAX_SCRIPT_BYTES = 1_000_000;
+        const allowedApiOperations = new Set([
+          "tool.forms.list",
+          "tool.forms.get",
+          "tool.entries.query",
+          "tool.entries.get",
+          "tool.entries.create",
+          "tool.entries.patch",
+        ]);
+        const isRecord = (value) =>
+          value !== null && typeof value === "object" && !Array.isArray(value);
+
+        const onParentMessage = (event) => {
+          if (event.source !== parent || event.origin === "null") return;
+          if (event.data?.kind !== "tool.runner.start" || event.ports.length !== 1) return;
+          const hostPort = event.ports[0];
+          const source = event.data.source;
+          if (typeof source !== "string" || new TextEncoder().encode(source).byteLength > MAX_SCRIPT_BYTES) {
+            hostPort.postMessage({ kind: "tool.runtime.error", error: "Tool script exceeds its size limit" });
+            hostPort.close();
+            return;
+          }
+
+          window.removeEventListener("message", onParentMessage);
+          hostPort.start();
+          const bootstrap = workerBootstrap.toString().replace(
+            "/*__TOOL_SOURCE__*/",
+            () => source,
+          );
+          const workerUrl = URL.createObjectURL(
+            new Blob(["(", bootstrap, ")();"], { type: "text/javascript" }),
+          );
+          const worker = new Worker(workerUrl, { name: "ugoite-tool" });
+          URL.revokeObjectURL(workerUrl);
+          const workerChannel = new MessageChannel();
+          workerChannel.port1.onmessage = (workerEvent) => {
+            const message = workerEvent.data;
+            if (!isRecord(message) || typeof message.kind !== "string") return;
+            if (message.kind === "tool.pong" && Number.isSafeInteger(message.ping_id)) {
+              lastPongAt = performance.now();
+              return;
+            }
+            if (message.kind === "tool.runtime.error") {
+              window.clearInterval(heartbeat);
+              worker.terminate();
+              workerChannel.port1.close();
+              hostPort.postMessage(message);
+              hostPort.close();
+              return;
+            }
+            if (message.kind === "tool.api.call") {
+              if (!allowedApiOperations.has(message.operation)) {
+                hostPort.postMessage({
+                  kind: "tool.result",
+                  request_id: message.request_id,
+                  ok: false,
+                  error: "Unsupported Tool API operation",
+                });
+                return;
+              }
+            } else if (message.kind === "tool.ui.render") {
+              if (typeof message.args?.markup !== "string") return;
+            } else if (message.kind !== "tool.runtime.error" && message.kind !== "tool.complete") {
+              return;
+            }
+            hostPort.postMessage(message);
+          };
+          workerChannel.port1.start();
+          let lastPongAt = performance.now();
+          let pingId = 0;
+          const heartbeat = window.setInterval(() => {
+            if (performance.now() - lastPongAt > 5000) {
+              window.clearInterval(heartbeat);
+              worker.terminate();
+              workerChannel.port1.close();
+              hostPort.postMessage({
+                kind: "tool.runtime.error",
+                error: "Tool stopped responding",
+              });
+              hostPort.close();
+              return;
+            }
+            workerChannel.port1.postMessage({ kind: "tool.ping", ping_id: ++pingId });
+          }, 1000);
+          worker.postMessage({ kind: "tool.start" }, [workerChannel.port2]);
+          hostPort.postMessage({ kind: "tool.runner.ready" });
+          hostPort.onmessage = (hostEvent) => {
+            if (!isRecord(hostEvent.data) || typeof hostEvent.data.kind !== "string") return;
+            if (
+              hostEvent.data.kind !== "tool.result" &&
+              hostEvent.data.kind !== "tool.ui.event" &&
+              hostEvent.data.kind !== "tool.stop"
+            ) return;
+            if (hostEvent.data.kind === "tool.stop") {
+              window.clearInterval(heartbeat);
+              worker.terminate();
+              workerChannel.port1.close();
+              hostPort.close();
+              return;
+            }
+            workerChannel.port1.postMessage(hostEvent.data);
+          };
+          hostPort.start();
+          worker.onerror = (error) => {
+            window.clearInterval(heartbeat);
+            worker.terminate();
+            workerChannel.port1.close();
+            hostPort.postMessage({
+              kind: "tool.runtime.error",
+              error: String(error.message || "Tool worker failed").slice(0, 2048),
+            });
+            hostPort.close();
+          };
+        };
+
+        window.addEventListener("message", onParentMessage);
+      })();
+    </script>
+  </body>
+</html>
