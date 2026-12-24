@@ -13119,8 +13119,7 @@
           "invalid_syntax",
           "empty_sql",
           "single_statement_required",
-          "select_required",
-          "wildcard_projection"
+          "select_required"
         ]
       },
       "SqlLintSeverity": {

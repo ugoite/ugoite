@@ -41,7 +41,6 @@ pub enum SqlLintDiagnosticCode {
     EmptySql,
     SingleStatementRequired,
     SelectRequired,
-    WildcardProjection,
 }
 
 /// One source-associated diagnostic returned by the Rust SQL linter.
@@ -259,11 +258,46 @@ mod tests {
     }
 
     #[test]
+    fn static_lint_requires_one_select_and_checks_template_markers() {
+        assert!(lint_sql("SELECT {{month}} FROM records", SqlLintProfile::Standard).is_valid());
+        assert_eq!(
+            codes("SELECT 1; SELECT 2", SqlLintProfile::Standard),
+            [SqlLintDiagnosticCode::SingleStatementRequired]
+        );
+        assert_eq!(
+            codes("DELETE FROM records", SqlLintProfile::Standard),
+            [SqlLintDiagnosticCode::SelectRequired]
+        );
+        assert_eq!(
+            codes("SELECT {{bad-name}}", SqlLintProfile::Standard),
+            [SqlLintDiagnosticCode::InvalidTemplate]
+        );
+    }
+
+    #[test]
+    fn static_lint_keeps_source_ranges_across_template_normalization() {
+        let sql = "SELECT '月', {{bad-name}} FROM records";
+        let diagnostic = lint_sql(sql, SqlLintProfile::Standard)
+            .diagnostics
+            .remove(0);
+        assert_eq!(diagnostic.code, SqlLintDiagnosticCode::InvalidTemplate);
+        let range = diagnostic.range.expect("template diagnostic range");
+        assert_eq!(&sql[range.start..range.end], "{{bad-name}}");
+    }
+
+    #[test]
     fn response_has_a_stable_portable_shape() {
         let response = lint_sql("SELECT 1", SqlLintProfile::Standard);
         let value = serde_json::to_value(&response).expect("serialize response");
         assert_eq!(value["contract_version"], 1);
         assert_eq!(value["profile"], "standard");
         assert!(value["diagnostics"].as_array().is_some_and(Vec::is_empty));
+
+        let diagnostic = lint_sql("SELECT {{bad-name}}", SqlLintProfile::Standard);
+        let diagnostic = serde_json::to_value(diagnostic).expect("serialize diagnostic");
+        assert_eq!(diagnostic["diagnostics"][0]["code"], "invalid_template");
+        assert_eq!(diagnostic["diagnostics"][0]["severity"], "error");
+        assert_eq!(diagnostic["diagnostics"][0]["range"]["start"], 7);
+        assert_eq!(diagnostic["diagnostics"][0]["range"]["end"], 19);
     }
 }

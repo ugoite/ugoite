@@ -7,9 +7,9 @@ requirements:
         - POL-001#rule.default
         - POL-002#rule.default
         implements: spec:FEAT-SQL-007#target.lint-sql
-        verifies: crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Astatic_lint_rejects_non_select_query_bodies
+        verifies: crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Astatic_lint_requires_one_select_and_checks_template_markers
       source-range-integrity:
-        statement: SQL diagnostics map UTF-8 byte ranges through template normalization to the exact original source item.
+        statement: Invalid template diagnostics preserve the exact UTF-8 byte range in the original source.
         governed_by:
         - POL-001#rule.default
         - POL-002#rule.default

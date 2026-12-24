@@ -1718,9 +1718,46 @@ fn openapi_documents_versioned_sql_lint_without_space_authorization() {
         serde_json::json!(["standard"])
     );
     assert_eq!(
+        schemas["SqlLintDiagnosticCode"]["enum"],
+        serde_json::json!([
+            "sql_too_large",
+            "invalid_template",
+            "invalid_syntax",
+            "empty_sql",
+            "single_statement_required",
+            "select_required"
+        ])
+    );
+    assert_eq!(
         schemas["SqlLintDiagnostic"]["properties"]["range"]["$ref"],
         "#/components/schemas/SqlSourceRange"
     );
+}
+
+#[tokio::test]
+async fn sql_lint_accepts_request_without_a_space_or_session() {
+    let app = initialized_app("stateless-sql-lint").await;
+    let response = app
+        .oneshot(
+            Request::post("/sql/lint")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "sql": "SELECT 1",
+                        "profile": "standard"
+                    })
+                    .to_string(),
+                ))
+                .expect("SQL lint request"),
+        )
+        .await
+        .expect("SQL lint response");
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json(response).await;
+    assert_eq!(body["contract_version"], 1);
+    assert_eq!(body["profile"], "standard");
+    assert!(body["diagnostics"].as_array().is_some_and(Vec::is_empty));
 }
 
 fn variable_timestamp_schema(schema: &serde_json::Value) -> (&str, &str) {
