@@ -4,6 +4,8 @@ sidebar:
   order: 5
 ---
 
+This page describes the client boundary for HTML Tools stored as Knowledge.
+
 ## Purpose
 
 A Tool is a normal Knowledge Entry containing one HTML document and its inline
