@@ -187,7 +187,6 @@ fn page_request(query: EntryQuery, limit: usize, after: Option<String>) -> Entry
         after,
 
         tool_access: None,
-        tool_access: None,
     }
 }
 
