@@ -20,10 +20,13 @@ const appConfig = readFileSync(
 describe("Tool runner security boundary", () => {
   it("pins the trusted bootstrap bytes to its route-specific CSP hash", () => {
     expect(runnerHtml).toBe(runnerSource);
-    const scripts = [...runnerHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-    expect(scripts).toHaveLength(1);
+    const scriptStart = runnerHtml.indexOf("<script>");
+    const scriptEnd = runnerHtml.indexOf("</script>", scriptStart);
+    expect(scriptStart).toBeGreaterThanOrEqual(0);
+    expect(scriptEnd).toBeGreaterThan(scriptStart);
+    expect(runnerHtml.indexOf("<script>", scriptStart + 1)).toBe(-1);
     const bootstrapHash = createHash("sha256")
-      .update(scripts[0]![1]!, "utf8")
+      .update(runnerHtml.slice(scriptStart + "<script>".length, scriptEnd), "utf8")
       .digest("base64");
 
     expect(runnerCsp).toContain(`script-src 'sha256-${bootstrapHash}'`);

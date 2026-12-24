@@ -1,7 +1,6 @@
 import { parse } from "parse5";
 
 export const TOOL_SOURCE_MAX_BYTES = 1_000_000;
-export const TOOL_MARKUP_MAX_BYTES = 1_000_000;
 export const TOOL_MARKUP_MAX_NODES = 10_000;
 export const TOOL_MARKUP_MAX_DEPTH = 32;
 
@@ -368,16 +367,6 @@ export const parseToolDocument = (source: string): ParsedToolDocument => {
   validateDocumentComplexity(root);
   validateApiVersion(root);
   const scripts = collectInlineScripts(root);
-  const markupBytes = new TextEncoder().encode(
-    source.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ""),
-  ).byteLength;
-  if (markupBytes > TOOL_MARKUP_MAX_BYTES) {
-    throw new ToolMarkupError(
-      "markup-too-large",
-      "Tool UI exceeds its size limit",
-    );
-  }
-
   let textBytes = 0;
   const usedIds = new Set<string>();
   const convert = (node: ParseNode, depth: number): SafeToolNode[] => {

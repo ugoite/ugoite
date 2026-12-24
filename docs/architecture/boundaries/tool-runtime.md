@@ -1,4 +1,8 @@
-# Tool Runtime Boundary
+---
+title: "Tool runtime boundary"
+sidebar:
+  order: 5
+---
 
 ## Purpose
 
@@ -51,7 +55,7 @@ URLs, styles, event attributes, and unsupported controls. The host renderer
 creates elements from that tree and writes user data as text or input values.
 No Tool-controlled string is passed to `innerHTML` or used as a resource URL.
 
-Source and markup are bounded to 1 MB, the parsed document to 10,000 nodes and
+Source is bounded to 1 MB, the parsed document to 10,000 nodes and
 32 levels, UI text to 100 KB, API messages and results to 1 MB, and outstanding
 host calls to 32. These limits bound parser and bridge work; the browser's
 Worker implementation remains responsible for JavaScript memory allocation.
