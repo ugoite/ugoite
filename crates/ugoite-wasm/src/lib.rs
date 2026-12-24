@@ -1058,18 +1058,17 @@ mod tests {
 
     #[test]
     fn portable_sql_lint_matches_domain_profile() {
-        for (sql, profile) in [("SELECT * FROM entries", "standard")] {
-            let request = serde_json::json!({
-                "action": "domain.lint_sql",
-                "value": {"sql": sql, "profile": profile},
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response["ok"], true, "{sql} ({profile}): {response}");
-            let profile = serde_json::from_value(profile.into()).unwrap();
-            let expected = ugoite_domain::sql_lint::lint_sql(sql, profile);
-            assert_eq!(response["value"], serde_json::to_value(expected).unwrap());
-        }
+        let (sql, profile) = ("SELECT * FROM entries", "standard");
+        let request = serde_json::json!({
+            "action": "domain.lint_sql",
+            "value": {"sql": sql, "profile": profile},
+        });
+        let response: Value =
+            serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
+        assert_eq!(response["ok"], true, "{sql} ({profile}): {response}");
+        let profile = serde_json::from_value(profile.into()).unwrap();
+        let expected = ugoite_domain::sql_lint::lint_sql(sql, profile);
+        assert_eq!(response["value"], serde_json::to_value(expected).unwrap());
     }
 
     #[test]

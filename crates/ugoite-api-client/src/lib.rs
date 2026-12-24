@@ -970,6 +970,7 @@ pub fn prepare_request(
             vec![],
         ),
 
+        "sql.lint" => ((), vec!["sql".into(), "lint".into()], vec![]),
         "sql.list" => (
             (),
             vec![
