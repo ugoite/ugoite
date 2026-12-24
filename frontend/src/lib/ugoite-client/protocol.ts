@@ -2,13 +2,6 @@ import initializeWasm from "../generated/ugoite_wasm.wasm?init";
 import { apiFetch, type ApiFetchOptions } from "../api";
 import type { AssetReference } from "../types";
 import {
-  decodeCompositionDocumentIntegers,
-  decodeCompositionEvaluationIntegers,
-  decodeCompositionPreviewIntegerDefaults,
-  decodeVariableGraphIntegerValues,
-  encodeCompositionDocumentIntegers,
-  encodeMarkedIntegerVariableValues,
-  encodeVariableGraphIntegers,
   exactIntegerSourceValue,
   parseJsonWithNumberSources,
 } from "../exact-integer";
@@ -44,7 +37,6 @@ type ProtocolErrorPayload<TCode extends string = string> = {
   message: string;
   code?: TCode;
   contract_version?: number;
-  diagnostics?: VariableGraphDiagnostic[];
   operation?: string;
   status?: number;
   detail?: unknown;
@@ -94,8 +86,7 @@ const invokeProtocolWithExports = <T, TCode extends string = string>(
   exports: UgoiteWasmExports,
   command: ProtocolCommand,
 ): T => {
-  const encodedCommand = encodeTypedIntegerCommand(command);
-  const input = textEncoder.encode(JSON.stringify(encodedCommand));
+  const input = textEncoder.encode(JSON.stringify(command));
   const inputPointer = exports.ugoite_alloc(input.byteLength);
 
   try {
@@ -139,95 +130,13 @@ const invokeProtocolWithExports = <T, TCode extends string = string>(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-/** Keep exact integers confined to explicitly typed Composition protocol paths. */
-const encodeTypedIntegerCommand = (
-  command: ProtocolCommand,
-): ProtocolCommand => {
-  if (command.action === "domain.canonicalize_composition_document") {
-    // This command shape is constructed only by
-    // canonicalizeCompositionDocument below; malformed documents remain the
-    // user's payload and are still sent to Rust for validation.
-    const value = command.value as Record<string, unknown>;
-    return {
-      ...command,
-      value: {
-        ...value,
-        document: encodeCompositionDocumentIntegers(value.document),
-      },
-    };
-  }
-  if (command.action === "domain.compile_variable_graph.v1") {
-    return { ...command, value: encodeVariableGraphIntegers(command.value) };
-  }
-  if (
-    command.action === "domain.rename_composition_variable" &&
-    isRecord(command.value)
-  ) {
-    const encoded = encodeVariableGraphIntegers({
-      variables: command.value.variables,
-    }) as { variables: unknown[] };
-    return {
-      ...command,
-      value: { ...command.value, variables: encoded.variables },
-    };
-  }
-  if (command.action === "prepare" && isRecord(command.body)) {
-    const body = command.body;
-    if (isRecord(body.variables)) {
-      const variables = encodeMarkedIntegerVariableValues(body.variables);
-      if (variables !== body.variables) {
-        return { ...command, body: { ...body, variables } };
-      }
-    }
-  }
-  return command;
-};
-
 const decodeTypedIntegerResponse = (
   command: ProtocolCommand,
   value: unknown,
   source: (parent: object, key: string) => string | undefined,
 ): void => {
-  if (command.action === "domain.canonicalize_composition_document") {
-    const document = (value as { document?: unknown } | null | undefined)
-      ?.document;
-    decodeCompositionDocumentIntegers(document, source);
-    return;
-  }
-  if (command.action === "domain.rename_composition_variable") {
-    // Box JSON primitives so malformed non-record responses keep the decoder's
-    // existing no-op behavior without duplicating the decoder's shape guard.
-    const response = Object(value) as { variables?: unknown };
-    decodeVariableGraphIntegerValues(
-      response.variables,
-      source,
-    );
-    return;
-  }
-  if (command.action === "domain.parse_variable_graph_input") {
-    // The private command wrapper always supplies this request record. Keep
-    // validation of its user-provided value_type and the Rust response below.
-    const request = command.value as { value_type?: unknown };
-    if (
-      request?.value_type && isRecord(request.value_type) &&
-      request.value_type.scalar_type === "integer" && isRecord(value) &&
-      value.status === "valid"
-    ) {
-      value.value = exactIntegerSourceValue(value, "value", source);
-    }
-    return;
-  }
-  if (command.action !== "decode" || !isRecord(value)) return;
-  if (command.operation === "entry.get") {
+  if (command.action === "decode" && isRecord(value) && command.operation === "entry.get") {
     decodeEntryFieldIntegers(value, source);
-  } else if (command.operation === "composition.evaluate") {
-    decodeCompositionEvaluationIntegers(value, source);
-  } else if (command.operation === "composition.lint") {
-    if (isRecord(value.value)) {
-      decodeCompositionDocumentIntegers(value.value.document, source);
-    }
-  } else if (command.operation === "composition.preview") {
-    decodeCompositionPreviewIntegerDefaults(value, source);
   }
 };
 
@@ -291,158 +200,6 @@ export const validateAssetReference = async (
   await invokeProtocol<AssetReference>({
     action: "domain.validate_asset_reference",
     value,
-  });
-
-export type CompositionDocumentCanonicalization = {
-  document: unknown;
-  canonical_yaml: string;
-  fingerprint: string;
-};
-
-export type CompositionTextTemplateSegment =
-  | { kind: "literal"; text: string }
-  | { kind: "variable"; variable: string };
-
-/** Rename a variable and every graph, component, and Text-template reference. */
-export const renameCompositionVariable = async <
-  TNode extends VariableGraphNode,
-  TComponent,
->(
-  variables: TNode[],
-  components: TComponent[],
-  from: string,
-  to: string,
-): Promise<{ variables: TNode[]; components: TComponent[] }> => {
-  const result = await invokeProtocol<{
-    variables: VariableGraphNode[];
-    components: unknown[];
-  }>({
-    action: "domain.rename_composition_variable",
-    value: { variables, components, from, to },
-  });
-  return {
-    // The Domain model omits empty optional vectors while serializing; restore
-    // the editor's always-present arguments list at this protocol boundary.
-    variables: result.variables.map((node) =>
-      node.kind === "query"
-        ? {
-          ...node,
-          query: { ...node.query, arguments: node.query.arguments ?? [] },
-        } as TNode
-        : node as TNode
-    ),
-    components: result.components as TComponent[],
-  };
-};
-
-export type VariableGraphScalarType =
-  | "string"
-  | "boolean"
-  | "integer"
-  | "float"
-  | "decimal"
-  | "date"
-  | "timestamp"
-  | "json";
-
-export type VariableGraphScalarDescriptor = {
-  scalar_type: VariableGraphScalarType;
-  nullable: boolean;
-};
-
-export type VariableGraphLiteral =
-  | { kind: "string" | "decimal" | "date" | "timestamp"; value: string }
-  | { kind: "boolean"; value: boolean }
-  | { kind: "integer"; value: string }
-  | { kind: "float"; value: number }
-  | { kind: "json"; value: unknown }
-  | { kind: "null" };
-
-export type VariableGraphArgumentBinding = {
-  name: string;
-  variable: string;
-};
-
-export type VariableGraphQuery = {
-  kind: "inline_sql";
-  sql: string;
-  arguments?: VariableGraphArgumentBinding[];
-  form_bindings?: { relation: string; form_id: string }[];
-  schema_fingerprint?: string;
-};
-
-export type VariableGraphResultType =
-  | { kind: "scalar"; value_type: VariableGraphScalarDescriptor }
-  | {
-    kind: "table";
-    columns: {
-      name: string;
-      value_type: VariableGraphScalarDescriptor;
-    }[];
-  };
-
-export type VariableGraphNode =
-  | {
-    id: string;
-    kind: "constant";
-    value_type: VariableGraphScalarDescriptor;
-    value: VariableGraphLiteral;
-  }
-  | {
-    id: string;
-    kind: "input";
-    value_type: VariableGraphScalarDescriptor;
-    required: boolean;
-    default?: VariableGraphLiteral | null;
-  }
-  | {
-    id: string;
-    kind: "query";
-    returns: VariableGraphResultType;
-    query: VariableGraphQuery;
-  };
-
-/** Strict v1 graph payload accepted by the pure WASM Domain compiler. */
-export type VariableGraph = {
-  variables: VariableGraphNode[];
-};
-
-export type VariableGraphDiagnosticCode =
-  | "invalid_variable_id"
-  | "duplicate_variable_id"
-  | "invalid_argument_name"
-  | "duplicate_argument_name"
-  | "invalid_constant_value"
-  | "invalid_input_default"
-  | "invalid_result_descriptor"
-  | "invalid_inline_sql"
-  | "missing_argument_binding"
-  | "unused_argument_binding"
-  | "missing_variable_reference"
-  | "variable_type_mismatch"
-  | "dependency_cycle";
-
-export type VariableGraphDiagnostic = {
-  code: VariableGraphDiagnosticCode;
-  variable_id?: string;
-  argument_name?: string;
-  reference_id?: string;
-  cycle?: string[];
-};
-
-export type CompiledVariableGraph = {
-  contract_version: 1;
-  topological_order: string[];
-  dependencies: Record<string, string[]>;
-};
-
-/** Validate a strict typed graph and derive its deterministic dependency plan. */
-export const compileVariableGraph = async (
-  graph: VariableGraph,
-): Promise<CompiledVariableGraph> =>
-  await invokeProtocol<CompiledVariableGraph>({
-    action: "domain.compile_variable_graph.v1",
-    value: graph,
   });
 
 /** Half-open UTF-8 byte offsets into the UTF-8 encoding of SqlDocument.source. */
@@ -734,7 +491,7 @@ export const parseSqlDocument = async (sql: string): Promise<SqlDocument> =>
     value: { sql },
   });
 
-export type SqlLintProfile = "standard" | "composition";
+export type SqlLintProfile = "standard";
 
 export interface SqlLintDiagnostic {
   code: string;
@@ -810,93 +567,6 @@ export const applySqlDocumentSemanticEditTransaction = async (
   });
 
 /** Rust owns Form SQL construction; server planning still binds and authorizes it. */
-export const compositionFormQuerySql = async (
-  relation: string,
-  columns: readonly { column: string; label?: string }[],
-  aggregate?: { kind: "count" } | {
-    kind: "sum" | "avg" | "min" | "max";
-    column: string;
-  },
-): Promise<{ sql: string; projection_aliases: string[] }> =>
-  await invokeProtocol({
-    action: "domain.composition_form_query_sql",
-    value: { relation, columns, aggregate: aggregate ?? null },
-  });
-
-export type VariableGraphInputValueByType = {
-  string: string;
-  boolean: boolean;
-  integer: string;
-  float: number;
-  decimal: string;
-  date: string;
-  timestamp: string;
-  json: unknown;
-};
-
-export type VariableGraphInputParseResult<
-  T extends VariableGraphScalarType = VariableGraphScalarType,
-> =
-  | { status: "unset" }
-  | { status: "valid"; value: VariableGraphInputValueByType[T] }
-  | { status: "invalid" };
-
-/** Load the canonical parser before rendering graph-backed Input controls. */
-export const prepareVariableGraphInputParser = async (): Promise<
-  void
-> => {
-  await loadExports();
-};
-
-/** Canonicalize a typed Composition document through the shared Rust domain. */
-export const canonicalizeCompositionDocument = async (
-  document: unknown,
-): Promise<CompositionDocumentCanonicalization> =>
-  await invokeProtocol<CompositionDocumentCanonicalization>({
-    action: "domain.canonicalize_composition_document",
-    value: { document },
-  });
-
-/** Parse a Text template with the shared Rust domain contract. */
-export const parseCompositionTextTemplate = async (
-  template: string,
-): Promise<{ segments: CompositionTextTemplateSegment[] }> =>
-  await invokeProtocol({
-    action: "domain.parse_composition_text_template",
-    value: { template },
-  });
-
-/** Parse raw variable text using the shared Rust variable-graph contract. */
-export const parseVariableGraphInput = async <
-  T extends VariableGraphScalarType,
->(
-  valueType: VariableGraphScalarDescriptor & { scalar_type: T },
-  raw: string,
-): Promise<VariableGraphInputParseResult<T>> =>
-  await invokeProtocol<VariableGraphInputParseResult<T>>({
-    action: "domain.parse_variable_graph_input",
-    value: { value_type: valueType, raw },
-  });
-
-/** Parse synchronously after prepareVariableGraphInputParser resolves. */
-export const parseVariableGraphInputSync = <
-  T extends VariableGraphScalarType,
->(
-  valueType: VariableGraphScalarDescriptor & { scalar_type: T },
-  raw: string,
-): VariableGraphInputParseResult<T> => {
-  if (!loadedExports) {
-    throw new Error("Variable graph input parser is not prepared");
-  }
-  return invokeProtocolWithExports<VariableGraphInputParseResult<T>>(
-    loadedExports,
-    {
-      action: "domain.parse_variable_graph_input",
-      value: { value_type: valueType, raw },
-    },
-  );
-};
-
 /** Exact protocol envelope for one spreadsheet-CSV encode request. */
 export const buildSpreadsheetCsvRequest = (
   rows: readonly (readonly string[])[],
@@ -945,7 +615,6 @@ export class UgoiteApiError<TCode extends string = string> extends Error {
   readonly kind: string;
   readonly code?: TCode;
   readonly contract_version?: number;
-  readonly diagnostics?: VariableGraphDiagnostic[];
   readonly operation?: string;
   readonly status?: number;
   readonly detail?: unknown;
@@ -960,7 +629,6 @@ export class UgoiteApiError<TCode extends string = string> extends Error {
     this.code = (error.code ?? readErrorCode(error.detail) ??
       readErrorCode(error.payload)) as TCode | undefined;
     this.contract_version = error.contract_version;
-    this.diagnostics = error.diagnostics;
     this.operation = error.operation;
     this.status = error.status;
     this.detail = error.detail;

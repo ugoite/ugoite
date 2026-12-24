@@ -10,7 +10,7 @@ export interface SqlResultTableProps {
   exactIntegerRows?: readonly (readonly (string | null)[])[];
   pageIdentity: string;
   tableLabel: string;
-  /** Composition can keep its result headers and empty-state when there are no rows. */
+  /** Keep result headers and empty-state visible when there are no rows. */
   emptyMessage?: string;
   /** Fail closed when a configured display key cannot identify one source column. */
   invalidViewMessage?: string;
@@ -48,9 +48,8 @@ const rowCell = (row: unknown, column: string, index: number): unknown => {
  * SQL-owned presentation for the current SQL page.
  * Renders the exact column order with array/object row lookup and
  * scalar/structured display formatting. The table is stateless: query,
- * parameters, Saved SQL identity, count, Save as tool, paging, and
- * loading/error/empty states stay with the owning route or Composition
- * source. Narrow results fit the viewport; wide results scroll inside the
+ * parameters, Saved SQL identity, count, paging, and loading/error/empty
+ * states stay with the owning route. Narrow results fit the viewport; wide results scroll inside the
  * result viewport only.
  */
 export function SqlResultTable(props: SqlResultTableProps) {

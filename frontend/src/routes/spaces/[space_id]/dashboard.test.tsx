@@ -9,8 +9,7 @@ import {
 import { createMemo, createSignal, type JSX, Show } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
-import { compositionApi } from "~/lib/composition-api";
-import { formApi, protocolFetch } from "~/lib/ugoite-client";
+import { formApi } from "~/lib/ugoite-client";
 import type { Form } from "~/lib/types";
 import SpaceDashboardRoute from "./dashboard";
 
@@ -46,7 +45,6 @@ vi.mock(
   "~/lib/ugoite-client",
   () => ({
     formApi: { list: vi.fn(), listTypes: vi.fn(), create: vi.fn() },
-    protocolFetch: vi.fn(),
   }),
 );
 
@@ -58,12 +56,6 @@ describe("v5 space Home", () => {
     entryStoreMock.loadEntries.mockResolvedValue(undefined);
     entryStoreMock.error.mockReturnValue(null);
     vi.mocked(formApi.listTypes).mockResolvedValue([]);
-    vi.mocked(protocolFetch).mockResolvedValue({
-      items: [],
-      offset: 0,
-      limit: 3,
-      has_more: false,
-    } as never);
   });
   it("omits the empty Recent section and its duplicate call to action", async () => {
     vi.mocked(formApi.list).mockResolvedValue([{
@@ -233,46 +225,6 @@ describe("v5 space Home", () => {
       "/spaces/default/entries/entry-delta",
     ]);
   });
-  it("rediscovers saved tools from Home and opens the listed exact revision", async () => {
-    vi.mocked(formApi.list).mockResolvedValue([]);
-    vi.mocked(protocolFetch).mockResolvedValue({
-      items: [{
-        composition_id: "composition-1",
-        revision_id: "revision-7",
-        updated_at: 1772960822,
-        name: "Monthly expenses",
-        kind: "dashboard",
-        format_version: 1,
-        tags: [],
-      }],
-      offset: 0,
-      limit: 3,
-      has_more: false,
-    } as never);
-    render(() => <SpaceDashboardRoute />);
-
-    const row = await screen.findByRole("link", { name: /Monthly expenses/ });
-    expect(row).toHaveAttribute(
-      "href",
-      "/spaces/default/compositions/composition-1/revision-7",
-    );
-    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute(
-      "href",
-      "/spaces/default/compositions",
-    );
-    expect(document.querySelector(".rowList .card")).toBeNull();
-  });
-  it("links saved tools to the new tool studio action", async () => {
-    vi.mocked(formApi.list).mockResolvedValue([]);
-    render(() => <SpaceDashboardRoute />);
-
-    await screen.findByRole("heading", { name: "Saved tools" });
-    expect(screen.getByRole("link", { name: "New tool" })).toHaveAttribute(
-      "href",
-      "/spaces/default/compositions/new",
-    );
-  });
-
   it("starts the dedicated New Entry route when a creatable Form exists", async () => {
     vi.mocked(formApi.list).mockResolvedValue([{
       name: "Notes",

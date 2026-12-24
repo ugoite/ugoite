@@ -5,12 +5,11 @@
 //! planner and query executor.
 
 use crate::sql_document::{
-    normalize_sql_template, parse_generic_sql_statements, source_range_from_span, SqlSourceRange,
+    normalize_sql_template, parse_generic_sql_statements, SqlSourceRange,
     SqlTemplateNormalizationError, MAX_SQL_DOCUMENT_BYTES,
 };
 use serde::{Deserialize, Serialize};
-use sqlparser::ast::{Query, Select, SelectItem, SetExpr, Spanned, Statement, Visit, Visitor};
-use std::convert::Infallible;
+use sqlparser::ast::{Query, SetExpr, Statement, Visit, Visitor};
 use std::ops::ControlFlow;
 
 /// Version of the portable SQL lint diagnostic contract.
@@ -20,11 +19,9 @@ pub const SQL_LINT_CONTRACT_VERSION: u32 = 1;
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SqlLintProfile {
-    /// One read-only SELECT with no Composition-specific projection rule.
+    /// One read-only SELECT statement.
     #[default]
     Standard,
-    /// Composition's explicit-projection policy.
-    Composition,
 }
 
 /// Severity for one stable SQL lint diagnostic.
@@ -44,7 +41,6 @@ pub enum SqlLintDiagnosticCode {
     EmptySql,
     SingleStatementRequired,
     SelectRequired,
-    WildcardProjection,
 }
 
 /// One source-associated diagnostic returned by the Rust SQL linter.
@@ -173,18 +169,6 @@ pub fn lint_sql(source: &str, profile: SqlLintProfile) -> SqlLintResponse {
         }
     }
 
-    if profile == SqlLintProfile::Composition {
-        let mut visitor = ProjectionWildcardVisitor {
-            source: &normalized.sql,
-            replacements: &normalized.replacements,
-            diagnostics: Vec::new(),
-        };
-        for statement in &statements {
-            let _ = statement.visit(&mut visitor);
-        }
-        response.diagnostics = visitor.diagnostics;
-    }
-
     response
 }
 
@@ -235,89 +219,6 @@ fn diagnostic(
     }
 }
 
-struct ProjectionWildcardVisitor<'a> {
-    source: &'a str,
-    replacements: &'a [[usize; 3]],
-    diagnostics: Vec<SqlLintDiagnostic>,
-}
-
-impl Visitor for ProjectionWildcardVisitor<'_> {
-    type Break = Infallible;
-
-    fn pre_visit_select(&mut self, select: &Select) -> ControlFlow<Self::Break> {
-        for item in &select.projection {
-            if !matches!(
-                item,
-                SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(_, _)
-            ) {
-                continue;
-            }
-            let Some(normalized_range) = source_range_from_span(self.source, item.span()) else {
-                continue;
-            };
-            let range = SqlSourceRange {
-                start: map_normalized_offset(
-                    normalized_range.start,
-                    self.replacements,
-                    OffsetBias::Start,
-                ),
-                end: map_normalized_offset(
-                    normalized_range.end,
-                    self.replacements,
-                    OffsetBias::End,
-                ),
-            };
-            self.diagnostics.push(diagnostic(
-                SqlLintDiagnosticCode::WildcardProjection,
-                "Composition SQL must list projected columns explicitly",
-                Some(range),
-            ));
-        }
-        ControlFlow::Continue(())
-    }
-}
-
-#[derive(Clone, Copy)]
-enum OffsetBias {
-    Start,
-    End,
-}
-
-/// Translate a byte boundary in normalized SQL back to the user's source.
-fn map_normalized_offset(
-    normalized_offset: usize,
-    replacements: &[[usize; 3]],
-    bias: OffsetBias,
-) -> usize {
-    let mut source_cursor = 0usize;
-    let mut normalized_cursor = 0usize;
-    for [source_start, source_end, replacement_len] in replacements {
-        let unchanged_len = source_start.saturating_sub(source_cursor);
-        let unchanged_end = normalized_cursor.saturating_add(unchanged_len);
-        if normalized_offset <= unchanged_end {
-            return source_cursor
-                .saturating_add(normalized_offset.saturating_sub(normalized_cursor));
-        }
-
-        let replacement_start = unchanged_end;
-        let replacement_end = replacement_start.saturating_add(*replacement_len);
-        if normalized_offset < replacement_end {
-            return match bias {
-                OffsetBias::Start => *source_start,
-                OffsetBias::End => *source_end,
-            };
-        }
-        if normalized_offset == replacement_end {
-            return *source_end;
-        }
-
-        source_cursor = *source_end;
-        normalized_cursor = replacement_end;
-    }
-
-    source_cursor.saturating_add(normalized_offset.saturating_sub(normalized_cursor))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,72 +229,6 @@ mod tests {
             .into_iter()
             .map(|diagnostic| diagnostic.code)
             .collect()
-    }
-
-    #[test]
-    fn composition_profile_rejects_only_projection_wildcards() {
-        for sql in [
-            "SELECT * FROM t",
-            "SELECT t.* FROM t",
-            "WITH source AS (SELECT * FROM t) SELECT id FROM source",
-            "SELECT (SELECT * FROM t) AS nested_value",
-        ] {
-            assert_eq!(
-                codes(sql, SqlLintProfile::Composition),
-                [SqlLintDiagnosticCode::WildcardProjection],
-                "{sql}"
-            );
-        }
-
-        for sql in [
-            "SELECT COUNT(*) FROM t",
-            "SELECT price * quantity FROM t",
-            "SELECT '*' FROM t",
-            "SELECT id /* * */ FROM t",
-        ] {
-            assert!(
-                lint_sql(sql, SqlLintProfile::Composition).is_valid(),
-                "{sql}"
-            );
-        }
-
-        assert!(lint_sql("SELECT * FROM t", SqlLintProfile::Standard).is_valid());
-    }
-
-    #[test]
-    fn composition_profile_keeps_source_ranges_across_template_normalization() {
-        let sql = "SELECT {{month}}, 店.* FROM records";
-        let diagnostic = lint_sql(sql, SqlLintProfile::Composition)
-            .diagnostics
-            .remove(0);
-        let range = diagnostic.range.expect("wildcard range");
-        assert_eq!(&sql[range.start..range.end], "店.*");
-    }
-
-    #[test]
-    fn composition_profile_requires_one_select_and_checks_template_markers() {
-        assert_eq!(
-            codes("SELECT 1; SELECT 2", SqlLintProfile::Composition),
-            [SqlLintDiagnosticCode::SingleStatementRequired]
-        );
-        assert_eq!(
-            codes("DELETE FROM t", SqlLintProfile::Composition),
-            [SqlLintDiagnosticCode::SelectRequired]
-        );
-        assert_eq!(
-            codes("DELETE FROM t", SqlLintProfile::Standard),
-            [SqlLintDiagnosticCode::SelectRequired]
-        );
-        assert_eq!(
-            codes("SELECT 1; SELECT 2", SqlLintProfile::Standard),
-            [SqlLintDiagnosticCode::SingleStatementRequired]
-        );
-        assert_eq!(
-            codes("SELECT {{bad-name}}", SqlLintProfile::Composition),
-            [SqlLintDiagnosticCode::InvalidTemplate]
-        );
-        assert!(lint_sql("SELECT '{{ignored}}'", SqlLintProfile::Composition).is_valid());
-        assert!(lint_sql("SELECT 1 -- {{ignored}}", SqlLintProfile::Composition).is_valid());
     }
 
     #[test]
@@ -419,23 +254,50 @@ mod tests {
                 [expected_code],
                 "{sql}"
             );
-            assert_eq!(
-                codes(sql, SqlLintProfile::Composition),
-                [expected_code],
-                "{sql}"
-            );
         }
     }
 
     #[test]
+    fn static_lint_requires_one_select_and_checks_template_markers() {
+        assert!(lint_sql("SELECT {{month}} FROM records", SqlLintProfile::Standard).is_valid());
+        assert_eq!(
+            codes("SELECT 1; SELECT 2", SqlLintProfile::Standard),
+            [SqlLintDiagnosticCode::SingleStatementRequired]
+        );
+        assert_eq!(
+            codes("DELETE FROM records", SqlLintProfile::Standard),
+            [SqlLintDiagnosticCode::SelectRequired]
+        );
+        assert_eq!(
+            codes("SELECT {{bad-name}}", SqlLintProfile::Standard),
+            [SqlLintDiagnosticCode::InvalidTemplate]
+        );
+    }
+
+    #[test]
+    fn static_lint_keeps_source_ranges_across_template_normalization() {
+        let sql = "SELECT '月', {{bad-name}} FROM records";
+        let diagnostic = lint_sql(sql, SqlLintProfile::Standard)
+            .diagnostics
+            .remove(0);
+        assert_eq!(diagnostic.code, SqlLintDiagnosticCode::InvalidTemplate);
+        let range = diagnostic.range.expect("template diagnostic range");
+        assert_eq!(&sql[range.start..range.end], "{{bad-name}}");
+    }
+
+    #[test]
     fn response_has_a_stable_portable_shape() {
-        let response = lint_sql("SELECT * FROM t", SqlLintProfile::Composition);
+        let response = lint_sql("SELECT 1", SqlLintProfile::Standard);
         let value = serde_json::to_value(&response).expect("serialize response");
         assert_eq!(value["contract_version"], 1);
-        assert_eq!(value["profile"], "composition");
-        assert_eq!(value["diagnostics"][0]["code"], "wildcard_projection");
-        assert_eq!(value["diagnostics"][0]["severity"], "error");
-        assert_eq!(value["diagnostics"][0]["range"]["start"], 7);
-        assert_eq!(value["diagnostics"][0]["range"]["end"], 8);
+        assert_eq!(value["profile"], "standard");
+        assert!(value["diagnostics"].as_array().is_some_and(Vec::is_empty));
+
+        let diagnostic = lint_sql("SELECT {{bad-name}}", SqlLintProfile::Standard);
+        let diagnostic = serde_json::to_value(diagnostic).expect("serialize diagnostic");
+        assert_eq!(diagnostic["diagnostics"][0]["code"], "invalid_template");
+        assert_eq!(diagnostic["diagnostics"][0]["severity"], "error");
+        assert_eq!(diagnostic["diagnostics"][0]["range"]["start"], 7);
+        assert_eq!(diagnostic["diagnostics"][0]["range"]["end"], 19);
     }
 }

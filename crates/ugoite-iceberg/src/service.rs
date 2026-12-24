@@ -2,7 +2,6 @@ use anyhow::{anyhow, bail, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use fs2::FileExt;
-use futures::future::BoxFuture;
 use futures::TryStreamExt;
 use hmac::{Hmac, KeyInit, Mac};
 use opendal::options::WriteOptions;
@@ -22,9 +21,6 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 type HmacSha256 = Hmac<sha2::Sha256>;
-
-mod composition_local_save;
-mod composition_restore;
 
 const CHANGE_PAGE_DEFAULT_LIMIT: usize = 50;
 const CHANGE_PAGE_MAX_LIMIT: usize = 100;
@@ -132,7 +128,7 @@ use crate::{
         effective_actions_for_state, AuthorizationLease, AuthorizationState, Authorizer,
         ResourceKind, ResourceRef,
     },
-    composition, entry, form, iceberg_store, index, preferences, saved_sql, space,
+    entry, form, iceberg_store, index, preferences, saved_sql, space,
 };
 use crate::{
     CheckpointIntegrityError, CheckpointUnavailable, PublicationRef, RevisionView, SpaceCheckpoint,
@@ -144,8 +140,8 @@ use ugoite_core::entry_query::{
 use ugoite_core::error::{AppError, ErrorCode, ErrorKind as AppErrorKind};
 use ugoite_core::query::EntryScope;
 use ugoite_core::sql_query::{
-    SqlContinuation, SqlContinuationPurpose, SqlQueryCountRequest, SqlQueryError, SqlQueryPage,
-    SqlQueryPlan, SqlQueryPlanRequest, SqlQueryRequest,
+    SqlContinuation, SqlQueryCountRequest, SqlQueryError, SqlQueryPage, SqlQueryPlan,
+    SqlQueryPlanRequest, SqlQueryRequest,
 };
 use ugoite_domain::change::{ChangeCommand, RunId};
 use ugoite_domain::change_history::{
@@ -163,32 +159,8 @@ use ugoite_storage::{
     SpaceCatalogStore, StorageBackend,
 };
 
-mod composition_api;
-mod composition_query_evaluation;
-mod composition_resolver;
-#[path = "service/composition_scalar_query.rs"]
-mod composition_scalar_query;
 #[path = "service/sql_execution.rs"]
 pub(super) mod sql_execution;
-pub use composition_api::{
-    composition_diagnostic_code, composition_evaluation_response,
-    composition_lint_diagnostic_response, composition_lint_response,
-    composition_raw_history_page_response, composition_raw_list_page_response,
-    composition_raw_revision_response,
-};
-#[cfg(any(test, feature = "test-support"))]
-#[doc(hidden)]
-pub use composition_query_evaluation::{
-    clear_test_composition_final_authorization_gate,
-    install_test_composition_final_authorization_gate, TestCompositionFinalAuthorizationGate,
-};
-pub use composition_query_evaluation::{
-    CompositionAccessSnapshot, CompositionGraphEvaluationPlan, CompositionGraphQueryResult,
-    CompositionQueryEvaluationPage, CompositionQueryEvaluationResponse,
-    CompositionQueryEvaluationTarget,
-};
-pub use composition_resolver::CompositionResolution;
-pub use composition_resolver::{CompositionPreview, CompositionPreviewSelection};
 
 pub const MEMBERSHIP_MANAGED_SPACE_SETTING_KEYS: &[&str] = &[
     "admin_user_ids",
@@ -209,140 +181,6 @@ pub enum SpacePermission {
 }
 
 const STORAGE_CONNECTION_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
-
-fn composition_inline_form_bindings_for_save(
-    variable_id: &str,
-    sql: &str,
-    submitted_bindings: &[ugoite_domain::composition::VariableGraphFormBinding],
-    previous: Option<&ugoite_domain::composition::CompositionDocument>,
-    readable_forms: &[FormDefinition],
-) -> Result<Vec<ugoite_domain::composition::VariableGraphFormBinding>> {
-    let mut guard_names = BTreeSet::new();
-    if submitted_bindings
-        .iter()
-        .any(|binding| !guard_names.insert(binding.relation.as_str()))
-    {
-        return Err(AppError::invalid_input(
-            ErrorCode::InvalidInput,
-            "SQL Form binding guards are duplicated",
-        )
-        .into());
-    }
-    let previous_bindings = previous
-        .and_then(|document| {
-            document
-                .spec
-                .variables
-                .iter()
-                .find(|variable| variable.id == variable_id)
-        })
-        .and_then(|variable| match &variable.kind {
-            ugoite_domain::composition::VariableGraphNodeKind::Query { query, .. }
-                if matches!(
-                    &query.definition,
-                    ugoite_domain::composition::VariableGraphQueryDefinition::InlineSql { .. }
-                ) =>
-            {
-                Some(query.form_bindings.as_slice())
-            }
-            _ => None,
-        })
-        .unwrap_or_default();
-    let binding_names = submitted_bindings
-        .iter()
-        .map(|binding| binding.relation.clone())
-        .chain(
-            previous_bindings
-                .iter()
-                .map(|binding| binding.relation.clone()),
-        )
-        .collect::<BTreeSet<_>>();
-    // Composition SQL accepts the portable `{{name}}` spelling. Normalize it
-    // before asking the SQL parser to discover Form references, just as the
-    // metadata planner does.
-    let normalized_sql = index::normalize_sql_template(sql)
-        .map_err(|error| AppError::invalid_input(ErrorCode::InvalidInput, error.to_string()))?;
-    let references =
-        index::quoted_form_name_references_with_bindings(&normalized_sql, &binding_names)
-            .map_err(|error| AppError::invalid_input(ErrorCode::InvalidInput, error.to_string()))?;
-    if submitted_bindings.iter().any(|binding| {
-        !references.contains(&binding.relation)
-            && !previous_bindings.iter().any(|previous| {
-                previous.relation == binding.relation && previous.form_id == binding.form_id
-            })
-    }) {
-        return Err(AppError::invalid_input(
-            ErrorCode::InvalidInput,
-            "SQL Form binding guard does not match a referenced Form name",
-        )
-        .into());
-    }
-
-    references
-        .into_iter()
-        .map(|relation| {
-            if let Some(binding) = previous_bindings
-                .iter()
-                .find(|binding| binding.relation == relation)
-            {
-                // An unchanged relation in an existing source keeps its stable
-                // identity through Form renames. The later authorized planner
-                // fails closed if that Form is gone or no longer readable.
-                let requested = submitted_bindings
-                    .iter()
-                    .find(|item| item.relation == relation);
-                if requested.is_none_or(|requested| requested.form_id == binding.form_id) {
-                    return Ok(binding.clone());
-                }
-                let requested = requested.expect("checked above");
-                let current = readable_forms
-                    .iter()
-                    .find(|form| form.name == relation)
-                    .ok_or_else(|| {
-                        AppError::invalid_input(
-                            ErrorCode::InvalidInput,
-                            "SQL query Form binding is unavailable",
-                        )
-                    })?;
-                if requested.form_id != current.id {
-                    return Err(AppError::invalid_input(
-                        ErrorCode::InvalidInput,
-                        "SQL query Form binding guard does not match the selected Form",
-                    )
-                    .into());
-                }
-                return Ok(ugoite_domain::composition::VariableGraphFormBinding {
-                    relation,
-                    form_id: current.id,
-                });
-            }
-            let form = readable_forms
-                .iter()
-                .find(|form| form.name == relation || sql_relation_name(form.id) == relation)
-                .ok_or_else(|| {
-                    AppError::invalid_input(
-                        ErrorCode::InvalidInput,
-                        "SQL query Form binding is unavailable",
-                    )
-                })?;
-            if submitted_bindings
-                .iter()
-                .find(|binding| binding.relation == relation)
-                .is_some_and(|binding| binding.form_id != form.id)
-            {
-                return Err(AppError::invalid_input(
-                    ErrorCode::InvalidInput,
-                    "SQL query Form binding guard does not match the selected Form",
-                )
-                .into());
-            }
-            Ok(ugoite_domain::composition::VariableGraphFormBinding {
-                relation,
-                form_id: form.id,
-            })
-        })
-        .collect()
-}
 
 impl space::StorageConnectionTestConfig {
     /// Parse either the direct request shape or the `{ "storage_config": ... }`
@@ -4446,57 +4284,6 @@ impl UgoiteService {
             .await
     }
 
-    /// Reads a Form by its stable identity after rechecking current Space and
-    /// Form read permissions. Missing and denied Forms share FormNotFound.
-    pub async fn get_composition_source_form_authorized_for_principals(
-        &self,
-        space_id: &str,
-        form_id: FormId,
-        principal_ids: &[Uuid],
-    ) -> Result<FormDefinition> {
-        require_nonempty_authorized_principals(principal_ids)?;
-        self.validate_complete_space(space_id).await?;
-        Authorizer::new(self.operator.clone())
-            .with_state_lock(space_id, |state| async move {
-                let not_found = || AppError::not_found(ErrorCode::FormNotFound, "Form not found");
-                for principal_id in principal_ids {
-                    if !effective_actions_for_state(&state, *principal_id, None)?
-                        .contains(&Action::Read)
-                    {
-                        return Err(not_found().into());
-                    }
-                }
-                let workspace =
-                    iceberg_store::native_workspace(&self.operator, &self.workspace_path(space_id))
-                        .await?;
-                let Some(form) = workspace
-                    .list_forms_bounded(
-                        MAX_AUTHORIZED_SCOPE_FORMS,
-                        MAX_AUTHORIZED_SCOPE_FORM_DEFINITION_BYTES,
-                    )
-                    .await?
-                    .into_iter()
-                    .find(|form| form.id == form_id)
-                else {
-                    return Err(not_found().into());
-                };
-                let resource = ResourceRef {
-                    kind: ResourceKind::Form,
-                    id: form.name.clone(),
-                    parent: None,
-                };
-                for principal_id in principal_ids {
-                    if !effective_actions_for_state(&state, *principal_id, Some(&resource))?
-                        .contains(&Action::Read)
-                    {
-                        return Err(not_found().into());
-                    }
-                }
-                Ok(form)
-            })
-            .await
-    }
-
     pub async fn upsert_form(&self, space_id: &str, form_def: &Value) -> Result<()> {
         self.upsert_form_result(space_id, form_def)
             .await
@@ -5236,481 +5023,7 @@ impl UgoiteService {
             .await
     }
 
-    /// Lists current Composition Entries for the principal-free local Core
-    /// path. Server adapters must use the authorized variant below.
-    pub async fn list_compositions_local_page(
-        &self,
-        space_id: &str,
-        limit: usize,
-        offset: usize,
-    ) -> Result<composition::RawCompositionListPage> {
-        composition::validate_list_page(limit, offset)?;
-        self.validate_complete_space(space_id).await?;
-        composition::read_composition_page(
-            &self.operator,
-            &self.workspace_path(space_id),
-            EntryScope::AllCurrent,
-            limit,
-            offset,
-        )
-        .await
-    }
-
-    /// Lists current Composition Entries after rechecking current Space,
-    /// Form, and Entry read authorization. A denied Space or Form produces an
-    /// empty page so the response contains no Composition metadata.
-    pub async fn list_compositions_authorized_for_principals_page(
-        &self,
-        space_id: &str,
-        principal_ids: &[Uuid],
-        limit: usize,
-        offset: usize,
-    ) -> Result<composition::RawCompositionListPage> {
-        require_nonempty_authorized_principals(principal_ids)?;
-        composition::validate_list_page(limit, offset)?;
-        self.validate_complete_space(space_id).await?;
-        Authorizer::new(self.operator.clone())
-            .with_state_lock(space_id, |state| async move {
-                let scopes = self
-                    .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                    .await?;
-                let Some(entry_scope) = scopes
-                    .get(&composition::COMPOSITION_REGISTRY_FORM_NAME.to_ascii_lowercase())
-                    .cloned()
-                else {
-                    return Ok(composition::RawCompositionListPage {
-                        items: Vec::new(),
-                        offset,
-                        limit,
-                        has_more: false,
-                    });
-                };
-                composition::read_composition_page(
-                    &self.operator,
-                    &self.workspace_path(space_id),
-                    entry_scope,
-                    limit,
-                    offset,
-                )
-                .await
-            })
-            .await
-    }
-
-    /// Reads the current raw Composition revision for the principal-free local
-    /// Core path. Server adapters must use the authorized variant below.
-    pub async fn get_composition_raw_local(
-        &self,
-        space_id: &str,
-        entry_id: &str,
-    ) -> Result<composition::RawCompositionRevision> {
-        self.validate_complete_space(space_id).await?;
-        validate_storage_id(validate_entry_id(entry_id))?;
-        composition::read_composition_raw(&self.operator, &self.workspace_path(space_id), entry_id)
-            .await?
-            .ok_or_else(|| composition_entry_not_found(entry_id))
-    }
-
-    /// Reads the current raw Composition revision through the current Form
-    /// and Entry ACLs. Missing and denied identifiers share the existing
-    /// EntryNotFound projection.
-    pub async fn get_composition_raw_authorized_for_principals(
-        &self,
-        space_id: &str,
-        entry_id: &str,
-        principal_ids: &[Uuid],
-    ) -> Result<composition::RawCompositionRevision> {
-        require_nonempty_authorized_principals(principal_ids)?;
-        self.validate_complete_space(space_id).await?;
-        validate_storage_id(validate_entry_id(entry_id))?;
-        let parsed_entry_id = parse_entry_id(entry_id)?;
-        Authorizer::new(self.operator.clone())
-            .with_state_lock(space_id, |state| async move {
-                let scopes = self
-                    .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                    .await?;
-                require_composition_entry_read_scope(&scopes, parsed_entry_id, entry_id)?;
-                composition::read_composition_raw(
-                    &self.operator,
-                    &self.workspace_path(space_id),
-                    entry_id,
-                )
-                .await?
-                .ok_or_else(|| composition_entry_not_found(entry_id))
-            })
-            .await
-    }
-
-    /// Create or update one Composition Entry after validating the canonical
-    /// document, current Entry authorization, and exact update base revision.
-    pub async fn save_composition_authorized_for_principals(
-        &self,
-        space_id: &str,
-        request: composition::CompositionSaveRequest,
-        author: &str,
-        principal_ids: &[Uuid],
-    ) -> Result<composition::CompositionSaveResult> {
-        let operation_id = Uuid::now_v7().to_string();
-        self.save_composition_authorized_for_principals_with_operation_id(
-            space_id,
-            request,
-            author,
-            principal_ids,
-            &operation_id,
-        )
-        .await
-    }
-
     // Save preflight holds the authorization lease across publication; keep that large future off adapter and test worker stacks.
-    pub fn save_composition_authorized_for_principals_with_operation_id<'a>(
-        &'a self,
-        space_id: &'a str,
-        request: composition::CompositionSaveRequest,
-        author: &'a str,
-        principal_ids: &'a [Uuid],
-        operation_id: &'a str,
-    ) -> BoxFuture<'a, Result<composition::CompositionSaveResult>> {
-        Box::pin(async move {
-            let mut request = request;
-            require_nonempty_authorized_principals(principal_ids)?;
-            composition::validate_operation_id(operation_id)?;
-            if request.entry_id.is_some() != request.base_revision_id.is_some() {
-                return Err(AppError::invalid_input(
-                    ErrorCode::InvalidInput,
-                    "Composition updates require an entry ID and exact base revision",
-                )
-                .into());
-            }
-            // Validate before any Registry Form creation so malformed or
-            // unsupported documents leave the Space unchanged.
-            let request_yaml =
-                ugoite_domain::composition::canonicalize_composition(&request.document)
-                    .map_err(|diagnostic| {
-                        AppError::invalid_input(ErrorCode::InvalidInput, diagnostic.as_str())
-                    })?
-                    .yaml;
-            self.ensure_mutation_admitted(space_id).await?;
-            self.validate_complete_space(space_id).await?;
-            let entry_id = request.entry_id.unwrap_or_else(|| {
-                composition::composition_entry_id_for_operation(space_id, operation_id)
-            });
-            let entry_id_text = entry_id.to_string();
-            validate_storage_id(validate_entry_id(&entry_id_text))?;
-            if let Some(base_revision_id) = request.base_revision_id {
-                validate_storage_id(validate_revision_id(&base_revision_id.to_string()))?;
-            }
-            let action = if request.entry_id.is_some() {
-                Action::Update
-            } else {
-                Action::Create
-            };
-            let is_create = request.entry_id.is_none();
-            let (state, authorization_lease) = Authorizer::new(self.operator.clone())
-                .acquire_state_lease(space_id)
-                .await?;
-            self.require_action_for_principals_in_state(
-                &state,
-                &entry_id_text,
-                ResourceKind::Entry,
-                action,
-                principal_ids,
-            )?;
-            let registry_resource = ResourceRef {
-                kind: ResourceKind::Form,
-                id: composition::COMPOSITION_REGISTRY_FORM_NAME.to_string(),
-                parent: None,
-            };
-            for principal_id in principal_ids {
-                if !effective_actions_for_state(&state, *principal_id, Some(&registry_resource))?
-                    .contains(&Action::Read)
-                {
-                    return Err(AppError::forbidden("Form is not readable").into());
-                }
-            }
-            // Idempotent receipt recovery skips current query planning, but it
-            // must still honor current read authority for every submitted source.
-            let current_form_scopes = self
-                .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                .await?;
-            let current_forms = iceberg_store::native_workspace_read_only(
-                &self.operator,
-                &self.workspace_path(space_id),
-            )
-            .await?
-            .list_forms_bounded(
-                MAX_AUTHORIZED_SCOPE_FORMS,
-                MAX_AUTHORIZED_SCOPE_FORM_DEFINITION_BYTES,
-            )
-            .await?;
-            for node in &request.document.spec.variables {
-                let ugoite_domain::composition::VariableGraphNodeKind::Query { query, .. } =
-                    &node.kind
-                else {
-                    continue;
-                };
-                let ugoite_domain::composition::VariableGraphQueryDefinition::InlineSql { sql } =
-                    &query.definition;
-                let normalized_sql = index::normalize_sql_template(sql).map_err(|error| {
-                    AppError::invalid_input(ErrorCode::InvalidInput, error.to_string())
-                })?;
-                let mut referenced = index::quoted_form_name_references(&normalized_sql)?;
-                referenced.extend(index::quoted_form_relation_names(&normalized_sql)?);
-                referenced.extend(
-                    query
-                        .form_bindings
-                        .iter()
-                        .map(|binding| binding.relation.clone()),
-                );
-                for form in &current_forms {
-                    if referenced.iter().any(|name| {
-                        name.eq_ignore_ascii_case(&form.name)
-                            || name.eq_ignore_ascii_case(&ugoite_domain::form::sql_relation_name(
-                                form.id,
-                            ))
-                    }) && !current_form_scopes.contains_key(&form.name.to_ascii_lowercase())
-                    {
-                        return Err(AppError::forbidden("Form is not readable").into());
-                    }
-                }
-            }
-            if let Some(result) = composition::recover_published_composition_save(
-                &self.operator,
-                space_id,
-                &self.workspace_path(space_id),
-                &request,
-                &request_yaml,
-                author,
-                operation_id,
-            )
-            .await?
-            {
-                return Ok(result);
-            }
-            let workspace = self.workspace_path(space_id);
-            let readable_form_scopes = self
-                .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                .await?;
-            let read_only_workspace =
-                iceberg_store::native_workspace_read_only(&self.operator, &workspace).await?;
-            let readable_forms = read_only_workspace
-                .list_forms_bounded(
-                    MAX_AUTHORIZED_SCOPE_FORMS,
-                    MAX_AUTHORIZED_SCOPE_FORM_DEFINITION_BYTES,
-                )
-                .await?
-                .into_iter()
-                .filter(|form| readable_form_scopes.contains_key(&form.name.to_ascii_lowercase()))
-                .collect::<Vec<_>>();
-            let previous_document = match (request.entry_id, request.base_revision_id) {
-                (Some(entry_id), Some(base_revision_id)) => Some(
-                    composition_local_save::read_exact_base_document(
-                        &self.operator,
-                        &workspace,
-                        &entry_id.to_string(),
-                        &base_revision_id.to_string(),
-                    )
-                    .await?,
-                ),
-                _ => None,
-            };
-            let query_inputs = composition_resolver::composition_save_query_inputs(
-                &request.document,
-                previous_document.as_ref(),
-                &readable_forms,
-            )?;
-            composition_resolver::resolve_and_apply_save_query_metadata(
-                self,
-                space_id,
-                &mut request.document,
-                query_inputs,
-                Some(principal_ids),
-                Some(&state),
-                || {
-                    AppError::not_found(
-                        ErrorCode::FormNotFound,
-                        "Composition query Form is not available",
-                    )
-                },
-            )
-            .await?;
-            if !request.document.has_complete_query_descriptors() {
-                return Err(AppError::invalid_input(
-                    ErrorCode::InvalidInput,
-                    "Composition queries require server-confirmed result descriptors",
-                )
-                .into());
-            }
-            let canonical = ugoite_domain::composition::canonicalize_composition(&request.document)
-                .map_err(|diagnostic| {
-                    AppError::invalid_input(ErrorCode::InvalidInput, diagnostic.as_str())
-                })?;
-            request.document = canonical.document.clone();
-
-            let exact_head_proof = self
-                .preflight_composition_save_authorized(
-                    space_id,
-                    principal_ids,
-                    &canonical.yaml,
-                    &state,
-                )
-                .await?;
-
-            authorization_lease.prepare_mutation().await?;
-            let scopes = self
-                .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                .await?;
-            // A first save may initialize the Registry Form and Entry in one
-            // publication. The explicit Form read authorization above is checked
-            // against the held state even when the Form is not yet published, so
-            // requiring a materialized EntryScope here would force a preparatory
-            // Registry publication and make a failed save visible.
-            if request.entry_id.is_some()
-                && !scopes
-                    .contains_key(&composition::COMPOSITION_REGISTRY_FORM_NAME.to_ascii_lowercase())
-            {
-                return Err(AppError::forbidden("Form is not readable").into());
-            }
-            let result = crate::authorization::with_authorization_write_fence(
-                authorization_lease.write_fence(),
-                composition::save_composition_with_head_proof(
-                    &self.operator,
-                    space_id,
-                    &workspace,
-                    request,
-                    entry_id,
-                    canonical,
-                    author,
-                    operation_id,
-                    &request_yaml,
-                    Some(&exact_head_proof),
-                ),
-            )
-            .await?;
-            let committed_revision_id = result.revision_id.to_string();
-            self.record_committed_entry_revision_id(
-                space_id,
-                &entry_id_text,
-                &committed_revision_id,
-                if is_create {
-                    crate::mutation_audit::ENTRY_CREATED_ACTION
-                } else {
-                    crate::mutation_audit::ENTRY_UPDATED_ACTION
-                },
-            )
-            .await;
-            Ok(result)
-        })
-    }
-
-    /// Reads exactly the requested raw Composition revision for the
-    /// principal-free local Core path. It never falls back to latest.
-    pub async fn get_composition_raw_revision_local(
-        &self,
-        space_id: &str,
-        entry_id: &str,
-        revision_id: &str,
-    ) -> Result<composition::RawCompositionRevision> {
-        self.validate_complete_space(space_id).await?;
-        validate_storage_id(validate_entry_id(entry_id))?;
-        validate_storage_id(validate_revision_id(revision_id))?;
-        composition::read_composition_raw_revision(
-            &self.operator,
-            &self.workspace_path(space_id),
-            entry_id,
-            revision_id,
-        )
-        .await?
-        .ok_or_else(|| composition_entry_not_found(entry_id))
-    }
-
-    /// Reads exactly the requested raw Composition revision. It never falls
-    /// back to the latest revision and rechecks current Form/Entry ACLs.
-    pub async fn get_composition_raw_revision_authorized_for_principals(
-        &self,
-        space_id: &str,
-        entry_id: &str,
-        revision_id: &str,
-        principal_ids: &[Uuid],
-    ) -> Result<composition::RawCompositionRevision> {
-        require_nonempty_authorized_principals(principal_ids)?;
-        self.validate_complete_space(space_id).await?;
-        validate_storage_id(validate_entry_id(entry_id))?;
-        validate_storage_id(validate_revision_id(revision_id))?;
-        let parsed_entry_id = parse_entry_id(entry_id)?;
-        Authorizer::new(self.operator.clone())
-            .with_state_lock(space_id, |state| async move {
-                let scopes = self
-                    .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                    .await?;
-                require_composition_entry_read_scope(&scopes, parsed_entry_id, entry_id)?;
-                composition::read_composition_raw_revision(
-                    &self.operator,
-                    &self.workspace_path(space_id),
-                    entry_id,
-                    revision_id,
-                )
-                .await?
-                .ok_or_else(|| composition_entry_not_found(entry_id))
-            })
-            .await
-    }
-
-    /// Reads a page from the raw append-only Composition history for the
-    /// principal-free local Core path. The result limit is bounded.
-    pub async fn composition_history_local_page(
-        &self,
-        space_id: &str,
-        entry_id: &str,
-        limit: usize,
-        offset: usize,
-    ) -> Result<composition::RawCompositionHistoryPage> {
-        composition::validate_history_page(limit)?;
-        self.validate_complete_space(space_id).await?;
-        validate_storage_id(validate_entry_id(entry_id))?;
-        composition::read_composition_history_page(
-            &self.operator,
-            &self.workspace_path(space_id),
-            entry_id,
-            limit,
-            offset,
-        )
-        .await?
-        .ok_or_else(|| composition_entry_not_found(entry_id))
-    }
-
-    /// Reads a page from the raw append-only Composition history after
-    /// rechecking current Form/Entry ACLs.
-    pub async fn composition_history_authorized_for_principals_page(
-        &self,
-        space_id: &str,
-        entry_id: &str,
-        principal_ids: &[Uuid],
-        limit: usize,
-        offset: usize,
-    ) -> Result<composition::RawCompositionHistoryPage> {
-        require_nonempty_authorized_principals(principal_ids)?;
-        composition::validate_history_page(limit)?;
-        self.validate_complete_space(space_id).await?;
-        validate_storage_id(validate_entry_id(entry_id))?;
-        let parsed_entry_id = parse_entry_id(entry_id)?;
-        Authorizer::new(self.operator.clone())
-            .with_state_lock(space_id, |state| async move {
-                let scopes = self
-                    .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                    .await?;
-                require_composition_entry_read_scope(&scopes, parsed_entry_id, entry_id)?;
-                composition::read_composition_history_page(
-                    &self.operator,
-                    &self.workspace_path(space_id),
-                    entry_id,
-                    limit,
-                    offset,
-                )
-                .await?
-                .ok_or_else(|| composition_entry_not_found(entry_id))
-            })
-            .await
-    }
 
     pub async fn entry_history_at_pin(
         &self,
@@ -6987,7 +6300,6 @@ impl UgoiteService {
             include_exact_integer_values: false,
             limit: 1,
             continuation: None,
-            execution_id: None,
             saved_sql: request.saved_sql,
             binding_base: request.binding_base,
             form_binding_guards: request.form_binding_guards,
@@ -7024,48 +6336,9 @@ impl UgoiteService {
         space_id: &str,
         request: SqlQueryRequest,
     ) -> Result<SqlQueryPage> {
-        self.query_sql_local_with_composition_context(space_id, request, None, None)
-            .await
-    }
-
-    /// Executes one stateless SQL page for a local graph evaluation. The
-    /// Publication and graph fingerprint are fixed by the evaluation and
-    /// carried by any continuation issued for this query variable.
-    pub(crate) async fn query_sql_local_for_composition(
-        &self,
-        space_id: &str,
-        request: SqlQueryRequest,
-        publication: &PublicationRef,
-        context_fingerprint: &str,
-    ) -> Result<SqlQueryPage> {
-        self.query_sql_local_with_composition_context(
-            space_id,
-            request,
-            Some(publication),
-            Some(context_fingerprint),
-        )
-        .await
-    }
-
-    async fn query_sql_local_with_composition_context(
-        &self,
-        space_id: &str,
-        request: SqlQueryRequest,
-        pinned_publication: Option<&PublicationRef>,
-        continuation_context_fingerprint: Option<&str>,
-    ) -> Result<SqlQueryPage> {
         const LOCAL_AUTHORIZATION_FINGERPRINT: &str = "local-operator";
 
         request.validate().map_err(sql_query_contract_error)?;
-        let request_fingerprint = if request.execution_id.is_some() {
-            Some(
-                request
-                    .execution_fingerprint()
-                    .map_err(sql_query_contract_error)?,
-            )
-        } else {
-            None
-        };
         let mut prepared =
             sql_execution::prepare_sql_request(self, space_id, &request, None).await?;
         self.validate_complete_space(space_id).await?;
@@ -7077,16 +6350,6 @@ impl UgoiteService {
                 SqlContinuation::decode(value, &signing_key).map_err(sql_query_contract_error)
             })
             .transpose()?;
-        if continuation.as_ref().is_some_and(|cursor| {
-            cursor.purpose != SqlContinuationPurpose::Page
-                || cursor.composition_entry_id.as_deref().is_some()
-        }) {
-            return Err(AppError::invalid_input(
-                ErrorCode::InvalidInput,
-                "SQL continuation is not a page cursor",
-            )
-            .into());
-        }
         let (sql_fingerprint, parameter_fingerprint) =
             sql_execution::page_continuation_fingerprints(&request, &prepared)?;
         let space_uid = self.space_uid(space_id).await?;
@@ -7101,7 +6364,6 @@ impl UgoiteService {
                     &prepared,
                     &sql_fingerprint,
                     &parameter_fingerprint,
-                    continuation_context_fingerprint,
                 )?;
                 cursor
                     .authorize(LOCAL_AUTHORIZATION_FINGERPRINT)
@@ -7110,21 +6372,8 @@ impl UgoiteService {
                 workspace.resolve_publication(&publication).await?;
                 (publication, cursor.offset)
             }
-            None => {
-                let publication = match pinned_publication {
-                    Some(publication) => publication.clone(),
-                    None => workspace.current_publication().await?,
-                };
-                (publication, 0)
-            }
+            None => (workspace.current_publication().await?, 0),
         };
-        if pinned_publication.is_some_and(|pinned| pinned != &publication) {
-            return Err(AppError::invalid_input(
-                ErrorCode::InvalidInput,
-                "SQL continuation belongs to another Composition publication",
-            )
-            .into());
-        }
         let checkpoint = workspace.resolve_publication(&publication).await?;
         let forms = workspace.forms_at_checkpoint(&checkpoint).await?;
         let relation_scopes = sql_execution::all_current_relation_scopes(&forms);
@@ -7159,15 +6408,13 @@ impl UgoiteService {
             Some(sql_execution::encode_page_continuation(
                 sql_execution::SqlPageContinuationContext {
                     space_uid: space_uid.into(),
-                    publication: publication.clone(),
+                    publication,
                     sql_fingerprint,
                     parameter_fingerprint,
                     authorization_fingerprint: LOCAL_AUTHORIZATION_FINGERPRINT.to_string(),
                     next_offset: page.next_offset,
                     request: &request,
                     prepared: &prepared,
-                    composition_entry_id: None,
-                    context_fingerprint: continuation_context_fingerprint,
                     signing_key: &signing_key,
                 },
             )?)
@@ -7179,11 +6426,8 @@ impl UgoiteService {
             rows: page.rows,
             has_more: page.has_more,
             next,
-            execution_id: request.execution_id,
-            request_fingerprint,
             result_schema: Some(result_schema),
             exact_integer_rows: page.exact_integer_rows,
-            composition_count_snapshot: None,
         })
     }
 
@@ -7248,16 +6492,8 @@ impl UgoiteService {
         principal_ids: &[Uuid],
         request: SqlQueryRequest,
     ) -> Result<SqlQueryPage> {
-        self.query_sql_authorized_with_context(
-            space_id,
-            principal_ids,
-            request,
-            None,
-            None,
-            None,
-            None,
-        )
-        .await
+        self.query_sql_authorized_with_context(space_id, principal_ids, request)
+            .await
     }
 
     /// Plans one SQL request against the current authorized publication and
@@ -7289,7 +6525,6 @@ impl UgoiteService {
             include_exact_integer_values: false,
             limit: 1,
             continuation: None,
-            execution_id: None,
             saved_sql: request.saved_sql,
             binding_base: request.binding_base,
             form_binding_guards: request.form_binding_guards,
@@ -7327,94 +6562,20 @@ impl UgoiteService {
         Ok(SqlQueryPlan { result_schema })
     }
 
-    /// Executes one SQL page for an authorized Composition evaluation. The
-    /// trusted Composition identity, publication, and graph fingerprint are
-    /// attached to a signed continuation and rechecked on every page.
-    pub(crate) async fn query_sql_authorized_for_composition(
-        &self,
-        space_id: &str,
-        principal_ids: &[Uuid],
-        request: SqlQueryRequest,
-        composition_entry_id: Option<&str>,
-        publication: &PublicationRef,
-        context_fingerprint: &str,
-    ) -> Result<SqlQueryPage> {
-        self.query_sql_authorized_with_context(
-            space_id,
-            principal_ids,
-            request,
-            composition_entry_id,
-            Some(publication),
-            Some(context_fingerprint),
-            None,
-        )
-        .await
-    }
-
-    // Composition query authorization passes the pinned snapshot alongside
-    // the saved-entry/publication context to prevent a fresh-state fallback.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) async fn query_sql_authorized_for_composition_with_state(
-        &self,
-        space_id: &str,
-        principal_ids: &[Uuid],
-        request: SqlQueryRequest,
-        composition_entry_id: Option<&str>,
-        publication: &PublicationRef,
-        context_fingerprint: &str,
-        authorization_state: &AuthorizationState,
-    ) -> Result<SqlQueryPage> {
-        self.query_sql_authorized_with_context(
-            space_id,
-            principal_ids,
-            request,
-            composition_entry_id,
-            Some(publication),
-            Some(context_fingerprint),
-            Some(authorization_state),
-        )
-        .await
-    }
-
-    // These optional context fields represent a single pinned continuation
-    // boundary and remain explicit to avoid mixing fresh and pinned state.
-    #[allow(clippy::too_many_arguments)]
     async fn query_sql_authorized_with_context(
         &self,
         space_id: &str,
         principal_ids: &[Uuid],
         request: SqlQueryRequest,
-        composition_entry_id: Option<&str>,
-        pinned_publication: Option<&PublicationRef>,
-        continuation_context_fingerprint: Option<&str>,
-        authorization_state: Option<&AuthorizationState>,
     ) -> Result<SqlQueryPage> {
         request.validate().map_err(sql_query_contract_error)?;
-        let request_fingerprint = if request.execution_id.is_some() {
-            Some(
-                request
-                    .execution_fingerprint()
-                    .map_err(sql_query_contract_error)?,
-            )
-        } else {
-            None
-        };
         require_nonempty_authorized_principals(principal_ids)?;
         self.validate_complete_space(space_id).await?;
-        let (owned_state, _authorization_lease) = match authorization_state {
-            Some(_) => (None, None),
-            None => {
-                let (state, lease) = Authorizer::new(self.operator.clone())
-                    .acquire_state_lease(space_id)
-                    .await?;
-                (Some(state), Some(lease))
-            }
-        };
-        let state = authorization_state
-            .or(owned_state.as_ref())
-            .expect("authorized SQL execution has authorization state");
+        let (state, _authorization_lease) = Authorizer::new(self.operator.clone())
+            .acquire_state_lease(space_id)
+            .await?;
         for principal_id in principal_ids {
-            if !effective_actions_for_state(state, *principal_id, None)?.contains(&Action::Read) {
+            if !effective_actions_for_state(&state, *principal_id, None)?.contains(&Action::Read) {
                 return Err(
                     AppError::forbidden("principal is not authorized to read this Space").into(),
                 );
@@ -7425,7 +6586,7 @@ impl UgoiteService {
             space_id,
             &request,
             Some(sql_execution::SqlSourceAuthorization {
-                state,
+                state: &state,
                 principal_ids,
             }),
         )
@@ -7440,20 +6601,9 @@ impl UgoiteService {
                 SqlContinuation::decode(value, &signing_key).map_err(sql_query_contract_error)
             })
             .transpose()?;
-        if continuation.as_ref().is_some_and(|cursor| {
-            cursor.purpose != SqlContinuationPurpose::Page
-                || cursor.composition_entry_id.as_deref() != composition_entry_id
-        }) {
-            return Err(AppError::invalid_input(
-                ErrorCode::InvalidInput,
-                "SQL continuation is not a page cursor for this Composition",
-            )
-            .into());
-        }
-        let effective_parameter_types = prepared.parameter_types.clone();
         let (sql_fingerprint, parameter_fingerprint) =
             sql_execution::page_continuation_fingerprints(&request, &prepared)?;
-        let authorization_fingerprint = sql_query_authorization_fingerprint(state, principal_ids)?;
+        let authorization_fingerprint = sql_query_authorization_fingerprint(&state, principal_ids)?;
         let workspace =
             iceberg_store::native_workspace(&self.operator, &self.workspace_path(space_id)).await?;
         let (publication, offset) = match continuation {
@@ -7465,43 +6615,20 @@ impl UgoiteService {
                     &prepared,
                     &sql_fingerprint,
                     &parameter_fingerprint,
-                    continuation_context_fingerprint,
                 )?;
                 cursor
                     .authorize(&authorization_fingerprint)
                     .map_err(sql_query_contract_error)?;
                 let publication = cursor.publication.clone();
-                if pinned_publication.is_some_and(|pinned| pinned != &publication) {
-                    return Err(AppError::invalid_input(
-                        ErrorCode::InvalidInput,
-                        "SQL continuation belongs to another Composition publication",
-                    )
-                    .into());
-                }
                 workspace.resolve_publication(&publication).await?;
                 (publication, cursor.offset)
             }
-            None => {
-                let publication = match pinned_publication {
-                    Some(publication) => publication.clone(),
-                    None => workspace.current_publication().await?,
-                };
-                (publication, 0)
-            }
+            None => (workspace.current_publication().await?, 0),
         };
         let checkpoint = workspace.resolve_publication(&publication).await?;
         let forms = workspace.forms_at_checkpoint(&checkpoint).await?;
-        if let Some(composition_entry_id) = composition_entry_id {
-            let composition_scopes =
-                Self::authorized_form_entry_scopes_for_forms(state, principal_ids, forms.clone())?;
-            require_composition_entry_read_scope(
-                &composition_scopes,
-                parse_entry_id(composition_entry_id)?,
-                composition_entry_id,
-            )?;
-        }
         let relation_scopes =
-            sql_execution::authorized_relation_scopes(state, principal_ids, &forms)?;
+            sql_execution::authorized_relation_scopes(&state, principal_ids, &forms)?;
         let execution_sql = sql_execution::bind_sql_to_forms(&prepared, &forms, &relation_scopes)?;
         let fetch_limit = request
             .limit
@@ -7540,61 +6667,19 @@ impl UgoiteService {
                     next_offset: page.next_offset,
                     request: &request,
                     prepared: &prepared,
-                    composition_entry_id,
-                    context_fingerprint: continuation_context_fingerprint,
                     signing_key: &signing_key,
                 },
             )?)
         } else {
             None
         };
-        let composition_count_snapshot =
-            match (pinned_publication, continuation_context_fingerprint) {
-                (Some(publication), Some(context_fingerprint)) => {
-                    // Count requests use portable SQL rebound to Form IDs,
-                    // while graph page requests use the authored Form name.
-                    // Fingerprint the SQL after Form binding so both requests
-                    // identify the same execution at the pinned publication.
-                    let count_sql_fingerprint = request
-                        .sql_fingerprint(&execution_sql)
-                        .map_err(sql_query_contract_error)?;
-                    let snapshot_parameter_fingerprint = SqlQueryRequest {
-                        parameter_types: effective_parameter_types.clone(),
-                        ..request.clone()
-                    }
-                    .typed_parameter_fingerprint(&effective_parameter_types)
-                    .map_err(sql_query_contract_error)?;
-                    let mut snapshot = SqlContinuation::new(
-                        state.space_uid.into(),
-                        publication.clone(),
-                        count_sql_fingerprint,
-                        snapshot_parameter_fingerprint,
-                        authorization_fingerprint,
-                        0,
-                    )?;
-                    snapshot.purpose = SqlContinuationPurpose::CompositionCountSnapshot;
-                    snapshot.saved_sql = request.saved_sql.clone();
-                    snapshot.binding_fingerprint = prepared
-                        .saved_revision
-                        .as_ref()
-                        .map(saved_sql_binding_fingerprint)
-                        .transpose()?;
-                    snapshot.context_fingerprint = Some(context_fingerprint.to_owned());
-                    snapshot.composition_entry_id = composition_entry_id.map(str::to_owned);
-                    Some(snapshot.encode(&signing_key)?)
-                }
-                _ => None,
-            };
         Ok(SqlQueryPage {
             columns,
             rows: page.rows,
             has_more: page.has_more,
             next,
-            execution_id: request.execution_id,
-            request_fingerprint,
             result_schema: Some(result_schema),
             exact_integer_rows: page.exact_integer_rows,
-            composition_count_snapshot,
         })
     }
 
@@ -7630,68 +6715,13 @@ impl UgoiteService {
             }),
         )
         .await?;
-        let signing_key = self.sql_query_signing_key(space_id).await?;
-        let composition_snapshot = request
-            .composition_count_snapshot
-            .as_deref()
-            .map(|token| {
-                SqlContinuation::decode(token, &signing_key).map_err(sql_query_contract_error)
-            })
-            .transpose()?;
-        let authorization_fingerprint = sql_query_authorization_fingerprint(&state, principal_ids)?;
-        let count_query = SqlQueryRequest {
-            parameter_types: prepared.parameter_types.clone(),
-            ..query_request
-        };
-        let effective_parameter_types = prepared.parameter_types.clone();
-        let parameter_fingerprint = count_query
-            .typed_parameter_fingerprint(&effective_parameter_types)
-            .map_err(sql_query_contract_error)?;
-        if let Some(snapshot) = &composition_snapshot {
-            let space_uid = self.space_uid(space_id).await?;
-            if snapshot.purpose != SqlContinuationPurpose::CompositionCountSnapshot
-                || snapshot.offset != 0
-                || snapshot.space_id.as_uuid() != space_uid
-                || snapshot.context_fingerprint.is_none()
-                || snapshot.parameter_fingerprint != parameter_fingerprint
-                || snapshot.saved_sql != request.saved_sql
-                || snapshot.binding_fingerprint
-                    != prepared
-                        .saved_revision
-                        .as_ref()
-                        .map(saved_sql_binding_fingerprint)
-                        .transpose()?
-            {
-                return Err(AppError::invalid_input(
-                    ErrorCode::InvalidInput,
-                    "Composition Count snapshot does not match the SQL request",
-                )
-                .into());
-            }
-            snapshot
-                .authorize(&authorization_fingerprint)
-                .map_err(sql_query_contract_error)?;
-        }
         let workspace =
             iceberg_store::native_workspace(&self.operator, &self.workspace_path(space_id)).await?;
-        let publication = match &composition_snapshot {
-            Some(snapshot) => snapshot.publication.clone(),
-            None => workspace.current_publication().await?,
-        };
+        let publication = workspace.current_publication().await?;
         let checkpoint = workspace.resolve_publication(&publication).await?;
         let forms = workspace.forms_at_checkpoint(&checkpoint).await?;
         let named_scopes =
             Self::authorized_form_entry_scopes_for_forms(&state, principal_ids, forms.clone())?;
-        if let Some(composition_entry_id) = composition_snapshot
-            .as_ref()
-            .and_then(|snapshot| snapshot.composition_entry_id.as_deref())
-        {
-            require_composition_entry_read_scope(
-                &named_scopes,
-                parse_entry_id(composition_entry_id)?,
-                composition_entry_id,
-            )?;
-        }
         let relation_scopes = forms
             .iter()
             .filter_map(|form| {
@@ -7702,18 +6732,6 @@ impl UgoiteService {
             })
             .collect::<BTreeMap<_, _>>();
         let execution_sql = sql_execution::bind_sql_to_forms(&prepared, &forms, &relation_scopes)?;
-        if let Some(snapshot) = &composition_snapshot {
-            let sql_fingerprint = count_query
-                .sql_fingerprint(&execution_sql)
-                .map_err(sql_query_contract_error)?;
-            if snapshot.sql_fingerprint != sql_fingerprint {
-                return Err(AppError::invalid_input(
-                    ErrorCode::InvalidInput,
-                    "Composition Count snapshot does not match the SQL request",
-                )
-                .into());
-            }
-        }
         index::execute_sql_query_authorized_by_form_count_at_checkpoint_stateless(
             &self.operator,
             &self.workspace_path(space_id),
@@ -8801,32 +7819,6 @@ fn parse_entry_id(value: &str) -> Result<ugoite_domain::id::EntryId> {
         Uuid::parse_str(value)
             .unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_URL, value.as_bytes())),
     ))
-}
-
-fn composition_entry_not_found(entry_id: &str) -> anyhow::Error {
-    AppError::not_found(
-        ErrorCode::EntryNotFound,
-        format!("Entry not found: {entry_id}"),
-    )
-    .into()
-}
-
-fn require_composition_entry_read_scope(
-    scopes: &BTreeMap<String, EntryScope>,
-    entry_id: EntryId,
-    entry_id_text: &str,
-) -> Result<()> {
-    let registry_scope =
-        scopes.get(&composition::COMPOSITION_REGISTRY_FORM_NAME.to_ascii_lowercase());
-    let readable = registry_scope.is_some_and(|scope| match scope {
-        EntryScope::AllCurrent => true,
-        EntryScope::Only(entry_ids) => entry_ids.contains(&entry_id),
-        EntryScope::AllExcept(entry_ids) => !entry_ids.contains(&entry_id),
-    });
-    if !readable {
-        return Err(composition_entry_not_found(entry_id_text));
-    }
-    Ok(())
 }
 
 fn parse_revision_id(value: &str) -> Result<ugoite_domain::id::RevisionId> {

@@ -27,8 +27,7 @@ An EntryQuery matching set contains only scope, text, and filters. The
 `entry.query.count` operation consumes that complete set against one current
 Form publication and current authorization boundary; sort, cursor, page limit,
 and visible table projection do not affect the result. It reuses the canonical
-EntryQuery filter compiler. Current Text-first Composition query variables use
-inline SQL and do not use EntryQuery's matching-set count contract.
+EntryQuery filter compiler.
 
 The cursor is signed and contains the Space identity, immutable PublicationRef,
 query fingerprint, current-authorization fingerprint, typed sort tuple, Form

@@ -11,7 +11,7 @@ requirements:
         - frontend/src/components/HistoryChangeTable.tsx#symbol=HistoryChangeTable
         - spec:FEAT-SRCH-001#target.entry-result-table
       semantic-row-ownership:
-        statement: Entry, Saved SQL, History Change, and Composition source rows keep surface-owned selection and
+        statement: Entry, Saved SQL, and History Change rows keep surface-owned selection and
           open semantics; shared presentation never reinterprets one surface row as another surface row.
         governed_by:
         - POL-006#rule.default

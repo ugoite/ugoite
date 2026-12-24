@@ -23,14 +23,13 @@ Tests are organized around the shared Rust core and thin adapters.
   `crates/ugoite-iceberg/tests/fixtures/` is exercised through the authoritative
   Space, publication, and history reader paths. It is a semantic oracle rather
   than a byte-for-byte snapshot of Iceberg internals.
-- The older-CLI Knowledge preservation check runs the pinned v0.2.1 CLI against
-  a Space after the current implementation saves a Composition. It verifies
-  the older CLI can read and append unrelated Knowledge, then checks that
-  reopening with the current implementation preserves both histories. It does
-  not resolve, preview, execute, or rewrite the Composition with the older CLI.
-  `mise run test:older-cli-knowledge-preservation` downloads and verifies the release
-  manifest and platform archive digest. The hosted `ci:lane:rust-test` lane
-  runs this check conditionally through its helper script; it is outside both
+- The older-CLI Knowledge preservation check runs the pinned v0.2.1 CLI against a
+  Space containing ordinary Form and Entry Knowledge. It verifies the released
+  CLI can read and append an Entry revision, then checks that the current reader
+  opens the appended values and history. `mise run
+  test:older-cli-knowledge-preservation` downloads and verifies the release
+  manifest and platform archive digest. The hosted `ci:lane:rust-test` lane runs
+  this check conditionally through its helper script; it is outside both
   `mise run test:rust` and the root `mise run test` task.
 - `xtask` checks OpenAPI drift, architectural dependency rules, and stale
   current-stack documentation.
@@ -61,7 +60,7 @@ Use focused crate/package tests while developing, then run `mise run ci` for the
 ordinary repository checks or `mise run ci:merge` for the full hosted merge
 evidence. The merge entry also runs frontend coverage, the released older-CLI
 preservation check, isolated S3 acceptance, CP1 acceptance, and all required
-artifact-backed E2E groups, including Composition pagination and source ACL.
+artifact-backed E2E groups.
 
 Changes that can affect Space ownership, authority, publication reachability,
 history reconstruction, or adapter authority must also carry the Knowledge

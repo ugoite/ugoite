@@ -72,28 +72,3 @@ export const spaceHistoryPath = (spaceId: string) =>
 export const spaceSettingsPath = (spaceId: string, query = "") =>
   spacePath(spaceId, query ? `settings${query}` : "settings");
 export const spaceSqlPath = (spaceId: string) => spacePath(spaceId, "sql");
-export const spaceCompositionsPath = (spaceId: string) =>
-  spacePath(spaceId, "compositions");
-export const spaceCompositionNewPath = (spaceId: string) =>
-  `${spaceCompositionsPath(spaceId)}/new`;
-export const spaceCompositionRevisionPath = (
-  spaceId: string,
-  compositionId: string,
-  revisionId: string,
-) =>
-  `${spaceCompositionsPath(spaceId)}/${encodeURIComponent(compositionId)}/${
-    encodeURIComponent(revisionId)
-  }`;
-export const spaceCompositionEditPath = (
-  spaceId: string,
-  compositionId: string,
-  revisionId: string,
-) => `${spaceCompositionRevisionPath(spaceId, compositionId, revisionId)}/edit`;
-
-export const spaceCompositionHistoryPath = (
-  spaceId: string,
-  compositionId: string,
-) =>
-  `${spaceCompositionsPath(spaceId)}/${
-    encodeURIComponent(compositionId)
-  }/history`;

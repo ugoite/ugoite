@@ -163,46 +163,6 @@ requirements:
         governed_by:
         - POL-UI-002#rule.default
         implements: frontend/src/routes/login.tsx
-  REQ-FE-073:
-    criteria:
-      saved-tools-destination:
-        statement: Desktop Space navigation places a human-readable Saved tools destination under Knowledge, and
-          mobile More exposes the same destination. The link opens the current Space's Composition list and does
-          not expose internal identifiers.
-        governed_by:
-        - POL-006#rule.default
-        - POL-009#rule.default
-        - POL-013#rule.default
-        - POL-014#rule.default
-        - POL-UI-005#rule.default
-        - POL-UI-011#rule.default
-        implements: spec:FEAT-FE-009#target.space-shell
-      composition-route-context:
-        statement: The Composition list, create, revision, edit, and history routes all mark Saved tools as the
-          active Space navigation section.
-        governed_by:
-        - POL-006#rule.default
-        - POL-009#rule.default
-        - POL-013#rule.default
-        - POL-014#rule.default
-        - POL-UI-011#rule.default
-        implements:
-        - spec:FEAT-FE-009#target.composition-edit-route
-        - spec:FEAT-FE-009#target.composition-history-route
-        - frontend/src/routes/spaces/[space_id]/compositions/index.tsx
-        - frontend/src/routes/spaces/[space_id]/compositions/new.tsx
-        - frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/[revision_id].tsx
-        - frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/[revision_id]/index.tsx
-      composition-space-switch:
-        statement: Switching to another authorized Space while Saved tools is active opens that Space's Composition
-          list.
-        governed_by:
-        - POL-006#rule.default
-        - POL-009#rule.default
-        - POL-013#rule.default
-        - POL-014#rule.default
-        - POL-UI-011#rule.default
-        implements: spec:FEAT-FE-009#target.space-shell
   REQ-FE-084:
     statement: Documentation links use the configured Docsite origin when set, the local Docsite during development,
       and the published Docsite otherwise; when no Docsite origin is available, a supplied GitHub source link remains

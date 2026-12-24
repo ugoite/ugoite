@@ -175,15 +175,6 @@ requirements:
         - spec:FEAT-FE-007#target.sql-create-route
         - spec:FEAT-FE-007#target.sql-detail-route
         - spec:FEAT-FE-008#target.sql-workspace
-      blank-form-source-starter:
-        statement: On Saved SQL creation, a Form starter is available only while the SQL draft is the blank starter.
-          Selecting a readable Form inserts Rust-generated SQL with explicit user-projectable columns and a human-readable
-          Form relation, and carries the exact Form ID as a binding guard. The seed is dropped if the SQL or host
-          scope changes before it resolves; it cannot replace an edited SQL draft.
-        governed_by:
-        - POL-000#rule.default
-        - POL-UI-002#rule.default
-        implements: spec:FEAT-FE-008#target.form-source-control
       workspace-presentation-api:
         statement: SQL text is a controlled Workspace input; each edit is sent to the owning route through its change
           callback.
@@ -216,12 +207,22 @@ requirements:
         - POL-000#rule.default
         - POL-UI-002#rule.default
         implements:
-        - spec:FEAT-FE-008#target.form-source-control
+        - spec:FEAT-FE-008#target.sql-form-picker
         - spec:FEAT-FE-008#target.participant-client-human-form-name-binding
         - crates/ugoite-iceberg/src/saved_sql.rs#symbol=derive_form_bindings
         - spec:FEAT-FE-008#target.sql-form-name-binding
         - spec:FEAT-FE-008#target.sql-query-guard-schema
         contract: spec:FEAT-FE-008#contract.human-form-name-binding
+      blank-form-query-starter:
+        statement: On Saved SQL creation, a Form starter can add a readable human Form relation to the initial SQL draft
+          through the Rust-backed semantic SQL editor. It preserves existing SQL text and carries the selected Form ID
+          as a compare-only binding guard through plan, preview, and save.
+        governed_by:
+        - POL-000#rule.default
+        - POL-UI-002#rule.default
+        implements:
+        - spec:FEAT-FE-008#target.sql-query-starter
+        - spec:FEAT-FE-008#target.sql-form-picker
       explicit-preview-count-and-paging:
         statement: The Workspace makes preview and total counting explicit actions and delegates page continuation
           to its owner. It presents loading, failure, empty, and typed result states without retaining a stale result

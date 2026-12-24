@@ -99,6 +99,14 @@ describe("Form selection through the actual Rust SQL Document", () => {
     );
   });
 
+  it("adds a source to the default one-literal SELECT starter", async () => {
+    const { sql } = setup("SELECT 1");
+    const button = await screen.findByRole("button", { name: "Expenses" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(sql()).toBe('SELECT 1 FROM "Expenses"'));
+  });
+
   it("requires an explicit source choice only when there are multiple sources", async () => {
     const { sql } = setup(
       'SELECT e.amount FROM "Expenses" AS e JOIN "Invoices" AS i ON e.id = i.id',

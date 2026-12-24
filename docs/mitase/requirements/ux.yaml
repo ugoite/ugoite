@@ -6,15 +6,12 @@ requirements:
         governed_by:
         - POL-UI-001#rule.default
         implements:
-        - spec:FEAT-FE-009#target.composition-edit-route
-        - spec:FEAT-FE-009#target.composition-history-route
         - frontend/src/components/EntryDetailPane.tsx#symbol=EntryDetailPane
         - spec:FEAT-UX-001#target.global-shell-surface
         - spec:FEAT-UX-001#target.space-shell-surface
         - spec:FEAT-UX-006#target.history-route
         - spec:FEAT-UX-006#target.restore-route
         - spec:FEAT-UX-007#target.back-link-control
-        - spec:FEAT-UX-007#target.composition-studio
         - spec:FEAT-UX-007#target.entry-info-route
         - spec:FEAT-UX-007#target.sql-detail-route
         - spec:FEAT-UX-007#target.sql-new-route
@@ -27,12 +24,9 @@ requirements:
         - POL-UI-001#rule.default
         - POL-UI-002#rule.default
         implements:
-        - spec:FEAT-FE-009#target.composition-edit-route
-        - spec:FEAT-FE-009#target.composition-history-route
         - frontend/src/components/EntryDetailPane.tsx#symbol=EntryDetailPane
         - spec:FEAT-UX-006#target.history-route
         - spec:FEAT-UX-006#target.restore-route
-        - spec:FEAT-UX-007#target.composition-studio
         - spec:FEAT-UX-007#target.entry-info-route
         - spec:FEAT-UX-007#target.sql-detail-route
         - spec:FEAT-UX-007#target.sql-new-route

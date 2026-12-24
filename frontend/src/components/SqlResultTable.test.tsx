@@ -187,7 +187,7 @@ describe("SqlResultTable", () => {
         ]}
         rows={[["entry-a", 7, "2026-10-27T00:00:00Z"]]}
         exactIntegerRows={[[null, "9007199254740999", null]]}
-        pageIdentity="composition-preview"
+        pageIdentity="sql-preview"
         tableLabel="Orders results"
       />
     ));
@@ -213,12 +213,12 @@ describe("SqlResultTable", () => {
     ).toEqual(["field_101", "_ugoite_id"]);
   });
 
-  it("keeps Composition headers and empty feedback for zero-row results", () => {
+  it("keeps result headers and empty feedback for zero-row results", () => {
     const { container } = render(() => (
       <SqlResultTable
         columns={["name"]}
         rows={[]}
-        pageIdentity="composition-preview"
+        pageIdentity="sql-preview"
         tableLabel="Rows results"
         emptyMessage="No results"
       />
@@ -240,7 +240,7 @@ describe("SqlResultTable", () => {
         columns={sourceColumns}
         displayColumns={[{ column: columns[0], label: "Visible" }]}
         rows={[["first", "second"]]}
-        pageIdentity="composition-preview"
+        pageIdentity="sql-preview"
         tableLabel="Rows results"
         invalidViewMessage="Configured columns are unavailable"
       />

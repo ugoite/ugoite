@@ -54,7 +54,7 @@ Deno.test("root quality entrypoints retain required validation suites", async ()
 Deno.test("required CI aggregator waits for every required lane", async () => {
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
   assertEquals(
-    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-composition-studio,\s*e2e-owner-composition,\s*e2e-portable,\s*docsite-nav,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,?\s*\]/
+    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-owner-recovery,\s*e2e-portable,\s*docsite-nav,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,?\s*\]/
       .test(workflow),
     true,
     "required CI aggregator must wait for every required lane",
@@ -74,8 +74,7 @@ Deno.test("required CI aggregator waits for every required lane", async () => {
       "WEB_RESULT: ${{ needs.web.result }}",
       "ARTIFACT_BUILD_RESULT: ${{ needs.artifact-build.result }}",
       "E2E_SMOKE_MOBILE_RESULT: ${{ needs.e2e-smoke-mobile.result }}",
-      "E2E_COMPOSITION_STUDIO_RESULT: ${{ needs.e2e-composition-studio.result }}",
-      "E2E_OWNER_COMPOSITION_RESULT: ${{ needs.e2e-owner-composition.result }}",
+      "E2E_OWNER_RECOVERY_RESULT: ${{ needs.e2e-owner-recovery.result }}",
       "E2E_PORTABLE_RESULT: ${{ needs.e2e-portable.result }}",
       "DOCSITE_NAV_RESULT: ${{ needs.docsite-nav.result }}",
       "CP1_FIXTURES_RESULT: ${{ needs.cp1-fixtures.result }}",

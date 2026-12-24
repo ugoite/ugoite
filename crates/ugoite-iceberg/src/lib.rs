@@ -16,7 +16,6 @@ mod space_catalog;
 pub mod asset;
 pub mod audit;
 pub mod authorization;
-pub mod composition;
 pub mod entry;
 pub mod form;
 pub mod health;
@@ -335,67 +334,7 @@ pub struct IcebergWorkspace {
     write: WriteConfig,
 }
 
-/// Private evidence for the complete Catalog Head used by validation. `None`
-/// means no Head existed; `Some` also covers authorization-only genesis Heads.
-#[derive(Debug, Clone, Eq, PartialEq)]
-pub(crate) struct ExactCatalogHeadProof {
-    space_id: String,
-    head_checksum: Option<String>,
-}
-
 impl IcebergWorkspace {
-    pub(crate) fn require_exact_catalog_head_proof(
-        &self,
-        proof: &ExactCatalogHeadProof,
-    ) -> Result<()> {
-        let catalog = self
-            .space_catalog
-            .as_ref()
-            .context("exact Catalog Head admission requires SpaceCatalog")?;
-        if proof.space_id != self.space_id.to_string()
-            || catalog.bound_exact_head_checksum()? != proof.head_checksum
-        {
-            bail!("Composition validation proof does not match the bound Catalog Head");
-        }
-        Ok(())
-    }
-
-    pub(crate) async fn bound_publication(&self) -> Result<Option<PublicationRef>> {
-        self.space_catalog
-            .as_ref()
-            .context("publication selection requires SpaceCatalog")?
-            .bound_publication()
-            .await
-            .map_err(|error| anyhow!(error.to_string()))
-    }
-
-    pub(crate) async fn bind_exact_catalog_head(&self) -> Result<(Self, ExactCatalogHeadProof)> {
-        let catalog = self
-            .space_catalog
-            .as_ref()
-            .context("exact Catalog Head binding requires SpaceCatalog")?
-            .new_attempt()
-            .bind_exact_head()
-            .await?;
-        let proof = ExactCatalogHeadProof {
-            space_id: self.space_id.to_string(),
-            head_checksum: catalog.bound_exact_head_checksum()?,
-        };
-        let catalog = Arc::new(catalog);
-        Ok((
-            Self {
-                catalog: catalog.clone(),
-                space_catalog: Some(catalog),
-                namespace: self.namespace.clone(),
-                space_id: self.space_id,
-                logical_space_uid: self.logical_space_uid,
-                warehouse: self.warehouse.clone(),
-                write: self.write,
-            },
-            proof,
-        ))
-    }
-
     pub(crate) async fn publish_asset_upload(
         &self,
         asset_id: &str,
@@ -709,121 +648,6 @@ pub struct SpaceCommitCoordinator {
     validation_gate: Option<Arc<TestValidationGate>>,
 }
 
-/// A private proof that an exact revision batch is allowed to reach the shared
-/// publication boundary. Generic callers carry no Composition authority;
-/// Composition authority is minted only after validating the canonical
-/// carrier, then rechecked against the exact batch immediately before append.
-#[derive(Debug)]
-enum RevisionBatchAdmission {
-    GenericEntry,
-    Composition {
-        form_id: FormId,
-        fingerprint: [u8; 32],
-    },
-    #[cfg(any(test, feature = "test-support"))]
-    RawCompositionFixture {
-        form_id: FormId,
-        fingerprint: [u8; 32],
-    },
-}
-
-impl RevisionBatchAdmission {
-    fn composition(form: &FormDefinition, revisions: &[EntryRevision]) -> Result<Self> {
-        crate::composition::validate_composition_registry_form(form)?;
-        if revisions.is_empty() {
-            return Err(composition_admission_conflict(
-                "a Composition publication batch cannot be empty",
-            ));
-        }
-        for revision in revisions {
-            crate::composition::validate_composition_revision(revision, form)?;
-        }
-        Ok(Self::Composition {
-            form_id: form.id,
-            fingerprint: revision_batch_fingerprint(form.id, revisions)?,
-        })
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    fn raw_composition_fixture(form: &FormDefinition, revisions: &[EntryRevision]) -> Result<Self> {
-        crate::composition::validate_composition_registry_form(form)?;
-        Ok(Self::RawCompositionFixture {
-            form_id: form.id,
-            fingerprint: revision_batch_fingerprint(form.id, revisions)?,
-        })
-    }
-
-    fn recheck(
-        &self,
-        form_id: FormId,
-        revisions: &[EntryRevision],
-        form: &FormDefinition,
-    ) -> Result<()> {
-        if form.id != form_id || revisions.iter().any(|revision| revision.form_id != form_id) {
-            return Err(composition_admission_conflict(
-                "the publication batch does not match its admitted Form",
-            ));
-        }
-
-        match self {
-            Self::GenericEntry => {
-                crate::composition::ensure_generic_entry_write_allowed(&form.name)
-            }
-            Self::Composition {
-                form_id: admitted_form_id,
-                fingerprint,
-            } => {
-                if *admitted_form_id != form_id {
-                    return Err(composition_admission_conflict(
-                        "Composition admission is bound to another Form",
-                    ));
-                }
-                crate::composition::validate_composition_registry_form(form)?;
-                for revision in revisions {
-                    crate::composition::validate_composition_revision(revision, form)?;
-                }
-                if revision_batch_fingerprint(form_id, revisions)? != *fingerprint {
-                    return Err(composition_admission_conflict(
-                        "Composition revision batch changed after admission",
-                    ));
-                }
-                Ok(())
-            }
-            #[cfg(any(test, feature = "test-support"))]
-            Self::RawCompositionFixture {
-                form_id: admitted_form_id,
-                fingerprint,
-            } => {
-                if *admitted_form_id != form_id {
-                    return Err(composition_admission_conflict(
-                        "raw Composition fixture admission is bound to another Form",
-                    ));
-                }
-                crate::composition::validate_composition_registry_form(form)?;
-                if revision_batch_fingerprint(form_id, revisions)? != *fingerprint {
-                    return Err(composition_admission_conflict(
-                        "raw Composition fixture batch changed after admission",
-                    ));
-                }
-                Ok(())
-            }
-        }
-    }
-}
-
-fn revision_batch_fingerprint(form_id: FormId, revisions: &[EntryRevision]) -> Result<[u8; 32]> {
-    let bytes = serde_json::to_vec(&(form_id, revisions))?;
-    Ok(Sha256::digest(bytes).into())
-}
-
-fn composition_admission_conflict(reason: &str) -> anyhow::Error {
-    AppError::conflict(
-        ErrorCode::CompositionRegistryConflict,
-        format!("composition_registry_conflict: {reason}"),
-    )
-    .into()
-}
-
 /// Debug-only synchronization used by the deterministic publication race
 /// tests. It is absent from release builds and cannot affect production
 /// scheduling or persistence.
@@ -930,15 +754,6 @@ fn current_test_validation_gate() -> Option<Arc<TestValidationGate>> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .clone()
-}
-
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) async fn wait_at_test_validation_gate(revisions: &[EntryRevision]) {
-    if let Some(gate) =
-        current_test_validation_gate().filter(|gate| gate.matches_revisions(revisions))
-    {
-        gate.pause().await;
-    }
 }
 
 /// Debug-only synchronization for proving recovery after an immutable
@@ -1527,85 +1342,6 @@ impl IcebergWorkspace {
         Ok(revisions)
     }
 
-    /// Reads one bounded page from the full revision history at an immutable
-    /// checkpoint. The Entry scope is installed in the trusted provider view
-    /// before page predicates, and only the selected page is decoded into
-    /// domain revisions. A separate provider-side count preserves exact page
-    /// metadata without collecting the complete history in Rust.
-    pub(crate) async fn read_revision_page_at_checkpoint_with_scope(
-        &self,
-        checkpoint: &SpaceCheckpoint,
-        form_id: FormId,
-        entry_scope: EntryScope,
-        offset: usize,
-        limit: usize,
-    ) -> Result<(Vec<EntryRevision>, u64)> {
-        self.validate_checkpoint(checkpoint)?;
-        if !(1..=MAX_NORMAL_READ_ROWS).contains(&limit) {
-            bail!("revision history page limit is invalid");
-        }
-        let page_limit = limit
-            .checked_add(1)
-            .ok_or_else(|| anyhow!("revision history page limit is too large"))?;
-        let coordinate = checkpoint
-            .tables
-            .iter()
-            .find(|coordinate| coordinate.form_id == form_id)
-            .ok_or_else(|| CheckpointUnavailable::new(format!("Form {form_id}")))?;
-        let table = self
-            .space_catalog
-            .as_ref()
-            .context("SpaceCheckpoint requires the OpenDAL-backed SpaceCatalog")?
-            .load_checkpoint_table(checkpoint, coordinate)
-            .await?;
-        let form = form_from_table(&table, form_id)?;
-        let (provider, query_snapshot_id) = self
-            .revision_provider(&table, coordinate.snapshot_id)
-            .await?;
-        let context = self
-            .authorized_revision_lookup_context(
-                provider,
-                table.metadata().uuid().to_string(),
-                query_snapshot_id,
-                &entry_scope,
-                QueryLimits {
-                    max_memory_bytes: 64 * 1024 * 1024,
-                    max_rows: page_limit,
-                    timeout: Duration::from_secs(30),
-                    max_concurrency: 1,
-                    function_policy: SqlFunctionPolicy::DenyAll,
-                },
-            )
-            .await?;
-        let total = context
-            .execute_stateless_count("SELECT revision_id FROM revisions", HashMap::new())
-            .await?;
-        let schema = table.metadata().current_schema().clone();
-        let mut revisions = Vec::new();
-        // DataFusion represents OFFSET as a signed value. Windows outside
-        // that range cannot select a row, so preserve the empty-page behavior
-        // of the former iterator-based reader without passing a wrapped value
-        // to the query planner.
-        let page_window_end = offset.checked_add(page_limit);
-        if page_window_end.is_some_and(|end| i64::try_from(end).is_ok()) {
-            let page = context
-                .execute_stateless_page(
-                    "SELECT * FROM revisions ORDER BY committed_at ASC, revision_id ASC",
-                    HashMap::new(),
-                    offset,
-                    page_limit,
-                )
-                .await?;
-            if !page.has_order {
-                bail!("revision history page query has no deterministic order");
-            }
-            for batch in &page.batches {
-                revisions.extend(revisions_from_batch(batch, &form, &schema)?);
-            }
-        }
-        Ok((revisions, total))
-    }
-
     async fn read_revision_view_at_checkpoint_with_scope_and_limit_mode(
         &self,
         checkpoint: &SpaceCheckpoint,
@@ -1871,38 +1607,6 @@ impl IcebergWorkspace {
 
     pub fn schema_commit_capability(&self) -> SchemaCommitCapability {
         SchemaCommitCapability::AtomicSchemaEvolution
-    }
-
-    /// Stage the reserved Composition Registry Form without making it visible
-    /// in Catalog Head. Its initial Entry batch must be committed through the
-    /// same bound SpaceCatalog attempt, which registers the table and first
-    /// snapshot together.
-    pub(crate) async fn stage_composition_registry_form(
-        &self,
-        form: &FormDefinition,
-    ) -> Result<()> {
-        crate::composition::validate_composition_registry_form(form)?;
-        validate_field_ids(form)?;
-        let ident = self.form_ident(form.id);
-        if self.catalog.table_exists(&ident).await? {
-            bail!("Composition Registry Form already exists");
-        }
-        let creation = TableCreation::builder()
-            .name(ident.name().to_string())
-            .location(self.form_location(form.id))
-            .schema(form_schema(form)?)
-            .partition_spec(UnboundPartitionSpec::default())
-            .sort_order(SortOrder::unsorted_order())
-            .properties(form_properties(form, self.write)?)
-            .build();
-        let expected_properties = form_properties(form, self.write)?;
-        self.space_catalog
-            .as_ref()
-            .context("Composition Registry initialization requires SpaceCatalog")?
-            .stage_composition_registry_table(creation, form, &expected_properties)
-            .await
-            .map_err(|error| anyhow!(error.to_string()))?;
-        Ok(())
     }
 
     async fn create_form(&self, form: &FormDefinition) -> Result<()> {
@@ -3643,128 +3347,7 @@ impl SpaceCommitCoordinator {
         revisions: Vec<EntryRevision>,
         relation_scopes: Option<&BTreeMap<String, EntryScope>>,
     ) -> Result<CommitReceipt> {
-        self.append_revisions_authorized_inner(
-            form_id,
-            revisions,
-            relation_scopes,
-            RevisionBatchAdmission::GenericEntry,
-            None,
-        )
-        .await
-    }
-
-    /// Append one Composition revision through the reserved Registry after
-    /// validating its canonical YAML carrier. Generic Entry writes must use
-    /// [`Self::append_revisions_authorized`], which rejects this Form.
-    pub(crate) async fn append_composition_revision_authorized(
-        &self,
-        revision: EntryRevision,
-    ) -> Result<CommitReceipt> {
-        self.append_composition_revision_authorized_with_head_proof(revision, None)
-            .await
-    }
-
-    pub(crate) async fn append_composition_revision_authorized_with_head_proof(
-        &self,
-        revision: EntryRevision,
-        proof: Option<&ExactCatalogHeadProof>,
-    ) -> Result<CommitReceipt> {
-        let form = self.workspace.load_form(revision.form_id).await?;
-        let revisions = vec![revision];
-        let admission = RevisionBatchAdmission::composition(&form, &revisions)?;
-        self.append_revisions_authorized_inner(
-            revisions[0].form_id,
-            revisions,
-            None,
-            admission,
-            proof,
-        )
-        .await
-    }
-
-    pub(crate) async fn initialize_composition_registry_with_revision_authorized_and_proof(
-        &self,
-        revision: EntryRevision,
-        proof: Option<&ExactCatalogHeadProof>,
-    ) -> Result<CommitReceipt> {
-        self.ensure_authoritative_mutation_contract()?;
-        let mut form = crate::composition::composition_registry_definition()?;
-        form.id = FormId::from(uuid::Uuid::new_v5(
-            &self.workspace.space_id.as_uuid(),
-            form.name.as_bytes(),
-        ));
-        if revision.form_id != form.id {
-            bail!("initial Composition revision does not target the reserved Registry Form");
-        }
-        let admission =
-            RevisionBatchAdmission::composition(&form, std::slice::from_ref(&revision))?;
-        if self.publication_outcome().await?.is_some() {
-            bail!("a completed publication cannot initialize a new Composition Registry");
-        }
-        let attempt = self.attempt_workspace().await?;
-        if let Some(proof) = proof {
-            attempt.require_exact_catalog_head_proof(proof)?;
-        }
-        let ident = attempt.form_ident(form.id);
-        if attempt.catalog.table_exists(&ident).await? {
-            bail!("Composition Registry appeared after save validation; retry against the current snapshot");
-        }
-        let existing_ids = attempt
-            .existing_entry_external_ids(std::slice::from_ref(&revision.entry.external_id))
-            .await?;
-        if existing_ids.contains(&revision.entry.external_id) {
-            return Err(invalid_revision_input(format!(
-                "Entry ID '{}' is already in use",
-                revision.entry.external_id
-            )));
-        }
-        attempt.stage_composition_registry_form(&form).await?;
-        admission.recheck(form.id, std::slice::from_ref(&revision), &form)?;
-        if self.publication.change.is_some() && revision.change_id != self.publication.command_id {
-            bail!("Change ID must equal the publication command ID for the initial revision");
-        }
-        let batch = revision_batch_from_values(
-            &form,
-            &form_schema(&form)?,
-            std::slice::from_ref(&revision),
-        )
-        .map_err(|error| invalid_revision_input(format!("Form validation failed: {error:#}")))?;
-        #[cfg(any(test, feature = "test-support"))]
-        crate::wait_at_test_validation_gate(std::slice::from_ref(&revision)).await;
-        crate::authorization::ensure_authorization_write_fence().await?;
-        let mut receipt = attempt
-            .append_record_batches_inner(
-                form.id,
-                vec![batch],
-                std::slice::from_ref(&revision),
-                false,
-            )
-            .await?;
-        let publication = self
-            .publication_outcome()
-            .await?
-            .context("Registry initialization is missing its Catalog publication")?;
-        receipt.command_id = publication.command_id;
-        receipt.catalog_generation = publication.catalog_generation;
-        if publication.snapshot_id != Some(receipt.snapshot_id) {
-            bail!("Registry initialization publication snapshot does not match its append receipt");
-        }
-        Ok(receipt)
-    }
-
-    /// Test-only publication helper for seeding a valid Composition revision.
-    /// Production Composition writes will use a dedicated typed storage path;
-    /// generic Entry callers must use [`Self::append_revisions_authorized`].
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) async fn append_composition_revisions_authorized(
-        &self,
-        form_id: FormId,
-        revisions: Vec<EntryRevision>,
-        relation_scopes: Option<&BTreeMap<String, EntryScope>>,
-    ) -> Result<CommitReceipt> {
-        let form = self.workspace.load_form(form_id).await?;
-        let admission = RevisionBatchAdmission::raw_composition_fixture(&form, &revisions)?;
-        self.append_revisions_authorized_inner(form_id, revisions, relation_scopes, admission, None)
+        self.append_revisions_authorized_inner(form_id, revisions, relation_scopes)
             .await
     }
 
@@ -3773,12 +3356,8 @@ impl SpaceCommitCoordinator {
         form_id: FormId,
         revisions: Vec<EntryRevision>,
         relation_scopes: Option<&BTreeMap<String, EntryScope>>,
-        admission: RevisionBatchAdmission,
-        exact_head_proof: Option<&ExactCatalogHeadProof>,
     ) -> Result<CommitReceipt> {
         self.ensure_authoritative_mutation_contract()?;
-        let form = self.workspace.load_form(form_id).await?;
-        admission.recheck(form_id, &revisions, &form)?;
         if self.publication.change.is_some()
             && revisions
                 .iter()
@@ -3807,12 +3386,7 @@ impl SpaceCommitCoordinator {
                 data_file_count: receipt.data_file_count,
             });
         }
-        let attempts = if exact_head_proof.is_some() {
-            1
-        } else {
-            MAX_PUBLICATION_ATTEMPTS
-        };
-        for _ in 0..attempts {
+        for _ in 0..MAX_PUBLICATION_ATTEMPTS {
             if let Some(receipt) = self.publication_outcome().await? {
                 return Ok(CommitReceipt {
                     command_id: receipt.command_id,
@@ -3833,16 +3407,9 @@ impl SpaceCommitCoordinator {
                 });
             }
             let attempt = self.attempt_workspace().await?;
-            if let Some(proof) = exact_head_proof {
-                attempt.require_exact_catalog_head_proof(proof)?;
-            }
-            let attempt_form = attempt.load_form(form_id).await?;
-            admission.recheck(form_id, &revisions, &attempt_form)?;
             let recovered = match attempt.recover_existing_publication().await {
                 Ok(recovered) => recovered,
-                Err(error) if is_publication_conflict(&error) && exact_head_proof.is_none() => {
-                    continue
-                }
+                Err(error) if is_publication_conflict(&error) => continue,
                 Err(error) => return Err(error),
             };
             if let Some(publication) = recovered {
@@ -3894,8 +3461,6 @@ impl SpaceCommitCoordinator {
             {
                 gate.pause().await;
             }
-            let attempt_form = attempt.load_form(form_id).await?;
-            admission.recheck(form_id, &revisions, &attempt_form)?;
             let mut receipt = match attempt.append_revisions(form_id, revisions.clone()).await {
                 Ok(receipt) => receipt,
                 Err(error) if is_publication_conflict(&error) => continue,

@@ -231,11 +231,4 @@ describe("/spaces/:space_id/forms/:form_ref/entries", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("does not expose the retired EntryQuery-to-Composition action", () => {
-    renderRoute([noteForm]);
-
-    expect(screen.queryByRole("button", { name: /Save as tool/ }))
-      .not.toBeInTheDocument();
-    expect(navigate).not.toHaveBeenCalled();
-  });
 });

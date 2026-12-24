@@ -103,8 +103,6 @@ CLI documentation trees:
   remote modes;
 - `sql`: saved-query and read-only SQL workflows (lint, query, count, and
   saved subcommands);
-- `composition`: list, history, inspect, lint, query, export, import, save,
-  and restore Space-owned Composition documents;
 - `change` and `run`: inspect the Space timeline and append inverse Changes for
   recovery;
 - `index`: rebuild derived local indexes; and
@@ -129,18 +127,6 @@ ugoite sql saved get <SQL_ID>
 ugoite sql saved create --sql <SQL_OR_FILE> [--name <NAME>] [--variables <JSON>]
 ugoite sql saved update <SQL_ID> [--name <NAME> | --untitled] [--sql <SQL_OR_FILE>] [--variables <JSON>]
 ugoite sql saved delete <SQL_ID>
-ugoite composition list
-ugoite composition history <ID> [--limit <N>] [--offset <N>]
-ugoite composition restore <ID> --revision <SOURCE_REVISION_ID> --base-revision <REVISION_ID> --idempotency-key <KEY>
-ugoite composition import <FILE> --idempotency-key <KEY>
-ugoite composition save <FILE> --idempotency-key <KEY>
-ugoite composition save <FILE> --composition-id <ID> --base-revision <REVISION_ID> --idempotency-key <KEY>
-ugoite composition inspect <ID> [--revision <REVISION_ID>] [--raw]
-ugoite composition lint <FILE>
-ugoite composition export <ID> --output <FILE> [--revision <REVISION_ID>]
-ugoite composition query <ID> [--revision <REVISION_ID>] [--var ID=VALUE]...
-ugoite sql lint <SQL> [--diagnostics] [--profile standard|composition]
-ugoite sql lint --file <PATH> [--diagnostics] [--profile standard|composition]
 ugoite sql check <SQL_OR_FILE> [--param NAME=VALUE]... [--param-type NAME=TYPE]...
 ugoite sql query <SQL_OR_FILE>
 ugoite sql count <SQL_OR_FILE>
@@ -180,23 +166,6 @@ Saved SQL `--variables` takes a JSON array of typed variable definitions. Each
 definition may include a non-null scalar `default` matching its declared type.
 Saved SQL defaults are not applied by `sql saved run`; pass parameter values
 explicitly with `--param` and `--param-type`.
-
-Composition import and save validate the shared `.ugcomp.yaml` format and
-publish its canonical YAML to the selected Space. `import` always creates a
-new Composition. `save` creates when no revision preconditions are given and
-updates only when `--composition-id` and `--base-revision` are supplied
-together. Both commands require an `--idempotency-key`; reuse the same key and
-request after an uncertain result to recover its publication receipt.
-`restore` re-publishes one exact historical revision as a new append-only
-revision against its exact current base. `lint` validates a file offline
-without a Space, and `export` writes the stored raw spec to a new file
-without parsing it.
-
-`composition query` accepts repeated `--var ID=VALUE` assignments and parses
-each value against the declared Composition type. `--var ID=` explicitly
-unsets a variable and bypasses its default; omitting the assignment allows
-the declared default to apply. SQL query `--param` options keep their separate
-SQL binding behavior.
 
 | Outcome | Task page | Command authority |
 | --- | --- | --- |

@@ -141,8 +141,8 @@ Deno.test("docs and frontend diffs select only their required lanes", () => {
 Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () => {
   for (
     const path of [
-      "crates/ugoite-iceberg/src/composition/history_tests.rs",
-      "crates/ugoite-core/tests/history_roundtrip.rs",
+      "crates/ugoite-iceberg/tests/test_form.rs",
+      "crates/ugoite-iceberg/tests/test_entry.rs",
     ]
   ) {
     const report = makeImpactReport({
@@ -160,7 +160,7 @@ Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () =
     baseSha,
     headSha,
     paths: [
-      "crates/ugoite-iceberg/src/composition/history_tests.rs",
+      "crates/ugoite-iceberg/tests/test_form.rs",
       "crates/ugoite-iceberg/src/lib.rs",
     ],
   });
@@ -173,9 +173,9 @@ Deno.test("crate test-only Rust diffs keep Rust checks and skip artifacts", () =
 
   for (
     const path of [
-      "crates/ugoite-core/src/tests/history.rs",
-      "crates/ugoite-core/src/composition/history.rs",
-      "crates/ugoite-core/tests.rs",
+      "crates/ugoite-core/src/metadata.rs",
+      "crates/ugoite-domain/src/metadata.rs",
+      "crates/ugoite-core/src/query.rs",
       "crates/ugoite-core/Cargo.toml",
       "Cargo.lock",
     ]
@@ -265,8 +265,8 @@ Deno.test("older-CLI preservation skips only clearly unrelated scoped PRs", () =
     const path of [
       "Cargo.toml",
       "Cargo.lock",
-      "crates/ugoite-core/src/composition.rs",
-      "crates/ugoite-domain/src/composition/yaml.rs",
+      "crates/ugoite-domain/src/metadata.rs",
+      "crates/ugoite-domain/src/sql_lint.rs",
       "crates/ugoite-iceberg/src/service.rs",
       "crates/ugoite-iceberg/tests/test_older_cli_knowledge_preservation.rs",
       "crates/ugoite-storage/src/lib.rs",
@@ -342,7 +342,7 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
       "tools/ci-impact.ts",
       "tools/ci_impact_test.ts",
       "tools/helm_chart_contract_test.ts",
-      "e2e/composition-scalar-state-journey.test.ts",
+      "e2e/entry-query-late-response.test.ts",
       "e2e/lib/navigation-retry.test.ts",
     ]
   ) {
@@ -360,7 +360,7 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
     event: "pull_request",
     baseSha,
     headSha,
-    paths: ["e2e/composition-scalar-state-journey.test.ts"],
+    paths: ["e2e/entry-query-late-response.test.ts"],
   });
   assertEquals(e2eOnly.scope, "all");
   assertEquals(e2eOnly.candidateLanes, [
@@ -378,7 +378,7 @@ Deno.test("Docker Rust source build runs for build inputs and uncertain diffs", 
       event: "pull_request",
       baseSha,
       headSha,
-      paths: ["e2e/composition-scalar-state-journey.test.ts", buildInput],
+      paths: ["e2e/entry-query-late-response.test.ts", buildInput],
     });
     assertEquals(e2eWithBuildInput.scope, "all", buildInput);
     assertEquals(e2eWithBuildInput.runDockerRustSourceBuild, true, buildInput);

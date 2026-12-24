@@ -198,33 +198,3 @@ it remains unknown, the write stops without automatic resend. This prioritizes
 safety over availability when a writer cannot establish its outcome. The
 supported-backend matrix and S1 acceptance contract are maintained in
 [`shared-authorization-publication.md`](../security/shared-authorization-publication.md).
-
-## ADR-016 — Composition is Space-owned Knowledge
-
-A Composition persists as a revision of an Entry in its owning Space.
-Preview and Reader state are transient Work. The
-[current contract](composition.md) defines persistence, raw recovery, and
-execution boundaries.
-
-## ADR-017 — Composition semantics use a restricted YAML contract
-
-Rust owns parsing, validation, canonicalization, and fingerprints for the
-portable Composition document. The [original prerelease grammar](https://github.com/ugoite/ugoite/blob/6bcb5426b937f7981fca1fb97ae70c035651da89/docs/architecture/contracts/decisions.md#adr-017--composition-semantics-use-a-restricted-yaml-contract)
-was superseded. See [ADR-027](adr-027-text-first-composition.md) for the current decision.
-
-## ADR-020 — Bounded Composition scalar reads
-
-**Accepted current decision.** Composition scalar reads execute inline SQL
-through the ordinary authorized query path. The adapter consumes at most two
-rows to establish whether the result contains exactly one row; it never adds
-`LIMIT 1`, selects a prefix row, or materializes a full result merely to test
-scalar cardinality. Current Composition semantics and schema are defined by
-[ADR-027](adr-027-text-first-composition.md) and [SQL features](../../spec/features/sql.md).
-
-## ADR-025 — Composition query variable graph and complete SQL Workspace
-
-[ADR-025](adr-025-composition-query-variable-graph.md) introduced one typed graph.
-
-## ADR-027 — Text-first Composition graph and Studio
-
-[ADR-027](adr-027-text-first-composition.md) records the implemented model.

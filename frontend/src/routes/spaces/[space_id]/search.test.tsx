@@ -360,18 +360,4 @@ describe("/spaces/:space_id/search", () => {
     expect(screen.queryByText("Space A Form")).not.toBeInTheDocument();
   });
 
-  it("does not expose the retired EntryQuery-to-Composition action", () => {
-    const { container } = render(() => <SpaceSearchRoute />);
-
-    expect(screen.queryByRole("button", { name: /Save as tool/ }))
-      .not.toBeInTheDocument();
-    const navigation = container.querySelector(
-      ".entry-browser-toolbar-navigation",
-    );
-    expect(navigation).not.toBeNull();
-    expect(
-      navigation?.querySelector('[aria-label="Open saved queries"]'),
-    ).not.toBeNull();
-    expect(navigation?.querySelector("button")).toBeNull();
-  });
 });

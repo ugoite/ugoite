@@ -2,32 +2,21 @@ requirements:
   REQ-SQL-004:
     criteria:
       read-only-select-policy:
-        statement: Static lint admits one read-only SELECT, validates template markers before syntax analysis, and rejects
-          non-SELECT or multi-statement input in both configured profiles.
+        statement: Static lint admits one read-only SELECT, validates template markers before syntax analysis, and rejects non-SELECT or multi-statement input.
         governed_by:
         - POL-001#rule.default
         - POL-002#rule.default
         implements: spec:FEAT-SQL-007#target.lint-sql
-        verifies: crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Acomposition_profile_requires_one_select_and_checks_template_markers
-      composition-projection-wildcards:
-        statement: The Composition profile rejects unqualified and qualified wildcard projection items in every SELECT
-          body while accepting COUNT(*), multiplication, and asterisk characters only inside literals or comments.
-        governed_by:
-        - POL-001#rule.default
-        - POL-002#rule.default
-        implements: spec:FEAT-SQL-007#target.lint-sql
-        verifies: crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Acomposition_profile_rejects_only_projection_wildcards
+        verifies: crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Astatic_lint_requires_one_select_and_checks_template_markers
       source-range-integrity:
-        statement: Composition diagnostics map UTF-8 byte ranges through template normalization to the exact original
-          SQL source item.
+        statement: Invalid template diagnostics preserve the exact UTF-8 byte range in the original source.
         governed_by:
         - POL-001#rule.default
         - POL-002#rule.default
         implements: spec:FEAT-SQL-007#target.lint-diagnostics
-        verifies: crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Acomposition_profile_keeps_source_ranges_across_template_normalization
+        verifies: crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Astatic_lint_keeps_source_ranges_across_template_normalization
       portable-diagnostic-shape:
-        statement: The serialized lint response carries its contract version, selected profile, stable diagnostic code,
-          severity and source range.
+        statement: The serialized lint response carries its contract version, stable diagnostic code, severity, and source range.
         governed_by:
         - POL-001#rule.default
         - POL-002#rule.default
@@ -38,13 +27,12 @@ requirements:
         verifies:
         - crates/ugoite-domain/src/sql_lint.rs#test=sql_lint%3A%3Atests%3A%3Aresponse_has_a_stable_portable_shape
       stateless-rest-lint:
-        statement: The REST lint route accepts SQL without a Space or session and returns the versioned lint response
-          without planning or executing it.
+        statement: The REST lint route accepts SQL without a Space or session and returns the versioned lint response without planning or executing it.
         governed_by:
         - POL-001#rule.default
         - POL-004#rule.default
         implements: spec:FEAT-SQL-007#target.lint-route
-        verifies: crates/ugoite-server/tests/api_contract.rs#test=sql_lint_accepts_composition_sql_without_a_space_or_session
+        verifies: crates/ugoite-server/tests/api_contract.rs#test=sql_lint_accepts_request_without_a_space_or_session
       openapi-lint-contract:
         statement: OpenAPI describes the versioned SQL lint POST request and response schemas without Space parameters.
         governed_by:

@@ -21,12 +21,12 @@ interface SqlFormPickerProps {
   sql: () => string;
   scope?: () => string;
   disabled?: () => boolean;
-  onSqlChange: (sql: string) => void;
+  onSqlChange?: (sql: string) => void;
   forms: () => readonly { relation: string; label: string; formId: string }[];
   onSelectedForm?: (
     selection: { sql: string; name: string; form_id: string },
   ) => void;
-  onAdvanced: () => void;
+  onAdvanced?: () => void;
   onApplied?: () => void;
 }
 
@@ -164,7 +164,7 @@ export function SqlFormPicker(props: SqlFormPickerProps) {
           form_id: form.formId,
         });
       } else {
-        props.onSqlChange(result.document.source);
+        props.onSqlChange?.(result.document.source);
       }
       props.onApplied?.();
     } catch {
@@ -226,14 +226,16 @@ export function SqlFormPicker(props: SqlFormPickerProps) {
       <Show when={error()}>
         <p role="alert" class="ui-text-danger">{error()}</p>
       </Show>
-      <button
-        type="button"
-        class="ui-button ui-button-ghost"
-        disabled={busy()}
-        onClick={props.onAdvanced}
-      >
-        {t("sqlPage.structure.advancedStructure")}
-      </button>
+      <Show when={props.onAdvanced}>
+        <button
+          type="button"
+          class="ui-button ui-button-ghost"
+          disabled={busy()}
+          onClick={props.onAdvanced}
+        >
+          {t("sqlPage.structure.advancedStructure")}
+        </button>
+      </Show>
     </div>
   );
 }

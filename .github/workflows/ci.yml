@@ -676,27 +676,17 @@ jobs:
       artifact_selection: runtime
       save_browser_cache: true
 
-  e2e-owner-composition:
-    name: ci-e2e-owner-composition
+  e2e-owner-recovery:
+    name: ci-e2e-owner-recovery
     needs: [impact, artifact-build]
     if: needs.impact.result == 'success' && needs.impact.outputs.plan_artifacts == 'true' && needs.artifact-build.result == 'success'
     uses: ./.github/workflows/e2e-artifact-consumer.yml
     with:
-      job_name: Owner recovery and Composition E2E
-      lane_name: owner-composition
-      lane_task: ci:lane:e2e-owner-composition
+      job_name: Owner recovery E2E
+      lane_name: owner-recovery
+      lane_task: ci:lane:e2e-owner-recovery
       artifact_selection: runtime
-      measurement_label: owner-recovery-composition
-
-  e2e-composition-studio:
-    name: ci-e2e-composition-studio
-    needs: [impact, artifact-build]
-    if: needs.impact.result == 'success' && needs.impact.outputs.plan_artifacts == 'true' && needs.artifact-build.result == 'success'
-    uses: ./.github/workflows/e2e-artifact-consumer.yml
-    with:
-      job_name: Composition Studio E2E
-      lane_name: composition-studio
-      lane_task: ci:lane:e2e-composition-studio
+      measurement_label: owner-recovery
 
   e2e-portable:
     name: ci-e2e-portable
@@ -1097,8 +1087,7 @@ jobs:
       web,
       artifact-build,
       e2e-smoke-mobile,
-      e2e-composition-studio,
-      e2e-owner-composition,
+      e2e-owner-recovery,
       e2e-portable,
       docsite-nav,
       cp1-fixtures,
@@ -1135,8 +1124,7 @@ jobs:
           WEB_RESULT: ${{ needs.web.result }}
           ARTIFACT_BUILD_RESULT: ${{ needs.artifact-build.result }}
           E2E_SMOKE_MOBILE_RESULT: ${{ needs.e2e-smoke-mobile.result }}
-          E2E_COMPOSITION_STUDIO_RESULT: ${{ needs.e2e-composition-studio.result }}
-          E2E_OWNER_COMPOSITION_RESULT: ${{ needs.e2e-owner-composition.result }}
+          E2E_OWNER_RECOVERY_RESULT: ${{ needs.e2e-owner-recovery.result }}
           E2E_PORTABLE_RESULT: ${{ needs.e2e-portable.result }}
           DOCSITE_NAV_RESULT: ${{ needs.docsite-nav.result }}
           CP1_FIXTURES_RESULT: ${{ needs.cp1-fixtures.result }}

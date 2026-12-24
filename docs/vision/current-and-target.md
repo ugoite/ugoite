@@ -23,11 +23,8 @@ Current-versus-Stable boundary and the versioned release notes for published
 capabilities.
 
 The implementation includes local Rust CLI operations, a Rust server with a
-server-backed browser, the small authenticated MCP facade, and Text-first
-Composition authoring and runtime. Composition remains unreleased; the stable
-v0.2.1 boundary and the current main implementation are distinguished in the
-[release scope](../architecture/release/release-scope.md). The user-owned Space
-remains the Knowledge authority and revisions remain append-only.
+server-backed browser, and the small authenticated MCP facade. The user-owned
+Space remains the Knowledge authority and revisions remain append-only.
 
 ## Next
 
@@ -54,9 +51,7 @@ state, or an application-specific authorization authority.
 Browser-local persistence and optional synchronization, View and Application
 definitions, general Knowledge-to-tools renderers, a general-purpose low-code
 application builder, and an arbitrary code runtime are not shipped. Here,
-low-code means general-purpose application building; it does not mean the
-Text-first Composition editor/runtime described in the
-[release scope](../architecture/release/release-scope.md).
+low-code means general-purpose application building.
 No general application builder or arbitrary code runtime is claimed as current.
 
 See [The Ugoite Vision](index.md) for the promise and

@@ -145,7 +145,7 @@ try {
       "--test",
       "test_older_cli_knowledge_preservation",
       "--",
-      "older_cli_updates_unrelated_knowledge_without_rewriting_composition",
+      "older_cli_reads_and_updates_published_knowledge",
       "--exact",
       "--ignored",
     ],

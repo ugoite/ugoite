@@ -195,7 +195,6 @@ async fn values_query_is_rejected_by_shared_read_only_admission() -> Result<()> 
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: "VALUES (1)".to_string(),
@@ -319,7 +318,6 @@ async fn quoted_form_name_resolves_for_page_and_count() -> Result<()> {
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: named_sql.clone(),
@@ -336,7 +334,6 @@ async fn quoted_form_name_resolves_for_page_and_count() -> Result<()> {
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 sql: named_sql.clone(),
                 parameters: Map::new(),
                 parameter_types: BTreeMap::new(),
@@ -388,18 +385,11 @@ async fn quoted_form_name_with_digits_hyphen_and_parameter_resolves() -> Result<
         include_exact_integer_values: false,
         limit: 10,
         continuation: None,
-        execution_id: Some(uuid::Uuid::from_u128(99)),
         saved_sql: None,
     };
-    let expected_fingerprint = request.execution_fingerprint()?;
     let page = space.service.query_sql(&space.space_id, request).await?;
     assert_eq!(page.rows.len(), 1);
     assert_eq!(page.rows[0]["_ugoite_id"], "sql-02");
-    assert_eq!(page.execution_id, Some(uuid::Uuid::from_u128(99)));
-    assert_eq!(
-        page.request_fingerprint.as_deref(),
-        Some(expected_fingerprint.as_str())
-    );
     Ok(())
 }
 
@@ -521,7 +511,6 @@ async fn saved_sql_revision_uses_fixed_form_binding_and_continuation_identity() 
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: None,
-                execution_id: None,
                 saved_sql: Some(source.clone()),
             },
         )
@@ -568,7 +557,6 @@ async fn saved_sql_revision_uses_fixed_form_binding_and_continuation_identity() 
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 continuation: Some(next),
-                execution_id: None,
                 ..query_request(String::new(), 2)
             },
         )
@@ -585,7 +573,6 @@ async fn saved_sql_revision_uses_fixed_form_binding_and_continuation_identity() 
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 continuation: first.next.clone(),
-                execution_id: None,
                 saved_sql: Some(source.clone()),
                 ..query_request(String::new(), 2)
             },
@@ -598,7 +585,6 @@ async fn saved_sql_revision_uses_fixed_form_binding_and_continuation_identity() 
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: String::new(),
@@ -614,7 +600,6 @@ async fn saved_sql_revision_uses_fixed_form_binding_and_continuation_identity() 
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: String::new(),
@@ -738,7 +723,6 @@ async fn saved_sql_draft_inherits_exact_parent_form_binding_after_rename() -> Re
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 sql: sql.clone(),
                 saved_sql: None,
                 binding_base: Some(base.clone()),
@@ -848,7 +832,6 @@ async fn saved_sql_variable_defaults_are_not_implicitly_applied_to_queries() -> 
                 include_exact_integer_values: false,
                 limit: 10,
                 continuation: None,
-                execution_id: None,
                 saved_sql: Some(saved_sql.clone()),
             },
         )
@@ -871,7 +854,6 @@ async fn saved_sql_variable_defaults_are_not_implicitly_applied_to_queries() -> 
                 include_exact_integer_values: false,
                 limit: 10,
                 continuation: None,
-                execution_id: None,
                 saved_sql: Some(saved_sql.clone()),
             },
         )
@@ -883,7 +865,6 @@ async fn saved_sql_variable_defaults_are_not_implicitly_applied_to_queries() -> 
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: String::new(),
@@ -902,7 +883,6 @@ async fn saved_sql_variable_defaults_are_not_implicitly_applied_to_queries() -> 
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: String::new(),
@@ -933,7 +913,6 @@ fn query_request(sql: String, limit: usize) -> SqlQueryRequest {
         include_exact_integer_values: false,
         limit,
         continuation: None,
-        execution_id: None,
         saved_sql: None,
     }
 }
@@ -1327,7 +1306,6 @@ async fn synthetic_prebinding_revision_reads_and_runs_without_rewrite() -> Resul
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: None,
-                execution_id: None,
                 saved_sql: Some(SavedSqlRevisionRef {
                     id: "synthetic_prebinding_revision".into(),
                     revision_id: saved_revision_id.into(),
@@ -1350,7 +1328,6 @@ async fn synthetic_prebinding_revision_reads_and_runs_without_rewrite() -> Resul
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: first.next,
-                execution_id: None,
                 saved_sql: Some(SavedSqlRevisionRef {
                     id: "synthetic_prebinding_revision".into(),
                     revision_id: saved_revision_id.into(),
@@ -1372,7 +1349,6 @@ async fn synthetic_prebinding_revision_reads_and_runs_without_rewrite() -> Resul
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: String::new(),
@@ -1585,7 +1561,6 @@ async fn synthetic_prebinding_revision_rejections_fail_closed() -> Result<()> {
         include_exact_integer_values: false,
         limit: 10,
         continuation: None,
-        execution_id: None,
         saved_sql: Some(SavedSqlRevisionRef {
             id: id.into(),
             revision_id: revision_id.into(),
@@ -1664,7 +1639,6 @@ async fn stateless_first_page_and_continuation_cover_full_result() -> Result<()>
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 continuation: Some(continuation),
-                execution_id: None,
                 ..query_request(base_sql(&space), 2)
             },
         )
@@ -1680,7 +1654,6 @@ async fn stateless_first_page_and_continuation_cover_full_result() -> Result<()>
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 continuation: second.next.clone(),
-                execution_id: None,
                 ..query_request(base_sql(&space), 2)
             },
         )
@@ -1700,7 +1673,6 @@ async fn stateless_explicit_count_matches_full_result() -> Result<()> {
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: base_sql(&space),
@@ -1716,7 +1688,6 @@ async fn stateless_explicit_count_matches_full_result() -> Result<()> {
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: format!(
@@ -1753,7 +1724,6 @@ async fn stateless_sql_allows_only_the_read_only_aggregate_policy() -> Result<()
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: aggregate_sql,
@@ -1783,7 +1753,6 @@ async fn stateless_sql_allows_only_the_read_only_aggregate_policy() -> Result<()
         .count_sql(
             &space.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 sql: base_sql(&space),
@@ -1806,7 +1775,6 @@ async fn stateless_count_preserves_aggregate_result_row_semantics() -> Result<()
             .count_sql(
                 &space.space_id,
                 SqlQueryCountRequest {
-                    composition_count_snapshot: None,
                     binding_base: None,
                     form_binding_guards: Vec::new(),
                     sql,
@@ -1976,7 +1944,6 @@ async fn stateless_parameters_bind_with_types_and_typed_null() -> Result<()> {
             include_exact_integer_values: false,
                 limit: 1_000,
                 continuation: None,
-                execution_id: None,
             saved_sql: None,
             },
         )
@@ -2006,7 +1973,6 @@ async fn stateless_parameters_bind_with_types_and_typed_null() -> Result<()> {
             include_exact_integer_values: false,
                 limit: 1_000,
                 continuation: None,
-                execution_id: None,
             saved_sql: None,
             },
         )
@@ -2034,7 +2000,6 @@ async fn stateless_parameters_bind_with_types_and_typed_null() -> Result<()> {
             include_exact_integer_values: false,
                 limit: 1_000,
                 continuation: None,
-                execution_id: None,
             saved_sql: None,
             },
         )
@@ -2058,7 +2023,6 @@ async fn stateless_parameters_bind_with_types_and_typed_null() -> Result<()> {
             include_exact_integer_values: false,
                 limit: 1_000,
                 continuation: None,
-                execution_id: None,
             saved_sql: None,
             },
         )
@@ -2084,7 +2048,6 @@ async fn stateless_parameters_bind_with_types_and_typed_null() -> Result<()> {
             include_exact_integer_values: false,
                 limit: 1_000,
                 continuation: None,
-                execution_id: None,
             saved_sql: None,
             },
         )
@@ -2111,7 +2074,6 @@ async fn stateless_parameters_bind_with_types_and_typed_null() -> Result<()> {
             include_exact_integer_values: false,
                 limit: 1_000,
                 continuation: None,
-                execution_id: None,
             saved_sql: None,
             },
         )
@@ -2149,7 +2111,6 @@ async fn stateless_parameters_bind_declared_long_double_and_typed_nulls() -> Res
             include_exact_integer_values: false,
                 limit: 1_000,
                 continuation: None,
-                execution_id: None,
                 saved_sql: None,
             },
         )
@@ -2184,7 +2145,6 @@ async fn stateless_parameters_bind_declared_long_double_and_typed_nulls() -> Res
             include_exact_integer_values: false,
                     limit: 1_000,
                     continuation: None,
-                    execution_id: None,
                     saved_sql: None,
                 },
             )
@@ -2211,7 +2171,6 @@ async fn stateless_parameters_bind_declared_long_double_and_typed_nulls() -> Res
             include_exact_integer_values: false,
                     limit: 1_000,
                     continuation: None,
-                    execution_id: None,
                     saved_sql: None,
                 },
             )
@@ -2245,7 +2204,6 @@ async fn stateless_continuation_resets_on_parameter_type_change() -> Result<()> 
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: None,
-                execution_id: None,
                 saved_sql: None,
             },
         )
@@ -2270,7 +2228,6 @@ async fn stateless_continuation_resets_on_parameter_type_change() -> Result<()> 
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: Some(continuation.clone()),
-                execution_id: None,
                 saved_sql: None,
             },
         )
@@ -2298,7 +2255,6 @@ async fn stateless_continuation_resets_on_parameter_type_change() -> Result<()> 
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: Some(continuation),
-                execution_id: None,
                 saved_sql: None,
             },
         )
@@ -2339,7 +2295,6 @@ async fn stateless_continuation_resets_on_context_change() -> Result<()> {
                     space.relation, space.status_column
                 ),
                 continuation: Some(continuation.clone()),
-                execution_id: None,
                 ..query_request(base_sql(&space), 2)
             },
         )
@@ -2370,7 +2325,6 @@ async fn stateless_continuation_resets_on_context_change() -> Result<()> {
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: None,
-                execution_id: None,
                 saved_sql: None,
             },
         )
@@ -2395,7 +2349,6 @@ async fn stateless_continuation_resets_on_context_change() -> Result<()> {
                 include_exact_integer_values: false,
                 limit: 2,
                 continuation: Some(param_continuation),
-                execution_id: None,
                 saved_sql: None,
             },
         )
@@ -2420,7 +2373,6 @@ async fn stateless_continuation_resets_on_context_change() -> Result<()> {
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 continuation: Some(tampered),
-                execution_id: None,
                 ..query_request(base_sql(&space), 2)
             },
         )
@@ -2460,7 +2412,6 @@ async fn stateless_sql_stays_read_only_with_opaque_continuation() -> Result<()> 
             .count_sql(
                 &space.space_id,
                 SqlQueryCountRequest {
-                    composition_count_snapshot: None,
                     binding_base: None,
                     form_binding_guards: Vec::new(),
                     sql,
@@ -2556,7 +2507,6 @@ async fn stateless_continuation_reads_pinned_publication() -> Result<()> {
                 binding_base: None,
                 form_binding_guards: Vec::new(),
                 continuation: Some(continuation),
-                execution_id: None,
                 ..query_request(base_sql(&space), 2)
             },
         )

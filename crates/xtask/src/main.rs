@@ -74,12 +74,7 @@ fn validate_openapi_contract(spec: &Value) -> Result<()> {
         };
         for (method, operation) in methods {
             let operation_name = format!("{} {}", method.to_uppercase(), path);
-            let bodyless_post = method == "post"
-                && matches!(
-                    path.as_str(),
-                    "/auth/logout"
-                        | "/spaces/{space_id}/compositions/{entry_id}/history/{revision_id}/snapshot"
-                );
+            let bodyless_post = method == "post" && matches!(path.as_str(), "/auth/logout");
             if matches!(method.as_str(), "post" | "put" | "patch")
                 && !bodyless_post
                 && operation.get("requestBody").is_none()
@@ -173,13 +168,7 @@ fn contains_identifier(source: &str, identifier: &str) -> bool {
 }
 
 fn contains_physical_table_type(source: &str) -> bool {
-    source
-        .replace("CompositionComponent::Table", "")
-        // These are portable Domain result-contract variants, not storage or
-        // query-adapter table types.
-        .replace("VariableGraphResultType::Table", "")
-        .replace("VariableGraphValidatedResult::Table", "")
-        .contains("Table")
+    source.contains("Table")
 }
 
 fn architecture_check() -> Result<()> {
@@ -238,12 +227,9 @@ fn architecture_check() -> Result<()> {
         ] {
             let contains_forbidden = if forbidden == "Operator" {
                 // Match the complete Rust identifier so logical names such as
-                // `SearchOperator` and `CompositionQueryOperator` do not trip
-                // this physical adapter type guard.
+                // `SearchOperator` do not trip this physical type guard.
                 contains_identifier(&content, forbidden)
             } else if forbidden == "Table" {
-                // `CompositionComponent::Table` is a portable Domain variant,
-                // not a storage/query adapter type.
                 contains_physical_table_type(&content)
             } else {
                 content.contains(forbidden)
@@ -939,25 +925,20 @@ mod gate_contract_tests {
     fn openapi_validator_allows_only_declared_bodyless_posts() {
         let source = include_str!("../../ugoite-server/src/openapi.json");
         let mut spec: Value = serde_json::from_str(source).expect("OpenAPI snapshot parses");
-        let snapshot_path =
-            "/spaces/{space_id}/compositions/{entry_id}/history/{revision_id}/snapshot";
         assert!(spec
-            .pointer(&format!(
-                "/paths/{}/post/requestBody",
-                snapshot_path.replace('/', "~1")
-            ))
+            .pointer("/paths/~1auth~1logout/post/requestBody")
             .is_none());
-        validate_openapi_contract(&spec).expect("bodyless snapshot POST is valid");
+        validate_openapi_contract(&spec).expect("declared bodyless POST is valid");
 
-        spec.pointer_mut("/paths/~1spaces~1{space_id}~1compositions~1evaluate/post")
+        spec.pointer_mut("/paths/~1spaces~1{space_id}~1forms/post")
             .and_then(Value::as_object_mut)
-            .expect("Composition evaluate POST exists")
+            .expect("Form POST exists")
             .remove("requestBody");
         let error = validate_openapi_contract(&spec)
             .expect_err("other POST operations still require request bodies");
         assert!(error
             .to_string()
-            .contains("POST /spaces/{space_id}/compositions/evaluate missing requestBody schema"));
+            .contains("POST /spaces/{space_id}/forms missing requestBody schema"));
     }
 
     #[test]
@@ -965,17 +946,10 @@ mod gate_contract_tests {
         assert!(contains_identifier("use adapter::Operator;", "Operator"));
         assert!(contains_identifier("let _: Operator = value;", "Operator"));
         assert!(!contains_identifier("SearchOperator", "Operator"));
-        assert!(!contains_identifier("CompositionQueryOperator", "Operator"));
     }
 
     #[test]
     fn physical_table_guard_allows_domain_result_variants_only() {
-        assert!(!contains_physical_table_type(
-            "matches!(component, CompositionComponent::Table { .. })"
-        ));
-        assert!(!contains_physical_table_type(
-            "matches!(returns, VariableGraphResultType::Table { .. })"
-        ));
         assert!(contains_physical_table_type("use iceberg::table::Table;"));
         assert!(contains_physical_table_type("let _: Table = value;"));
     }

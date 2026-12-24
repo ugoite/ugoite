@@ -17,7 +17,6 @@ pub(crate) const SQL_FORM_NAME_FOR_AUDIT: &str = SQL_FORM_NAME;
 const SQL_VALIDATION_PREFIX: &str = "UGOITE_SQL_VALIDATION";
 
 /// SQL parameter declaration types belong to the Saved SQL contract, not to
-/// Composition's variable graph.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum SavedSqlParameterType {

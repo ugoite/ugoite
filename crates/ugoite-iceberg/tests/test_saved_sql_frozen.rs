@@ -218,7 +218,6 @@ async fn prebinding_space_saved_sql_reads_executes_and_reopens_without_mutation(
                 include_exact_integer_values: false,
                 limit: 100,
                 continuation: None,
-                execution_id: None,
                 saved_sql: Some(source.clone()),
             },
         )
@@ -236,7 +235,6 @@ async fn prebinding_space_saved_sql_reads_executes_and_reopens_without_mutation(
         .count_sql(
             &expected.space_id,
             SqlQueryCountRequest {
-                composition_count_snapshot: None,
                 form_binding_guards: Vec::new(),
                 binding_base: None,
                 sql: String::new(),
@@ -281,7 +279,6 @@ async fn prebinding_space_saved_sql_reads_executes_and_reopens_without_mutation(
                 include_exact_integer_values: false,
                 limit: 100,
                 continuation: None,
-                execution_id: None,
                 saved_sql: Some(SavedSqlRevisionRef {
                     id: expected.saved_sql.id,
                     revision_id: expected.saved_sql.revision_id,

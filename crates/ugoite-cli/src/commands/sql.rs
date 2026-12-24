@@ -113,14 +113,12 @@ pub enum SqlSubCmd {
 pub enum SqlLintProfileArg {
     #[default]
     Standard,
-    Composition,
 }
 
 impl From<SqlLintProfileArg> for SqlLintProfile {
     fn from(profile: SqlLintProfileArg) -> Self {
         match profile {
             SqlLintProfileArg::Standard => Self::Standard,
-            SqlLintProfileArg::Composition => Self::Composition,
         }
     }
 }
@@ -448,9 +446,6 @@ mod export_sink_tests {
             rows: vec![serde_json::json!({"row": 1})],
             has_more: true,
             next: Some(next.to_string()),
-            execution_id: None,
-            request_fingerprint: None,
-            composition_count_snapshot: None,
             result_schema: None,
             exact_integer_rows: None,
         };
@@ -477,9 +472,6 @@ mod export_sink_tests {
             rows: vec![serde_json::json!({"row": 1})],
             has_more: true,
             next: None,
-            execution_id: None,
-            request_fingerprint: None,
-            composition_count_snapshot: None,
             result_schema: None,
             exact_integer_rows: None,
         };
@@ -531,7 +523,6 @@ mod export_sink_tests {
             include_exact_integer_values: false,
             limit: 100,
             continuation: None,
-            execution_id: None,
             saved_sql: Some(SavedSqlRevisionRef {
                 id: "saved-sql".to_string(),
                 revision_id: "revision-1".to_string(),
@@ -933,7 +924,6 @@ pub async fn run(
                     include_exact_integer_values: false,
                     limit,
                     continuation,
-                    execution_id: None,
                     saved_sql: None,
                     binding_base: None,
                 },
@@ -959,7 +949,6 @@ pub async fn run(
                     parameter_types,
                     saved_sql: None,
                     binding_base: None,
-                    composition_count_snapshot: None,
                 },
             )
             .await?;
@@ -1008,7 +997,6 @@ pub async fn run(
                 include_exact_integer_values: false,
                 limit: page_size.min(max_rows),
                 continuation: None,
-                execution_id: None,
                 saved_sql: None,
                 binding_base: None,
             };
@@ -1112,7 +1100,6 @@ pub async fn run(
                     include_exact_integer_values: false,
                     limit,
                     continuation,
-                    execution_id: None,
                     saved_sql: Some(SavedSqlRevisionRef {
                         id: sql_id,
                         revision_id,
@@ -1339,7 +1326,7 @@ mod sql_cli_tests {
             "--file",
             "query.sql",
             "--profile",
-            "composition",
+            "standard",
         ])
         .expect("SQL lint command");
 
@@ -1349,7 +1336,7 @@ mod sql_cli_tests {
                 sql_text: None,
                 file: Some(path),
                 diagnostics: false,
-                profile: Some(SqlLintProfileArg::Composition),
+                profile: Some(SqlLintProfileArg::Standard),
             } if path.as_path() == Path::new("query.sql")
         ));
 

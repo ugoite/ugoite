@@ -13,12 +13,6 @@ pub use ugoite_domain as domain;
 pub use ugoite_konase as konase;
 
 const MAX_PROTOCOL_REQUEST_BYTES: usize = 256 * 1024;
-const MAX_COMPOSITION_SAVE_REQUEST_BYTES: usize =
-    ugoite_domain::composition::MAX_COMPOSITION_YAML_BYTES * 6 + 4096;
-const MAX_COMPOSITION_SAVE_PROTOCOL_REQUEST_BYTES: usize =
-    MAX_COMPOSITION_SAVE_REQUEST_BYTES + 1024;
-const MAX_COMPOSITION_RENAME_PROTOCOL_REQUEST_BYTES: usize =
-    ugoite_domain::composition::MAX_COMPOSITION_YAML_BYTES * 6 + MAX_PROTOCOL_REQUEST_BYTES;
 // JSON can expand each control byte in a SQL source to a six-byte `\u00xx`
 // escape. Allow that worst case plus a small action envelope for parsing.
 const MAX_SQL_DOCUMENT_REQUEST_BYTES: usize =
@@ -90,18 +84,6 @@ fn sql_document_request_limit(action: &str) -> Option<usize> {
     }
 }
 
-fn composition_request_limit(action: &str) -> Option<usize> {
-    match action {
-        "domain.rename_composition_variable" => Some(MAX_COMPOSITION_RENAME_PROTOCOL_REQUEST_BYTES),
-        _ => None,
-    }
-}
-
-fn is_composition_save_prepare(request: &serde_json::Value) -> bool {
-    request.get("action").and_then(serde_json::Value::as_str) == Some("prepare")
-        && request.get("operation").and_then(serde_json::Value::as_str) == Some("composition.save")
-}
-
 #[derive(serde::Deserialize)]
 struct KonaseWritePreviewRequest {
     request_id: String,
@@ -127,23 +109,12 @@ struct KonaseEffectRequest {
     declared_effect: Option<ugoite_konase::CapabilityEffect>,
 }
 
-#[derive(serde::Deserialize)]
-struct CompositionVariableRenameRequest {
-    variables: Vec<ugoite_domain::composition::VariableGraphNode>,
-    components: Vec<ugoite_domain::composition::CompositionComponent>,
-    from: String,
-    to: String,
-}
-
 pub fn invoke_json(input: &str) -> String {
     if input.len() > MAX_PROTOCOL_REQUEST_BYTES {
-        // Bound JSON decoding before inspecting the action. Only documented
-        // SQL Document transactions and Composition save documents can exceed
-        // the ordinary protocol request cap.
-        let max_special_request_bytes = MAX_SQL_DOCUMENT_RENAME_REQUEST_BYTES
-            .max(MAX_SQL_DOCUMENT_EDIT_REQUEST_BYTES)
-            .max(MAX_COMPOSITION_SAVE_PROTOCOL_REQUEST_BYTES)
-            .max(MAX_COMPOSITION_RENAME_PROTOCOL_REQUEST_BYTES);
+        // Bound JSON decoding before inspecting the action. SQL Document
+        // transactions can exceed the ordinary protocol request cap.
+        let max_special_request_bytes =
+            MAX_SQL_DOCUMENT_RENAME_REQUEST_BYTES.max(MAX_SQL_DOCUMENT_EDIT_REQUEST_BYTES);
         if input.len() <= max_special_request_bytes {
             if let Ok(request) = serde_json::from_str::<serde_json::Value>(input) {
                 if let Some(action) = request.get("action").and_then(serde_json::Value::as_str) {
@@ -151,14 +122,6 @@ pub fn invoke_json(input: &str) -> String {
                     {
                         return invoke_domain(request);
                     }
-                    if composition_request_limit(action).is_some_and(|limit| input.len() <= limit) {
-                        return invoke_domain(request);
-                    }
-                }
-                if is_composition_save_prepare(&request)
-                    && input.len() <= MAX_COMPOSITION_SAVE_PROTOCOL_REQUEST_BYTES
-                {
-                    return ugoite_api_client::invoke_json(input);
                 }
             }
         }
@@ -330,7 +293,6 @@ fn invoke_konase(request: serde_json::Value) -> String {
 
 fn invoke_domain(request: serde_json::Value) -> String {
     match request.get("action").and_then(serde_json::Value::as_str) {
-        Some("domain.compile_variable_graph.v1") => return compile_variable_graph_v1(request),
         Some("domain.parse_sql_document") => return invoke_sql_document(request),
         Some("domain.lint_sql") => return invoke_sql_lint(request),
         Some("domain.normalize_sql_template") => {
@@ -351,187 +313,6 @@ fn invoke_domain(request: serde_json::Value) -> String {
         _ => {}
     }
 
-    if request.get("action").and_then(serde_json::Value::as_str)
-        == Some("domain.composition_form_query_sql")
-    {
-        let Some(payload) = request.get("value").cloned() else {
-            return serde_json::json!({
-                "ok": false,
-                "error": {"kind": "domain_validation", "message": "value is required"},
-            })
-            .to_string();
-        };
-        let query = match serde_json::from_value::<ugoite_domain::composition::CompositionFormQuery>(
-            payload,
-        ) {
-            Ok(query) => query,
-            Err(error) => {
-                return serde_json::json!({
-                    "ok": false,
-                    "error": {"kind": "domain_validation", "message": error.to_string()},
-                })
-                .to_string();
-            }
-        };
-        return match ugoite_domain::composition::composition_form_query_seed(query) {
-            Ok(seed) => serde_json::json!({
-                "ok": true,
-                "value": {
-                    "sql": seed.sql,
-                    "projection_aliases": seed.projection_aliases,
-                },
-            })
-            .to_string(),
-            Err(error) => serde_json::json!({
-                "ok": false,
-                "error": {
-                    "kind": "domain_validation",
-                    "code": error.code(),
-                    "message": error.message(),
-                },
-            })
-            .to_string(),
-        };
-    }
-
-    if request.get("action").and_then(serde_json::Value::as_str)
-        == Some("domain.canonicalize_composition_document")
-    {
-        let Some(document) = request
-            .get("value")
-            .and_then(|value| value.get("document"))
-            .cloned()
-        else {
-            return composition_canonicalization_error(
-                ugoite_domain::composition::CompositionDiagnosticCode::InvalidComposition,
-            );
-        };
-
-        let result = ugoite_domain::composition::canonicalize_composition_document_value(document);
-        return match result {
-            Ok(canonical) => serde_json::json!({
-                "ok": true,
-                "value": {
-                    "document": canonical.document,
-                    "canonical_yaml": canonical.yaml,
-                    "fingerprint": canonical.fingerprint,
-                },
-            })
-            .to_string(),
-            Err(code) => composition_canonicalization_error(code),
-        };
-    }
-
-    if request.get("action").and_then(serde_json::Value::as_str)
-        == Some("domain.parse_composition_text_template")
-    {
-        let Some(template) = request
-            .get("value")
-            .and_then(|value| value.get("template"))
-            .and_then(serde_json::Value::as_str)
-        else {
-            return serde_json::json!({
-                "ok": false,
-                "error": {"kind": "domain_validation", "code": "template_required"},
-            })
-            .to_string();
-        };
-
-        return match ugoite_domain::composition::parse_composition_text_template(template) {
-            Ok(segments) => serde_json::json!({
-                "ok": true,
-                "value": { "segments": segments },
-            })
-            .to_string(),
-            Err(error) => serde_json::json!({
-                "ok": false,
-                "error": {"kind": "domain_validation", "code": error.as_str()},
-            })
-            .to_string(),
-        };
-    }
-
-    if request.get("action").and_then(serde_json::Value::as_str)
-        == Some("domain.rename_composition_variable")
-    {
-        let Some(payload) = request.get("value").cloned() else {
-            return serde_json::json!({
-                "ok": false,
-                "error": {"kind": "domain_validation", "code": "composition_variable_rename_request_required"},
-            })
-            .to_string();
-        };
-        let input = match serde_json::from_value::<CompositionVariableRenameRequest>(payload) {
-            Ok(input) => input,
-            Err(_) => {
-                return serde_json::json!({
-                    "ok": false,
-                    "error": {"kind": "domain_validation", "code": "composition_variable_rename_request_invalid"},
-                })
-                .to_string();
-            }
-        };
-        return match ugoite_domain::composition::rename_composition_variable(
-            ugoite_domain::composition::VariableGraph {
-                variables: input.variables,
-            },
-            input.components,
-            &input.from,
-            &input.to,
-        ) {
-            Ok((graph, components)) => {
-                let envelope = serde_json::json!({
-                    "ok": true,
-                    "value": {"variables": graph.variables, "components": components},
-                });
-                if ensure_json_size(&envelope, MAX_COMPOSITION_RENAME_PROTOCOL_REQUEST_BYTES)
-                    .is_err()
-                {
-                    return serde_json::json!({
-                        "ok": false,
-                        "error": {"kind": "domain_validation", "code": "composition_variable_rename_result_too_large"},
-                    })
-                    .to_string();
-                }
-                envelope.to_string()
-            }
-            Err(error) => serde_json::json!({
-                "ok": false,
-                "error": {"kind": "domain_validation", "code": error.as_str()},
-            })
-            .to_string(),
-        };
-    }
-
-    if request.get("action").and_then(serde_json::Value::as_str)
-        == Some("domain.canonicalize_composition")
-    {
-        let Some(yaml) = request
-            .get("value")
-            .and_then(|value| value.get("yaml"))
-            .and_then(serde_json::Value::as_str)
-        else {
-            return serde_json::json!({
-                "ok": false,
-                "error": {"kind": "domain_validation", "message": "value.yaml must be a string"},
-            })
-            .to_string();
-        };
-
-        return match ugoite_domain::composition::canonicalize_composition_yaml(yaml) {
-            Ok(canonical) => serde_json::json!({
-                "ok": true,
-                "value": {
-                    "document": canonical.document,
-                    "canonical_yaml": canonical.yaml,
-                    "fingerprint": canonical.fingerprint,
-                },
-            })
-            .to_string(),
-            Err(code) => composition_canonicalization_error(code),
-        };
-    }
-
     let result = (|| -> Result<serde_json::Value, String> {
         let action = request
             .get("action")
@@ -542,34 +323,6 @@ fn invoke_domain(request: serde_json::Value) -> String {
             .cloned()
             .ok_or_else(|| "value is required".to_string())?;
         match action {
-            "domain.parse_variable_graph_input" => {
-                let descriptor = serde_json::from_value::<
-                    ugoite_domain::composition::VariableGraphScalarDescriptor,
-                >(
-                    payload
-                        .get("value_type")
-                        .cloned()
-                        .ok_or_else(|| "value_type is required".to_string())?,
-                )
-                .map_err(|error| error.to_string())?;
-                let raw = payload
-                    .get("raw")
-                    .and_then(serde_json::Value::as_str)
-                    .ok_or_else(|| "raw must be a string".to_string())?;
-                let outcome =
-                    ugoite_domain::composition::parse_variable_graph_input(descriptor, raw);
-                Ok(match outcome {
-                    ugoite_domain::composition::VariableGraphInputValue::Unset => {
-                        serde_json::json!({"status": "unset"})
-                    }
-                    ugoite_domain::composition::VariableGraphInputValue::Valid(value) => {
-                        serde_json::json!({"status": "valid", "value": value.to_json_value()})
-                    }
-                    ugoite_domain::composition::VariableGraphInputValue::Invalid => {
-                        serde_json::json!({"status": "invalid"})
-                    }
-                })
-            }
             "domain.encode_spreadsheet_csv" => {
                 let rows: Vec<Vec<String>> =
                     serde_json::from_value(payload).map_err(|error| error.to_string())?;
@@ -673,83 +426,6 @@ fn invoke_domain(request: serde_json::Value) -> String {
     }
 }
 
-/// Compile the strict typed Composition variable graph protocol payload.
-///
-/// The action is pure: it validates the graph and returns its deterministic
-/// dependency plan without executing queries or accessing host state.
-fn compile_variable_graph_v1(request: serde_json::Value) -> String {
-    let Some(value) = request.get("value").cloned() else {
-        return serde_json::json!({
-            "ok": false,
-            "error": {
-                "kind": "domain_validation",
-                "code": "invalid_variable_graph_payload",
-                "message": "value must be a strict VariableGraph object",
-            },
-        })
-        .to_string();
-    };
-
-    let graph = match serde_json::from_value::<ugoite_domain::composition::VariableGraph>(value) {
-        Ok(graph) => graph,
-        Err(_) => {
-            return serde_json::json!({
-                "ok": false,
-                "error": {
-                    "kind": "domain_validation",
-                    "code": "invalid_variable_graph_payload",
-                    "message": "value must be a strict VariableGraph object",
-                },
-            })
-            .to_string();
-        }
-    };
-
-    match ugoite_domain::composition::compile_variable_graph(&graph) {
-        Ok(compiled) => {
-            let envelope = serde_json::json!({
-                "ok": true,
-                "value": {
-                    "contract_version": 1,
-                    "topological_order": compiled.topological_order,
-                    "dependencies": compiled.dependencies,
-                },
-            });
-            if ensure_json_size(&envelope, MAX_PROTOCOL_REQUEST_BYTES).is_err() {
-                return variable_graph_result_too_large();
-            }
-            envelope.to_string()
-        }
-        Err(diagnostics) => {
-            let envelope = serde_json::json!({
-                "ok": false,
-                "error": {
-                    "kind": "variable_graph_diagnostics",
-                    "message": "variable graph validation failed",
-                    "contract_version": 1,
-                    "diagnostics": diagnostics,
-                },
-            });
-            if ensure_json_size(&envelope, MAX_PROTOCOL_REQUEST_BYTES).is_err() {
-                return variable_graph_result_too_large();
-            }
-            envelope.to_string()
-        }
-    }
-}
-
-fn variable_graph_result_too_large() -> String {
-    serde_json::json!({
-        "ok": false,
-        "error": {
-            "kind": "domain_validation",
-            "code": "variable_graph_result_too_large",
-            "message": "variable graph compilation result exceeds the protocol size limit",
-        },
-    })
-    .to_string()
-}
-
 fn invoke_sql_document(request: serde_json::Value) -> String {
     let result = (|| -> Result<ugoite_domain::sql_document::SqlDocument, String> {
         let payload = request
@@ -786,7 +462,7 @@ fn invoke_sql_lint(request: serde_json::Value) -> String {
             .ok_or_else(|| "sql must be a string".to_string())?;
         let profile = match payload.get("profile") {
             Some(value) => serde_json::from_value(value.clone())
-                .map_err(|_| "profile must be standard or composition".to_string())?,
+                .map_err(|_| "profile must be standard".to_string())?,
             None => ugoite_domain::sql_lint::SqlLintProfile::Standard,
         };
         Ok(ugoite_domain::sql_lint::lint_sql(sql, profile))
@@ -1054,16 +730,6 @@ fn sql_document_edit_error(error: ugoite_domain::sql_document::SqlDocumentEditEr
             "code": code,
             "message": error.to_string(),
         },
-    })
-    .to_string()
-}
-
-fn composition_canonicalization_error(
-    code: ugoite_domain::composition::CompositionDiagnosticCode,
-) -> String {
-    serde_json::json!({
-        "ok": false,
-        "error": {"kind": "composition_diagnostic", "code": code.as_str()},
     })
     .to_string()
 }
@@ -1382,9 +1048,6 @@ mod tests {
         assert_eq!(response["value"], true);
     }
 
-    const SQL_FIRST_COMPOSITION: &str =
-        include_str!("../../ugoite-domain/tests/fixtures/composition/sql-first.ugcomp.yaml");
-
     #[test]
     fn test_api_req_api_001_wasm_adapter_exposes_protocol_version() {
         let response = super::invoke_json(r#"{"action":"version"}"#);
@@ -1394,60 +1057,18 @@ mod tests {
     }
 
     #[test]
-    fn portable_sql_lint_matches_domain_profiles() {
-        for (sql, profile) in [
-            ("SELECT * FROM entries", "standard"),
-            ("SELECT * FROM entries", "composition"),
-            ("SELECT COUNT(*) FROM entries", "composition"),
-            ("SELECT {{month}}, note FROM entries", "composition"),
-        ] {
-            let request = serde_json::json!({
-                "action": "domain.lint_sql",
-                "value": {"sql": sql, "profile": profile},
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response["ok"], true, "{sql} ({profile}): {response}");
-            let profile = serde_json::from_value(profile.into()).unwrap();
-            let expected = ugoite_domain::sql_lint::lint_sql(sql, profile);
-            assert_eq!(response["value"], serde_json::to_value(expected).unwrap());
-        }
-    }
-
-    #[test]
-    fn composition_form_seed_uses_explicit_projectable_columns() {
+    fn portable_sql_lint_matches_domain_profile() {
+        let (sql, profile) = ("SELECT * FROM entries", "standard");
         let request = serde_json::json!({
-            "action": "domain.composition_form_query_sql",
-            "value": {
-                "relation": "Expenses",
-                "columns": [
-                    {"column": "amount", "label": "Amount"},
-                    {"column": "spent_on", "label": "Date"},
-                ],
-                "aggregate": null,
-            },
+            "action": "domain.lint_sql",
+            "value": {"sql": sql, "profile": profile},
         });
         let response: Value =
             serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-        assert_eq!(response["ok"], true, "{response}");
-        assert_eq!(
-            response["value"]["sql"],
-            "SELECT \"amount\" AS \"Amount\", \"spent_on\" AS \"Date\" FROM \"Expenses\" ORDER BY \"_ugoite_updated_at\" DESC, \"_ugoite_id\""
-        );
-        assert_eq!(
-            response["value"]["projection_aliases"],
-            serde_json::json!(["Amount", "Date"])
-        );
-
-        let no_columns = serde_json::json!({
-            "action": "domain.composition_form_query_sql",
-            "value": {"relation": "Expenses", "columns": [], "aggregate": null},
-        });
-        let response: Value =
-            serde_json::from_str(&super::invoke_json(&no_columns.to_string())).unwrap();
-        assert_eq!(response["ok"], false, "{response}");
-        assert_eq!(response["error"]["kind"], "domain_validation");
-        assert_eq!(response["error"]["code"], "form_no_projectable_fields");
+        assert_eq!(response["ok"], true, "{sql} ({profile}): {response}");
+        let profile = serde_json::from_value(profile.into()).unwrap();
+        let expected = ugoite_domain::sql_lint::lint_sql(sql, profile);
+        assert_eq!(response["value"], serde_json::to_value(expected).unwrap());
     }
 
     #[test]
@@ -1496,151 +1117,6 @@ mod tests {
             assert_eq!(
                 response["error"]["message"], "JSON protocol input exceeds its size limit",
                 "{action}"
-            );
-        }
-    }
-
-    #[test]
-    fn variable_graph_protocol_returns_deterministic_native_compilation() {
-        let integer = serde_json::json!({
-            "scalar_type": "integer",
-            "nullable": false,
-        });
-        let query = |id: &str, sql: &str, arguments: Value| {
-            serde_json::json!({
-                "id": id,
-                "kind": "query",
-                "returns": {"kind": "scalar", "value_type": integer},
-                "query": {
-                    "kind": "inline_sql",
-                    "sql": sql,
-                    "arguments": arguments,
-                },
-            })
-        };
-        let input = serde_json::json!({
-            "id": "input",
-            "kind": "input",
-            "value_type": integer,
-            "required": true,
-        });
-        let binding = serde_json::json!([{
-            "name": "value",
-            "variable": "input",
-        }]);
-        let graph_value = serde_json::json!({
-            "variables": [
-                query("z_query", "SELECT $value", binding),
-                input,
-                query("b_query", "SELECT 1", serde_json::json!([])),
-            ],
-        });
-
-        let graph = serde_json::from_value::<ugoite_domain::composition::VariableGraph>(
-            graph_value.clone(),
-        )
-        .expect("strict graph fixture");
-        let native =
-            ugoite_domain::composition::compile_variable_graph(&graph).expect("graph compiles");
-        assert_eq!(native.topological_order, ["b_query", "input", "z_query"]);
-
-        let compile = |value| {
-            let request = serde_json::json!({
-                "action": "domain.compile_variable_graph.v1",
-                "value": value,
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response["ok"], true, "{response}");
-            response["value"].clone()
-        };
-        let first = compile(graph_value.clone());
-        let mut reversed = graph_value;
-        reversed["variables"].as_array_mut().unwrap().reverse();
-        let second = compile(reversed);
-
-        assert_eq!(first, second);
-        assert_eq!(first["contract_version"], 1);
-        assert_eq!(
-            first,
-            serde_json::json!({
-                "contract_version": 1,
-                "topological_order": native.topological_order,
-                "dependencies": native.dependencies,
-            })
-        );
-    }
-
-    #[test]
-    fn variable_graph_protocol_returns_stable_reference_and_type_diagnostics() {
-        let query_graph = |reference: &str, input: Value| {
-            serde_json::json!({
-                "variables": [
-                    input,
-                    {
-                        "id": "result",
-                        "kind": "query",
-                        "returns": {
-                            "kind": "scalar",
-                            "value_type": {"scalar_type": "integer", "nullable": false},
-                        },
-                        "query": {
-                            "kind": "inline_sql",
-                            "sql": "SELECT $value",
-                            "arguments": [{
-                                "name": "value",
-                                "variable": reference,
-                            }],
-                        },
-                    },
-                ],
-            })
-        };
-
-        for graph_value in [
-            query_graph(
-                "missing",
-                serde_json::json!({
-                    "id": "input",
-                    "kind": "input",
-                    "value_type": {"scalar_type": "integer", "nullable": false},
-                    "required": true,
-                }),
-            ),
-            query_graph(
-                "input",
-                serde_json::json!({
-                    "id": "input",
-                    "kind": "query",
-                    "returns": {
-                        "kind": "table",
-                        "columns": [{
-                            "name": "value",
-                            "value_type": {"scalar_type": "integer", "nullable": false},
-                        }],
-                    },
-                    "query": {"kind": "inline_sql", "sql": "SELECT 1"},
-                }),
-            ),
-        ] {
-            let graph = serde_json::from_value::<ugoite_domain::composition::VariableGraph>(
-                graph_value.clone(),
-            )
-            .expect("strict graph fixture");
-            let native = ugoite_domain::composition::compile_variable_graph(&graph)
-                .expect_err("graph reference or type is invalid");
-            let request = serde_json::json!({
-                "action": "domain.compile_variable_graph.v1",
-                "value": graph_value,
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response["ok"], false, "{response}");
-            assert_eq!(response["error"]["kind"], "variable_graph_diagnostics");
-            assert_eq!(response["error"]["contract_version"], 1);
-            assert_eq!(
-                response["error"]["diagnostics"],
-                serde_json::to_value(native).unwrap()
             );
         }
     }
@@ -1740,89 +1216,6 @@ mod tests {
         let rejected: Value = serde_json::from_str(&super::invoke_json(&oversized)).unwrap();
         assert_eq!(rejected["ok"], false);
         assert_eq!(rejected["error"]["kind"], "input_too_large");
-    }
-
-    #[test]
-    fn variable_graph_protocol_reports_cycles_and_rejects_unknown_fields() {
-        let integer = serde_json::json!({
-            "scalar_type": "integer",
-            "nullable": false,
-        });
-        let cycle_graph = serde_json::json!({
-            "variables": [
-                {
-                    "id": "alpha",
-                    "kind": "query",
-                    "returns": {"kind": "scalar", "value_type": integer},
-                    "query": {
-                        "kind": "inline_sql",
-                        "sql": "SELECT $value",
-                        "arguments": [{"name": "value", "variable": "beta"}],
-                    },
-                },
-                {
-                    "id": "beta",
-                    "kind": "query",
-                    "returns": {"kind": "scalar", "value_type": integer},
-                    "query": {
-                        "kind": "inline_sql",
-                        "sql": "SELECT $value",
-                        "arguments": [{"name": "value", "variable": "alpha"}],
-                    },
-                },
-            ],
-        });
-        let graph = serde_json::from_value::<ugoite_domain::composition::VariableGraph>(
-            cycle_graph.clone(),
-        )
-        .unwrap();
-        let native = ugoite_domain::composition::compile_variable_graph(&graph)
-            .expect_err("cycle must fail");
-        let request = serde_json::json!({
-            "action": "domain.compile_variable_graph.v1",
-            "value": cycle_graph,
-        });
-        let response: Value =
-            serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-        assert_eq!(response["ok"], false, "{response}");
-        assert_eq!(
-            response["error"]["diagnostics"],
-            serde_json::to_value(native).unwrap()
-        );
-        assert_eq!(
-            response["error"]["diagnostics"][0]["code"],
-            "dependency_cycle"
-        );
-
-        let mut unknown_graph = serde_json::json!({"variables": []});
-        unknown_graph["future_field"] = serde_json::json!(true);
-        let unknown_request = serde_json::json!({
-            "action": "domain.compile_variable_graph.v1",
-            "value": unknown_graph,
-        });
-        let unknown_response: Value =
-            serde_json::from_str(&super::invoke_json(&unknown_request.to_string())).unwrap();
-        assert_eq!(unknown_response["ok"], false, "{unknown_response}");
-        assert_eq!(
-            unknown_response["error"]["code"],
-            "invalid_variable_graph_payload"
-        );
-        assert_eq!(
-            unknown_response["error"]["message"],
-            "value must be a strict VariableGraph object"
-        );
-
-        let nested_unknown_request = serde_json::json!({
-            "action": "domain.compile_variable_graph.v1",
-            "value": {"variables": [{"id": "x", "kind": "input", "value_type": integer, "required": true, "future_field": 1}]},
-        });
-        let nested_unknown_response: Value =
-            serde_json::from_str(&super::invoke_json(&nested_unknown_request.to_string())).unwrap();
-        assert_eq!(nested_unknown_response["ok"], false);
-        assert_eq!(
-            nested_unknown_response["error"]["code"],
-            "invalid_variable_graph_payload"
-        );
     }
 
     #[test]
@@ -2140,435 +1533,6 @@ mod tests {
     }
 
     #[test]
-    fn composition_canonicalization_matches_the_native_domain_contract() {
-        let native =
-            ugoite_domain::composition::canonicalize_composition_yaml(SQL_FIRST_COMPOSITION)
-                .unwrap();
-        let request = serde_json::json!({
-            "action": "domain.canonicalize_composition",
-            "value": {"yaml": SQL_FIRST_COMPOSITION},
-        });
-        let response: Value =
-            serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-        assert_eq!(response["ok"], true, "{response}");
-        assert_eq!(
-            response["value"]["document"],
-            serde_json::to_value(&native.document).unwrap()
-        );
-        assert_eq!(response["value"]["canonical_yaml"], native.yaml);
-        assert_eq!(response["value"]["fingerprint"], native.fingerprint);
-
-        let normalized_document = serde_json::to_value(&native.document).unwrap();
-        let mut unnormalized_document = normalized_document.clone();
-        let bindings = unnormalized_document["spec"]["variables"][2]["query"]["form_bindings"]
-            .as_array_mut()
-            .expect("the inline SQL source has Form bindings");
-        let mut second_binding = bindings[0].clone();
-        second_binding["relation"] = serde_json::json!("Other");
-        bindings.push(second_binding);
-        bindings.reverse();
-        assert_ne!(unnormalized_document, normalized_document);
-        let native_typed = ugoite_domain::composition::canonicalize_composition_document_value(
-            unnormalized_document.clone(),
-        )
-        .unwrap();
-        let ugoite_domain::composition::VariableGraphNode {
-            kind: ugoite_domain::composition::VariableGraphNodeKind::Query { query, .. },
-            ..
-        } = &native_typed.document.spec.variables[2]
-        else {
-            panic!("expense_rows should be a query variable");
-        };
-        assert_eq!(query.form_bindings[0].relation, "Expense");
-        assert_eq!(query.form_bindings[1].relation, "Other");
-        let typed_request = serde_json::json!({
-            "action": "domain.canonicalize_composition_document",
-            "value": {"document": unnormalized_document},
-        });
-        let typed_response: Value =
-            serde_json::from_str(&super::invoke_json(&typed_request.to_string())).unwrap();
-        assert_eq!(typed_response["ok"], true, "{typed_response}");
-        assert_eq!(
-            typed_response["value"]["document"],
-            serde_json::to_value(native_typed.document).unwrap()
-        );
-        assert_eq!(typed_response["value"]["canonical_yaml"], native_typed.yaml);
-        assert_eq!(
-            typed_response["value"]["fingerprint"],
-            native_typed.fingerprint
-        );
-
-        let invalid_reference_yaml =
-            SQL_FIRST_COMPOSITION.replace("{{month_total}}", "{{missing}}");
-        assert_ne!(invalid_reference_yaml, SQL_FIRST_COMPOSITION);
-        let native_invalid_reference =
-            ugoite_domain::composition::canonicalize_composition_yaml(&invalid_reference_yaml)
-                .unwrap_err();
-        let invalid_reference_request = serde_json::json!({
-            "action": "domain.canonicalize_composition",
-            "value": {"yaml": invalid_reference_yaml},
-        });
-        let invalid_reference_response: Value =
-            serde_json::from_str(&super::invoke_json(&invalid_reference_request.to_string()))
-                .unwrap();
-        assert_eq!(native_invalid_reference.as_str(), "invalid_composition");
-        assert_eq!(invalid_reference_response["ok"], false);
-        assert_eq!(
-            invalid_reference_response["error"]["code"],
-            native_invalid_reference.as_str()
-        );
-
-        let invalid_typed_request = serde_json::json!({
-            "action": "domain.canonicalize_composition_document",
-            "value": {"document": {"format": "unknown"}},
-        });
-        let invalid_typed_response: Value =
-            serde_json::from_str(&super::invoke_json(&invalid_typed_request.to_string())).unwrap();
-        assert_eq!(invalid_typed_response["ok"], false);
-        assert_eq!(
-            invalid_typed_response["error"]["kind"],
-            "composition_diagnostic"
-        );
-        assert_eq!(
-            invalid_typed_response["error"]["code"],
-            "invalid_composition"
-        );
-
-        let mut unknown_version_document = serde_json::to_value(&native.document).unwrap();
-        unknown_version_document["format_version"] = serde_json::json!(99);
-        unknown_version_document["future_field"] = serde_json::json!({"enabled": true});
-        let native_unknown_version_error =
-            ugoite_domain::composition::canonicalize_composition_document_value(
-                unknown_version_document.clone(),
-            )
-            .unwrap_err();
-        let unknown_version_request = serde_json::json!({
-            "action": "domain.canonicalize_composition_document",
-            "value": {"document": unknown_version_document},
-        });
-        let unknown_version_response: Value =
-            serde_json::from_str(&super::invoke_json(&unknown_version_request.to_string()))
-                .unwrap();
-        assert_eq!(unknown_version_response["ok"], false);
-        assert_eq!(
-            unknown_version_response["error"]["kind"],
-            "composition_diagnostic"
-        );
-        assert_eq!(
-            native_unknown_version_error.as_str(),
-            "unsupported_format_version"
-        );
-        assert_eq!(
-            unknown_version_response["error"]["code"],
-            native_unknown_version_error.as_str()
-        );
-
-        let mut unknown_v1_field_document = serde_json::to_value(&native.document).unwrap();
-        unknown_v1_field_document["spec"]["layout"]["rows"][0]["items"][0]["future_field"] =
-            serde_json::json!({"enabled": true});
-        let native_unknown_v1_error =
-            ugoite_domain::composition::canonicalize_composition_document_value(
-                unknown_v1_field_document.clone(),
-            )
-            .unwrap_err();
-        let unknown_v1_field_request = serde_json::json!({
-            "action": "domain.canonicalize_composition_document",
-            "value": {"document": unknown_v1_field_document},
-        });
-        let unknown_v1_field_response: Value =
-            serde_json::from_str(&super::invoke_json(&unknown_v1_field_request.to_string()))
-                .unwrap();
-        assert_eq!(native_unknown_v1_error.as_str(), "invalid_composition");
-        assert_eq!(unknown_v1_field_response["ok"], false);
-        assert_eq!(
-            unknown_v1_field_response["error"]["code"],
-            native_unknown_v1_error.as_str()
-        );
-
-        let invalid_layout_yaml = SQL_FIRST_COMPOSITION.replace(
-            "          - kind: component\n            component: transactions\n",
-            "",
-        );
-        assert_ne!(invalid_layout_yaml, SQL_FIRST_COMPOSITION);
-        let native_invalid_layout =
-            ugoite_domain::composition::canonicalize_composition_yaml(&invalid_layout_yaml)
-                .unwrap_err();
-        let invalid_layout_request = serde_json::json!({
-            "action": "domain.canonicalize_composition",
-            "value": {"yaml": invalid_layout_yaml},
-        });
-        let invalid_layout_response: Value =
-            serde_json::from_str(&super::invoke_json(&invalid_layout_request.to_string())).unwrap();
-        assert_eq!(native_invalid_layout.as_str(), "invalid_composition");
-        assert_eq!(invalid_layout_response["ok"], false);
-        assert_eq!(
-            invalid_layout_response["error"]["code"],
-            native_invalid_layout.as_str()
-        );
-    }
-
-    #[test]
-    fn composition_text_template_action_matches_the_native_domain_parser() {
-        for template in [
-            "合計：{{total}} 円 / {{total}}",
-            r"literal \{{braces}} and {{名前 with spaces}}",
-        ] {
-            let native_segments =
-                ugoite_domain::composition::parse_composition_text_template(template)
-                    .expect("valid template");
-            let expected = serde_json::json!({
-                "ok": true,
-                "value": {"segments": native_segments},
-            });
-            let request = serde_json::json!({
-                "action": "domain.parse_composition_text_template",
-                "value": {"template": template},
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response, expected, "template: {template:?}");
-        }
-
-        for template in ["{{unclosed", "{{}}", "{{outer{{inner}}}}"] {
-            let native_error =
-                ugoite_domain::composition::parse_composition_text_template(template)
-                    .expect_err("malformed template");
-            let expected = serde_json::json!({
-                "ok": false,
-                "error": {
-                    "kind": "domain_validation",
-                    "code": native_error.as_str(),
-                },
-            });
-            let request = serde_json::json!({
-                "action": "domain.parse_composition_text_template",
-                "value": {"template": template},
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response, expected, "template: {template:?}");
-        }
-    }
-
-    #[test]
-    fn composition_variable_rename_action_matches_the_native_domain_edit() {
-        let document =
-            ugoite_domain::composition::canonicalize_composition_yaml(SQL_FIRST_COMPOSITION)
-                .expect("valid fixture")
-                .document;
-        let mut components = document.spec.components.clone();
-        let ugoite_domain::composition::CompositionComponent::Text { content, .. } =
-            &mut components[2]
-        else {
-            panic!("fixture component should be Text");
-        };
-        *content = r"{{month_start}} / {{month_total}} / \{{month_start}}".to_owned();
-        let expected = ugoite_domain::composition::rename_composition_variable(
-            ugoite_domain::composition::VariableGraph {
-                variables: document.spec.variables.clone(),
-            },
-            components.clone(),
-            "month_start",
-            "period_start",
-        )
-        .expect("rename succeeds");
-
-        let request = serde_json::json!({
-            "action": "domain.rename_composition_variable",
-            "value": {
-                "variables": document.spec.variables,
-                "components": components,
-                "from": "month_start",
-                "to": "period_start",
-            },
-        });
-        let response: Value =
-            serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-        assert_eq!(response["ok"], true, "{response}");
-        assert_eq!(
-            response["value"],
-            serde_json::json!({"variables": expected.0.variables, "components": expected.1})
-        );
-    }
-
-    #[test]
-    fn variable_graph_input_protocol_matches_native_domain_contract() {
-        use ugoite_domain::composition::{
-            parse_variable_graph_input, VariableGraphInputValue, VariableGraphScalarDescriptor,
-            VariableGraphScalarType,
-        };
-
-        let cases = [
-            (
-                VariableGraphScalarType::String,
-                "",
-                serde_json::json!({"status": "unset"}),
-            ),
-            (
-                VariableGraphScalarType::String,
-                "日本語",
-                serde_json::json!({"status": "valid", "value": "日本語"}),
-            ),
-            (
-                VariableGraphScalarType::String,
-                "\0",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Boolean,
-                "true",
-                serde_json::json!({"status": "valid", "value": true}),
-            ),
-            (
-                VariableGraphScalarType::Boolean,
-                "TRUE",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Integer,
-                "+9007199254740991",
-                serde_json::json!({"status": "valid", "value": 9_007_199_254_740_991_i64}),
-            ),
-            (
-                VariableGraphScalarType::Integer,
-                "1.0",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Integer,
-                "9007199254740992",
-                serde_json::json!({"status": "valid", "value": 9_007_199_254_740_992_i64}),
-            ),
-            (
-                VariableGraphScalarType::Integer,
-                "9223372036854775807",
-                serde_json::json!({"status": "valid", "value": i64::MAX}),
-            ),
-            (
-                VariableGraphScalarType::Integer,
-                "-9223372036854775808",
-                serde_json::json!({"status": "valid", "value": i64::MIN}),
-            ),
-            (
-                VariableGraphScalarType::Integer,
-                "9223372036854775808",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Float,
-                "1",
-                serde_json::json!({"status": "valid", "value": 1.0}),
-            ),
-            (
-                VariableGraphScalarType::Float,
-                "1e-4000",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Float,
-                "1e309",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Decimal,
-                "12.3400",
-                serde_json::json!({"status": "valid", "value": "12.3400"}),
-            ),
-            (
-                VariableGraphScalarType::Decimal,
-                "1e3",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Date,
-                "2024-02-29",
-                serde_json::json!({"status": "valid", "value": "2024-02-29"}),
-            ),
-            (
-                VariableGraphScalarType::Date,
-                "2025-02-29",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Timestamp,
-                "2026-10-13T23:59:59.123456789+09:00",
-                serde_json::json!({"status": "valid", "value": "2026-10-13T23:59:59.123456789+09:00"}),
-            ),
-            (
-                VariableGraphScalarType::Timestamp,
-                "2026-10-13T14:59:59",
-                serde_json::json!({"status": "invalid"}),
-            ),
-            (
-                VariableGraphScalarType::Json,
-                "{\"n\":1}",
-                serde_json::json!({"status": "valid", "value": {"n": 1}}),
-            ),
-            (
-                VariableGraphScalarType::Json,
-                "null",
-                serde_json::json!({"status": "invalid"}),
-            ),
-        ];
-
-        for (scalar_type, raw, expected) in cases {
-            let value_type = VariableGraphScalarDescriptor {
-                scalar_type,
-                nullable: false,
-            };
-            let native = match parse_variable_graph_input(value_type, raw) {
-                VariableGraphInputValue::Unset => serde_json::json!({"status": "unset"}),
-                VariableGraphInputValue::Valid(value) => {
-                    serde_json::json!({"status": "valid", "value": value.to_json_value()})
-                }
-                VariableGraphInputValue::Invalid => serde_json::json!({"status": "invalid"}),
-            };
-            assert_eq!(
-                native, expected,
-                "native parser case {scalar_type:?} {raw:?}"
-            );
-
-            let request = serde_json::json!({
-                "action": "domain.parse_variable_graph_input",
-                "value": {"value_type": value_type, "raw": raw},
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response["ok"], true, "{scalar_type:?} {raw:?}: {response}");
-            assert_eq!(response["value"], expected, "{scalar_type:?} {raw:?}");
-        }
-
-        let oversized_string =
-            "x".repeat(ugoite_domain::composition::MAX_COMPOSITION_VARIABLE_STRING_BYTES + 1);
-        let oversized_request = serde_json::json!({
-            "action": "domain.parse_variable_graph_input",
-            "value": {"value_type": {"scalar_type": "string", "nullable": false}, "raw": oversized_string},
-        });
-        let oversized_response: Value =
-            serde_json::from_str(&super::invoke_json(&oversized_request.to_string())).unwrap();
-        assert_eq!(oversized_response["ok"], true, "{oversized_response}");
-        assert_eq!(
-            oversized_response["value"],
-            serde_json::json!({"status": "invalid"})
-        );
-
-        for payload in [
-            serde_json::json!({"raw": "1"}),
-            serde_json::json!({"value_type": {"scalar_type": "unknown", "nullable": false}, "raw": "1"}),
-            serde_json::json!({"value_type": {"scalar_type": "integer", "nullable": false}, "raw": 1}),
-        ] {
-            let request = serde_json::json!({
-                "action": "domain.parse_variable_graph_input",
-                "value": payload,
-            });
-            let response: Value =
-                serde_json::from_str(&super::invoke_json(&request.to_string())).unwrap();
-            assert_eq!(response["ok"], false, "{response}");
-            assert_eq!(response["error"]["kind"], "domain_validation", "{response}");
-        }
-    }
-
-    #[test]
     fn spreadsheet_protocol_uses_the_shared_domain_encoder() {
         let request = serde_json::json!({
             "action": "domain.encode_spreadsheet_csv",
@@ -2620,28 +1584,6 @@ mod tests {
             })
             .to_string()
         );
-    }
-
-    #[test]
-    fn composition_snapshot_check_uses_the_portable_exact_revision_route() {
-        let request = serde_json::json!({
-            "action": "prepare",
-            "operation": "composition.snapshot_check",
-            "arguments": {
-                "space_id": "space-1",
-                "composition_id": "composition-1",
-                "revision_id": "revision-1",
-            },
-        })
-        .to_string();
-        let response: Value = serde_json::from_str(&super::invoke_json(&request)).unwrap();
-        assert_eq!(response["ok"], true, "{response}");
-        assert_eq!(response["value"]["method"], "POST");
-        assert_eq!(
-            response["value"]["path"],
-            "/spaces/space-1/compositions/composition-1/history/revision-1/snapshot"
-        );
-        assert_eq!(response["value"]["body_kind"], "none");
     }
 
     #[test]

@@ -31,8 +31,6 @@ pub(super) struct SqlPageContinuationContext<'a> {
     pub(super) next_offset: usize,
     pub(super) request: &'a SqlQueryRequest,
     pub(super) prepared: &'a PreparedSqlRequest,
-    pub(super) composition_entry_id: Option<&'a str>,
-    pub(super) context_fingerprint: Option<&'a str>,
     pub(super) signing_key: &'a [u8],
 }
 
@@ -56,8 +54,8 @@ pub(super) fn page_continuation_fingerprints(
     Ok((sql_fingerprint, parameter_fingerprint))
 }
 
-/// Validate continuation identity in the established order: Space first,
-/// then SQL, parameters, Saved SQL revision/binding, and graph snapshot.
+/// Validate continuation identity in the established order: Space, SQL,
+/// parameters, and Saved SQL revision/binding.
 pub(super) fn validate_page_continuation_identity(
     cursor: &SqlContinuation,
     space_uid: Uuid,
@@ -65,7 +63,6 @@ pub(super) fn validate_page_continuation_identity(
     prepared: &PreparedSqlRequest,
     sql_fingerprint: &str,
     parameter_fingerprint: &str,
-    context_fingerprint: Option<&str>,
 ) -> Result<()> {
     if cursor.space_id.as_uuid() != space_uid {
         return Err(AppError::invalid_input(
@@ -83,7 +80,6 @@ pub(super) fn validate_page_continuation_identity(
                 .as_ref()
                 .map(saved_sql_binding_fingerprint)
                 .transpose()?
-        || cursor.context_fingerprint.as_deref() != context_fingerprint
     {
         return Err(AppError::invalid_input(
             ErrorCode::InvalidInput,
@@ -108,7 +104,6 @@ pub(super) fn count_query_request(request: &SqlQueryCountRequest) -> SqlQueryReq
         include_exact_integer_values: false,
         limit: 1,
         continuation: None,
-        execution_id: None,
         saved_sql: request.saved_sql.clone(),
         binding_base: request.binding_base.clone(),
         form_binding_guards: request.form_binding_guards.clone(),
@@ -166,8 +161,6 @@ pub(super) fn encode_page_continuation(context: SqlPageContinuationContext<'_>) 
         .as_ref()
         .map(saved_sql_binding_fingerprint)
         .transpose()?;
-    continuation.composition_entry_id = context.composition_entry_id.map(str::to_owned);
-    continuation.context_fingerprint = context.context_fingerprint.map(str::to_owned);
     Ok(continuation.encode(context.signing_key)?)
 }
 

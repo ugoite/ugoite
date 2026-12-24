@@ -71,8 +71,6 @@ vi.mock("~/lib/ugoite-client", () => ({
     query: queryMock,
     count: countMock,
   },
-  canonicalizeCompositionDocument: vi.fn(),
-  protocolFetch: vi.fn(),
 }));
 
 describe("/spaces/:space_id/sql/:sql_id/run", () => {
@@ -248,82 +246,6 @@ describe("/spaces/:space_id/sql/:sql_id/run", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(queryMock).toHaveBeenCalledTimes(2);
     expect(countMock).not.toHaveBeenCalled();
-  });
-
-  it("only offers save-as after a successful user-query result", async () => {
-    getMock.mockResolvedValueOnce({
-      id: "saved-query",
-      name: "History query",
-      kind: "search-history",
-      sql: "SELECT 1",
-      variables: [],
-      created_at: "2026-01-01T00:00:00Z",
-      updated_at: "2026-01-02T00:00:00Z",
-      revision_id: "sql-revision-1",
-    });
-    render(() => <SpaceSqlRunRoute />);
-    await screen.findByRole("columnheader", { name: "value" });
-    expect(screen.queryByRole("button", { name: "Save as tool" }))
-      .not.toBeInTheDocument();
-
-    cleanup();
-    getMock.mockReset().mockRejectedValue(new Error("unavailable"));
-    render(() => <SpaceSqlRunRoute />);
-    await screen.findByRole("alert");
-    expect(screen.queryByRole("button", { name: "Save as tool" }))
-      .not.toBeInTheDocument();
-  });
-
-  it("navigates to the studio with the exact saved sql revision", async () => {
-    getMock.mockResolvedValue({
-      id: "saved-query",
-      name: "Monthly query",
-      kind: "user-query",
-      sql: "SELECT amount, month FROM expenses WHERE month >= :month_start",
-      variables: [{ name: "month_start", type: "date", description: "" }],
-      created_at: "2026-01-01T00:00:00Z",
-      updated_at: "2026-01-02T00:00:00Z",
-      revision_id: "sql-revision-8",
-    });
-    queryMock.mockReset().mockResolvedValue({
-      columns: ["amount", "month"],
-      rows: [[10, "2026-01-01"]],
-      has_more: false,
-      result_schema: [
-        { name: "amount", type: "float" },
-        { name: "month", type: "date" },
-      ],
-    });
-    routeControls.setState({
-      parameters: { month_start: "2026-01-01" },
-      parameterTypes: { month_start: "date" },
-    });
-    render(() => <SpaceSqlRunRoute />);
-
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Save as tool" }),
-    );
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledTimes(1));
-    expect(navigateMock).toHaveBeenCalledTimes(1);
-    expect(navigateMock).toHaveBeenCalledWith(
-      "/spaces/default/compositions/new?saved_sql_id=saved-query&saved_sql_revision=sql-revision-8",
-    );
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("keeps duplicate columns out of the studio without navigating", async () => {
-    queryMock.mockReset().mockResolvedValueOnce({
-      columns: ["same", "same"],
-      rows: [["left", "right"]],
-      has_more: false,
-    });
-    render(() => <SpaceSqlRunRoute />);
-
-    expect(await screen.findAllByRole("columnheader", { name: "same" }))
-      .toHaveLength(2);
-    expect(screen.queryByRole("button", { name: "Save as tool" }))
-      .not.toBeInTheDocument();
-    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it("aborts the old Space page request and never renders its late response", async () => {

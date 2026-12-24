@@ -6,7 +6,7 @@ import { buildSqlSchema } from "./sql";
 import { sqlCompletionSource } from "./sql-completion";
 
 describe("SQL Form completion", () => {
-  it("completes a Composition SQL variable marker to one explicit draft value", async () => {
+  it("completes a SQL parameter marker to one explicit draft value", async () => {
     const schema = buildSqlSchema([]);
     const query = "SELECT {{mo";
     const state = EditorState.create({
