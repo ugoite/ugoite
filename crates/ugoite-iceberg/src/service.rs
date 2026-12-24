@@ -5744,7 +5744,7 @@ impl UgoiteService {
     ) -> Result<BTreeMap<String, EntryScope>> {
         require_nonempty_authorized_principals(principal_ids)?;
         for principal_id in principal_ids {
-            if !effective_actions_for_state(&state, *principal_id, None)?.contains(&Action::Read) {
+            if !effective_actions_for_state(state, *principal_id, None)?.contains(&Action::Read) {
                 return Ok(BTreeMap::new());
             }
         }
@@ -5841,7 +5841,7 @@ impl UgoiteService {
     ) -> Result<EntryScope> {
         require_nonempty_authorized_principals(principal_ids)?;
         for principal_id in principal_ids {
-            if !effective_actions_for_state(&state, *principal_id, None)?.contains(&Action::Read) {
+            if !effective_actions_for_state(state, *principal_id, None)?.contains(&Action::Read) {
                 return Ok(EntryScope::Only(BTreeSet::new()));
             }
         }
