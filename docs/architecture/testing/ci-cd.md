@@ -14,7 +14,7 @@ docsite Pages, and publish versioned non-docsite release artifacts.
 | manual `Release Candidate` dispatch | builds and verifies the exact selected source SHA and stores a candidate bundle                                        |
 | manual `Release Publish` dispatch   | verifies an operator-selected candidate bundle and promotes its exact artifacts without rebuilding                     |
 
-Root task composition:
+Root task orchestration:
 
 - `build:*`: deterministic compile/build steps with declared inputs and outputs;
 - `test:*`: authoritative assertions that may reuse `build:*` outputs but always

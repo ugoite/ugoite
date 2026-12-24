@@ -164,7 +164,6 @@ async fn journey_cli_remote_reaches_durable_outcome() {
 struct RemoteFixture {
     config_path: std::path::PathBuf,
     space_id: String,
-    storage_root: String,
     owner_principal_id: uuid::Uuid,
     state: AppState,
     sql_export_gate: std::sync::Arc<SqlExportGate>,
@@ -177,16 +176,6 @@ struct RemoteFixture {
 async fn setup_remote() -> RemoteFixture {
     let storage_root = format!("memory://cli-journey-remote-{}", uuid::Uuid::now_v7());
     setup_remote_with_storage_root(storage_root, None).await
-}
-
-async fn setup_remote_with_filesystem_storage() -> RemoteFixture {
-    let storage_root_guard = tempdir().expect("remote fixture storage root");
-    let storage_root = storage_root_guard
-        .path()
-        .to_str()
-        .expect("UTF-8 remote fixture storage root")
-        .to_string();
-    setup_remote_with_storage_root(storage_root, Some(storage_root_guard)).await
 }
 
 async fn setup_remote_with_storage_root(
@@ -293,7 +282,6 @@ async fn setup_remote_with_storage_root(
     RemoteFixture {
         config_path,
         space_id: access.space_uid.to_string(),
-        storage_root,
         owner_principal_id: access.principal_id,
         state,
         sql_export_gate,

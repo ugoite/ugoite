@@ -177,7 +177,6 @@ struct PublicationAttempt {
     expected_head_etag: Option<String>,
     expected_generation: Option<u64>,
     expected_head_checksum: Option<String>,
-    expected_exact_head_checksum: Option<String>,
     expected_previous_publication: Option<String>,
 }
 
@@ -199,7 +198,6 @@ impl PublicationAttempt {
                     expected_head_checksum: has_content_publication
                         .then(|| content_head_checksum(&head))
                         .transpose()?,
-                    expected_exact_head_checksum: Some(head_checksum(&head)?),
                     expected_previous_publication: head.publication_location.clone(),
                     expected_head: Some(head),
                     expected_head_etag: exact.etag,
@@ -211,7 +209,6 @@ impl PublicationAttempt {
                 expected_head_etag: None,
                 expected_generation: None,
                 expected_head_checksum: None,
-                expected_exact_head_checksum: None,
                 expected_previous_publication: None,
             }),
         }
@@ -654,23 +651,6 @@ impl SpaceCatalog {
             exact,
         )?));
         Ok(self)
-    }
-
-    pub(crate) async fn bound_publication(&self) -> Result<Option<PublicationRef>> {
-        let attempt = self.bound_attempt.as_ref().ok_or_else(|| {
-            Error::new(
-                ErrorKind::Unexpected,
-                "publication read requires a bound attempt",
-            )
-        })?;
-        let Some(head) = attempt.expected_head.as_ref() else {
-            return Ok(None);
-        };
-        if head.publication_location.is_none() {
-            return Ok(None);
-        }
-        self.validate_pin_references(head).await?;
-        self.publication_ref_for_head(head).await.map(Some)
     }
 
     async fn publication_attempt(&self) -> Result<PublicationAttempt> {

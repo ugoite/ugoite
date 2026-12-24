@@ -335,15 +335,6 @@ pub struct IcebergWorkspace {
 }
 
 impl IcebergWorkspace {
-    pub(crate) async fn bound_publication(&self) -> Result<Option<PublicationRef>> {
-        self.space_catalog
-            .as_ref()
-            .context("publication selection requires SpaceCatalog")?
-            .bound_publication()
-            .await
-            .map_err(|error| anyhow!(error.to_string()))
-    }
-
     pub(crate) async fn publish_asset_upload(
         &self,
         asset_id: &str,
@@ -763,15 +754,6 @@ fn current_test_validation_gate() -> Option<Arc<TestValidationGate>> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .clone()
-}
-
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) async fn wait_at_test_validation_gate(revisions: &[EntryRevision]) {
-    if let Some(gate) =
-        current_test_validation_gate().filter(|gate| gate.matches_revisions(revisions))
-    {
-        gate.pause().await;
-    }
 }
 
 /// Debug-only synchronization for proving recovery after an immutable
@@ -1358,85 +1340,6 @@ impl IcebergWorkspace {
             revisions.extend(revisions_from_batch(batch, &form, &schema)?);
         }
         Ok(revisions)
-    }
-
-    /// Reads one bounded page from the full revision history at an immutable
-    /// checkpoint. The Entry scope is installed in the trusted provider view
-    /// before page predicates, and only the selected page is decoded into
-    /// domain revisions. A separate provider-side count preserves exact page
-    /// metadata without collecting the complete history in Rust.
-    pub(crate) async fn read_revision_page_at_checkpoint_with_scope(
-        &self,
-        checkpoint: &SpaceCheckpoint,
-        form_id: FormId,
-        entry_scope: EntryScope,
-        offset: usize,
-        limit: usize,
-    ) -> Result<(Vec<EntryRevision>, u64)> {
-        self.validate_checkpoint(checkpoint)?;
-        if !(1..=MAX_NORMAL_READ_ROWS).contains(&limit) {
-            bail!("revision history page limit is invalid");
-        }
-        let page_limit = limit
-            .checked_add(1)
-            .ok_or_else(|| anyhow!("revision history page limit is too large"))?;
-        let coordinate = checkpoint
-            .tables
-            .iter()
-            .find(|coordinate| coordinate.form_id == form_id)
-            .ok_or_else(|| CheckpointUnavailable::new(format!("Form {form_id}")))?;
-        let table = self
-            .space_catalog
-            .as_ref()
-            .context("SpaceCheckpoint requires the OpenDAL-backed SpaceCatalog")?
-            .load_checkpoint_table(checkpoint, coordinate)
-            .await?;
-        let form = form_from_table(&table, form_id)?;
-        let (provider, query_snapshot_id) = self
-            .revision_provider(&table, coordinate.snapshot_id)
-            .await?;
-        let context = self
-            .authorized_revision_lookup_context(
-                provider,
-                table.metadata().uuid().to_string(),
-                query_snapshot_id,
-                &entry_scope,
-                QueryLimits {
-                    max_memory_bytes: 64 * 1024 * 1024,
-                    max_rows: page_limit,
-                    timeout: Duration::from_secs(30),
-                    max_concurrency: 1,
-                    function_policy: SqlFunctionPolicy::DenyAll,
-                },
-            )
-            .await?;
-        let total = context
-            .execute_stateless_count("SELECT revision_id FROM revisions", HashMap::new())
-            .await?;
-        let schema = table.metadata().current_schema().clone();
-        let mut revisions = Vec::new();
-        // DataFusion represents OFFSET as a signed value. Windows outside
-        // that range cannot select a row, so preserve the empty-page behavior
-        // of the former iterator-based reader without passing a wrapped value
-        // to the query planner.
-        let page_window_end = offset.checked_add(page_limit);
-        if page_window_end.is_some_and(|end| i64::try_from(end).is_ok()) {
-            let page = context
-                .execute_stateless_page(
-                    "SELECT * FROM revisions ORDER BY committed_at ASC, revision_id ASC",
-                    HashMap::new(),
-                    offset,
-                    page_limit,
-                )
-                .await?;
-            if !page.has_order {
-                bail!("revision history page query has no deterministic order");
-            }
-            for batch in &page.batches {
-                revisions.extend(revisions_from_batch(batch, &form, &schema)?);
-            }
-        }
-        Ok((revisions, total))
     }
 
     async fn read_revision_view_at_checkpoint_with_scope_and_limit_mode(

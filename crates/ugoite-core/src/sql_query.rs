@@ -18,7 +18,6 @@ pub const MAX_SQL_PARAMETER_BYTES: usize = 256 * 1024;
 pub const MAX_SQL_PAGE_LIMIT: usize = 1_000;
 /// A scalar metric needs one row for success and a second row to prove that
 /// the selected SQL result is not scalar.
-pub const MAX_SQL_SCALAR_PROBE_ROWS: usize = 2;
 pub const MAX_SQL_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_SQL_OUTPUT_COLUMNS: usize = 256;
 pub const MAX_SQL_COLUMN_NAME_BYTES: usize = 16 * 1024;
@@ -155,7 +154,6 @@ impl SqlQueryRequest {
         .map_err(SqlQueryError::Serialize)?;
         fingerprint(&bytes)
     }
-
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

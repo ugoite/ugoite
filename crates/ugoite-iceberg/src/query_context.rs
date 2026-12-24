@@ -1908,11 +1908,6 @@ pub(crate) fn collect_quoted_form_name_references_with_bindings(
     Ok(references)
 }
 
-pub(crate) fn collect_quoted_form_relation_names(sql: &str) -> Result<BTreeSet<String>> {
-    resolve_form_name_references_with_references(sql, &BTreeMap::new())
-        .map(|(_, _, _, relations)| relations)
-}
-
 type FormNameReferenceResolution = (String, BTreeSet<String>, BTreeSet<String>, BTreeSet<String>);
 
 fn resolve_form_name_references_with_references(
@@ -2334,10 +2329,7 @@ mod result_schema_tests {
 
 #[cfg(test)]
 mod form_name_resolution_tests {
-    use super::{
-        collect_quoted_form_name_references, collect_quoted_form_relation_names,
-        is_legacy_relation_name, resolve_form_name_references,
-    };
+    use super::{is_legacy_relation_name, resolve_form_name_references};
     use std::collections::BTreeMap;
 
     #[test]
@@ -2383,20 +2375,6 @@ mod form_name_resolution_tests {
         assert!(is_legacy_relation_name(&format!("form_{}", "a".repeat(32))));
         assert!(is_legacy_relation_name(&format!("FORM_{}", "A".repeat(32))));
         assert!(!is_legacy_relation_name("form_not-a-uuid"));
-    }
-
-    #[test]
-    fn collects_stable_sql_relations_without_treating_them_as_form_aliases() {
-        let relation = format!("form_{}", "a".repeat(32));
-        let sql = format!("SELECT * FROM \"{relation}\"");
-
-        assert!(collect_quoted_form_name_references(&sql)
-            .unwrap()
-            .is_empty());
-        assert_eq!(
-            collect_quoted_form_relation_names(&sql).unwrap(),
-            [relation].into_iter().collect()
-        );
     }
 }
 

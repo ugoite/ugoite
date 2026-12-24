@@ -19,11 +19,13 @@ async function gitOutput(cwd: string, args: string[]): Promise<string> {
 
 Deno.test("changed frontend type check includes application TypeScript", () => {
   assertEquals(
-    isFrontendApplicationTypeScript("frontend/src/components/Composition.tsx"),
+    isFrontendApplicationTypeScript(
+      "frontend/src/components/SqlFormStarter.tsx",
+    ),
     true,
   );
   assertEquals(
-    isFrontendApplicationTypeScript("frontend/src/lib/composition.ts"),
+    isFrontendApplicationTypeScript("frontend/src/lib/space-api.ts"),
     true,
   );
 });
@@ -31,7 +33,7 @@ Deno.test("changed frontend type check includes application TypeScript", () => {
 Deno.test("changed frontend type check excludes tests, declarations, and other paths", () => {
   assertEquals(
     isFrontendApplicationTypeScript(
-      "frontend/src/components/Composition.test.tsx",
+      "frontend/src/components/SqlFormPicker.test.tsx",
     ),
     false,
   );
@@ -39,7 +41,7 @@ Deno.test("changed frontend type check excludes tests, declarations, and other p
     isFrontendApplicationTypeScript("frontend/src/types.d.ts"),
     false,
   );
-  assertEquals(isFrontendApplicationTypeScript("tools/composition.ts"), false);
+  assertEquals(isFrontendApplicationTypeScript("tools/example.ts"), false);
 });
 
 Deno.test("changed source diff works with shallow base and head commits", async () => {

@@ -2839,6 +2839,7 @@ pub async fn restore_entry_authorized<I: IntegrityProvider>(
     }))
 }
 
+#[cfg(test)]
 mod input_conversion_tests {
     use super::*;
     use ugoite_domain::form::{FormDefinition, FormField, FormVersion, ListItemDefinition};

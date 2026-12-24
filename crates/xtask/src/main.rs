@@ -74,11 +74,7 @@ fn validate_openapi_contract(spec: &Value) -> Result<()> {
         };
         for (method, operation) in methods {
             let operation_name = format!("{} {}", method.to_uppercase(), path);
-            let bodyless_post = method == "post"
-                && matches!(
-                    path.as_str(),
-                    "/auth/logout"
-                );
+            let bodyless_post = method == "post" && matches!(path.as_str(), "/auth/logout");
             if matches!(method.as_str(), "post" | "put" | "patch")
                 && !bodyless_post
                 && operation.get("requestBody").is_none()

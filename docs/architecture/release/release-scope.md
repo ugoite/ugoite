@@ -17,10 +17,8 @@ packaging, support, and product claims stay aligned with the implementation.
 The boundary below is the one this documentation build describes. Stable claims
 resolve to the versioned release note, not to this page.
 
-Current main removes the unreleased Composition authoring and runtime. The
-published v0.2.1 release note remains the stable source for released behavior.
-Replacement Tools are being designed as Space-owned Knowledge opened by Ugoite;
-they are not part of the v0.2.1 release contract.
+The published v0.2.1 release note remains the stable source for released
+behavior.
 
 ## Included
 
