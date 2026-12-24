@@ -99,6 +99,7 @@ async fn append_revisions(
         actor_principal_id: actor,
         message: Some("test change".into()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: revisions
             .iter()
             .map(|revision| revision.committed_at_micros)
@@ -290,6 +291,7 @@ async fn pins_are_head_owned_publication_references() -> anyhow::Result<()> {
         actor_principal_id: "principal:owner".into(),
         message: Some("test change".into()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 43,
     };
     let command_context = publication_context_for_change(&command, "test.entry.append", &revision)?;
@@ -356,6 +358,7 @@ async fn publication_coordinates_are_portable_for_uri_like_command_ids() -> anyh
         actor_principal_id: "principal:owner".into(),
         message: Some("portable coordinate regression".into()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 2,
     };
     workspace
@@ -379,6 +382,7 @@ async fn publication_coordinates_are_portable_for_uri_like_command_ids() -> anyh
         actor_principal_id: "principal:owner".into(),
         message: Some("second portable coordinate regression".into()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 3,
     };
     workspace
@@ -435,6 +439,7 @@ async fn publication_coordinates_are_portable_for_uri_like_command_ids() -> anyh
         actor_principal_id: "principal:owner".into(),
         message: Some("third Change after page boundary".into()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 4,
     };
     workspace
@@ -554,6 +559,7 @@ async fn revert_change_appends_a_selective_inverse_without_rewinding_head() -> a
         actor_principal_id: "principal:owner".into(),
         message: Some("undo target".into()),
         reverts_change_id: Some("change-target".into()),
+        source: None,
         created_at_micros: 3,
     };
     let receipt = workspace
@@ -662,6 +668,7 @@ async fn revert_change_handles_one_hundred_targets_atomically() -> anyhow::Resul
         actor_principal_id: owner.into(),
         message: None,
         reverts_change_id: Some("change-100".into()),
+        source: None,
         created_at_micros: 3,
     };
     assert_eq!(
@@ -734,6 +741,7 @@ async fn revert_change_handles_one_hundred_targets_atomically() -> anyhow::Resul
         actor_principal_id: owner.into(),
         message: None,
         reverts_change_id: Some("change-conflicted-100".into()),
+        source: None,
         created_at_micros: 6,
     };
     let preview_error = workspace

@@ -12,6 +12,7 @@ use std::fmt;
 use ugoite_domain::form::FieldType;
 use ugoite_domain::id::{EntryId, FieldId, FormId, RevisionId, SpaceId};
 use ugoite_domain::publication_ref::PublicationRef;
+use ugoite_domain::tool::ToolAccessScope;
 
 pub const ENTRY_CURSOR_VERSION: u32 = 1;
 pub const MAX_ENTRY_QUERY_TEXT_BYTES: usize = 8 * 1024;
@@ -341,12 +342,26 @@ pub struct EntryPageRequest {
     pub limit: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<String>,
+    /// Per-launch Tool ceiling. Storage intersects this with the current ACL
+    /// before query planning and pagination; omission preserves ordinary query
+    /// semantics for existing clients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_access: Option<ToolAccessScope>,
 }
 
 impl EntryPageRequest {
     pub fn validate(&self) -> Result<(), EntryQueryError> {
         self.query.validate()?;
         self.projection.validate_for_scope(&self.query.scope)?;
+        if self
+            .tool_access
+            .as_ref()
+            .is_some_and(|scope| scope.validate().is_err())
+        {
+            return Err(EntryQueryError::Invalid(
+                "Tool access scope exceeds its configured bounds".to_string(),
+            ));
+        }
         if self.limit == 0 || self.limit > MAX_ENTRY_PAGE_LIMIT {
             return Err(EntryQueryError::Invalid(
                 "Entry query page limit is out of range".to_string(),
@@ -677,6 +692,8 @@ mod tests {
             projection: EntryProjection::Preview,
             limit: 50,
             after: None,
+
+            tool_access: None,
         };
         request.validate().expect("request");
         assert_eq!(first, request.query.fingerprint().expect("fingerprint"));
@@ -693,6 +710,8 @@ mod tests {
             },
             limit: 50,
             after: None,
+
+            tool_access: None,
         };
         assert!(matches!(
             request.validate(),

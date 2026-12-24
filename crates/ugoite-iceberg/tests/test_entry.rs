@@ -63,6 +63,8 @@ async fn query_form_entries(
                 projection: EntryProjection::Fields { fields },
                 limit: 1_000,
                 after: None,
+
+                tool_access: None,
             },
         )
         .await
@@ -82,6 +84,7 @@ async fn explicit_change_command_identity_reaches_entry_history() -> anyhow::Res
         actor_principal_id: "author".into(),
         message: Some("create entry".into()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 1,
     };
     entry::create_entry_with_scopes_and_change(
@@ -103,6 +106,7 @@ async fn explicit_change_command_identity_reaches_entry_history() -> anyhow::Res
         actor_principal_id: "author".into(),
         message: Some("update entry".into()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 2,
     };
     entry::update_entry_authorized_with_change(
@@ -124,6 +128,122 @@ async fn explicit_change_command_identity_reaches_entry_history() -> anyhow::Res
         .expect("history is an array");
     assert_eq!(history[0]["change_id"], "change-create-entry");
     assert_eq!(history[1]["change_id"], "change-update-entry");
+    Ok(())
+}
+
+#[tokio::test]
+async fn current_entry_content_keeps_the_exact_revision_form_schema() -> anyhow::Result<()> {
+    let op = setup_operator()?;
+    space::create_space(&op, "entry-exact-form-coordinate", "/tmp").await?;
+    let ws_path = "spaces/entry-exact-form-coordinate";
+    form::upsert_form(
+        &op,
+        ws_path,
+        &serde_json::json!({
+            "name": "Tools",
+            "fields": {
+                "Name": {"type": "string", "required": true},
+                "Source": {
+                    "type": "string",
+                    "required": true,
+                    "semantic_role": "ugoite.tool.html"
+                }
+            }
+        }),
+    )
+    .await?;
+    let source = "<!doctype html>\n<h1>費用</h1>";
+    entry::create_structured_entry_with_scopes_and_change(
+        &op,
+        ws_path,
+        "saved-tool",
+        "Tools".to_owned(),
+        Vec::new(),
+        BTreeMap::from([
+            ("Name".to_owned(), serde_json::json!("経費登録")),
+            ("Source".to_owned(), serde_json::json!(source)),
+        ]),
+        BTreeMap::new(),
+        "author",
+        &FakeIntegrityProvider,
+        None,
+        None,
+    )
+    .await?;
+    let initial_form = form::get_form(&op, ws_path, "Tools").await?;
+
+    form::upsert_form(
+        &op,
+        ws_path,
+        &serde_json::json!({
+            "name": "Tools",
+            "fields": {
+                "Name": {"type": "string", "required": true},
+                "Source": {
+                    "type": "string",
+                    "required": true,
+                    "semantic_role": "ugoite.tool.html"
+                },
+                "Category": {"type": "string"}
+            }
+        }),
+    )
+    .await?;
+
+    let current = entry::get_entry_content(&op, ws_path, "saved-tool").await?;
+    let old_revision =
+        entry::get_entry_revision_content(&op, ws_path, "saved-tool", &current.revision_id).await?;
+    assert_eq!(current.form_id, initial_form["id"].as_str().unwrap());
+    assert_eq!(
+        current.form_version,
+        initial_form["version"].as_u64().unwrap() as u32
+    );
+    assert_eq!(current.form_definition["version"], initial_form["version"]);
+    assert_eq!(current.fields["Source"], source);
+    assert_eq!(old_revision.form_definition, current.form_definition);
+    assert_eq!(
+        current.form_definition["fields"]["Source"]["semantic_role"],
+        "ugoite.tool.html"
+    );
+    assert!(current.form_definition["fields"].get("Category").is_none());
+
+    entry::update_structured_entry_authorized_with_change(
+        &op,
+        ws_path,
+        "saved-tool",
+        Some("Tools".to_owned()),
+        None,
+        BTreeMap::from([
+            ("Name".to_owned(), serde_json::json!("経費登録")),
+            (
+                "Source".to_owned(),
+                serde_json::json!("<!doctype html>\n<h1>updated</h1>"),
+            ),
+        ]),
+        BTreeMap::new(),
+        Some(&current.revision_id),
+        "author",
+        &FakeIntegrityProvider,
+        None,
+        None,
+    )
+    .await?;
+    entry::restore_entry(
+        &op,
+        ws_path,
+        "saved-tool",
+        &current.revision_id,
+        "author",
+        &FakeIntegrityProvider,
+    )
+    .await?;
+    let restored = entry::get_entry_content(&op, ws_path, "saved-tool").await?;
+    assert_eq!(restored.fields["Source"], source);
+    assert_eq!(restored.form_version, 2);
+    assert_eq!(
+        restored.form_definition["fields"]["Source"]["semantic_role"],
+        "ugoite.tool.html"
+    );
     Ok(())
 }
 

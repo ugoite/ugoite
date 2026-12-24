@@ -202,6 +202,8 @@ pub async fn legacy_create_entry<I: IntegrityProvider>(
         vec![entry::EntryDraftRequest {
             entry_id: entry_id.to_string(),
             draft: structured_draft(markdown)?,
+
+            expected_form: None,
         }],
         author,
         integrity,
@@ -231,6 +233,8 @@ pub async fn legacy_create_entry_with_scopes_and_change<I: IntegrityProvider>(
         vec![entry::EntryDraftRequest {
             entry_id: entry_id.to_string(),
             draft: structured_draft(markdown)?,
+
+            expected_form: None,
         }],
         author,
         integrity,
@@ -349,6 +353,8 @@ pub async fn legacy_create_entries<I: IntegrityProvider>(
             Ok(entry::EntryDraftRequest {
                 entry_id: request.entry_id,
                 draft: structured_draft(&request.content)?,
+
+                expected_form: None,
             })
         })
         .collect::<Result<Vec<_>>>()?;

@@ -51,11 +51,19 @@ use tower_http::{
     trace::TraceLayer,
 };
 use ugoite_core::error::{AppError, ErrorCode, ErrorKind};
-use ugoite_domain::id::{validate_decoded_space_id, validate_identifier, IdentifierKind};
+use ugoite_domain::change::{ChangeCommand, ChangeSource};
+use ugoite_domain::id::{
+    validate_decoded_space_id, validate_identifier, FieldId, FormId, IdentifierKind, RevisionId,
+    SpaceId,
+};
 use ugoite_domain::identity::{
     AccessPolicy, AccountStatus, Action, Actor, AgentMode, AssuranceLevel, AuthenticatedSubject,
     BindingMethod, CredentialConstraints, HumanAccount, NodeRole, PrincipalKind, PrincipalState,
     RequestAuthenticationMethod, RequestIdentity, SpacePrincipal, SpaceRole,
+};
+use ugoite_domain::tool::{
+    ToolAccessScope, ToolAction, ToolFieldValue, ToolRunCapabilityClaims, ToolRunContext,
+    HTML_TOOL_SEMANTIC_ROLE,
 };
 use ugoite_iceberg::{
     audit::{self, AuditCheckpointRecord, AuditCheckpointStore, AuditListOptions},
@@ -1716,6 +1724,25 @@ fn protected_routes(state: AppState) -> Router<AppState> {
             get(list_entries).post(create_entry),
         )
         .route("/spaces/{space_id}/entries/query", post(query_entry_page))
+        .route("/spaces/{space_id}/tools/runs/open", post(tool_runs_open))
+        .route("/spaces/{space_id}/tools/forms/list", post(tool_forms_list))
+        .route("/spaces/{space_id}/tools/forms/get", post(tool_forms_get))
+        .route(
+            "/spaces/{space_id}/tools/entries/query",
+            post(tool_entries_query),
+        )
+        .route(
+            "/spaces/{space_id}/tools/entries/get",
+            post(tool_entries_get),
+        )
+        .route(
+            "/spaces/{space_id}/tools/entries",
+            post(tool_entries_create),
+        )
+        .route(
+            "/spaces/{space_id}/tools/entries/patch",
+            post(tool_entries_patch),
+        )
         .route(
             "/spaces/{space_id}/entries/query/count",
             post(count_entry_query),
@@ -9133,6 +9160,297 @@ async fn plan_sql(
     ))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolFormListRequest {
+    capability: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolFormGetRequest {
+    capability: String,
+    form_id: FormId,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolEntryQueryRequest {
+    capability: String,
+    request: ugoite_core::entry_query::EntryPageRequest,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolEntryGetRequest {
+    capability: String,
+    form_id: FormId,
+    entry_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolEntryCreateRequest {
+    capability: String,
+    form_id: FormId,
+    form_version: u32,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    fields: Vec<ToolFieldValue>,
+    change_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolEntryPatchRequest {
+    capability: String,
+    form_id: FormId,
+    form_version: u32,
+    entry_id: String,
+    base_revision_id: String,
+    #[serde(default)]
+    tags: Option<Vec<String>>,
+    #[serde(default)]
+    fields: Vec<ToolFieldValue>,
+    change_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolRunOpenRequest {
+    tool_entry_id: String,
+    tool_revision_id: RevisionId,
+    access: ToolAccessScope,
+}
+
+fn tool_form_id(form: &Value) -> Option<FormId> {
+    form.get("id")
+        .and_then(Value::as_str)
+        .and_then(|id| Uuid::parse_str(id).ok())
+        .map(FormId::from_uuid)
+}
+
+fn tool_form_version(form: &Value) -> Option<u32> {
+    form.get("version")
+        .and_then(Value::as_u64)
+        .and_then(|version| u32::try_from(version).ok())
+}
+
+fn tool_form_name(form: &Value) -> Option<&str> {
+    form.get("name").and_then(Value::as_str)
+}
+
+fn tool_entry_content_response(entry_id: &str, content: &Value) -> Value {
+    json!({
+        "id": entry_id,
+        "revision_id": content["revision_id"],
+        "parent_revision_id": content["parent_revision_id"],
+        "form": content["form"],
+        "form_id": content["form_id"],
+        "form_version": content["form_version"],
+        "form_definition": content["form_definition"],
+        "tags": content["tags"],
+        "operation": content["operation"],
+        "restored_from": content["restored_from"],
+        "markdown": content["markdown"],
+        "fields": content["fields"],
+        "extra_attributes": content["extra_attributes"],
+    })
+}
+
+async fn verify_tool_run_context(
+    state: &AppState,
+    space_id: &str,
+    principal_ids: &[Uuid],
+    context: &ToolRunContext,
+    require_current_revision: bool,
+) -> ApiResult<Value> {
+    context.validate().map_err(|_| {
+        ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Tool access scope exceeds its configured bounds",
+        )
+    })?;
+    if context.space_id.to_string() != space_id {
+        return Err(ApiError::new(
+            StatusCode::NOT_FOUND,
+            "Tool not found in this Space",
+        ));
+    }
+    let tool_entry_id = context.tool_entry_id.clone();
+    let tool_revision_id = context.tool_revision_id.to_string();
+    let current = state
+        .service
+        .get_entry_authorized_for_principals(space_id, &tool_entry_id, principal_ids)
+        .await
+        .map_err(ApiError::from_core)?;
+    if require_current_revision
+        && current.get("revision_id").and_then(Value::as_str) != Some(&tool_revision_id)
+    {
+        return Err(ApiError::from_core(
+            AppError::conflict(
+                ErrorCode::RevisionConflict,
+                "Tool changed after this run started; open its current revision before saving",
+            )
+            .into(),
+        ));
+    }
+    let revision = state
+        .service
+        .entry_revision_authorized_for_principals(
+            space_id,
+            &tool_entry_id,
+            &tool_revision_id,
+            principal_ids,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    let definitions = revision
+        .get("form_definition")
+        .and_then(|form| form.get("fields"))
+        .and_then(Value::as_object);
+    let Some(definitions) = definitions else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "Tool not found"));
+    };
+    let mut source_fields = definitions.iter().filter(|(_, definition)| {
+        definition.get("semantic_role").and_then(Value::as_str) == Some(HTML_TOOL_SEMANTIC_ROLE)
+    });
+    let Some((field_name, source_definition)) = source_fields.next() else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "Tool not found"));
+    };
+    if source_fields.next().is_some()
+        || source_definition.get("type").and_then(Value::as_str) != Some("string")
+        || revision
+            .get("fields")
+            .and_then(|fields| fields.get(field_name))
+            .and_then(Value::as_str)
+            .is_none()
+    {
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Tool source field is invalid in this revision",
+        ));
+    }
+    Ok(revision)
+}
+
+async fn authorize_tool_run_capability(
+    state: &AppState,
+    space_id: &str,
+    principal_id: Uuid,
+    principal_ids: &[Uuid],
+    capability: &str,
+) -> ApiResult<ToolRunContext> {
+    let claims = state
+        .service
+        .verify_tool_run_capability(space_id, capability)
+        .await
+        .map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "Tool run not found"))?;
+    if claims.principal_id != principal_id {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "Tool run not found"));
+    }
+    verify_tool_run_context(state, space_id, principal_ids, &claims.context, false).await?;
+    Ok(claims.context)
+}
+
+async fn authorized_tool_form(
+    state: &AppState,
+    space_id: &str,
+    principal_ids: &[Uuid],
+    context: &ToolRunContext,
+    form_id: FormId,
+) -> ApiResult<Value> {
+    if !context.access.allows_form_schema(form_id) {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "Form not found"));
+    }
+    let forms = state
+        .service
+        .list_forms_authorized_for_principals(space_id, principal_ids)
+        .await
+        .map_err(ApiError::from_core)?;
+    forms
+        .into_iter()
+        .find(|form| tool_form_id(form) == Some(form_id))
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "Form not found"))
+}
+
+fn tool_form_field_names(form: &Value) -> ApiResult<BTreeMap<FieldId, String>> {
+    let definitions = form
+        .get("fields")
+        .and_then(Value::as_object)
+        .ok_or_else(|| {
+            ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "Form fields are invalid")
+        })?;
+    let mut fields = BTreeMap::new();
+    for (name, definition) in definitions {
+        let id = definition
+            .get("id")
+            .and_then(Value::as_i64)
+            .and_then(|value| i32::try_from(value).ok())
+            .and_then(|value| FieldId::new(value).ok())
+            .ok_or_else(|| {
+                ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "Form field ID is invalid")
+            })?;
+        if fields.insert(id, name.clone()).is_some() {
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Form field IDs are duplicated",
+            ));
+        }
+    }
+    Ok(fields)
+}
+
+fn tool_values_by_name(
+    form: &Value,
+    values: &[ToolFieldValue],
+) -> ApiResult<BTreeMap<String, Value>> {
+    let field_names = tool_form_field_names(form)?;
+    let mut named_values = BTreeMap::new();
+    for field in values {
+        let Some(name) = field_names.get(&field.field_id) else {
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Tool operation contains a field outside the Form revision",
+            ));
+        };
+        if named_values
+            .insert(name.clone(), field.value.clone())
+            .is_some()
+        {
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Tool operation contains a duplicate field ID",
+            ));
+        }
+    }
+    Ok(named_values)
+}
+
+fn tool_change_command(
+    context: &ToolRunContext,
+    change_id: String,
+    actor_principal_id: Uuid,
+) -> ApiResult<ChangeCommand> {
+    let command = ChangeCommand {
+        change_id,
+        run_id: None,
+        actor_principal_id: actor_principal_id.to_string(),
+        message: Some("Ugoite Tool operation".to_string()),
+        reverts_change_id: None,
+        source: Some(ChangeSource::Tool {
+            entry_id: context.tool_entry_id.clone(),
+            revision_id: context.tool_revision_id,
+        }),
+        created_at_micros: Utc::now().timestamp_micros(),
+    };
+    command
+        .validate()
+        .map_err(|_| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "Change ID is invalid"))?;
+    Ok(command)
+}
+
 async fn query_entry_page(
     State(state): State<AppState>,
     Extension(identity): Extension<RequestIdentityContext>,
@@ -9149,6 +9467,435 @@ async fn query_entry_page(
             .await
             .map_err(ApiError::from_core)?,
     ))
+}
+
+async fn tool_runs_open(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolRunOpenRequest>,
+) -> ApiResult<Json<Value>> {
+    validate_id(&payload.tool_entry_id, "entry_id")?;
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let space_uid = Uuid::parse_str(&space_id)
+        .map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "Tool not found in this Space"))?;
+    let context = ToolRunContext {
+        space_id: SpaceId::from_uuid(space_uid),
+        tool_entry_id: payload.tool_entry_id,
+        tool_revision_id: payload.tool_revision_id,
+        access: payload.access,
+    };
+    verify_tool_run_context(&state, &space_id, &principals, &context, false).await?;
+    let capability = state
+        .service
+        .issue_tool_run_capability(
+            &space_id,
+            &ToolRunCapabilityClaims {
+                context,
+                principal_id,
+            },
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(Json(json!({ "capability": capability })))
+}
+
+async fn tool_forms_list(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolFormListRequest>,
+) -> ApiResult<Json<Value>> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let context = authorize_tool_run_capability(
+        &state,
+        &space_id,
+        principal_id,
+        &principals,
+        &payload.capability,
+    )
+    .await?;
+    let forms = state
+        .service
+        .list_forms_authorized_for_principals(&space_id, &principals)
+        .await
+        .map_err(ApiError::from_core)?
+        .into_iter()
+        .filter(|form| {
+            tool_form_id(form).is_some_and(|form_id| context.access.allows_form_schema(form_id))
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(Value::Array(forms)))
+}
+
+async fn tool_forms_get(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolFormGetRequest>,
+) -> ApiResult<Json<Value>> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let context = authorize_tool_run_capability(
+        &state,
+        &space_id,
+        principal_id,
+        &principals,
+        &payload.capability,
+    )
+    .await?;
+    let form =
+        authorized_tool_form(&state, &space_id, &principals, &context, payload.form_id).await?;
+    Ok(Json(form))
+}
+
+async fn tool_entries_query(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolEntryQueryRequest>,
+) -> ApiResult<Json<ugoite_core::entry_query::EntryPage>> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let context = authorize_tool_run_capability(
+        &state,
+        &space_id,
+        principal_id,
+        &principals,
+        &payload.capability,
+    )
+    .await?;
+    let mut request = payload.request;
+    request.tool_access = Some(context.access);
+    Ok(Json(
+        state
+            .service
+            .query_entry_page_authorized_for_principals(&space_id, &principals, request)
+            .await
+            .map_err(ApiError::from_core)?,
+    ))
+}
+
+async fn tool_entries_get(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolEntryGetRequest>,
+) -> ApiResult<Json<Value>> {
+    validate_id(&payload.entry_id, "entry_id")?;
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let context = authorize_tool_run_capability(
+        &state,
+        &space_id,
+        principal_id,
+        &principals,
+        &payload.capability,
+    )
+    .await?;
+    if !context
+        .access
+        .allows(payload.form_id, Some(&payload.entry_id), ToolAction::Read)
+    {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "Entry not found"));
+    }
+    let current = state
+        .service
+        .get_entry_authorized_for_principals(&space_id, &payload.entry_id, &principals)
+        .await
+        .map_err(ApiError::from_core)?;
+    let revision_id = current
+        .get("revision_id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Entry revision is missing",
+            )
+        })?;
+    let content = state
+        .service
+        .entry_revision_authorized_for_principals(
+            &space_id,
+            &payload.entry_id,
+            revision_id,
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    let content_form_id = content
+        .get("form_id")
+        .and_then(Value::as_str)
+        .and_then(|id| Uuid::parse_str(id).ok())
+        .map(FormId::from_uuid);
+    if content_form_id != Some(payload.form_id) {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "Entry not found"));
+    }
+    Ok(Json(tool_entry_content_response(
+        &payload.entry_id,
+        &content,
+    )))
+}
+
+async fn tool_entries_create(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolEntryCreateRequest>,
+) -> ApiResult<Json<Value>> {
+    let operation_state = state.clone();
+    let operation_space_id = space_id.clone();
+    let value = with_authorized_service_mutation(
+        &state,
+        &space_id,
+        &identity,
+        Action::Create,
+        None,
+        |principal_id, principals| async move {
+            let context = authorize_tool_run_capability(
+                &operation_state,
+                &operation_space_id,
+                principal_id,
+                &principals,
+                &payload.capability,
+            )
+            .await?;
+            verify_tool_run_context(
+                &operation_state,
+                &operation_space_id,
+                &principals,
+                &context,
+                true,
+            )
+            .await?;
+            if !context
+                .access
+                .allows(payload.form_id, None, ToolAction::Create)
+            {
+                return Err(ApiError::new(
+                    StatusCode::FORBIDDEN,
+                    "Tool scope does not allow create",
+                ));
+            }
+            let form = authorized_tool_form(
+                &operation_state,
+                &operation_space_id,
+                &principals,
+                &context,
+                payload.form_id,
+            )
+            .await?;
+            if tool_form_version(&form) != Some(payload.form_version) {
+                return Err(ApiError::from_core(
+                    AppError::conflict(
+                        ErrorCode::RevisionConflict,
+                        "Form changed after the Tool prepared this Entry",
+                    )
+                    .into(),
+                ));
+            }
+            let form_name = tool_form_name(&form)
+                .ok_or_else(|| {
+                    ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "Form name is invalid")
+                })?
+                .to_string();
+            let fields = tool_values_by_name(&form, &payload.fields)?;
+            let change = tool_change_command(&context, payload.change_id, principal_id)?;
+            operation_state
+                .service
+                .create_tool_entry_authorized_for_principals(
+                    &operation_space_id,
+                    payload.form_id,
+                    payload.form_version,
+                    form_name,
+                    payload.tags,
+                    fields,
+                    BTreeMap::new(),
+                    &principal_id.to_string(),
+                    &principals,
+                    change,
+                )
+                .await
+                .map_err(ApiError::from_core)
+        },
+    )
+    .await?;
+    Ok(Json(json!({
+        "id": value["id"],
+        "revision_id": value["revision_id"],
+        "change_id": value["change_id"],
+    })))
+}
+
+async fn tool_entries_patch(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolEntryPatchRequest>,
+) -> ApiResult<Json<Value>> {
+    validate_id(&payload.entry_id, "entry_id")?;
+    validate_id(&payload.base_revision_id, "revision_id")?;
+    let entry_id = payload.entry_id.clone();
+    let operation_state = state.clone();
+    let operation_space_id = space_id.clone();
+    let value = with_authorized_service_mutation(
+        &state,
+        &space_id,
+        &identity,
+        Action::Update,
+        Some(ResourceRef {
+            kind: ResourceKind::Entry,
+            id: entry_id.clone(),
+            parent: None,
+        }),
+        |principal_id, principals| async move {
+            let context = authorize_tool_run_capability(
+                &operation_state,
+                &operation_space_id,
+                principal_id,
+                &principals,
+                &payload.capability,
+            )
+            .await?;
+            verify_tool_run_context(
+                &operation_state,
+                &operation_space_id,
+                &principals,
+                &context,
+                true,
+            )
+            .await?;
+            if !context
+                .access
+                .allows(payload.form_id, Some(&entry_id), ToolAction::Read)
+                || !context
+                    .access
+                    .allows(payload.form_id, Some(&entry_id), ToolAction::Update)
+            {
+                return Err(ApiError::new(StatusCode::NOT_FOUND, "Entry not found"));
+            }
+            let current = operation_state
+                .service
+                .get_entry_authorized_for_principals(&operation_space_id, &entry_id, &principals)
+                .await
+                .map_err(ApiError::from_core)?;
+            let current_revision = current
+                .get("revision_id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    ApiError::new(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Entry revision is missing",
+                    )
+                })?;
+            if current_revision != payload.base_revision_id {
+                return Err(ApiError::from_core(
+                    AppError::conflict(
+                        ErrorCode::RevisionConflict,
+                        "Entry changed after the Tool prepared this update",
+                    )
+                    .into(),
+                ));
+            }
+            let current_content = operation_state
+                .service
+                .entry_revision_authorized_for_principals(
+                    &operation_space_id,
+                    &entry_id,
+                    current_revision,
+                    &principals,
+                )
+                .await
+                .map_err(ApiError::from_core)?;
+            let form = authorized_tool_form(
+                &operation_state,
+                &operation_space_id,
+                &principals,
+                &context,
+                payload.form_id,
+            )
+            .await?;
+            if tool_form_version(&form) != Some(payload.form_version) {
+                return Err(ApiError::from_core(
+                    AppError::conflict(
+                        ErrorCode::RevisionConflict,
+                        "Form changed after the Tool prepared this update",
+                    )
+                    .into(),
+                ));
+            }
+            let expected_form_id = payload.form_id.to_string();
+            if current_content.get("form_id").and_then(Value::as_str)
+                != Some(expected_form_id.as_str())
+            {
+                return Err(ApiError::new(StatusCode::NOT_FOUND, "Entry not found"));
+            }
+            let current_form = current_content.get("form_definition").ok_or_else(|| {
+                ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "Entry Form is invalid")
+            })?;
+            let old_names = tool_form_field_names(current_form)?;
+            let new_names = tool_form_field_names(&form)?;
+            let current_values = current_content
+                .get("fields")
+                .and_then(Value::as_object)
+                .ok_or_else(|| {
+                    ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "Entry fields are invalid")
+                })?;
+            let mut fields = BTreeMap::new();
+            for (field_id, old_name) in old_names {
+                if let (Some(new_name), Some(value)) =
+                    (new_names.get(&field_id), current_values.get(&old_name))
+                {
+                    fields.insert(new_name.clone(), value.clone());
+                }
+            }
+            for (name, value) in tool_values_by_name(&form, &payload.fields)? {
+                fields.insert(name, value);
+            }
+            let extra_attributes = current_content
+                .get("extra_attributes")
+                .and_then(Value::as_object)
+                .map(|values| {
+                    values
+                        .iter()
+                        .map(|(key, value)| (key.clone(), value.clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let change = tool_change_command(&context, payload.change_id, principal_id)?;
+            operation_state
+                .service
+                .update_tool_entry_authorized_for_principals(
+                    &operation_space_id,
+                    &entry_id,
+                    payload.form_id,
+                    payload.form_version,
+                    tool_form_name(&form).map(str::to_owned),
+                    payload.tags,
+                    fields,
+                    extra_attributes,
+                    Some(&payload.base_revision_id),
+                    &principal_id.to_string(),
+                    &principals,
+                    change,
+                )
+                .await
+                .map_err(ApiError::from_core)
+        },
+    )
+    .await?;
+    Ok(Json(json!({
+        "id": value["id"],
+        "revision_id": value["revision_id"],
+        "change_id": value["change_id"],
+    })))
 }
 
 async fn count_entry_query(
@@ -12447,7 +13194,7 @@ mod canonical_entry_query_tests {
             .layer(Extension(
                 super::authentication_regression_tests::content_identity(owner, space_uid),
             ))
-            .with_state(state);
+            .with_state(state.clone());
 
         let create = json!({
             "name": "ImmediateQueryForm",
@@ -12654,6 +13401,286 @@ mod canonical_entry_query_tests {
         assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
         let count: Value = serde_json::from_slice(&body)?;
         assert_eq!(count["count"], 1);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod html_tool_api_tests {
+    use super::*;
+    use axum::{body::Body, http::Request, routing::post};
+    use tower::ServiceExt;
+    use ugoite_domain::tool::{ToolEntryGrant, ToolFormAccess};
+
+    #[tokio::test]
+    async fn run_capability_keeps_the_launch_scope_immutable() -> anyhow::Result<()> {
+        let state = AppState::new_for_tests("memory://server-tool-run-capability")?;
+        let owner = Uuid::from_u128(0x81001);
+        let space_id = state
+            .service
+            .create_space_for_principal("tool-capability-api", owner, "Tool API")
+            .await?
+            .to_string();
+        let space_uid = state.service.space_uid(&space_id).await?;
+        let tool_form_id = Uuid::from_u128(0x81002);
+        let expense_form_id = Uuid::from_u128(0x81003);
+        state
+            .service
+            .upsert_form(
+                &space_id,
+                &json!({
+                    "id": tool_form_id,
+                    "name": "Tool",
+                    "version": 1,
+                    "fields": {
+                        "source": {
+                            "id": 100,
+                            "type": "string",
+                            "semantic_role": HTML_TOOL_SEMANTIC_ROLE
+                        }
+                    }
+                }),
+            )
+            .await?;
+        state
+            .service
+            .upsert_form(
+                &space_id,
+                &json!({
+                    "id": expense_form_id,
+                    "name": "Expense",
+                    "version": 1,
+                    "fields": {"amount": {"id": 101, "type": "integer"}}
+                }),
+            )
+            .await?;
+        let source = state
+            .service
+            .create_structured_entry_authorized_for_principals(
+                &space_id,
+                "expense-tool",
+                "Tool".to_string(),
+                Vec::new(),
+                BTreeMap::from([("source".to_string(), json!("<form></form>"))]),
+                BTreeMap::new(),
+                &owner.to_string(),
+                &[owner],
+            )
+            .await?;
+        let tool_revision_id = source["revision_id"]
+            .as_str()
+            .expect("created Tool has a revision")
+            .parse::<Uuid>()?;
+        let route = Router::new()
+            .route("/spaces/{space_id}/tools/runs/open", post(tool_runs_open))
+            .route("/spaces/{space_id}/tools/forms/list", post(tool_forms_list))
+            .route(
+                "/spaces/{space_id}/tools/entries/get",
+                post(tool_entries_get),
+            )
+            .route(
+                "/spaces/{space_id}/tools/entries",
+                post(tool_entries_create),
+            )
+            .route(
+                "/spaces/{space_id}/tools/entries/patch",
+                post(tool_entries_patch),
+            )
+            .layer(Extension(
+                super::authentication_regression_tests::content_identity(owner, space_uid),
+            ))
+            .with_state(state.clone());
+        let access = ToolAccessScope::Restricted {
+            forms: BTreeMap::from([(
+                FormId::from_uuid(expense_form_id),
+                ToolFormAccess {
+                    read: ToolEntryGrant::AllCurrent,
+                    create: true,
+                    update: ToolEntryGrant::AllCurrent,
+                },
+            )]),
+        };
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/runs/open"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "tool_entry_id": "expense-tool",
+                            "tool_revision_id": tool_revision_id,
+                            "access": access
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let open_result: Value = serde_json::from_slice(&body)?;
+        let capability = open_result["capability"]
+            .as_str()
+            .expect("run open returns a capability")
+            .to_string();
+
+        let expense = state
+            .service
+            .create_structured_entry_authorized_for_principals(
+                &space_id,
+                "expense-one",
+                "Expense".to_string(),
+                Vec::new(),
+                BTreeMap::from([("amount".to_string(), json!(125))]),
+                BTreeMap::new(),
+                &owner.to_string(),
+                &[owner],
+            )
+            .await?;
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/forms/list"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({"capability": capability.clone()}).to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let forms: Value = serde_json::from_slice(&body)?;
+        assert_eq!(forms.as_array().map(Vec::len), Some(1));
+        assert_eq!(forms[0]["id"], json!(expense_form_id));
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/entries/get"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": capability.clone(),
+                            "form_id": expense_form_id,
+                            "entry_id": expense["id"]
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let entry: Value = serde_json::from_slice(&body)?;
+        assert_eq!(entry["fields"]["amount"], 125);
+        assert_eq!(entry["form_definition"]["id"], json!(expense_form_id));
+        assert!(entry.get("access_policy_history").is_none());
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/entries"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": capability.clone(),
+                            "form_id": expense_form_id,
+                            "form_version": 1,
+                            "fields": [{"field_id": 101, "value": 200}],
+                            "change_id": "tool-api-create-change"
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let created: Value = serde_json::from_slice(&body)?;
+        let entry_id = created["id"].as_str().expect("created Entry has an ID");
+        let base_revision_id = created["revision_id"]
+            .as_str()
+            .expect("created Entry has a revision")
+            .to_string();
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/entries/patch"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": capability.clone(),
+                            "form_id": expense_form_id,
+                            "form_version": 1,
+                            "entry_id": entry_id,
+                            "base_revision_id": base_revision_id.clone(),
+                            "fields": [{"field_id": 101, "value": 250}],
+                            "change_id": "tool-api-patch-change"
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let updated: Value = serde_json::from_slice(&body)?;
+        assert_ne!(updated["revision_id"], base_revision_id);
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/entries/patch"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": capability.clone(),
+                            "form_id": expense_form_id,
+                            "form_version": 1,
+                            "entry_id": entry_id,
+                            "base_revision_id": base_revision_id.clone(),
+                            "fields": [{"field_id": 101, "value": 300}],
+                            "change_id": "tool-api-stale-patch-change"
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+
+        let changes = state.service.list_changes(&space_id).await?;
+        let tool_changes = changes
+            .as_array()
+            .expect("change list is an array")
+            .iter()
+            .filter(|change| change["change"]["source"]["kind"] == "tool")
+            .collect::<Vec<_>>();
+        assert_eq!(tool_changes.len(), 2);
+        assert!(tool_changes.iter().all(|change| {
+            change["change"]["source"]["entry_id"] == "expense-tool"
+                && change["change"]["source"]["revision_id"] == tool_revision_id.to_string()
+        }));
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/forms/list"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({"capability": capability.clone(), "access": {"kind": "caller"}})
+                            .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let denied = authorize_tool_run_capability(
+            &state,
+            &space_id,
+            Uuid::from_u128(0x81004),
+            &[Uuid::from_u128(0x81004)],
+            &capability,
+        )
+        .await
+        .expect_err("another principal cannot reuse a Tool run capability");
+        assert_eq!(denied.status, StatusCode::NOT_FOUND);
         Ok(())
     }
 }

@@ -1546,6 +1546,61 @@ fn issue_2037_openapi_publishes_the_public_knowledge_contract() {
 }
 
 #[test]
+fn html_tool_api_documents_signed_run_capabilities_and_fixed_operations() {
+    let snapshot = ugoite_server::openapi_snapshot();
+    let expected = [
+        (
+            "/spaces/{space_id}/tools/runs/open",
+            "tool.runs.open",
+            "ToolRunOpenRequest",
+        ),
+        (
+            "/spaces/{space_id}/tools/forms/list",
+            "tool.forms.list",
+            "ToolCapabilityRequest",
+        ),
+        (
+            "/spaces/{space_id}/tools/forms/get",
+            "tool.forms.get",
+            "ToolFormGetRequest",
+        ),
+        (
+            "/spaces/{space_id}/tools/entries/query",
+            "tool.entries.query",
+            "ToolEntryQueryRequest",
+        ),
+        (
+            "/spaces/{space_id}/tools/entries/get",
+            "tool.entries.get",
+            "ToolEntryGetRequest",
+        ),
+        (
+            "/spaces/{space_id}/tools/entries",
+            "tool.entries.create",
+            "ToolEntryCreateRequest",
+        ),
+        (
+            "/spaces/{space_id}/tools/entries/patch",
+            "tool.entries.patch",
+            "ToolEntryPatchRequest",
+        ),
+    ];
+    for (path, operation_id, request_schema) in expected {
+        let operation = &snapshot["paths"][path]["post"];
+        assert_eq!(operation["operationId"], operation_id);
+        assert_eq!(
+            operation["requestBody"]["content"]["application/json"]["schema"]["$ref"],
+            format!("#/components/schemas/{request_schema}")
+        );
+    }
+    assert_eq!(
+        snapshot["paths"][expected[0].0]["post"]["responses"]["200"]["content"]["application/json"]
+            ["schema"]["$ref"],
+        "#/components/schemas/ToolRunOpenResponse"
+    );
+}
+
+#[test]
 fn issue_2029_openapi_documents_storage_connection_contract() {
     let snapshot = ugoite_server::openapi_snapshot();
     let patch = &snapshot["paths"]["/spaces/{space_id}"]["patch"];

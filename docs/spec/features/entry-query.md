@@ -45,3 +45,9 @@ The server exposes this contract through `POST
 /spaces/{space_id}/entries/query/count`. A page continuation keeps the
 publication selected by the first request; it does not create a durable pin or
 write query state into the Space.
+
+Tool API v1 may include a per-run `tool_access` ceiling in a page request. Core
+intersects its stable Form and Entry IDs with the current principal ACL before
+planning, projection, or pagination. The ceiling is also part of the cursor's
+authorization fingerprint, so a continuation cannot change its launch scope.
+Ordinary EntryQuery callers omit this field and keep the contract above.

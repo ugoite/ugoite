@@ -450,6 +450,7 @@ async fn journey_cli_remote_locate_recover() {
         actor_principal_id: author.clone(),
         message: Some("Remote CLI cursor continuation fixture".to_string()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: committed_at_micros,
     };
     let requests = ["cursor-target-a", "cursor-target-b"]
@@ -465,6 +466,8 @@ async fn journey_cli_remote_locate_recover() {
                 ]),
                 std::collections::BTreeMap::new(),
             ),
+
+            expected_form: None,
         })
         .collect();
     let integrity = RealIntegrityProvider::from_space(service.operator(), &fixture.space_id)

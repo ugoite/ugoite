@@ -872,6 +872,82 @@ pub fn prepare_request(
             ],
             vec![],
         ),
+        "tool.forms.list" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "forms".into(),
+                "list".into(),
+            ],
+            vec![],
+        ),
+        "tool.runs.open" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "runs".into(),
+                "open".into(),
+            ],
+            vec![],
+        ),
+        "tool.forms.get" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "forms".into(),
+                "get".into(),
+            ],
+            vec![],
+        ),
+        "tool.entries.query" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "entries".into(),
+                "query".into(),
+            ],
+            vec![],
+        ),
+        "tool.entries.get" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "entries".into(),
+                "get".into(),
+            ],
+            vec![],
+        ),
+        "tool.entries.create" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "entries".into(),
+            ],
+            vec![],
+        ),
+        "tool.entries.patch" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "entries".into(),
+                "patch".into(),
+            ],
+            vec![],
+        ),
         "entry.get" => {
             let mut query = Vec::new();
             if let Some(pin) = optional_string(operation, args, "pin")? {
@@ -1528,6 +1604,13 @@ operation_registry! {
     "entry.list" => HttpMethod::Get, "Failed to list entries", RequestBodyKind::None, AuthIntent::AllowAnonymous;
     "entry.query" => HttpMethod::Post, "Failed to query entries", RequestBodyKind::Json, AuthIntent::AllowAnonymous;
     "entry.query.count" => HttpMethod::Post, "Failed to count entries", RequestBodyKind::Json, AuthIntent::AllowAnonymous;
+    "tool.runs.open" => HttpMethod::Post, "Failed to open Tool run", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.forms.list" => HttpMethod::Post, "Failed to list Forms for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.forms.get" => HttpMethod::Post, "Failed to get Form for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.entries.query" => HttpMethod::Post, "Failed to query Entries for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.entries.get" => HttpMethod::Post, "Failed to get Entry for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.entries.create" => HttpMethod::Post, "Failed to create Entry for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.entries.patch" => HttpMethod::Post, "Failed to update Entry for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
     "entry.get" => HttpMethod::Get, "Failed to get entry", RequestBodyKind::None, AuthIntent::AllowAnonymous;
     "entry.create" => HttpMethod::Post, "Failed to create entry", RequestBodyKind::Json, AuthIntent::RequireCredential;
     "entry.update" => HttpMethod::Put, "Failed to update entry", RequestBodyKind::Json, AuthIntent::RequireCredential;
@@ -1827,6 +1910,31 @@ mod tests {
             request.body.expect("body"),
             serde_json::to_string(&body).expect("encode")
         );
+    }
+
+    #[test]
+    fn tool_operations_use_only_the_scoped_post_routes() {
+        for (operation, path) in [
+            ("tool.runs.open", "/spaces/demo/tools/runs/open"),
+            ("tool.forms.list", "/spaces/demo/tools/forms/list"),
+            ("tool.forms.get", "/spaces/demo/tools/forms/get"),
+            ("tool.entries.query", "/spaces/demo/tools/entries/query"),
+            ("tool.entries.get", "/spaces/demo/tools/entries/get"),
+            ("tool.entries.create", "/spaces/demo/tools/entries"),
+            ("tool.entries.patch", "/spaces/demo/tools/entries/patch"),
+        ] {
+            let body = json!({"capability": "signed-tool-run"});
+            let request = prepare_request(operation, &json!({"space_id": "demo"}), Some(&body))
+                .expect("Tool operation is registered");
+            assert_eq!(request.method, HttpMethod::Post);
+            assert_eq!(request.path, path);
+            assert_eq!(
+                operation_spec(operation)
+                    .expect("operation spec")
+                    .auth_intent,
+                AuthIntent::RequireCredential
+            );
+        }
     }
 
     #[test]
@@ -2765,7 +2873,8 @@ mod tests {
             || operation.starts_with("agent.")
             || operation.starts_with("approval.")
             || operation.starts_with("access.")
-            || operation.starts_with("asset.");
+            || operation.starts_with("asset.")
+            || operation.starts_with("tool.");
         if needs_space_id && !matches!(operation, "space.list" | "space.create") {
             arguments.insert("space_id".into(), json!("demo"));
         }

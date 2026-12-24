@@ -30,6 +30,8 @@ const CHANGE_QUERY_MAX_REVISION_READS: usize = crate::MAX_NORMAL_READ_ROWS;
 const CHANGE_QUERY_SORT_MAX_PUBLICATIONS: usize = 10_000;
 const RUN_INSPECT_DEFAULT_LIMIT: usize = 10;
 const RUN_UNDO_PREVIEW_MAX_CHANGES: usize = 100;
+const TOOL_RUN_CAPABILITY_MAX_PAYLOAD_BYTES: usize = 1_000_000;
+const TOOL_RUN_CAPABILITY_MAX_TOKEN_BYTES: usize = 1_400_000;
 
 #[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 struct ChangeHistoryPageToken {
@@ -154,6 +156,7 @@ use ugoite_domain::id::{
     validate_space_id, validate_sql_id, EntryId, FormId,
 };
 use ugoite_domain::identity::{Action, PrincipalKind, PrincipalState, SpaceRole};
+use ugoite_domain::tool::{ToolAccessScope, ToolEntryGrant, ToolRunCapabilityClaims};
 use ugoite_storage::{
     is_local_operator, operator_from_uri, operator_from_uri_with_endpoint, OpendalStorage,
     SpaceCatalogStore, StorageBackend,
@@ -846,6 +849,87 @@ impl UgoiteService {
         digest.update(configured);
         digest.update([0]);
         digest.update(space_id.as_bytes());
+        Ok(digest.finalize().to_vec())
+    }
+
+    /// Issue an opaque launch capability bound to one Space, Tool revision,
+    /// caller, and access ceiling. Tool code can carry this value but cannot
+    /// widen its signed claims.
+    pub async fn issue_tool_run_capability(
+        &self,
+        space_id: &str,
+        claims: &ToolRunCapabilityClaims,
+    ) -> Result<String> {
+        if claims.context.space_id.to_string() != space_id {
+            bail!("Tool run capability Space does not match its claims");
+        }
+        claims
+            .context
+            .validate()
+            .map_err(|error| anyhow!("invalid Tool run capability: {error}"))?;
+        let payload = serde_json::to_vec(claims)?;
+        if payload.len() > TOOL_RUN_CAPABILITY_MAX_PAYLOAD_BYTES {
+            bail!("Tool run capability claims are too large");
+        }
+        let signing_key = self.tool_run_capability_signing_key(space_id).await?;
+        let mut mac = HmacSha256::new_from_slice(&signing_key)
+            .map_err(|_| anyhow!("invalid Tool run capability signing key"))?;
+        mac.update(b"ugoite/tool-run-capability/v1\0");
+        mac.update(&payload);
+        Ok(format!(
+            "tr1.{}.{}",
+            URL_SAFE_NO_PAD.encode(&payload),
+            URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes())
+        ))
+    }
+
+    /// Verify an opaque Tool launch capability and return its immutable claims.
+    pub async fn verify_tool_run_capability(
+        &self,
+        space_id: &str,
+        token: &str,
+    ) -> Result<ToolRunCapabilityClaims> {
+        if token.len() > TOOL_RUN_CAPABILITY_MAX_TOKEN_BYTES {
+            bail!("Tool run capability is too large");
+        }
+        let mut parts = token.split('.');
+        let version = parts.next().unwrap_or_default();
+        let payload = parts.next().unwrap_or_default();
+        let signature = parts.next().unwrap_or_default();
+        if version != "tr1" || parts.next().is_some() || payload.is_empty() || signature.is_empty()
+        {
+            bail!("Tool run capability is malformed or unsupported");
+        }
+        let payload = URL_SAFE_NO_PAD
+            .decode(payload)
+            .context("Tool run capability payload is malformed")?;
+        let signature = URL_SAFE_NO_PAD
+            .decode(signature)
+            .context("Tool run capability signature is malformed")?;
+        let signing_key = self.tool_run_capability_signing_key(space_id).await?;
+        let mut mac = HmacSha256::new_from_slice(&signing_key)
+            .map_err(|_| anyhow!("invalid Tool run capability signing key"))?;
+        mac.update(b"ugoite/tool-run-capability/v1\0");
+        mac.update(&payload);
+        mac.verify_slice(&signature)
+            .map_err(|_| anyhow!("Tool run capability signature is invalid"))?;
+        let claims: ToolRunCapabilityClaims =
+            serde_json::from_slice(&payload).context("Tool run capability claims are invalid")?;
+        if claims.context.space_id.to_string() != space_id {
+            bail!("Tool run capability Space does not match its claims");
+        }
+        claims
+            .context
+            .validate()
+            .map_err(|error| anyhow!("invalid Tool run capability: {error}"))?;
+        Ok(claims)
+    }
+
+    async fn tool_run_capability_signing_key(&self, space_id: &str) -> Result<Vec<u8>> {
+        let query_key = self.sql_query_signing_key(space_id).await?;
+        let mut digest = Sha256::new();
+        digest.update(b"ugoite/tool-run-capability/signing-key/v1\0");
+        digest.update(query_key);
         Ok(digest.finalize().to_vec())
     }
 
@@ -3482,6 +3566,7 @@ impl UgoiteService {
             actor_principal_id: actor_principal_id.to_owned(),
             message: message.map(str::to_owned),
             reverts_change_id: Some(target_change_id.to_owned()),
+            source: None,
             created_at_micros: Utc::now().timestamp_micros(),
         };
         let receipt = workspace
@@ -3573,6 +3658,7 @@ impl UgoiteService {
             actor_principal_id: actor_principal_id.to_owned(),
             message: None,
             reverts_change_id: Some(target_change_id.to_owned()),
+            source: None,
             created_at_micros: Utc::now().timestamp_micros(),
         };
         let target_count = workspace
@@ -3602,6 +3688,7 @@ impl UgoiteService {
             actor_principal_id: actor_principal_id.to_owned(),
             message: None,
             reverts_change_id: Some(target_change_id.to_owned()),
+            source: None,
             created_at_micros: Utc::now().timestamp_micros(),
         };
         let target_count = workspace
@@ -3756,6 +3843,7 @@ impl UgoiteService {
                 actor_principal_id: actor_principal_id.to_owned(),
                 message: Some("Undo Run".into()),
                 reverts_change_id: Some(change.change_id.clone()),
+                source: None,
                 created_at_micros: Utc::now().timestamp_micros(),
             };
             match workspace
@@ -4013,6 +4101,7 @@ impl UgoiteService {
                         actor_principal_id: actor_principal_id.to_owned(),
                         message: _message.map(str::to_owned),
                         reverts_change_id: None,
+                        source: None,
                         created_at_micros: Utc::now().timestamp_micros(),
                     };
                     let value = self
@@ -4049,6 +4138,7 @@ impl UgoiteService {
                         actor_principal_id: actor_principal_id.to_owned(),
                         message: _message.map(str::to_owned),
                         reverts_change_id: None,
+                        source: None,
                         created_at_micros: Utc::now().timestamp_micros(),
                     };
                     let value = self
@@ -4079,6 +4169,7 @@ impl UgoiteService {
                         actor_principal_id: actor_principal_id.to_owned(),
                         message: _message.map(str::to_owned),
                         reverts_change_id: None,
+                        source: None,
                         created_at_micros: Utc::now().timestamp_micros(),
                     };
                     // Adapter-authorized Remove: Delete on the exact Entry
@@ -4466,6 +4557,73 @@ impl UgoiteService {
         Ok(result)
     }
 
+    /// Tool create is a single Form publication with an exact Form coordinate
+    /// and authenticated source provenance. It follows the ordinary Entry
+    /// authorization and commit path; the run scope only narrows the call.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_tool_entry_authorized_for_principals(
+        &self,
+        space_id: &str,
+        form_id: FormId,
+        form_version: u32,
+        form_name: String,
+        tags: Vec<String>,
+        fields: std::collections::BTreeMap<String, Value>,
+        extra_attributes: std::collections::BTreeMap<String, Value>,
+        author: &str,
+        principal_ids: &[Uuid],
+        change: ChangeCommand,
+    ) -> Result<Value> {
+        let entry_id = canonical_entry_id(None);
+        let prelude = self
+            .entry_authorized_write_prelude(
+                space_id,
+                &entry_id,
+                Action::Create,
+                None,
+                principal_ids,
+            )
+            .await?;
+        let request = entry::EntryDraftRequest {
+            entry_id: entry_id.clone(),
+            draft: ugoite_core::entry::structured_fields_to_draft(
+                Some(form_name),
+                tags,
+                fields,
+                extra_attributes,
+            ),
+            expected_form: Some(entry::ExpectedFormCoordinate {
+                form_id,
+                form_version,
+            }),
+        };
+        let (_, receipts) = crate::authorization::with_authorization_write_fence(
+            prelude.authorization_fence.clone(),
+            entry::create_draft_entries_with_scopes_and_change_with_receipts(
+                &self.operator,
+                &prelude.workspace,
+                vec![request],
+                author,
+                &prelude.integrity,
+                Some(&prelude.scopes),
+                Some(change),
+            ),
+        )
+        .await?;
+        self.schedule_asset_text_refresh(space_id);
+        let mut result = entry::get_entry(&self.operator, &prelude.workspace, &entry_id).await?;
+        if let Some(receipt) = receipts.first() {
+            result["change_id"] = json!(receipt.command_id);
+        }
+        self.record_committed_entry_revision(
+            space_id,
+            &entry_id,
+            crate::mutation_audit::ENTRY_CREATED_ACTION,
+        )
+        .await;
+        Ok(result)
+    }
+
     /// Create a Form-backed Entry in core (local filesystem) mode and return
     /// the durable commit receipt alongside the existing Entry
     /// representation. No CLI-side coercion happens here; the shared
@@ -4718,6 +4876,66 @@ impl UgoiteService {
                 &prelude.integrity,
                 Some(&prelude.scopes),
                 change,
+            ),
+        )
+        .await?;
+        self.schedule_asset_text_refresh(space_id);
+        self.record_committed_entry_revision(
+            space_id,
+            entry_id,
+            crate::mutation_audit::ENTRY_UPDATED_ACTION,
+        )
+        .await;
+        Ok(result)
+    }
+
+    /// Tool update is an exact, user-confirmed partial update. The current
+    /// revision is checked by the shared Entry adapter, while Form ID/version
+    /// and the Change source are checked in the same publication path.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_tool_entry_authorized_for_principals(
+        &self,
+        space_id: &str,
+        entry_id: &str,
+        form_id: FormId,
+        form_version: u32,
+        form_name: Option<String>,
+        tags: Option<Vec<String>>,
+        fields: std::collections::BTreeMap<String, Value>,
+        extra_attributes: std::collections::BTreeMap<String, Value>,
+        parent_revision_id: Option<&str>,
+        author: &str,
+        principal_ids: &[Uuid],
+        change: ChangeCommand,
+    ) -> Result<Value> {
+        let prelude = self
+            .entry_authorized_write_prelude(
+                space_id,
+                entry_id,
+                Action::Update,
+                parent_revision_id,
+                principal_ids,
+            )
+            .await?;
+        let result = crate::authorization::with_authorization_write_fence(
+            prelude.authorization_fence.clone(),
+            entry::update_structured_entry_authorized_with_expected_form_and_change(
+                &self.operator,
+                &prelude.workspace,
+                entry_id,
+                form_name,
+                tags,
+                fields,
+                extra_attributes,
+                parent_revision_id,
+                author,
+                &prelude.integrity,
+                Some(&prelude.scopes),
+                Some(entry::ExpectedFormCoordinate {
+                    form_id,
+                    form_version,
+                }),
+                Some(change),
             ),
         )
         .await?;
@@ -6119,7 +6337,10 @@ impl UgoiteService {
                 );
             }
         }
-        let authorization_fingerprint = sql_query_authorization_fingerprint(&state, principal_ids)?;
+        let authorization_fingerprint = tool_scope_authorization_fingerprint(
+            sql_query_authorization_fingerprint(&state, principal_ids)?,
+            request.tool_access.as_ref(),
+        )?;
         let space_uid = state.space_uid;
         if let Some(cursor) = &cursor {
             if cursor.space_id.as_uuid() != space_uid {
@@ -6152,11 +6373,10 @@ impl UgoiteService {
             Self::authorized_form_entry_scopes_for_forms(&state, principal_ids, forms.clone())?;
         let relation_scopes = forms
             .iter()
-            .filter_map(|form| {
-                named_scopes
-                    .get(&form.name.to_ascii_lowercase())
-                    .cloned()
-                    .map(|scope| (sql_relation_name(form.id), scope))
+            .map(|form| {
+                let acl_scope = named_scopes.get(&form.name.to_ascii_lowercase());
+                let scope = apply_tool_read_scope(acl_scope, request.tool_access.as_ref(), form.id);
+                (sql_relation_name(form.id), scope)
             })
             .collect::<BTreeMap<_, _>>();
         self.execute_entry_page_at_checkpoint(
@@ -7616,6 +7836,57 @@ fn sql_query_authorization_fingerprint(
         "principal_ids": principal_ids,
     }))?;
     Ok(format!("sha256:{}", hex::encode(Sha256::digest(canonical))))
+}
+
+fn tool_scope_authorization_fingerprint(
+    authorization_fingerprint: String,
+    tool_scope: Option<&ToolAccessScope>,
+) -> Result<String> {
+    let Some(tool_scope) = tool_scope else {
+        return Ok(authorization_fingerprint);
+    };
+    let canonical = serde_json::to_vec(&(authorization_fingerprint, tool_scope))?;
+    Ok(format!("sha256:{}", hex::encode(Sha256::digest(canonical))))
+}
+
+fn apply_tool_read_scope(
+    acl_scope: Option<&EntryScope>,
+    tool_scope: Option<&ToolAccessScope>,
+    form_id: FormId,
+) -> EntryScope {
+    let Some(acl_scope) = acl_scope else {
+        return EntryScope::Only(BTreeSet::new());
+    };
+    let Some(ToolAccessScope::Restricted { forms }) = tool_scope else {
+        return acl_scope.clone();
+    };
+    let Some(access) = forms.get(&form_id) else {
+        return EntryScope::Only(BTreeSet::new());
+    };
+    match &access.read {
+        ToolEntryGrant::None => EntryScope::Only(BTreeSet::new()),
+        ToolEntryGrant::AllCurrent => acl_scope.clone(),
+        ToolEntryGrant::Only { entry_ids } => {
+            let allowed = entry_ids
+                .iter()
+                .map(|entry_id| {
+                    EntryId::from_uuid(Uuid::parse_str(entry_id).unwrap_or_else(|_| {
+                        Uuid::new_v5(&Uuid::NAMESPACE_URL, entry_id.as_bytes())
+                    }))
+                })
+                .collect::<BTreeSet<_>>();
+            let allowed = match acl_scope {
+                EntryScope::AllCurrent => allowed,
+                EntryScope::Only(acl_allowed) => {
+                    allowed.intersection(acl_allowed).copied().collect()
+                }
+                EntryScope::AllExcept(acl_denied) => {
+                    allowed.difference(acl_denied).copied().collect()
+                }
+            };
+            EntryScope::Only(allowed)
+        }
+    }
 }
 
 fn saved_sql_binding_fingerprint(revision: &saved_sql::ResolvedSavedSqlRevision) -> Result<String> {
@@ -10071,6 +10342,7 @@ mod tests {
             actor_principal_id: principal.to_string(),
             message: Some(format!("manual update {updates:?}")),
             reverts_change_id: None,
+            source: None,
             created_at_micros: chrono::Utc::now().timestamp_micros(),
         };
         let mut changed = Vec::new();
@@ -10643,6 +10915,7 @@ mod tests {
             actor_principal_id: owner.to_string(),
             message: Some("one Change touches both Entries".to_string()),
             reverts_change_id: None,
+            source: None,
             created_at_micros: chrono::Utc::now().timestamp_micros(),
         };
         let mut changed_revisions = Vec::new();
@@ -11262,5 +11535,60 @@ mod tests {
         assert_eq!(change_history_page_limit(Some(100)).unwrap(), 100);
         assert!(change_history_page_limit(Some(0)).is_err());
         assert!(change_history_page_limit(Some(101)).is_err());
+    }
+
+    #[test]
+    fn tool_read_scope_intersects_acl_before_query_execution() {
+        let form_id = FormId::from_uuid(Uuid::from_u128(1));
+        let allowed = EntryId::from_uuid(Uuid::from_u128(2));
+        let acl_denied = EntryId::from_uuid(Uuid::from_u128(3));
+        let tool_only = ToolAccessScope::Restricted {
+            forms: BTreeMap::from([(
+                form_id,
+                ugoite_domain::tool::ToolFormAccess {
+                    read: ToolEntryGrant::Only {
+                        entry_ids: BTreeSet::from([allowed.to_string(), acl_denied.to_string()]),
+                    },
+                    create: false,
+                    update: ToolEntryGrant::None,
+                },
+            )]),
+        };
+
+        assert_eq!(
+            apply_tool_read_scope(Some(&EntryScope::AllCurrent), Some(&tool_only), form_id),
+            EntryScope::Only(BTreeSet::from([allowed, acl_denied]))
+        );
+        assert_eq!(
+            apply_tool_read_scope(
+                Some(&EntryScope::AllExcept(BTreeSet::from([acl_denied]))),
+                Some(&tool_only),
+                form_id,
+            ),
+            EntryScope::Only(BTreeSet::from([allowed]))
+        );
+        assert_eq!(
+            apply_tool_read_scope(None, Some(&tool_only), form_id),
+            EntryScope::Only(BTreeSet::new())
+        );
+
+        let same_acl_different_launch = ToolAccessScope::Restricted {
+            forms: BTreeMap::from([(
+                form_id,
+                ugoite_domain::tool::ToolFormAccess {
+                    read: ToolEntryGrant::Only {
+                        entry_ids: BTreeSet::from([allowed.to_string()]),
+                    },
+                    create: false,
+                    update: ToolEntryGrant::None,
+                },
+            )]),
+        };
+        assert_ne!(
+            tool_scope_authorization_fingerprint("acl".into(), Some(&tool_only)).unwrap(),
+            tool_scope_authorization_fingerprint("acl".into(), Some(&same_acl_different_launch))
+                .unwrap(),
+            "a cursor is bound to its launch ceiling"
+        );
     }
 }

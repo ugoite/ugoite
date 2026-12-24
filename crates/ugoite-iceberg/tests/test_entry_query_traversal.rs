@@ -185,6 +185,8 @@ fn page_request(query: EntryQuery, limit: usize, after: Option<String>) -> Entry
         projection: EntryProjection::Preview,
         limit,
         after,
+
+        tool_access: None,
     }
 }
 
@@ -619,6 +621,8 @@ async fn authorization_change_rejects_issued_continuation() -> Result<()> {
         projection: EntryProjection::Preview,
         limit: 2,
         after: None,
+
+        tool_access: None,
     };
     let first = service
         .query_entry_page_authorized_for_principals(&space_id, &[viewer], request)
@@ -656,6 +660,8 @@ async fn authorization_change_rejects_issued_continuation() -> Result<()> {
                 projection: EntryProjection::Preview,
                 limit: 2,
                 after: Some(cursor),
+
+                tool_access: None,
             },
         )
         .await;
@@ -786,6 +792,7 @@ async fn seed_task_fixtures_with_timestamps(
         actor_principal_id: "owner".to_owned(),
         message: Some("seed traversal sorting fixture".to_owned()),
         reverts_change_id: None,
+        source: None,
         created_at_micros: 1,
     };
     workspace
