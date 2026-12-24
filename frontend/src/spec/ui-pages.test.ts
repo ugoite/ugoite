@@ -62,7 +62,6 @@ const allowedComponentTypes = new Set([
   "select",
   "typed-variable-list",
   "history",
-  "composition-studio",
   "shared-sql-workspace",
 ]);
 
@@ -446,22 +445,6 @@ describe("UI spec YAML registry", () => {
     )
       .toBe(resultTablePath);
 
-    const revision = pages.find(({ spec }) =>
-      spec.page?.id === "space-composition-revision"
-    );
-    const composition = revision?.spec.components?.body?.find(({ id }) =>
-      id === "composition-components"
-    );
-    const tablePresentation = composition?.table_presentation as
-      | { result_presentation_reference?: string }
-      | undefined;
-    expect(
-      path.resolve(
-        path.dirname(revision!.filePath),
-        String(tablePresentation?.result_presentation_reference),
-      ),
-    )
-      .toBe(resultTablePath);
   });
 
   it("resolves Search results to the shared EntryBrowser component", () => {

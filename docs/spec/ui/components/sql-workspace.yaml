@@ -3,14 +3,9 @@ title: "Shared SQL Workspace"
 ---
 
 **Status: text-first for SQL authoring.** `/sql/new` and Saved SQL detail/edit use
-the shared controlled SQL text editor. The owning route supplies saving,
-current schema authorization, parameter values, query execution, counting, and
-paging. The Workspace does not own query persistence or Knowledge authority.
-Composition query variables use direct text editing with one local typed
-variable binding for each Rust-parsed `{{name}}` marker. Composition does not
-show the Structure, Columns, Filter, Sort, or Arguments SQL construction
-controls. The optional Form source starter remains available for a blank inline
-query.
+the shared controlled SQL text editor. The owning route supplies saving, current
+schema authorization, parameter values, query execution, counting, and paging.
+The Workspace does not own query persistence or Knowledge authority.
 
 ## SQL authoring
 
@@ -20,29 +15,20 @@ query.
 - The editor keeps wrapping, undo, keyboard editing, schema-aware completion,
   an accessible name, and a minimum 16px text size.
 - `{{name}}` is the authoring form for typed SQL parameters. The Rust normalizer
-  ignores markers inside quoted strings, identifiers, and comments. Composition
-  binds an argument explicitly to a typed graph variable; matching names alone
-  do not create a persisted binding.
-- Offline Lint checks syntax and the selected static profile without loading
-  Knowledge or requiring a Space. The Composition profile rejects output
-  projection wildcards in Composition query definitions. Ordinary SQL keeps
-  its existing wildcard behavior, including `COUNT(*)` and multiplication.
+  ignores markers inside quoted strings, identifiers, and comments.
+- Offline Lint checks syntax without loading Knowledge or requiring a Space.
 - Check uses the owning adapter's current Form permissions, schema, and typed
   parameters. It returns diagnostics and result-column metadata without reading
   result rows. A stale or failed Check cannot enable Run.
 - Run is an explicit action. It uses bounded, stateless query execution and the
   current successful Check. Lint and Check do not run result queries.
-- On `/sql/new`, a Form is an optional source starter. Its only action
-  seeds editable SQL from authorized projectable user-data columns; there is no
-  column wizard or SQL syntax-construction toolbar. A Form without projectable
-  data fields shows one local error and never adds metadata columns. Saved SQL is
-  never reseeded implicitly.
-- Saved SQL editing does not expose Form, Columns, Filter, Sort, Structure, or
-  Arguments SQL construction actions. Its typed argument definitions and
-  optional defaults remain editable in the separate argument editor, while
-  query values stay transient in the runtime input surface. Composition shows
-  one typed graph-variable selector beside each `{{name}}` reference; creating
-  a variable there adds the variable and binding together.
+- Saved SQL editing keeps typed argument definitions and optional defaults in
+  the separate argument editor, while query values stay transient in the runtime
+  input surface.
+- New Saved SQL offers a Form starter beside the SQL editor. The starter adds
+  the selected human Form relation through the browser's Rust-backed semantic
+  SQL edit and carries the Form ID only as a compare guard for plan, preview,
+  and save.
 
 ## Results
 
@@ -62,7 +48,4 @@ and schema.
   accessible names, visible focus, and at least 44px targets. Disabled actions
   expose their reason accessibly.
 - EntryBrowser and FormTable retain their own search, filtering, sorting,
-  pagination, and column-selection controls; these are not SQL Workspace tools.
-
-Composition Design and Variables behavior is specified separately in
-[`composition-studio.yaml`](composition-studio.yaml).
+  pagination, and column-selection controls.

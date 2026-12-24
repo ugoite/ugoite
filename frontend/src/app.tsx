@@ -5,7 +5,6 @@ import { AppErrorBoundary } from "~/components/AppErrorBoundary";
 import { AuthGate } from "~/components/AuthGate";
 import { primePortablePreferencesFromLocal } from "~/lib/preferences-store";
 import "./app.css";
-import "./composition-vnext.css";
 
 let clientPreferencesPrimed = false;
 

@@ -314,12 +314,11 @@ describe("/spaces/:space_id/sql/new", () => {
     await waitFor(() => expect(editor).toHaveValue("SELECT 1"));
     fireEvent.click(await screen.findByRole("button", { name: "Form" }));
     const picker = await screen.findByRole("dialog", { name: "Form" });
-    fireEvent.click(
-      await within(picker).findByRole("button", { name: "Entry" }),
-    );
+    const entry = await within(picker).findByRole("button", { name: "Entry" });
+    await waitFor(() => expect(entry).toBeEnabled());
+    fireEvent.click(entry);
 
-    const sql =
-      'SELECT "column_body" AS "Body" FROM "Entry" ORDER BY "_ugoite_updated_at" DESC, "_ugoite_id"';
+    const sql = 'SELECT 1 FROM "Entry"';
     const guard = [{ name: "Entry", form_id: "form-1" }];
     await waitFor(() =>
       expect(sqlPlanMock).toHaveBeenLastCalledWith("default", {
@@ -327,7 +326,8 @@ describe("/spaces/:space_id/sql/new", () => {
         parameters: {},
         parameter_types: {},
         form_binding_guards: guard,
-      }, expect.any(AbortSignal))
+      }, expect.any(AbortSignal)),
+      { timeout: 10_000 },
     );
     fireEvent.click(screen.getByRole("button", { name: "Run Query" }));
     await waitFor(() =>
@@ -365,12 +365,11 @@ describe("/spaces/:space_id/sql/new", () => {
     await waitFor(() => expect(editor).toHaveValue("SELECT 1"));
     fireEvent.click(await screen.findByRole("button", { name: "Form" }));
     const picker = await screen.findByRole("dialog", { name: "Form" });
-    fireEvent.click(
-      await within(picker).findByRole("button", { name: "Entry" }),
-    );
-    const sql =
-      'SELECT "column_body" AS "Body" FROM "Entry" ORDER BY "_ugoite_updated_at" DESC, "_ugoite_id"';
-    await waitFor(() => expect(editor).toHaveValue(sql));
+    const entry = await within(picker).findByRole("button", { name: "Entry" });
+    await waitFor(() => expect(entry).toBeEnabled());
+    fireEvent.click(entry);
+    const sql = 'SELECT 1 FROM "Entry"';
+    await waitFor(() => expect(editor).toHaveValue(sql), { timeout: 10_000 });
 
     fireEvent.input(editor, { target: { value: "SELECT 1" } });
     await waitFor(() => expect(editor).toHaveValue("SELECT 1"));

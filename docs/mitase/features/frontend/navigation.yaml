@@ -3,8 +3,6 @@ features:
     description: Connect public sign-in visibility, authenticated account controls, explicit session exit, and global/Space
       shell navigation to exact frontend evidence.
     targets:
-      composition-edit-route: frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/[revision_id]/edit.tsx
-      composition-history-route: frontend/src/routes/spaces/[space_id]/compositions/[composition_id]/history.tsx
       global-shell: frontend/src/components/GlobalShell.tsx#symbol=GlobalShell
       space-shell: frontend/src/components/SpaceShell.tsx#symbol=SpaceShell
   FEAT-FE-010:

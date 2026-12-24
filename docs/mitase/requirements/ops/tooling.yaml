@@ -10,7 +10,6 @@ requirements:
         - Dockerfile
         - .github/workflows/release-candidate.yml
         - tools/dev.ts
-        - crates/ugoite-wasm/tests/composition_parity.ts
         - tools/verify_older_cli_knowledge_preservation.ts
       frozen-deno-installs:
         statement: Root Mise and the image build install Deno-managed npm dependencies with frozen lockfile resolution.

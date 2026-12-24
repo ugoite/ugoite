@@ -12,7 +12,6 @@ import type {
 import { auditApi } from "./audit-api";
 import type { AuditListQuery, SpaceAuditPage } from "./types";
 import { protocolFetch } from "./ugoite-client/protocol";
-import { publishCompositionAccessChange } from "./composition-access-changes";
 
 /** Space API client backed by the shared Rust/WASM protocol. */
 export const spaceApi = {
@@ -115,7 +114,6 @@ export const spaceApi = {
       { space_id: id },
       payload,
     );
-    publishCompositionAccessChange(id);
     return invited;
   },
 
@@ -131,7 +129,6 @@ export const spaceApi = {
       { space_id: id, principal_id: principalId },
       payload,
     );
-    publishCompositionAccessChange(id);
     return updated;
   },
 
@@ -148,7 +145,6 @@ export const spaceApi = {
         principal_id: principalId,
       },
     );
-    publishCompositionAccessChange(id);
     return revoked;
   },
 

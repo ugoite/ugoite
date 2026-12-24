@@ -10,7 +10,6 @@ const knownErrorTypes = new Set([
 
 const routeFamilies = new Set([
   "assets",
-  "compositions",
   "dashboard",
   "entries",
   "forms",

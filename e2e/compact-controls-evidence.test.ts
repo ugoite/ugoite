@@ -14,21 +14,18 @@ import {
   getFrontendUrl,
   waitForServers,
 } from "./lib/client.ts";
-import { completeCompositionGraphYaml } from "./lib/composition-graph.ts";
 
 type CompactControlSeed = {
   spaceId: string;
   entryId: string;
   entryRevisionId: string;
   sqlId: string;
-  compositionId: string;
-  compositionRevisionId: string;
 };
 
 type Surface = {
   id: string;
   path: (seed: CompactControlSeed) => string;
-  layout: "screen-head" | "composition-studio" | "entry-detail";
+  layout: "screen-head" | "entry-detail";
   backName: string;
 };
 type EvidenceResult = {
@@ -76,18 +73,6 @@ const surfaces: Surface[] = [
     path: (s) => `/spaces/${s.spaceId}/sql/${s.sqlId}/run`,
   },
   {
-    id: "composition-new",
-    layout: "composition-studio",
-    backName: "Saved tools",
-    path: (s) => `/spaces/${s.spaceId}/compositions/new`,
-  },
-  {
-    id: "composition-history",
-    layout: "screen-head",
-    backName: "Back to saved tools",
-    path: (s) => `/spaces/${s.spaceId}/compositions/${s.compositionId}/history`,
-  },
-  {
     id: "entry-detail",
     layout: "entry-detail",
     backName: "Back to Form",
@@ -126,7 +111,6 @@ const evidenceGap =
 let seed: CompactControlSeed;
 let sqlCreated = false;
 let entryCreated = false;
-let compositionCreated = false;
 
 async function seedCompactControlSurfaces(
   request: APIRequestContext,
@@ -205,7 +189,7 @@ async function seedCompactControlSurfaces(
   );
   expect(updateResponse.ok()).toBe(true);
 
-  const compositionDataEntry = await request.post(
+  const dataEntry = await request.post(
     getBackendUrl(`/spaces/${spaceId}/entries`),
     {
       data: {
@@ -218,7 +202,7 @@ async function seedCompactControlSurfaces(
       },
     },
   );
-  expect(compositionDataEntry.status()).toBe(201);
+  expect(dataEntry.status()).toBe(201);
 
   const sqlResponse = await request.post(
     getBackendUrl(`/spaces/${spaceId}/sql`),
@@ -243,52 +227,11 @@ async function seedCompactControlSurfaces(
   };
   sqlCreated = true;
 
-  const completeYaml = await completeCompositionGraphYaml(
-    request,
-    spaceId,
-    {
-      name: `Compact Controls ${suffix}`,
-      variables: [{
-        id: "compact_rows",
-        kind: "query",
-        returns: { kind: "table", columns: [] },
-        query: {
-          kind: "inline_sql",
-          sql:
-            `SELECT \"${merchantColumn!}\" AS merchant FROM \"${relation!}\"`,
-          arguments: [],
-          form_bindings: [],
-          schema_fingerprint: "",
-        },
-      }],
-      components: [{ id: "rows", kind: "table", variable: "compact_rows" }],
-      rows: [{
-        id: "main",
-        items: [{ kind: "component", component: "rows" }],
-      }],
-    },
-  );
-  const compositionResponse = await request.post(
-    getBackendUrl(`/spaces/${spaceId}/compositions`),
-    {
-      headers: { "Idempotency-Key": crypto.randomUUID() },
-      data: { yaml: completeYaml },
-    },
-  );
-  expect([200, 201]).toContain(compositionResponse.status());
-  const composition = await compositionResponse.json() as {
-    composition_id: string;
-    revision_id: string;
-  };
-  compositionCreated = true;
-
   return {
     spaceId,
     entryId: entry.id,
     entryRevisionId: entry.revision_id,
     sqlId: sql.id,
-    compositionId: composition.composition_id,
-    compositionRevisionId: composition.revision_id,
   };
 }
 
@@ -323,14 +266,6 @@ async function focusBackLinkWithKeyboard(page: Page, backLink: Locator) {
 }
 
 function selectorsForSurface(surface: Surface) {
-  if (surface.layout === "composition-studio") {
-    return {
-      header: "header.screenHead",
-      back: "header.screenHead .screenHeadStart > a.back-link",
-      title: "header.screenHead input[aria-label]",
-      actions: "header.screenHead button, header.screenHead a:not(.back-link)",
-    };
-  }
   if (surface.layout === "entry-detail") {
     return {
       header: ".ui-entry-header",
@@ -451,13 +386,6 @@ test.describe("compact BackLink header evidence", () => {
 
   test.afterAll(async ({ request }) => {
     if (!seed) return;
-    if (compositionCreated) {
-      await request.delete(
-        getBackendUrl(
-          `/spaces/${seed.spaceId}/compositions/${seed.compositionId}`,
-        ),
-      );
-    }
     if (sqlCreated) {
       await request.delete(
         getBackendUrl(`/spaces/${seed.spaceId}/sql/${seed.sqlId}`),

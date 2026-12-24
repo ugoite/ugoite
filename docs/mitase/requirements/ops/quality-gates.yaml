@@ -150,7 +150,6 @@ requirements:
     - scripts/verify-release-local-image.sh
     - tools/dev.ts
     - .github/workflows/release-candidate.yml
-    - crates/ugoite-wasm/tests/composition_parity.ts
   REQ-OPS-013:
     criteria:
       required-status-contract:

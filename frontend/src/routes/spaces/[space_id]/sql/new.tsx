@@ -5,7 +5,7 @@ import { BackLink } from "~/components/BackLink";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { SQLWorkspace } from "~/components/SQLWorkspace";
 import { SqlArgumentDefinitionsEditor } from "~/components/SqlArgumentDefinitionsEditor";
-import { SqlFormSourceControl } from "~/components/SqlFormSourceControl";
+import { SqlFormStarter } from "~/components/SqlFormStarter";
 import {
   formApi,
   renameSqlDocumentParameter,
@@ -349,7 +349,7 @@ export default function SpaceQueryCreateRoute() {
           onInput={(e) => setQueryName(e.currentTarget.value)}
         />
 
-        <SqlFormSourceControl
+        <SqlFormStarter
           formBindingGuards={formBindingGuards}
           scope={() => `new-sql:${spaceId()}`}
           sql={sqlInput}

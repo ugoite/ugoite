@@ -570,7 +570,7 @@ test.describe("Saved SQL route", () => {
       await request.delete(getBackendUrl(`/spaces/${spaceId}/sql/${body.id}`));
     }
   });
-  test("Form selection seeds explicit projectable fields into a blank SQL draft", async ({ page, request }) => {
+  test("Form selection adds a human relation to the SQL draft", async ({ page, request }) => {
     await ensureDefaultForm(request, spaceId);
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
       waitUntil: "domcontentloaded",
@@ -578,15 +578,12 @@ test.describe("Saved SQL route", () => {
     const toolbar = page.getByRole("group", { name: "SQL", exact: true });
     await toolbar.getByRole("button", { name: "Form", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Form" });
-    await dialog.getByRole("button", { name: "Entry", exact: true }).click();
+    const form = dialog.getByRole("button", { name: "Entry", exact: true });
+    await expect(form).toBeEnabled();
+    await form.click();
     const editor = page.getByRole("textbox", { name: "SQL", exact: true });
     const sql = await editor.evaluate((element) => element.textContent ?? "");
-    expect(sql).toContain('FROM "Entry"');
-    const projection = sql.match(/^SELECT\s+([\s\S]+?)\s+FROM\s+"Entry"/)
-      ?.[1];
-    expect(projection).toBeTruthy();
-    expect(projection).not.toBe("*");
-    expect(projection).not.toMatch(/_ugoite_/);
+    expect(sql).toBe('SELECT 1 FROM "Entry"');
     for (
       const action of ["Columns", "Filter", "Sort", "Structure", "Arguments"]
     ) {
@@ -639,19 +636,13 @@ test.describe("Saved SQL route", () => {
       await expect(toolbar.getByRole("button", { name: action, exact: true }))
         .toHaveCount(0);
     }
-    await editor.fill("");
-    await expect(toolbar.getByRole("button", { name: "Form", exact: true }))
-      .toBeDisabled();
-    await editor.fill("SELECT 1");
     await toolbar.getByRole("button", { name: "Form", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Form" });
-    await dialog.getByRole("button", { name: "Entry", exact: true }).click();
+    const form = dialog.getByRole("button", { name: "Entry", exact: true });
+    await expect(form).toBeEnabled();
+    await form.click();
     const sql = await editor.evaluate((element) => element.textContent ?? "");
-    expect(sql).toContain('FROM "Entry"');
-    const projection = sql.match(/^SELECT\s+([\s\S]+?)\s+FROM\s+"Entry"/)?.[1];
-    expect(projection).toBeTruthy();
-    expect(projection).not.toBe("*");
-    expect(projection).not.toMatch(/_ugoite_/);
+    expect(sql).toBe('SELECT 1 FROM "Entry"');
   });
   test("@smoke a Form query remains direct SQL without syntax construction actions", async ({ page, request }) => {
     await ensureDefaultForm(request, spaceId);
@@ -796,18 +787,15 @@ test.describe("Saved SQL route", () => {
       });
       const editor = page.getByRole("textbox", { name: "SQL", exact: true });
       await expect(editor).toHaveText("SELECT 1");
+      await editor.fill("SELECT *");
       await page.getByRole("group", { name: "SQL", exact: true })
         .getByRole("button", { name: "Form", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Form" });
-      await dialog.getByRole("button", { name: formName, exact: true }).click();
+      const form = dialog.getByRole("button", { name: formName, exact: true });
+      await expect(form).toBeEnabled();
+      await form.click();
       const sql = await editor.evaluate((element) => element.textContent ?? "");
-      expect(sql).toContain(`FROM "${formName}"`);
-      const projection = sql.match(
-        new RegExp(`^SELECT\\s+([\\s\\S]+?)\\s+FROM\\s+"${formName}"`),
-      )?.[1];
-      expect(projection).toBeTruthy();
-      expect(projection).not.toBe("*");
-      expect(projection).not.toMatch(/_ugoite_/);
+      expect(sql).toBe(`SELECT * FROM "${formName}"`);
       await page.getByLabel("Query name", { exact: true }).fill(queryName);
       await expect(page.getByRole("button", { name: "Save", exact: true }))
         .toBeEnabled();

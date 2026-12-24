@@ -1,7 +1,7 @@
 features:
   FEAT-SQL-007:
     description: Provide one Space-independent Rust lint contract for the server, browser WASM adapter, and CLI,
-      with a Composition-only output projection rule.
+      with one shared output contract.
     targets:
       api-operation: frontend/src/lib/ugoite-client/protocol.ts#symbol=prepareApiRequest
       lint-action: crates/ugoite-wasm/src/lib.rs#symbol=invoke_sql_lint

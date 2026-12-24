@@ -34,7 +34,7 @@ export interface EntryResultTableProps {
  * empty states stay with the owner: this table shows an already-fetched
  * page only. Row click selects; only the trailing control navigates.
  * Without selection and trailing action props the table is read-only
- * Entry presentation for embedding surfaces such as Compositions.
+ * Entry presentation for embedded result surfaces.
  */
 export function EntryResultTable(props: EntryResultTableProps) {
   let tableElement: HTMLTableElement | undefined;

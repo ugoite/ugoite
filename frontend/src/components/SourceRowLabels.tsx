@@ -10,8 +10,7 @@ import type { SqlEntry } from "~/lib/types";
 /**
  * Shared presentational row labels for Forms and Saved SQL (POL-UI-003,
  * POL-UI-006, POL-UI-007). The Forms/Saved SQL list pages and the
- * Composition Studio source picker render the same labels, so a label
- * improvement reflects both ways. The labels carry human names only;
+ * The labels carry human names only;
  * activation (link vs button), chevrons, and row actions stay with the
  * call sites, so page behavior is unchanged.
  */

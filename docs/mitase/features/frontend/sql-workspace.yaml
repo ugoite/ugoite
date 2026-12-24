@@ -1,10 +1,11 @@
 features:
   FEAT-FE-008:
-    description: Share direct SQL text editing, static diagnostics, explicit preview actions, and a guarded Form
-      starter across Saved SQL routes.
+    description: Share direct SQL text editing, static diagnostics, explicit preview actions, and human Form name
+      binding across Saved SQL routes.
     targets:
-      form-source-control: frontend/src/components/SqlFormSourceControl.tsx
       participant-client-human-form-name-binding: frontend/src/lib/sql-workspace.ts#symbol=createSqlWorkspaceController
+      sql-form-picker: frontend/src/components/SqlFormPicker.tsx#symbol=SqlFormPicker
+      sql-query-starter: frontend/src/components/SqlFormStarter.tsx#symbol=SqlFormStarter
       sql-form-name-binding: crates/ugoite-iceberg/src/service/sql_execution.rs#symbol=bind_human_form_names
       sql-query-guard-schema: crates/ugoite-server/src/openapi.json
       sql-workspace: frontend/src/components/SQLWorkspace.tsx
@@ -13,7 +14,7 @@ features:
       human-form-name-binding:
         source: crates/ugoite-server/src/openapi.json
         participants:
-          client: spec:FEAT-FE-008#target.form-source-control
+          client: spec:FEAT-FE-008#target.sql-form-picker
           client-2: spec:FEAT-FE-008#target.participant-client-human-form-name-binding
           server-contract: spec:FEAT-FE-008#target.sql-query-guard-schema
           service: spec:FEAT-FE-008#target.sql-form-name-binding

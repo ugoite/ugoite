@@ -25,7 +25,6 @@ features:
       name for assistive technology and hover discovery.
     targets:
       back-link-control: frontend/src/components/BackLink.tsx
-      composition-studio: frontend/src/components/CompositionStudio.tsx
       entry-info-route: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/info.tsx
       sql-detail-route: frontend/src/routes/spaces/[space_id]/sql/[sql_id]/index.tsx
       sql-new-route: frontend/src/routes/spaces/[space_id]/sql/new.tsx

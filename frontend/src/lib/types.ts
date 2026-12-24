@@ -379,8 +379,6 @@ export interface SqlQueryRequest {
   include_exact_integer_values?: boolean;
   limit: number;
   continuation?: string;
-  /** Optional nonce used internally to bind a Composition result to its request. */
-  execution_id?: string;
   saved_sql?: { id: string; revision_id: string };
   binding_base?: { id: string; revision_id: string };
   form_binding_guards?: SqlFormBindingGuard[];
@@ -428,8 +426,6 @@ export interface SqlQueryCountRequest {
   saved_sql?: { id: string; revision_id: string };
   binding_base?: { id: string; revision_id: string };
   form_binding_guards?: SqlFormBindingGuard[];
-  /** Opaque server-issued Composition evaluation snapshot. */
-  composition_count_snapshot?: string;
 }
 
 /** Request for authorized SQL planning without reading result rows. */

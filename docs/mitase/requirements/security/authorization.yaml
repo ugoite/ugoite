@@ -22,31 +22,10 @@ requirements:
         - crates/ugoite-iceberg/src/service.rs#symbol=create_structured_entry_authorized_for_principals
         verifies: crates/ugoite-iceberg/tests/test_service.rs#test=authorized_entry_writes_apply_form_entry_and_delegated_principal_policies
       sql-current-authorization:
-        statement: A resolved Composition SQL plan and its count or page continuation recheck current Form and
+        statement: A resolved SQL plan and its count or page continuation recheck current Form and
           Entry authorization, and fail closed after access is revoked.
         implements: crates/ugoite-iceberg/src/service.rs#symbol=query_sql_authorized_for_principals
-        verifies: crates/ugoite-iceberg/tests/test_composition_query_authorization.rs#test=source_resolution_and_continuation_recheck_current_authorization
-      composition-results-remain-space-scoped:
-        statement: Composition evaluation returns rows from its selected Space only, even when another Space has
-          matching Form and graph identifiers.
-        implements: spec:FEAT-COMP-010#target.authorized-query-evaluation
-      composition-get-conceals-denied-entry:
-        statement: A Space viewer denied access to an existing Composition receives the same not-found code as for a
-          missing Entry, without revision or field data that reveals the protected resource.
-        implements: crates/ugoite-server/src/lib.rs#symbol=get_composition
-        verifies: crates/ugoite-server/src/lib.rs#test=authentication_regression_tests%3A%3Acomposition_get_conceals_existing_entry_from_denied_viewer
-      composition-reader-hides-results-after-form-revocation:
-        statement: After Form access is revoked, Composition re-evaluation and the browser reader hide the protected
-          result; restoring access allows a later evaluation to return it.
-        implements:
-        - spec:FEAT-COMP-010#target.authorized-query-evaluation
-        - spec:FEAT-COMP-010#target.graph-studio
-      composition-evaluation-uses-current-browser-principal:
-        statement: A BrowserContext that signs out and authenticates as a different Space member evaluates with the
-          new principal and does not expose results or Form identity hidden from that member.
-        implements:
-        - spec:FEAT-COMP-010#target.authorized-query-evaluation
-        - spec:FEAT-COMP-010#target.graph-studio
+        verifies: crates/ugoite-iceberg/tests/test_service.rs#test=saved_sql_form_authorization_is_rechecked_for_continuation_and_count
       query-service-filtering:
         statement: Entry query results omit rows hidden by the principal's resource policy and do not leak the
           corresponding Form for an unknown Form scope.

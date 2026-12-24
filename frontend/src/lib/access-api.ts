@@ -1,5 +1,4 @@
 import { protocolFetch } from "./ugoite-client/protocol";
-import { publishCompositionAccessChange } from "./composition-access-changes";
 
 export type ResourceKind =
   | "entry"
@@ -41,7 +40,6 @@ export const accessApi = {
       { space_id: spaceId, kind, resource_id: resourceId },
       policy,
     );
-    publishCompositionAccessChange(spaceId);
     return updated;
   },
 };

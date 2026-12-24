@@ -3,8 +3,7 @@
 # fallback via `run-e2e-parity.sh`.
 #
 # Usage: ./e2e/scripts/run-e2e.sh [test-type]
-#   test-type: "smoke", "saved-sql-route", "late-query-response", "composition-golden", "composition-studio", "composition-variable-name", "composition-table-pagination", "composition-binding-rebind", "composition-form-schema-drift", "composition-source-acl-isolation", "native-zoom-200", "asset-owned", "smoke-and-asset-owned",
-#     "owner-recovery", "mobile-ui", "query-measurement",
+##     "owner-recovery", "mobile-ui", "query-measurement",
 #     "sql-export-remote-auth", "portable-space",
 #     "entries", "navigation", "screenshot", or "full"
 #
@@ -288,30 +287,6 @@ case "$TEST_TYPE" in
   late-query-response)
     run_e2e_task late-query-response "$base_report_file"
     ;;
-  composition-golden)
-    run_e2e_task composition-golden "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
-  composition-studio)
-    run_e2e_task composition-studio "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
-  composition-variable-name)
-    run_e2e_task composition-variable-name "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
-  composition-binding-rebind)
-    run_e2e_task composition-binding-rebind "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
-  composition-form-schema-drift)
-    run_e2e_task composition-form-schema-drift "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
-  composition-table-pagination)
-    run_e2e_task composition-table-pagination "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
-  composition-source-acl-isolation)
-    run_e2e_task composition-source-acl-isolation "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
-  native-zoom-200)
-    run_e2e_task native-zoom-200 "$base_report_file" "$ENFORCE_CI_GATES"
-    ;;
   entries)
     run_e2e_task entries "$base_report_file" "$ENFORCE_CI_GATES"
     ;;
@@ -358,7 +333,7 @@ case "$TEST_TYPE" in
     ;;
   *)
     echo "Unknown test type: $TEST_TYPE"
-    echo "Usage: ./e2e/scripts/run-e2e.sh [smoke|saved-sql-route|late-query-response|composition-golden|composition-studio|composition-variable-name|composition-table-pagination|composition-binding-rebind|composition-form-schema-drift|composition-source-acl-isolation|native-zoom-200|asset-owned|smoke-and-asset-owned|owner-recovery|mobile-ui|query-measurement|sql-export-remote-auth|portable-space|entries|navigation|screenshot|full]"
+    echo "Usage: ./e2e/scripts/run-e2e.sh [smoke|saved-sql-route|late-query-response|asset-owned|smoke-and-asset-owned|owner-recovery|mobile-ui|query-measurement|sql-export-remote-auth|portable-space|entries|navigation|screenshot|full]"
     exit 1
     ;;
 esac

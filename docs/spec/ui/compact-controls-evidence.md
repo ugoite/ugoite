@@ -2,10 +2,9 @@
 title: "Compact control browser evidence"
 ---
 
-The `mobile-ui` Playwright task checks **11 nested surfaces** that render the
-shared `BackLink`, including Composition create and history. The exact surface
+The `mobile-ui` Playwright task checks **9 nested surfaces** that render the
+shared `BackLink`, including SQL and Entry routes. The exact surface
 list and selectors are owned by `e2e/compact-controls-evidence.test.ts`; the
-Composition edit route is not part of that list.
 
 Each surface is checked at 390 CSS pixels and at 320 CSS pixels. The latter is
 an effective-width proxy for 200% zoom, not a native browser zoom run. The test

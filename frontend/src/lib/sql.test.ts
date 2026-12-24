@@ -83,18 +83,6 @@ describe("sql helpers", () => {
     expect(await sqlLintDiagnostics("SELECT (SELECT 1)")).toEqual([]);
   });
 
-  it("checks projection wildcards only for Composition and maps UTF-8 ranges", async () => {
-    const sql = "SELECT '🧡', 店.* FROM records";
-    expect(await sqlLintDiagnostics(sql, "standard")).toEqual([]);
-    const diagnostics = await sqlLintDiagnostics(sql, "composition");
-    expect(diagnostics).toMatchObject([{
-      from: sql.indexOf("店.*"),
-      to: sql.indexOf("店.*") + "店.*".length,
-      severity: "error",
-      message: "Composition SQL must list projected columns explicitly",
-    }]);
-  });
-
   it("accepts a SELECT whose top-level form is introduced by a CTE", async () => {
     expect(
       await sqlLintDiagnostics("WITH rows AS (SELECT 1) SELECT * FROM rows"),

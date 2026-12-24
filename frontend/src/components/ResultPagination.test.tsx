@@ -78,7 +78,7 @@ describe("ResultPagination", () => {
         busy={false}
         previousLabel={t("common.previous")}
         nextLabel={t("common.next")}
-        ariaLabel={t("composition.resultPages")}
+        ariaLabel={t("sqlPage.results")}
         onPrevious={() => {}}
         onNext={() => {}}
       />
@@ -93,7 +93,7 @@ describe("ResultPagination", () => {
       "true",
     );
     expect(next.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByRole("navigation", { name: "結果ページ" }))
+    expect(screen.getByRole("navigation", { name: "SQL 結果" }))
       .toBeInTheDocument();
     setLocale("en");
   });

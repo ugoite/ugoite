@@ -22,8 +22,6 @@ requirements:
         - docs/spec/ui/pages/space-home.yaml
         - docs/spec/ui/pages/space-asset-detail.yaml
         - docs/spec/ui/pages/space-assets.yaml
-        - docs/spec/ui/pages/space-composition-revision.yaml
-        - docs/spec/ui/pages/space-compositions.yaml
         - spec:FEAT-FE-013#target.page-space-dashboard
         - docs/spec/ui/pages/space-entries-object.yaml
         - docs/spec/ui/pages/space-entry-detail.yaml

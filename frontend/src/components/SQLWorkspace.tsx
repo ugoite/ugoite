@@ -61,7 +61,6 @@ export interface SQLWorkspaceProps {
   sql: string;
   onSqlChange?: (sql: string) => void;
   schema: SqlSchema;
-  lintProfile?: "standard" | "composition";
   readOnly?: boolean;
   variables?: readonly SQLWorkspaceVariable[];
   /**
@@ -94,7 +93,7 @@ const formatValue = (value: SQLWorkspaceScalar | undefined): string =>
 
 /**
  * Shared SQL editing and preview presentation. The owning route or
- * Composition source supplies persistence, query execution, typed SQL schema,
+ * The owning route supplies persistence, query execution, typed SQL schema,
  * parameters, count, and continuation callbacks. SQL text changes only when
  * the editor emits a direct edit.
  */
@@ -196,7 +195,6 @@ export function SQLWorkspace(props: SQLWorkspaceProps) {
           value={props.sql}
           onChange={(value) => props.onSqlChange?.(value)}
           schema={props.schema}
-          lintProfile={props.lintProfile}
           onDiagnostics={props.onDiagnostics}
           sqlArgumentVariables={props.sqlArgumentVariables}
           onSqlArgumentCompletion={props.onSqlArgumentCompletion}
