@@ -354,6 +354,74 @@ describe("space history list", () => {
     );
   });
 
+  it("does not reuse Tool provenance while the next Change inspection is loading", async () => {
+    const sourceA = {
+      kind: "tool" as const,
+      entry_id: "entry-a",
+      revision_id: "revision-a",
+    };
+    const sourceB = {
+      kind: "tool" as const,
+      entry_id: "entry-b",
+      revision_id: "revision-b",
+    };
+    const changeA = row("change-a", 100, "run-1", sourceA);
+    const changeB = row("change-b", 40, "run-1", sourceB);
+    const inspectRow = (selected: typeof changeA) => ({
+      change_id: selected.change_id,
+      change: selected.change,
+      target_visibility: "complete" as const,
+      summary: selected.summary,
+      targets: [],
+      next_cursor: null,
+    });
+    type Inspection = Awaited<ReturnType<typeof changeApi.inspect>>;
+    let resolveInspectionB: ((inspection: Inspection) => void) | undefined;
+    const delayedInspectionB = new Promise<Inspection>((resolve) => {
+      resolveInspectionB = resolve;
+    });
+    vi.mocked(changeApi.query).mockResolvedValue({
+      changes: [changeA, changeB],
+      next_cursor: null,
+    });
+    vi.mocked(changeApi.inspect).mockImplementation(async (_spaceId, changeId) =>
+      changeId === changeA.change_id
+        ? inspectRow(changeA)
+        : await delayedInspectionB
+    );
+    vi.mocked(entryApi.getRevision).mockImplementation((_spaceId, _entryId, revisionId) =>
+      Promise.resolve(toolRevision(revisionId))
+    );
+
+    render(() => <SpaceHistoryRoute />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Open change" }))[0]);
+    expect(await screen.findByRole("link", { name: "View Tool revision" })).toHaveAttribute(
+      "href",
+      "/spaces/default/entries/entry-a/history/revision-a",
+    );
+
+    const relatedSection = screen.getByRole("heading", {
+      name: "Related changes in this Run",
+    }).closest("section");
+    if (!relatedSection) throw new Error("related changes section not found");
+    fireEvent.click(within(relatedSection).getByRole("button", { name: /Business travel/ }));
+    expect(await screen.findByRole("dialog", { name: "Expenses · 40 entries" })).toBeInTheDocument();
+    await waitFor(() => expect(changeApi.inspect).toHaveBeenCalledWith(
+      "default",
+      changeB.change_id,
+      { limit: 10 },
+    ));
+
+    expect(screen.queryByText("Tool source")).toBeNull();
+    expect(entryApi.getRevision).toHaveBeenCalledTimes(1);
+
+    resolveInspectionB?.(inspectRow(changeB));
+    expect(await screen.findByRole("link", { name: "View Tool revision" })).toHaveAttribute(
+      "href",
+      "/spaces/default/entries/entry-b/history/revision-b",
+    );
+  });
+
   it("Space History: announces list loading separately and renders the empty state", async () => {
     type ChangePage = Awaited<ReturnType<typeof changeApi.query>>;
     let finishQuery: ((page: ChangePage) => void) | undefined;

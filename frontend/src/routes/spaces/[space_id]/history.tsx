@@ -84,9 +84,12 @@ export default function SpaceHistoryRoute() {
   );
   const inspectionValue = () => inspection.error ? undefined : inspection();
   const toolSourceKey = () => {
-    const source = inspectionValue()?.change.source;
+    const inspected = inspectionValue();
+    const changeId = openChange();
+    if (!inspected || inspected.change_id !== changeId) return undefined;
+    const source = inspected.change.source;
     return source?.kind === "tool"
-      ? JSON.stringify([spaceId(), openChange(), source.entry_id, source.revision_id])
+      ? JSON.stringify([spaceId(), changeId, source.entry_id, source.revision_id])
       : undefined;
   };
   const [authorizedToolSource] = createResource(toolSourceKey, async (key) => {
