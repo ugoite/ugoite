@@ -1,8 +1,10 @@
 {
   "tasks": {
     "dev": "deno run -A vinxi dev",
-    "build": "deno run -A scripts/copy-tool-runner.ts && deno cache scripts/cache-build-dependencies.ts && sh -c 'mkdir -p node_modules && for pkg in solid-js tailwindcss; do test -e node_modules/$pkg || tar -C ../node_modules -chf - $pkg | tar -C node_modules -xf -; done' && deno run -A vinxi build && deno run -A scripts/generate-build-info.ts",
-    "check": "deno check app.config.ts error-handler.ts scripts/copy-tool-runner.ts scripts/generate-brand-icons.ts scripts/generate-build-info.ts scripts/generate-static-index.ts vitest.config.ts",
+    "build": "deno run -A scripts/copy-tool-runner.ts && deno cache scripts/cache-build-dependencies.ts && sh -c 'mkdir -p node_modules && for pkg in solid-js tailwindcss; do test -e node_modules/$pkg || tar -C ../node_modules -chf - $pkg | tar -C node_modules -xf -; done' && deno run -A vinxi build && deno run -A scripts/generate-build-info.ts && deno task tool-host:build",
+    "tool-host:build": "deno run -A npm:vite@^8.3.8 build --config tool-host.vite.config.ts && deno run -A scripts/package-tool-host-assets.ts",
+    "tool-host:verify": "deno run -A scripts/verify-tool-host-assets.ts",
+    "check": "deno check app.config.ts error-handler.ts scripts/copy-tool-runner.ts scripts/generate-brand-icons.ts scripts/generate-build-info.ts scripts/generate-static-index.ts scripts/package-tool-host-assets.ts scripts/verify-tool-host-assets.ts tool-host.vite.config.ts vitest.config.ts",
     "start": "deno run -A vinxi start",
     "test": "deno run -A vitest run",
     "coverage": "deno run -A vitest run --coverage --maxWorkers=1"

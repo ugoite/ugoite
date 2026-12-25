@@ -66,15 +66,34 @@ error removes the frame and its Worker.
 
 ## Operator-local Core boundary
 
-For the planned CLI integration with an operator-local Core Space, the native
-host will keep the `ToolRunContext` in process memory instead of issuing a
-remote run capability. The local operator is the caller. The same caller,
-caller-read-only, and restricted scopes apply to each fixed operation. Core
-narrows Form and Entry reads before query planning, and continuation cursors
-bind to the exact launch scope. A local create or update uses the ordinary
-publication path with the current Form coordinate and Entry base revision; the
-resulting Change records the exact Tool Entry and source revision. A
-historical Tool revision can read but cannot publish.
+`ugoite tool open ENTRY [--revision REVISION]` runs the same dialog in a
+short-lived CLI-owned host bound to `127.0.0.1` on an ephemeral port. The CLI
+reads the exact Knowledge Entry revision and starts the host with a one-use
+random token in the URL fragment. The page removes the fragment before
+exchanging the token for an HttpOnly, same-site session cookie. The first page
+contains only the packaged UI; the Tool source is returned by this one-time
+exchange and never served as a page or asset. Closing the dialog or browser tab,
+pressing Ctrl-C, or reaching the idle timeout stops the host.
+
+The host accepts only its exact loopback Host and Origin, exposes a fixed
+allowlist of Ugoite operations, and uses a restrictive CSP with same-origin
+connections. Tool JavaScript remains in the existing sandboxed runner and has
+no network or storage access. The standalone UI, runner, and assets are built
+from the frontend sources and bundled into the CLI; the central server does not
+serve this UI.
+
+For an operator-local Core Space, the native host keeps the `ToolRunContext` in
+process memory instead of issuing a remote run capability. Core applies the
+selected access ceiling to every Tool operation, including query planning and
+continuation cursors. Local create and update use the ordinary publication
+path with current Form coordinates and Entry base revisions; the resulting
+Change records the exact Tool Entry and source revision. Historical Tool
+revisions can read but cannot publish.
+
+For a remote Space, the host uses the credential selected by the CLI context
+for the existing Ugoite API. Remote Tool capabilities stay in Rust and are
+replaced by an opaque local run handle before the browser receives a response.
+The browser does not ask the user to log in again.
 
 ## Safe UI construction
 
@@ -92,10 +111,10 @@ implementation remains responsible for JavaScript memory allocation.
 ## Delivery
 
 The trusted runner source lives in `frontend/src/lib/tool-runtime/runner.html`.
-The frontend build copies the same bytes to `frontend/public/tool-runner.html`
-for the static Rust server. The browser server route and Rust static route use
-the same CSP file. Tests verify the copy and the inline script hash so a source
-edit cannot silently leave the route policy out of date.
+The frontend build copies the same bytes to the web application's public
+directory and the CLI's checked-in standalone asset bundle. The browser server
+route and loopback host use the same CSP file. Frontend verification rebuilds
+the CLI bundle and checks each packaged file byte-for-byte.
 
 The runner route uses `no-store` and `X-Frame-Options: SAMEORIGIN`. A successful
 GET or HEAD response receives the route-specific policy; other application

@@ -8,11 +8,12 @@ its historical Form definition through the ordinary authorized Knowledge read
 path. The source is never returned as an HTML page or executable Asset.
 
 The Entry owns the Tool, its title, Form identity, values, and immutable source
-history. The Browser opens the exact saved revision from the Entry surface. It
-does not download or open a local file. The fixed Ugoite runner is application
-code; the saved HTML remains revision data, and the Browser constructs its
-surface from the parser-approved node tree. A historical revision may be opened
-for review, but it is not restored as part of opening and cannot publish writes.
+history. Ugoite opens the exact saved revision from an Entry surface or with
+`ugoite tool open ENTRY [--revision REVISION]`. It does not download or open a
+local file. The fixed Ugoite runner is application code; the saved HTML remains
+revision data, and the client constructs its surface from the parser-approved
+node tree. A historical revision may be opened for review, but it is not
+restored as part of opening and cannot publish writes.
 
 ## Run context
 
@@ -25,13 +26,22 @@ cannot edit the launch ceiling or reuse a capability as another user. No actor,
 credential, Space selection, or arbitrary API path is accepted from Tool code.
 The API client exposes only the operations listed below to the Tool host.
 
-For an operator-local Core Space, the CLI host integration will keep the same
-`ToolRunContext` in process memory and call Core directly. Core applies the
-selected access ceiling to each operation, including query planning and signed
-continuation cursors. Local create and update use the same stable Field IDs,
-exact Form and Entry coordinates, host confirmation, and Tool Change
-provenance as the remote operations; no browser login or central run
-capability is involved.
+For an operator-local Core Space, the CLI host keeps the same `ToolRunContext`
+in process memory and calls Core directly. Core applies the selected access
+ceiling to each operation, including query planning and signed continuation
+cursors. Local create and update use the same stable Field IDs, exact Form and
+Entry coordinates, host confirmation, and Tool Change provenance as the remote
+operations; no browser login or central run capability is involved.
+
+`ugoite tool open` serves its packaged UI only from a short-lived loopback
+server on the client. A one-use URL-fragment token is exchanged for a local
+HttpOnly session cookie, and the source revision is returned only after that
+exchange. The browser uses the UI's fixed API paths against the loopback host;
+the host calls Core directly or uses the CLI-selected Ugoite API connection.
+Remote Tool capabilities remain in Rust and the page receives only a local run
+handle. The loopback host rejects other paths and origins. The top-level page
+can connect only to its own origin, while Tool JavaScript can make no network or
+storage requests.
 
 `Caller` is the default and uses the caller's current Knowledge authorization.
 `CallerReadOnly` applies the same current authorization to reads while denying
