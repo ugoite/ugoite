@@ -1748,6 +1748,69 @@ textarea {
 .tool-read-only {
   align-self: flex-start;
 }
+.tool-scope-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tool-scope-mode legend {
+  width: 100%;
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+.tool-scope-radio,
+.tool-scope-checkbox,
+.tool-scope-form-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tool-scope-forms {
+  display: grid;
+  gap: 8px;
+  max-height: min(42vh, 360px);
+  overflow: auto;
+  padding: 2px;
+}
+.tool-scope-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.tool-form-scope {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+.tool-scope-control {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.tool-scope-control > span,
+.tool-scope-checkbox > span {
+  font-size: 0.875rem;
+}
+.tool-scope-select-entries {
+  grid-column: span 1;
+}
+.tool-scope-entry-picker {
+  grid-column: 1 / -1;
+  min-height: 180px;
+  max-height: min(34vh, 280px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
 .tool-dialog-surface {
   min-height: 0;
   flex: 1 1 auto;
@@ -1768,6 +1831,12 @@ textarea {
   pointer-events: none;
 }
 @media (max-width: 640px) {
+  .tool-form-scope {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tool-scope-entry-picker {
+    grid-column: 1 / -1;
+  }
   .ui-dialog.tool-dialog {
     width: 100vw;
     height: 100dvh;

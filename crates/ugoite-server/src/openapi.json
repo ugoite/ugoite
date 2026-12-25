@@ -15142,6 +15142,20 @@
           {
             "type": "object",
             "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "caller_read_only"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Use the caller's current Knowledge permissions for reads only."
+          },
+          {
+            "type": "object",
+            "required": [
               "kind",
               "forms"
             ],

@@ -14,6 +14,14 @@ never returned as a navigable HTML document, published as an asset, or evaluated
 on the server. The fixed runtime shell is application code; a Tool is data read
 through the signed-in user's existing Knowledge access.
 
+Each launch uses the caller's current Knowledge permissions by default. The user
+can choose a narrower set of Forms and Entry read, create, and update grants for
+that run. An update grant must fit inside the read grant. The server intersects
+that ceiling with the caller's current authorization on every request; a Tool
+cannot inspect or change the ceiling. Historical Tool revisions use a
+caller-read-only ceiling by default, and a restricted historical launch has no
+create or update grants.
+
 The source declares exactly one `<meta name="ugoite-api" content="1">`.
 JavaScript uses the fixed `tool.forms` and `tool.entries` API and the `tool.ui`
 render and event API. It cannot select a network route or provide an actor,
@@ -33,8 +41,8 @@ loads. The runner starts a Worker from fixed bootstrap code with the Tool's
 inline JavaScript inserted as its function body. Tool JavaScript never receives
 the iframe's DOM, the host's objects, the user's credentials, or the runtime's
 other channels. Network, storage, module-loading, and nested Worker globals are
-unavailable in the Worker; the runner also checks for a responsive heartbeat
-and terminates a Worker that stops responding.
+unavailable in the Worker; the runner also checks for a responsive heartbeat and
+terminates a Worker that stops responding.
 
 The Worker may request only:
 
@@ -45,22 +53,22 @@ The Worker may request only:
 
 The host validates message shapes and byte limits before dispatch. Knowledge
 requests go through the authenticated fixed API and its per-run scope. Create
-and patch are routed through Ugoite's confirmation and publication boundary;
-the Worker cannot publish a Change directly. Closing the Tool, changing the
-session, or receiving a runtime error removes the frame and its Worker.
+and patch are routed through Ugoite's confirmation and publication boundary; the
+Worker cannot publish a Change directly. Closing the Tool, changing the session,
+or receiving a runtime error removes the frame and its Worker.
 
 ## Safe UI construction
 
 The client parses source with `parse5`, extracts classic inline scripts, and
 builds a small form-oriented node tree. It discards executable markup, resource
 URLs, styles, event attributes, and unsupported controls. The host renderer
-creates elements from that tree and writes user data as text or input values.
-No Tool-controlled string is passed to `innerHTML` or used as a resource URL.
+creates elements from that tree and writes user data as text or input values. No
+Tool-controlled string is passed to `innerHTML` or used as a resource URL.
 
-Source is bounded to 1 MB, the parsed document to 10,000 nodes and
-32 levels, UI text to 100 KB, API messages and results to 1 MB, and outstanding
-host calls to 32. These limits bound parser and bridge work; the browser's
-Worker implementation remains responsible for JavaScript memory allocation.
+Source is bounded to 1 MB, the parsed document to 10,000 nodes and 32 levels, UI
+text to 100 KB, API messages and results to 1 MB, and outstanding host calls
+to 32. These limits bound parser and bridge work; the browser's Worker
+implementation remains responsible for JavaScript memory allocation.
 
 ## Delivery
 

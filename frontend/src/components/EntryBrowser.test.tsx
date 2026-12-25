@@ -99,6 +99,66 @@ describe("EntryBrowser", () => {
     ).toBeInTheDocument();
   });
 
+  it("uses a multi-entry selection without opening another dialog", async () => {
+    queryMock.mockResolvedValue({
+      rows: [
+        {
+          id: "entry-1",
+          form_id: "form-1",
+          revision_id: "revision-1",
+          created_at_micros: CREATED_MICROS,
+          updated_at_micros: UPDATED_MICROS,
+          preview: "Allowed entry",
+        },
+        {
+          id: "entry-2",
+          form_id: "form-1",
+          revision_id: "revision-2",
+          created_at_micros: CREATED_MICROS,
+          updated_at_micros: UPDATED_MICROS,
+          preview: "Other entry",
+        },
+      ],
+      has_more: false,
+    });
+    const controller = createEntryQueryController(
+      () => "space-1",
+      undefined,
+      undefined,
+      50,
+      queryMock,
+    );
+    await controller.load();
+    const onToggleSelect = vi.fn();
+    render(() => (
+      <EntryBrowser
+        mode="select_many"
+        controller={controller}
+        capabilities={systemEntryCapabilities({
+          kind: "form",
+          form_id: "form-1",
+        })}
+        selectedEntryIds={["entry-1"]}
+        selectableEntryIds={["entry-1"]}
+        onToggleSelect={onToggleSelect}
+      />
+    ));
+    expect(screen.queryByRole("button", { name: "Columns" })).not
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove entry from scope" }))
+      .toHaveAttribute("aria-pressed", "true");
+    const unavailable = screen.getByRole("button", {
+      name: "Add entry to scope",
+    });
+    expect(unavailable).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove entry from scope" }),
+    );
+    expect(onToggleSelect).toHaveBeenCalledWith(expect.objectContaining({
+      id: "entry-1",
+    }));
+  });
+
   it("uses a caller-owned search control in place of built-in search and renders optional navigation", async () => {
     queryMock.mockResolvedValue({ rows: [], has_more: false });
     const controller = createEntryQueryController(

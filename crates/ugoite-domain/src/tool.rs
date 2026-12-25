@@ -43,6 +43,8 @@ impl ToolFormAccess {
 pub enum ToolAccessScope {
     /// Use the caller's current Knowledge permissions for this launch.
     Caller,
+    /// Use the caller's current Knowledge permissions for reads only.
+    CallerReadOnly,
     /// Intersect the listed stable Form and Entry IDs with current ACLs.
     Restricted {
         forms: BTreeMap<FormId, ToolFormAccess>,
@@ -50,6 +52,29 @@ pub enum ToolAccessScope {
 }
 
 impl ToolAccessScope {
+    /// Return a launch ceiling that preserves its read grant and removes every
+    /// create and update grant.
+    pub fn read_only(&self) -> Self {
+        match self {
+            Self::Caller | Self::CallerReadOnly => Self::CallerReadOnly,
+            Self::Restricted { forms } => Self::Restricted {
+                forms: forms
+                    .iter()
+                    .map(|(form_id, access)| {
+                        (
+                            *form_id,
+                            ToolFormAccess {
+                                read: access.read.clone(),
+                                create: false,
+                                update: ToolEntryGrant::None,
+                            },
+                        )
+                    })
+                    .collect(),
+            },
+        }
+    }
+
     pub fn validate(&self) -> Result<(), ToolScopeError> {
         let Self::Restricted { forms } = self else {
             return Ok(());
@@ -82,7 +107,7 @@ impl ToolAccessScope {
 
     pub fn form_access(&self, form_id: FormId) -> Option<&ToolFormAccess> {
         match self {
-            Self::Caller => None,
+            Self::Caller | Self::CallerReadOnly => None,
             Self::Restricted { forms } => forms.get(&form_id),
         }
     }
@@ -90,7 +115,7 @@ impl ToolAccessScope {
     /// Schema access is needed to render fields for any permitted operation.
     pub fn allows_form_schema(&self, form_id: FormId) -> bool {
         match self {
-            Self::Caller => true,
+            Self::Caller | Self::CallerReadOnly => true,
             Self::Restricted { forms } => forms.get(&form_id).is_some_and(|access| {
                 access.create || !matches!(&access.read, ToolEntryGrant::None)
             }),
@@ -103,8 +128,13 @@ impl ToolAccessScope {
         if matches!(action, ToolAction::Create) && entry_id.is_some() {
             return false;
         }
+        match self {
+            Self::Caller => return true,
+            Self::CallerReadOnly => return action == ToolAction::Read,
+            Self::Restricted { .. } => {}
+        }
         let Self::Restricted { forms } = self else {
-            return true;
+            return false;
         };
         let Some(access) = forms.get(&form_id) else {
             return false;
@@ -241,6 +271,22 @@ mod tests {
             scope.form_access(form_id).map(|access| access.create),
             Some(false)
         );
+    }
+
+    #[test]
+    fn caller_read_only_scope_preserves_reads_and_denies_mutations() {
+        let form_id = FormId::from_uuid(Uuid::from_u128(21));
+        let entry_id = Uuid::from_u128(22).to_string();
+        let scope = ToolAccessScope::CallerReadOnly;
+
+        assert_eq!(
+            serde_json::to_value(&scope).expect("scope JSON"),
+            serde_json::json!({ "kind": "caller_read_only" })
+        );
+        assert!(scope.allows_form_schema(form_id));
+        assert!(scope.allows(form_id, Some(&entry_id), ToolAction::Read));
+        assert!(!scope.allows(form_id, None, ToolAction::Create));
+        assert!(!scope.allows(form_id, Some(&entry_id), ToolAction::Update));
     }
 
     #[test]

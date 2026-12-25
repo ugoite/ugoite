@@ -3,6 +3,7 @@ import type { JSX } from "solid-js";
 import type { EntryQueryResult } from "~/lib/entry-query";
 import { createRowActionKeyHandler } from "~/lib/row-action-focus";
 import { RowListChevron } from "./RowList";
+import { UiIcon } from "./UiIcon";
 
 export interface EntryResultColumn {
   key: string;
@@ -19,11 +20,16 @@ export interface EntryResultTableProps {
   selectedEntryId?: string;
   onSelectEntry?: (row: EntryQueryResult) => void;
   /** Trailing control variant. Omitted for read-only Entry presentation. */
-  trailingAction?: "open" | "confirm";
+  trailingAction?: "open" | "confirm" | "toggle";
   openLabel?: string;
   confirmLabel?: string;
+  toggleSelectedLabel?: string;
+  toggleUnselectedLabel?: string;
+  selectedEntryIds?: readonly string[];
+  selectableEntryIds?: readonly string[];
   busy?: boolean;
   onOpenEntry?: (row: EntryQueryResult) => void;
+  onToggleEntry?: (row: EntryQueryResult) => void;
 }
 
 /**
@@ -40,10 +46,27 @@ export function EntryResultTable(props: EntryResultTableProps) {
   let tableElement: HTMLTableElement | undefined;
   const handleKeyDown = createRowActionKeyHandler(() => tableElement);
   const showTrailingAction = () =>
-    props.trailingAction !== undefined && props.onOpenEntry !== undefined;
-  const numericColumns = createMemo(() => props.columns.map((column) =>
-    props.rows.some((row) => column.numeric?.(row) ?? false)
-  ));
+    props.trailingAction === "toggle"
+      ? props.onToggleEntry !== undefined
+      : props.trailingAction !== undefined && props.onOpenEntry !== undefined;
+  const isEntrySelected = (entryId: string) =>
+    props.selectedEntryIds?.includes(entryId) ?? false;
+  const isEntrySelectable = (entryId: string) =>
+    props.selectableEntryIds === undefined ||
+    props.selectableEntryIds.includes(entryId);
+  const actionLabel = (entryId: string) =>
+    props.trailingAction === "toggle"
+      ? isEntrySelected(entryId)
+        ? props.toggleSelectedLabel
+        : props.toggleUnselectedLabel
+      : props.trailingAction === "confirm"
+      ? props.confirmLabel
+      : props.openLabel;
+  const numericColumns = createMemo(() =>
+    props.columns.map((column) =>
+      props.rows.some((row) => column.numeric?.(row) ?? false)
+    )
+  );
 
   return (
     <Show when={props.rows.length > 0}>
@@ -57,7 +80,9 @@ export function EntryResultTable(props: EntryResultTableProps) {
         <table
           ref={tableElement}
           class="result-table result-table--entry entry-browser-table"
-          classList={{ "result-table--static": props.onSelectEntry === undefined }}
+          classList={{
+            "result-table--static": props.onSelectEntry === undefined,
+          }}
           aria-label={props.tableLabel}
         >
           <thead>
@@ -80,7 +105,9 @@ export function EntryResultTable(props: EntryResultTableProps) {
               <Show when={showTrailingAction()}>
                 <th scope="col" class="entry-browser-trailing-header">
                   <span class="ui-sr-only">
-                    {props.trailingAction === "confirm"
+                    {props.trailingAction === "toggle"
+                      ? props.toggleUnselectedLabel
+                      : props.trailingAction === "confirm"
                       ? props.confirmLabel
                       : props.openLabel}
                   </span>
@@ -95,7 +122,9 @@ export function EntryResultTable(props: EntryResultTableProps) {
                   data-row-index={index()}
                   data-row-key={row.id}
                   data-entry-id={row.id}
-                  aria-selected={props.selectedEntryId === row.id || undefined}
+                  aria-selected={(props.trailingAction === "toggle"
+                    ? isEntrySelected(row.id)
+                    : props.selectedEntryId === row.id) || undefined}
                   onClick={() => props.onSelectEntry?.(row)}
                   onFocusIn={() => props.onSelectEntry?.(row)}
                 >
@@ -119,23 +148,30 @@ export function EntryResultTable(props: EntryResultTableProps) {
                       <button
                         type="button"
                         class="entry-browser-open"
-                        aria-label={
-                          props.trailingAction === "confirm"
-                            ? props.confirmLabel
-                            : props.openLabel
-                        }
-                        title={
-                          props.trailingAction === "confirm"
-                            ? props.confirmLabel
-                            : props.openLabel
-                        }
-                        disabled={props.busy ?? false}
+                        aria-label={actionLabel(row.id)}
+                        title={actionLabel(row.id)}
+                        aria-pressed={props.trailingAction === "toggle"
+                          ? isEntrySelected(row.id)
+                          : undefined}
+                        disabled={(props.busy ?? false) ||
+                          (props.trailingAction === "toggle" &&
+                            !isEntrySelectable(row.id))}
                         onClick={(event) => {
                           event.stopPropagation();
-                          props.onOpenEntry?.(row);
+                          if (props.trailingAction === "toggle") {
+                            props.onToggleEntry?.(row);
+                          } else {
+                            props.onOpenEntry?.(row);
+                          }
                         }}
                       >
-                        <RowListChevron />
+                        {props.trailingAction === "toggle"
+                          ? (
+                            <UiIcon
+                              name={isEntrySelected(row.id) ? "minus" : "plus"}
+                            />
+                          )
+                          : <RowListChevron />}
                       </button>
                     </td>
                   </Show>
