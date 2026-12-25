@@ -145,7 +145,7 @@ use ugoite_core::sql_query::{
     SqlContinuation, SqlQueryCountRequest, SqlQueryError, SqlQueryPage, SqlQueryPlan,
     SqlQueryPlanRequest, SqlQueryRequest,
 };
-use ugoite_domain::change::{ChangeCommand, RunId};
+use ugoite_domain::change::{ChangeCommand, ChangeSource, RunId};
 use ugoite_domain::change_history::{
     diff_entry_change, summarize_change, ChangeHistoryQuery, ChangeInspection,
     ChangeTargetVisibility, EntryChangeEvidence,
@@ -156,7 +156,10 @@ use ugoite_domain::id::{
     validate_space_id, validate_sql_id, EntryId, FormId,
 };
 use ugoite_domain::identity::{Action, PrincipalKind, PrincipalState, SpaceRole};
-use ugoite_domain::tool::{ToolAccessScope, ToolEntryGrant, ToolRunCapabilityClaims};
+use ugoite_domain::tool::{
+    ToolAccessScope, ToolAction, ToolEntryGrant, ToolFieldValue, ToolRunCapabilityClaims,
+    ToolRunContext, HTML_TOOL_SEMANTIC_ROLE,
+};
 use ugoite_storage::{
     is_local_operator, operator_from_uri, operator_from_uri_with_endpoint, OpendalStorage,
     SpaceCatalogStore, StorageBackend,
@@ -4949,6 +4952,357 @@ impl UgoiteService {
         Ok(result)
     }
 
+    async fn local_tool_run_access(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+        require_current_revision: bool,
+    ) -> Result<ToolAccessScope> {
+        context.validate().map_err(|error| anyhow!(error))?;
+        if self.space_uid(space_id).await? != context.space_id.as_uuid() {
+            return Err(AppError::not_found(ErrorCode::EntryNotFound, "Tool not found").into());
+        }
+        let current = self.get_entry(space_id, &context.tool_entry_id).await?;
+        let current_revision = current
+            .get("revision_id")
+            .and_then(Value::as_str)
+            .context("Tool Entry response is missing revision_id")?;
+        let tool_revision_id = context.tool_revision_id.to_string();
+        let revision = self
+            .entry_revision(space_id, &context.tool_entry_id, &tool_revision_id)
+            .await?;
+        validate_tool_source_revision(&revision)?;
+        let is_current_revision = current_revision == tool_revision_id;
+        if require_current_revision && !is_current_revision {
+            return Err(AppError::conflict(
+                ErrorCode::RevisionConflict,
+                "Tool changed after this run started; open its current revision before saving",
+            )
+            .into());
+        }
+        Ok(if is_current_revision {
+            context.access.clone()
+        } else {
+            context.access.read_only()
+        })
+    }
+
+    /// Open one exact Tool revision for the trusted operator-local host.
+    /// The returned context is process state, not a persisted capability.
+    /// A historical revision is automatically narrowed to read-only.
+    pub async fn open_tool_run_local(
+        &self,
+        space_id: &str,
+        tool_entry_id: &str,
+        tool_revision_id: &str,
+        access: ToolAccessScope,
+    ) -> Result<ToolRunContext> {
+        validate_storage_id(validate_entry_id(tool_entry_id))?;
+        let revision_uuid =
+            Uuid::parse_str(tool_revision_id).context("Tool revision ID must be a UUID")?;
+        let current = self.get_entry(space_id, tool_entry_id).await?;
+        let current_revision = current
+            .get("revision_id")
+            .and_then(Value::as_str)
+            .context("Tool Entry response is missing revision_id")?;
+        let revision = self
+            .entry_revision(space_id, tool_entry_id, tool_revision_id)
+            .await?;
+        validate_tool_source_revision(&revision)?;
+        let mut context = ToolRunContext {
+            space_id: self.space_uid(space_id).await?.into(),
+            tool_entry_id: tool_entry_id.to_owned(),
+            tool_revision_id: revision_uuid.into(),
+            access,
+        };
+        context.validate().map_err(|error| anyhow!(error))?;
+        if current_revision != tool_revision_id {
+            context.access = context.access.read_only();
+        }
+        Ok(context)
+    }
+
+    /// List the Forms visible to a local Tool run's launch ceiling.
+    pub async fn list_tool_forms_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+    ) -> Result<Vec<Value>> {
+        let access = self.local_tool_run_access(space_id, context, false).await?;
+        Ok(self
+            .list_forms(space_id)
+            .await?
+            .into_iter()
+            .filter(|form| {
+                form_id_from_value(form).is_some_and(|form_id| access.allows_form_schema(form_id))
+            })
+            .collect())
+    }
+
+    /// Read one Form definition through a local Tool run's launch ceiling.
+    pub async fn get_tool_form_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+        form_id: FormId,
+    ) -> Result<Value> {
+        let access = self.local_tool_run_access(space_id, context, false).await?;
+        if !access.allows_form_schema(form_id) {
+            return Err(AppError::not_found(ErrorCode::FormNotFound, "Form not found").into());
+        }
+        self.list_forms(space_id)
+            .await?
+            .into_iter()
+            .find(|form| form_id_from_value(form) == Some(form_id))
+            .ok_or_else(|| AppError::not_found(ErrorCode::FormNotFound, "Form not found").into())
+    }
+
+    /// Run a canonical EntryQuery after replacing any caller-supplied Tool
+    /// scope with the immutable scope stored by the local host.
+    pub async fn query_tool_entries_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+        mut request: EntryPageRequest,
+    ) -> Result<EntryPage> {
+        request.tool_access = Some(self.local_tool_run_access(space_id, context, false).await?);
+        self.query_entry_page(space_id, request).await
+    }
+
+    /// Read the current revision of an Entry through the Tool run's launch
+    /// ceiling. The returned shape matches the remote Tool API.
+    pub async fn get_tool_entry_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+        form_id: FormId,
+        entry_id: &str,
+    ) -> Result<Value> {
+        let access = self.local_tool_run_access(space_id, context, false).await?;
+        if !access.allows(form_id, Some(entry_id), ToolAction::Read) {
+            return Err(AppError::not_found(ErrorCode::EntryNotFound, "Entry not found").into());
+        }
+        let current = self.get_entry(space_id, entry_id).await?;
+        let revision_id = current
+            .get("revision_id")
+            .and_then(Value::as_str)
+            .context("Entry response is missing revision_id")?;
+        let revision = self.entry_revision(space_id, entry_id, revision_id).await?;
+        if entry_form_id_from_value(&revision) != Some(form_id) {
+            return Err(AppError::not_found(ErrorCode::EntryNotFound, "Entry not found").into());
+        }
+        Ok(tool_entry_content_response(entry_id, &revision))
+    }
+
+    /// Publish one local Tool create with an exact Form coordinate and Tool
+    /// provenance. The caller must have completed host-side write review.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_tool_entry_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+        form_id: FormId,
+        form_version: u32,
+        tags: Vec<String>,
+        values: Vec<ToolFieldValue>,
+        change_id: String,
+        author: &str,
+    ) -> Result<Value> {
+        let access = self.local_tool_run_access(space_id, context, true).await?;
+        if !access.allows(form_id, None, ToolAction::Create) {
+            return Err(AppError::forbidden("Tool scope does not allow create").into());
+        }
+        self.ensure_mutation_admitted(space_id).await?;
+        self.validate_complete_space(space_id).await?;
+        let form = self.get_tool_form_local(space_id, context, form_id).await?;
+        let current_version = form
+            .get("version")
+            .and_then(Value::as_u64)
+            .and_then(|version| u32::try_from(version).ok())
+            .context("Form version is invalid")?;
+        if current_version != form_version {
+            return Err(AppError::conflict(
+                ErrorCode::RevisionConflict,
+                "Form changed after the Tool prepared this Entry",
+            )
+            .into());
+        }
+        let form_name = form
+            .get("name")
+            .and_then(Value::as_str)
+            .context("Form name is invalid")?
+            .to_owned();
+        let fields = tool_values_by_name(&form, &values)?;
+        let entry_id = canonical_entry_id(None);
+        let request = entry::EntryDraftRequest {
+            entry_id: entry_id.clone(),
+            draft: ugoite_core::entry::structured_fields_to_draft(
+                Some(form_name),
+                tags,
+                fields,
+                BTreeMap::new(),
+            ),
+            expected_form: Some(entry::ExpectedFormCoordinate {
+                form_id,
+                form_version,
+            }),
+        };
+        let change = local_tool_change(context, change_id, author)?;
+        let integrity = RealIntegrityProvider::from_space(&self.operator, space_id).await?;
+        let (_, receipts) = entry::create_draft_entries_with_scopes_and_change_with_receipts(
+            &self.operator,
+            &self.workspace_path(space_id),
+            vec![request],
+            author,
+            &integrity,
+            None,
+            Some(change),
+        )
+        .await?;
+        self.schedule_asset_text_refresh(space_id);
+        let result =
+            entry::get_entry(&self.operator, &self.workspace_path(space_id), &entry_id).await?;
+        self.record_committed_entry_revision(
+            space_id,
+            &entry_id,
+            crate::mutation_audit::ENTRY_CREATED_ACTION,
+        )
+        .await;
+        Ok(json!({
+            "id": result["id"],
+            "revision_id": result["revision_id"],
+            "change_id": receipts.first().map(|receipt| receipt.command_id.clone()),
+        }))
+    }
+
+    /// Publish one local Tool partial update with an exact Entry revision and
+    /// Form coordinate. Existing values follow stable Field IDs across Form
+    /// versions, matching the remote Tool API.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_tool_entry_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+        entry_id: &str,
+        form_id: FormId,
+        form_version: u32,
+        base_revision_id: &str,
+        tags: Option<Vec<String>>,
+        values: Vec<ToolFieldValue>,
+        change_id: String,
+        author: &str,
+    ) -> Result<Value> {
+        let access = self.local_tool_run_access(space_id, context, true).await?;
+        if !access.allows(form_id, Some(entry_id), ToolAction::Read)
+            || !access.allows(form_id, Some(entry_id), ToolAction::Update)
+        {
+            return Err(AppError::not_found(ErrorCode::EntryNotFound, "Entry not found").into());
+        }
+        self.ensure_mutation_admitted(space_id).await?;
+        self.validate_complete_space(space_id).await?;
+        let current = self.get_entry(space_id, entry_id).await?;
+        let current_revision = current
+            .get("revision_id")
+            .and_then(Value::as_str)
+            .context("Entry revision is missing")?;
+        if current_revision != base_revision_id {
+            return Err(AppError::conflict(
+                ErrorCode::RevisionConflict,
+                "Entry changed after the Tool prepared this update",
+            )
+            .into());
+        }
+        let current_content = self
+            .entry_revision(space_id, entry_id, current_revision)
+            .await?;
+        if entry_form_id_from_value(&current_content) != Some(form_id) {
+            return Err(AppError::not_found(ErrorCode::EntryNotFound, "Entry not found").into());
+        }
+        let form = self.get_tool_form_local(space_id, context, form_id).await?;
+        let current_version = form
+            .get("version")
+            .and_then(Value::as_u64)
+            .and_then(|version| u32::try_from(version).ok())
+            .context("Form version is invalid")?;
+        if current_version != form_version {
+            return Err(AppError::conflict(
+                ErrorCode::RevisionConflict,
+                "Form changed after the Tool prepared this update",
+            )
+            .into());
+        }
+        let old_names = tool_form_field_names(
+            current_content
+                .get("form_definition")
+                .context("Entry Form is invalid")?,
+        )?;
+        let new_names = tool_form_field_names(&form)?;
+        let current_values = current_content
+            .get("fields")
+            .and_then(Value::as_object)
+            .context("Entry fields are invalid")?;
+        let mut fields = BTreeMap::new();
+        for (field_id, old_name) in old_names {
+            if let (Some(new_name), Some(value)) =
+                (new_names.get(&field_id), current_values.get(&old_name))
+            {
+                fields.insert(new_name.clone(), value.clone());
+            }
+        }
+        for (name, value) in tool_values_by_name(&form, &values)? {
+            fields.insert(name, value);
+        }
+        let extra_attributes = current_content
+            .get("extra_attributes")
+            .and_then(Value::as_object)
+            .map(|values| {
+                values
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let form_name = form
+            .get("name")
+            .and_then(Value::as_str)
+            .context("Form name is invalid")?
+            .to_owned();
+        let response_change_id = change_id.clone();
+        let change = local_tool_change(context, change_id, author)?;
+        let integrity = RealIntegrityProvider::from_space(&self.operator, space_id).await?;
+        let result = entry::update_structured_entry_authorized_with_expected_form_and_change(
+            &self.operator,
+            &self.workspace_path(space_id),
+            entry_id,
+            Some(form_name),
+            tags,
+            fields,
+            extra_attributes,
+            Some(base_revision_id),
+            author,
+            &integrity,
+            None,
+            Some(entry::ExpectedFormCoordinate {
+                form_id,
+                form_version,
+            }),
+            Some(change),
+        )
+        .await?;
+        self.schedule_asset_text_refresh(space_id);
+        self.record_committed_entry_revision(
+            space_id,
+            entry_id,
+            crate::mutation_audit::ENTRY_UPDATED_ACTION,
+        )
+        .await;
+        Ok(json!({
+            "id": result["id"],
+            "revision_id": result["revision_id"],
+            "change_id": response_change_id,
+        }))
+    }
+
     pub async fn delete_entry(&self, space_id: &str, entry_id: &str, actor: &str) -> Result<()> {
         self.delete_entry_with_receipt(space_id, entry_id, actor)
             .await
@@ -6241,6 +6595,10 @@ impl UgoiteService {
             .query
             .fingerprint()
             .map_err(entry_query_contract_error)?;
+        let authorization_fingerprint = tool_scope_authorization_fingerprint(
+            LOCAL_AUTHORIZATION_FINGERPRINT.to_owned(),
+            request.tool_access.as_ref(),
+        )?;
         let signing_key = self.sql_query_signing_key(space_id).await?;
         let cursor = request
             .after
@@ -6265,7 +6623,7 @@ impl UgoiteService {
                 )
                 .into());
             }
-            if cursor.authorization_fingerprint != LOCAL_AUTHORIZATION_FINGERPRINT {
+            if cursor.authorization_fingerprint != authorization_fingerprint {
                 return Err(AppError::invalid_input(
                     ErrorCode::InvalidInput,
                     "Entry cursor belongs to another authorization boundary",
@@ -6284,7 +6642,14 @@ impl UgoiteService {
         let forms = workspace.forms_at_checkpoint(&checkpoint).await?;
         let relation_scopes = forms
             .iter()
-            .map(|form| (sql_relation_name(form.id), EntryScope::AllCurrent))
+            .map(|form| {
+                let scope = apply_tool_read_scope(
+                    Some(&EntryScope::AllCurrent),
+                    request.tool_access.as_ref(),
+                    form.id,
+                );
+                (sql_relation_name(form.id), scope)
+            })
             .collect::<BTreeMap<_, _>>();
         self.execute_entry_page_at_checkpoint(
             space_id,
@@ -6296,7 +6661,7 @@ impl UgoiteService {
             space_uid,
             publication,
             query_fingerprint,
-            LOCAL_AUTHORIZATION_FINGERPRINT.to_owned(),
+            authorization_fingerprint,
             &signing_key,
         )
         .await
@@ -7887,6 +8252,124 @@ fn apply_tool_read_scope(
             EntryScope::Only(allowed)
         }
     }
+}
+
+fn form_id_from_value(form: &Value) -> Option<FormId> {
+    form.get("id")
+        .and_then(Value::as_str)
+        .and_then(|id| Uuid::parse_str(id).ok())
+        .map(FormId::from_uuid)
+}
+
+fn entry_form_id_from_value(entry: &Value) -> Option<FormId> {
+    entry
+        .get("form_id")
+        .and_then(Value::as_str)
+        .and_then(|id| Uuid::parse_str(id).ok())
+        .map(FormId::from_uuid)
+}
+
+fn tool_form_field_names(form: &Value) -> Result<BTreeMap<ugoite_domain::id::FieldId, String>> {
+    let definitions = form
+        .get("fields")
+        .and_then(Value::as_object)
+        .context("Form fields are invalid")?;
+    let mut fields = BTreeMap::new();
+    for (name, definition) in definitions {
+        let id = definition
+            .get("id")
+            .and_then(Value::as_i64)
+            .and_then(|value| i32::try_from(value).ok())
+            .and_then(|value| ugoite_domain::id::FieldId::new(value).ok())
+            .context("Form field ID is invalid")?;
+        if fields.insert(id, name.clone()).is_some() {
+            bail!("Form field IDs are duplicated");
+        }
+    }
+    Ok(fields)
+}
+
+fn tool_values_by_name(form: &Value, values: &[ToolFieldValue]) -> Result<BTreeMap<String, Value>> {
+    let field_names = tool_form_field_names(form)?;
+    let mut named_values = BTreeMap::new();
+    for field in values {
+        let Some(name) = field_names.get(&field.field_id) else {
+            bail!("Tool operation contains a field outside the Form revision");
+        };
+        if named_values
+            .insert(name.clone(), field.value.clone())
+            .is_some()
+        {
+            bail!("Tool operation contains a duplicate field ID");
+        }
+    }
+    Ok(named_values)
+}
+
+fn validate_tool_source_revision(revision: &Value) -> Result<()> {
+    let definitions = revision
+        .get("form_definition")
+        .and_then(|form| form.get("fields"))
+        .and_then(Value::as_object)
+        .context("Tool Form definition is invalid")?;
+    let sources = definitions
+        .iter()
+        .filter(|(_, definition)| {
+            definition.get("semantic_role").and_then(Value::as_str) == Some(HTML_TOOL_SEMANTIC_ROLE)
+        })
+        .collect::<Vec<_>>();
+    let [(field_name, definition)] = sources.as_slice() else {
+        bail!("Tool revision must contain exactly one HTML Tool source field");
+    };
+    if definition.get("type").and_then(Value::as_str) != Some("string")
+        || revision
+            .get("fields")
+            .and_then(|fields| fields.get(*field_name))
+            .and_then(Value::as_str)
+            .is_none()
+    {
+        bail!("Tool source field is invalid in this revision");
+    }
+    Ok(())
+}
+
+fn tool_entry_content_response(entry_id: &str, content: &Value) -> Value {
+    json!({
+        "id": entry_id,
+        "revision_id": content["revision_id"],
+        "parent_revision_id": content["parent_revision_id"],
+        "form": content["form"],
+        "form_id": content["form_id"],
+        "form_version": content["form_version"],
+        "form_definition": content["form_definition"],
+        "tags": content["tags"],
+        "operation": content["operation"],
+        "restored_from": content["restored_from"],
+        "markdown": content["markdown"],
+        "fields": content["fields"],
+        "extra_attributes": content["extra_attributes"],
+    })
+}
+
+fn local_tool_change(
+    context: &ToolRunContext,
+    change_id: String,
+    actor: &str,
+) -> Result<ChangeCommand> {
+    let command = ChangeCommand {
+        change_id,
+        run_id: None,
+        actor_principal_id: actor.to_owned(),
+        message: Some("Ugoite Tool operation".to_owned()),
+        reverts_change_id: None,
+        source: Some(ChangeSource::Tool {
+            entry_id: context.tool_entry_id.clone(),
+            revision_id: context.tool_revision_id,
+        }),
+        created_at_micros: Utc::now().timestamp_micros(),
+    };
+    command.validate().map_err(|error| anyhow!(error))?;
+    Ok(command)
 }
 
 fn saved_sql_binding_fingerprint(revision: &saved_sql::ResolvedSavedSqlRevision) -> Result<String> {

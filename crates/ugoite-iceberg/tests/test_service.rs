@@ -65,6 +65,251 @@ async fn tool_run_capabilities_preserve_scope_and_reject_tampering() -> Result<(
     Ok(())
 }
 
+#[tokio::test]
+async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -> Result<()> {
+    let service = UgoiteService::new("memory://local-tool-run")?;
+    service.create_space("tool-space").await?;
+    let space_id = "tool-space".to_owned();
+    service
+        .upsert_form(
+            &space_id,
+            &json!({
+                "name": "Tool",
+                "fields": {
+                    "Source": {
+                        "type": "string",
+                        "semantic_role": "ugoite.tool.html"
+                    }
+                }
+            }),
+        )
+        .await?;
+    let (tool, _) = service
+        .create_structured_entry_with_receipt(
+            &space_id,
+            "local-tool",
+            "Tool".to_owned(),
+            Vec::new(),
+            BTreeMap::from([(
+                "Source".to_owned(),
+                json!("<meta name=\"ugoite-api\" content=\"1\">"),
+            )]),
+            BTreeMap::new(),
+            "cli",
+        )
+        .await?;
+    let tool_revision_id = tool["revision_id"]
+        .as_str()
+        .expect("Tool revision ID")
+        .to_owned();
+    let context = service
+        .open_tool_run_local(
+            &space_id,
+            "local-tool",
+            &tool_revision_id,
+            ToolAccessScope::Caller,
+        )
+        .await?;
+
+    service
+        .upsert_form(
+            &space_id,
+            &json!({
+                "name": "Note",
+                "fields": {"Title": {"type": "string"}}
+            }),
+        )
+        .await?;
+    let note_form = service.get_form(&space_id, "Note").await?;
+    let note_form_id: ugoite_domain::id::FormId = serde_json::from_value(note_form["id"].clone())?;
+    let note_form_version = note_form["version"]
+        .as_u64()
+        .and_then(|version| u32::try_from(version).ok())
+        .expect("Note Form version");
+    let title_field_id = note_form["fields"]["Title"]["id"]
+        .as_i64()
+        .and_then(|value| i32::try_from(value).ok())
+        .and_then(|value| ugoite_domain::id::FieldId::new(value).ok())
+        .expect("Title Field ID");
+    let created = service
+        .create_tool_entry_local(
+            &space_id,
+            &context,
+            note_form_id,
+            note_form_version,
+            vec!["from-tool".to_owned()],
+            vec![ugoite_domain::tool::ToolFieldValue {
+                field_id: title_field_id,
+                value: json!("Draft"),
+            }],
+            "local-tool-create".to_owned(),
+            "cli",
+        )
+        .await?;
+    assert_eq!(
+        created
+            .as_object()
+            .map(|value| value.keys().map(String::as_str).collect::<Vec<_>>()),
+        Some(vec!["change_id", "id", "revision_id"]),
+        "local write results match the remote Tool API"
+    );
+    assert_eq!(created["change_id"], "local-tool-create");
+    let created_id = created["id"].as_str().expect("created Entry ID");
+    let created_revision = created["revision_id"]
+        .as_str()
+        .expect("created revision ID");
+    let created_content = service
+        .entry_revision(&space_id, created_id, created_revision)
+        .await?;
+    assert_eq!(
+        created_content["form_id"], note_form["id"],
+        "{created_content:#}"
+    );
+    service
+        .get_tool_entry_local(&space_id, &context, note_form_id, created_id)
+        .await?;
+
+    let outside_scope = service
+        .create_structured_entry_with_receipt(
+            &space_id,
+            "outside-tool-scope",
+            "Note".to_owned(),
+            Vec::new(),
+            BTreeMap::from([("Title".to_owned(), json!("Outside"))]),
+            BTreeMap::new(),
+            "cli",
+        )
+        .await?
+        .0;
+    let restricted_context = service
+        .open_tool_run_local(
+            &space_id,
+            "local-tool",
+            &tool_revision_id,
+            ToolAccessScope::Restricted {
+                forms: BTreeMap::from([(
+                    note_form_id,
+                    ugoite_domain::tool::ToolFormAccess {
+                        read: ugoite_domain::tool::ToolEntryGrant::Only {
+                            entry_ids: BTreeSet::from([created_id.to_owned()]),
+                        },
+                        create: false,
+                        update: ugoite_domain::tool::ToolEntryGrant::None,
+                    },
+                )]),
+            },
+        )
+        .await?;
+    let scoped_page = service
+        .query_tool_entries_local(
+            &space_id,
+            &restricted_context,
+            EntryPageRequest {
+                query: EntryQuery {
+                    scope: EntryQueryScope::Form {
+                        form_id: note_form_id,
+                    },
+                    text: None,
+                    filters: Vec::new(),
+                    sort: Vec::new(),
+                },
+                projection: EntryProjection::Preview,
+                limit: 100,
+                after: None,
+                // A caller cannot widen the run's immutable launch ceiling.
+                tool_access: Some(ToolAccessScope::Caller),
+            },
+        )
+        .await?;
+    assert_eq!(
+        scoped_page
+            .rows
+            .iter()
+            .map(|row| row.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![created_id],
+        "the local Tool adapter replaces an untrusted broader scope"
+    );
+    assert_ne!(outside_scope["id"], created_id);
+
+    let updated = service
+        .update_tool_entry_local(
+            &space_id,
+            &context,
+            created_id,
+            note_form_id,
+            note_form_version,
+            created_revision,
+            None,
+            vec![ugoite_domain::tool::ToolFieldValue {
+                field_id: title_field_id,
+                value: json!("Reviewed"),
+            }],
+            "local-tool-update".to_owned(),
+            "cli",
+        )
+        .await?;
+    assert_eq!(
+        updated
+            .as_object()
+            .map(|value| value.keys().map(String::as_str).collect::<Vec<_>>()),
+        Some(vec!["change_id", "id", "revision_id"]),
+        "local write results match the remote Tool API"
+    );
+    assert_eq!(updated["change_id"], "local-tool-update");
+    let changes = service.list_changes(&space_id).await?;
+    let changes = changes.as_array().expect("Change list");
+    for change_id in ["local-tool-create", "local-tool-update"] {
+        let change = changes
+            .iter()
+            .find(|change| change["change_id"] == change_id)
+            .expect("Tool Change was published");
+        assert_eq!(change["change"]["actor_principal_id"], "cli");
+        assert_eq!(change["change"]["source"]["kind"], "tool");
+        assert_eq!(change["change"]["source"]["entry_id"], "local-tool");
+        assert_eq!(change["change"]["source"]["revision_id"], tool_revision_id);
+    }
+
+    let newer_tool = service
+        .update_structured_entry(
+            &space_id,
+            "local-tool",
+            Some("Tool".to_owned()),
+            BTreeMap::from([("Source".to_owned(), json!("newer source"))]),
+            BTreeMap::new(),
+            Some(&tool_revision_id),
+            "cli",
+        )
+        .await?;
+    assert_ne!(newer_tool["revision_id"], tool_revision_id);
+    let historical = service
+        .open_tool_run_local(
+            &space_id,
+            "local-tool",
+            &tool_revision_id,
+            ToolAccessScope::Caller,
+        )
+        .await?;
+    assert_eq!(historical.access, ToolAccessScope::CallerReadOnly);
+    assert!(service
+        .create_tool_entry_local(
+            &space_id,
+            &historical,
+            note_form_id,
+            note_form_version,
+            Vec::new(),
+            vec![ugoite_domain::tool::ToolFieldValue {
+                field_id: title_field_id,
+                value: json!("Blocked"),
+            }],
+            "historical-tool-create".to_owned(),
+            "cli",
+        )
+        .await
+        .is_err());
+    Ok(())
+}
+
 /// Raw and structured writes share one admission/auth prelude, so the same
 /// denied principal fails with the same semantic error code on both paths.
 #[tokio::test]
@@ -997,6 +1242,63 @@ async fn authorized_entry_query_has_exact_policy_filtered_rows_and_no_form_leak(
         .map(|row| row.id.clone())
         .collect::<Vec<_>>();
     assert_eq!(direct_ids, vec!["hidden-task", "visible-task"]);
+
+    let local_restricted_scope = ToolAccessScope::Restricted {
+        forms: BTreeMap::from([(
+            form_id,
+            ugoite_domain::tool::ToolFormAccess {
+                read: ugoite_domain::tool::ToolEntryGrant::Only {
+                    entry_ids: BTreeSet::from(["visible-task".to_string()]),
+                },
+                create: false,
+                update: ugoite_domain::tool::ToolEntryGrant::None,
+            },
+        )]),
+    };
+    let mut local_restricted_request = request.clone();
+    local_restricted_request.tool_access = Some(local_restricted_scope.clone());
+    let local_restricted_page = service
+        .query_entry_page(&space_id, local_restricted_request)
+        .await?;
+    assert_eq!(
+        local_restricted_page
+            .rows
+            .iter()
+            .map(|row| row.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["visible-task"],
+        "a local Tool scope narrows rows before the EntryQuery page is built"
+    );
+
+    let mut local_first_page_request = request.clone();
+    local_first_page_request.limit = 1;
+    local_first_page_request.tool_access = Some(ToolAccessScope::Restricted {
+        forms: BTreeMap::from([(
+            form_id,
+            ugoite_domain::tool::ToolFormAccess {
+                read: ugoite_domain::tool::ToolEntryGrant::AllCurrent,
+                create: false,
+                update: ugoite_domain::tool::ToolEntryGrant::None,
+            },
+        )]),
+    });
+    let local_first_page = service
+        .query_entry_page(&space_id, local_first_page_request)
+        .await?;
+    let local_cursor = local_first_page
+        .next
+        .expect("two locally readable rows have a next page");
+    let mut changed_local_scope_request = request.clone();
+    changed_local_scope_request.limit = 1;
+    changed_local_scope_request.after = Some(local_cursor);
+    changed_local_scope_request.tool_access = Some(local_restricted_scope);
+    assert!(
+        service
+            .query_entry_page(&space_id, changed_local_scope_request)
+            .await
+            .is_err(),
+        "a local continuation cannot be reused under another Tool scope"
+    );
 
     let authorizer = Authorizer::new(service.operator().clone());
     authorizer

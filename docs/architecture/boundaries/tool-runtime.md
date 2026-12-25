@@ -64,6 +64,18 @@ does not replay that mutation. A run with an unresolved outcome cannot submit
 another write. Closing the Tool, changing the session, or receiving a runtime
 error removes the frame and its Worker.
 
+## Operator-local Core boundary
+
+For the planned CLI integration with an operator-local Core Space, the native
+host will keep the `ToolRunContext` in process memory instead of issuing a
+remote run capability. The local operator is the caller. The same caller,
+caller-read-only, and restricted scopes apply to each fixed operation. Core
+narrows Form and Entry reads before query planning, and continuation cursors
+bind to the exact launch scope. A local create or update uses the ordinary
+publication path with the current Form coordinate and Entry base revision; the
+resulting Change records the exact Tool Entry and source revision. A
+historical Tool revision can read but cannot publish.
+
 ## Safe UI construction
 
 The client parses source with `parse5`, extracts classic inline scripts, and
