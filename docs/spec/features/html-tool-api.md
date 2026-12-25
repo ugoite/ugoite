@@ -25,6 +25,14 @@ cannot edit the launch ceiling or reuse a capability as another user. No actor,
 credential, Space selection, or arbitrary API path is accepted from Tool code.
 The API client exposes only the operations listed below to the Tool host.
 
+For an operator-local Core Space, the CLI host integration will keep the same
+`ToolRunContext` in process memory and call Core directly. Core applies the
+selected access ceiling to each operation, including query planning and signed
+continuation cursors. Local create and update use the same stable Field IDs,
+exact Form and Entry coordinates, host confirmation, and Tool Change
+provenance as the remote operations; no browser login or central run
+capability is involved.
+
 `Caller` is the default and uses the caller's current Knowledge authorization.
 `CallerReadOnly` applies the same current authorization to reads while denying
 Tool create and update actions. Ugoite uses this scope when a historical Tool

@@ -21,6 +21,14 @@ Entry/Form/Asset mutations return after the authoritative commit; their
 process-local Derived refresh is best effort and is never drained at command
 exit. `ugoite index run` is the explicit freshness repair command.
 
+Core provides operator-local Tool operations for the planned CLI host
+integration. The host will keep its launch context in process memory and use
+the same fixed Form and Entry operations as remote Tool runs. Core applies the
+launch ceiling before query planning and binds every continuation cursor to
+that ceiling. Confirmed create and update operations use exact Form and Entry
+coordinates and publish the Tool Entry/revision as Change provenance;
+historical Tool revisions are read-only.
+
 ## Browser
 
 JavaScript owns `fetch`, cookies, UI state, and route navigation. WASM owns
