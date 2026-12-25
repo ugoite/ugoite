@@ -20,6 +20,12 @@ components:
         - create-form
         - edit-form
         - open-form-entries
+      form_field_types:
+        html_tool:
+          visible_label: HTML Tool
+          stored_type: string
+          semantic_role: ugoite.tool.html
+          multiplicity: one-per-form
     - id: system-form-visibility
       type: filter-button
       description: Reserved system Forms stay hidden until the compact visibility toggle is enabled.

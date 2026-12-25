@@ -33,6 +33,45 @@ beforeEach(() => {
 describe("CreateFormDialog", () => {
   const columnTypes = ["string", "double", "boolean"];
 
+  it("stores an HTML Tool as a string field with its semantic role", async () => {
+    const onSubmit = vi.fn();
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+      target: { value: "ExpenseTool" },
+    });
+    fireEvent.click(screen.getByText("+ Add Column"));
+    fireEvent.input(screen.getByPlaceholderText("Column Name"), {
+      target: { value: "Source" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Field type" }), {
+      target: { value: "__ugoite_html_tool__" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+        name: "ExpenseTool",
+        fields: {
+          Source: {
+            type: "string",
+            required: false,
+            semantic_role: "ugoite.tool.html",
+            target_form: undefined,
+            items: undefined,
+          },
+        },
+      }))
+    );
+  });
+
   it("#2876: renders the no-columns empty state as plain FieldStack-adjacent text without card chrome", () => {
     const { container } = render(() => (
       <CreateFormDialog
@@ -1716,6 +1755,46 @@ describe("EditFormDialog", () => {
     },
     allow_extra_attributes: "deny" as const,
   };
+
+  it("preserves an existing HTML Tool semantic role while editing the Form", async () => {
+    const onSubmit = vi.fn();
+    const toolForm: Form = {
+      ...mockForm,
+      fields: {
+        Source: {
+          type: "string",
+          required: false,
+          semantic_role: "ugoite.tool.html",
+        },
+      },
+    };
+    render(() => (
+      <EditFormDialog
+        open={true}
+        entryForm={toolForm}
+        columnTypes={columnTypes}
+        formNames={["ExistingForm"]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Column" }));
+    const names = screen.getAllByPlaceholderText("Column Name");
+    fireEvent.input(names[1], { target: { value: "Notes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+        fields: expect.objectContaining({
+          Source: expect.objectContaining({
+            type: "string",
+            semantic_role: "ugoite.tool.html",
+          }),
+        }),
+      }))
+    );
+  });
 
   it("REQ-UX-ENTRY-001: renders edit-form fields as plain FieldStack rows without card sections", () => {
     render(() => (

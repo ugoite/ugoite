@@ -2,6 +2,8 @@ import { useNavigate, useParams } from "@solidjs/router";
 import { createMemo, createSignal, Show } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
+import { ToolDialog } from "~/components/ToolDialog";
+import { UiIcon } from "~/components/UiIcon";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
 import { FieldValuesView } from "~/components/fields/FieldValue";
 import { formatDateTimeLabel } from "~/lib/date-format";
@@ -19,6 +21,7 @@ import type { SpaceMember } from "~/lib/types";
 import { createResource } from "~/lib/recoverable-resource";
 import { spaceEntryPath } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
+import { htmlToolSource } from "~/lib/tool-source";
 
 export const route = spaceRoute({ navigation: "forms" });
 
@@ -45,6 +48,10 @@ export default function SpaceEntryRevisionRoute() {
   const [revision] = createResource(() =>
     entryApi.getRevision(spaceId(), entryId(), revisionId())
   );
+  const toolSource = createMemo(() =>
+    revision() ? htmlToolSource(revision()!) : null
+  );
+  const [toolDialogOpen, setToolDialogOpen] = createSignal(false);
   // Best-effort member directory for the actor display name (same view
   // model as the history rows). Raw actor identity stays in the advanced
   // technical disclosure below, never in primary content.
@@ -179,6 +186,17 @@ export default function SpaceEntryRevisionRoute() {
           />
 
           <div class="revision-restore-row">
+            <Show when={toolSource()}>
+              <button
+                type="button"
+                class="ui-button ui-button-secondary ui-entry-history-tool"
+                aria-label={t("entryDetail.openTool")}
+                onClick={() => setToolDialogOpen(true)}
+              >
+                <UiIcon name="play" />
+                {t("entryDetail.action.toolShort")}
+              </button>
+            </Show>
             <button
               type="button"
               class="btn primary ui-entry-history-restore"
@@ -266,6 +284,17 @@ export default function SpaceEntryRevisionRoute() {
         onConfirm={() => void handleRestore()}
         onClose={closeRestoreConfirm}
       />
+      <Show when={toolDialogOpen() && toolSource()}>
+        <ToolDialog
+          open={toolDialogOpen()}
+          spaceId={spaceId()}
+          entryId={entryId()}
+          revisionId={revisionId()}
+          source={toolSource()!}
+          readOnly
+          onClose={() => setToolDialogOpen(false)}
+        />
+      </Show>
     </>
   );
 }

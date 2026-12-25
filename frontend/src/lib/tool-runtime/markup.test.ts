@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseToolDocument,
+  parseToolMarkup,
   TOOL_MARKUP_MAX_NODES,
   TOOL_SOURCE_MAX_BYTES,
   ToolMarkupError,
@@ -77,6 +78,15 @@ describe("parseToolDocument", () => {
       )
     )
       .toThrowError(/declare exactly one/i);
+  });
+
+  it("accepts render fragments without an API marker and discards their scripts", () => {
+    const rendered = parseToolMarkup(
+      '<form id="entry"><label for="name">Name</label><input id="name"><script>globalThis.compromised=true</script></form>',
+    );
+    expect(rendered.script).toBe("");
+    expect(JSON.stringify(rendered.nodes)).toContain('"tag":"form"');
+    expect(JSON.stringify(rendered.nodes)).not.toContain("compromised");
   });
 
   it("bounds source bytes before parsing", () => {

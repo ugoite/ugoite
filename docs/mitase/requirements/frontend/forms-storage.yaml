@@ -126,3 +126,12 @@ requirements:
         governed_by:
         - POL-UI-002#rule.default
         implements: spec:FEAT-FE-003#target.shared-field-input
+
+  REQ-FE-073:
+    statement: Create and edit Form dialogs represent an HTML Tool source as a string field with semantic_role `ugoite.tool.html`, and editing a Form preserves that role.
+    governed_by:
+    - POL-006#rule.default
+    - POL-007#rule.default
+    implements:
+    - spec:FEAT-FE-004#target.create-dialogs
+    - spec:FEAT-FE-004#target.edit-form-dialog

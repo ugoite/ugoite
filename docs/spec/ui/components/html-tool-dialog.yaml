@@ -1,0 +1,30 @@
+version: "0.1"
+updated: "2026-12-25"
+component:
+  id: html-tool-dialog
+  title: HTML Tool
+  implementation: implemented
+  host:
+    source: one exact saved Entry revision and its captured Form definition
+    action: Open Tool from the Entry detail or selected revision
+    historical_revision: opens read-only and never restores the revision
+    default_access: caller
+  states:
+    launch:
+      controls: [open-tool, cancel, close]
+      initial_focus: open-tool
+    running:
+      source_display: safe-host-built-dom
+      script: client-runner-worker
+      close: terminate-runner
+    error:
+      content: localized-error
+      recovery: retry-open-or-close
+  boundary:
+    source_html_page: never-served
+    tool_network: fixed-ugoite-api-only
+    tool_dom: opaque-worker-does-not-receive-host-dom
+    markup: parser-approved-node-tree
+  responsive:
+    desktop: bounded-modal
+    mobile: full-viewport

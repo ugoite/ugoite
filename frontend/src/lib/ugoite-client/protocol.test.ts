@@ -30,7 +30,6 @@ const validReference = {
   sha256: "a".repeat(64),
 };
 
-
 describe("portable Ugoite API protocol WASM", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -245,6 +244,53 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
         entry_id: "entry-empty",
       }),
     ).resolves.toEqual({ id: "entry-empty" });
+  });
+
+  it("preserves unsafe typed integers in Tool Entry reads and query rows", async () => {
+    server.use(
+      http.post(
+        testApiUrl("/spaces/demo/tools/entries/get"),
+        () =>
+          new Response(
+            '{"id":"entry-1","revision_id":"rev-1","form_id":"11111111-1111-4111-8111-111111111111","form_version":1,"form_definition":{"id":"11111111-1111-4111-8111-111111111111","name":"Task","version":1,"fields":{}},"tags":[],"fields":{"count":9007199254740993}}',
+            { headers: { "content-type": "application/json" } },
+          ),
+      ),
+      http.post(
+        testApiUrl("/spaces/demo/tools/entries/query"),
+        () =>
+          new Response(
+            '{"rows":[null,{"id":"entry-1","form_id":"11111111-1111-4111-8111-111111111111","revision_id":"rev-1","created_at_micros":1700000000000000,"updated_at_micros":1700000000000001,"properties":{"count":9007199254740995}}],"has_more":false}',
+            { headers: { "content-type": "application/json" } },
+          ),
+      ),
+    );
+    const entry = await protocolFetch<{ fields: Record<string, unknown> }>(
+      "tool.entries.get",
+      { space_id: "demo" },
+      {
+        capability: "opaque-capability",
+        form_id: "11111111-1111-4111-8111-111111111111",
+        entry_id: "entry-1",
+      },
+    );
+    const page = await protocolFetch<{
+      rows: Array<{ properties: Record<string, unknown> }>;
+    }>(
+      "tool.entries.query",
+      { space_id: "demo" },
+      {
+        capability: "opaque-capability",
+        request: {
+          query: { scope: { kind: "all" }, filters: [], sort: [] },
+          projection: { kind: "preview" },
+          limit: 10,
+        },
+      },
+    );
+
+    expect(entry.fields.count).toBe("9007199254740993");
+    expect(page.rows[1].properties.count).toBe("9007199254740995");
   });
 
   it("prepares the portable offline SQL lint operation", async () => {

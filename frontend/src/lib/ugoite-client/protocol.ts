@@ -135,8 +135,19 @@ const decodeTypedIntegerResponse = (
   value: unknown,
   source: (parent: object, key: string) => string | undefined,
 ): void => {
-  if (command.action === "decode" && isRecord(value) && command.operation === "entry.get") {
+  if (command.action !== "decode" || !isRecord(value)) return;
+  if (
+    command.operation === "entry.get" ||
+    command.operation === "tool.entries.get"
+  ) {
     decodeEntryFieldIntegers(value, source);
+  } else if (
+    command.operation === "tool.entries.query" && Array.isArray(value.rows)
+  ) {
+    for (const row of value.rows) {
+      if (!isRecord(row)) continue;
+      decodeFieldMapIntegers(row.properties, source);
+    }
   }
 };
 
@@ -145,7 +156,14 @@ const decodeEntryFieldIntegers = (
   entry: Record<string, unknown>,
   source: (parent: object, key: string) => string | undefined,
 ): void => {
-  if (!isRecord(entry.fields)) return;
+  decodeFieldMapIntegers(entry.fields, source);
+};
+
+const decodeFieldMapIntegers = (
+  fields: unknown,
+  source: (parent: object, key: string) => string | undefined,
+): void => {
+  if (!isRecord(fields)) return;
   const decode = (parent: Record<string, unknown>, key: string): void => {
     if (typeof parent[key] !== "number") return;
     const token = source(parent, key);
@@ -154,14 +172,14 @@ const decodeEntryFieldIntegers = (
     if (Number.isSafeInteger(number)) return;
     parent[key] = exactIntegerSourceValue(parent, key, source);
   };
-  for (const [key, field] of Object.entries(entry.fields)) {
+  for (const [key, field] of Object.entries(fields)) {
     if (Array.isArray(field)) {
       field.forEach((_item, index) =>
         decode(field as unknown as Record<string, unknown>, String(index))
       );
     } else {
       // Scalars decode here; objects and structured values remain opaque.
-      decode(entry.fields, key);
+      decode(fields, key);
     }
   }
 };

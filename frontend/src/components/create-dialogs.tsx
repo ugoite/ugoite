@@ -31,6 +31,9 @@ import {
   isReservedMetadataForm,
   RESERVED_METADATA_CLASSES,
 } from "~/lib/metadata-forms";
+import { HTML_TOOL_SEMANTIC_ROLE } from "~/lib/tool-source";
+
+const HTML_TOOL_FIELD_OPTION = "__ugoite_html_tool__";
 
 const fieldTypeDescriptionKey = (type: string) => {
   if (type === "string") return "createDialog.form.fieldType.string";
@@ -923,6 +926,7 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
         name: string;
         type: string;
         required: boolean;
+        semanticRole?: boolean;
         targetForm?: string;
         itemsType?: string;
         itemsTargetForm?: string;
@@ -1011,6 +1015,7 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
       {
         type: string;
         required: boolean;
+        semantic_role?: string;
         target_form?: string;
         items?: { type: string; target_form?: string };
       }
@@ -1034,8 +1039,9 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
           : undefined;
         /* v8 ignore stop */
         fieldRecord[trimmedName] = {
-          type: f.type,
+          type: f.semanticRole ? "string" : f.type,
           required: f.required,
+          semantic_role: f.semanticRole ? HTML_TOOL_SEMANTIC_ROLE : undefined,
           target_form,
           items,
         };
@@ -1186,15 +1192,40 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
                         <div class={columnEditorControlsClass}>
                           <select
                             aria-label={t("createDialog.form.fieldTypeLabel")}
-                            value={field().type}
-                            onChange={(e) =>
-                              updateField(i, "type", e.currentTarget.value)}
+                            value={field().semanticRole
+                              ? HTML_TOOL_FIELD_OPTION
+                              : field().type}
+                            onChange={(e) => {
+                              const nextType = e.currentTarget.value;
+                              if (nextType === HTML_TOOL_FIELD_OPTION) {
+                                if (
+                                  fields().some((item, index) =>
+                                    index !== i && item.semanticRole
+                                  )
+                                ) return;
+                                updateField(i, "type", "string");
+                                updateField(i, "semanticRole", true);
+                              } else {
+                                updateField(i, "type", nextType);
+                                updateField(i, "semanticRole", false);
+                              }
+                            }}
                             class={columnTypeSelectClass}
-                            aria-describedby={`create-form-field-type-${i}-description`}
+                            aria-describedby={field().semanticRole
+                              ? undefined
+                              : `create-form-field-type-${i}-description`}
                           >
                             <For each={props.columnTypes}>
                               {(type) => <option value={type}>{type}</option>}
                             </For>
+                            <option
+                              value={HTML_TOOL_FIELD_OPTION}
+                              disabled={fields().some((item, index) =>
+                                index !== i && item.semanticRole
+                              )}
+                            >
+                              {t("createDialog.form.fieldType.htmlTool")}
+                            </option>
                           </select>
                           <button
                             type="button"
@@ -1206,12 +1237,14 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
                           </button>
                         </div>
                       </div>
-                      <p
-                        id={`create-form-field-type-${i}-description`}
-                        class="ml-1 text-xs ui-muted"
-                      >
-                        {fieldTypeDescription(field().type)}
-                      </p>
+                      <Show when={!field().semanticRole}>
+                        <p
+                          id={`create-form-field-type-${i}-description`}
+                          class="ml-1 text-xs ui-muted"
+                        >
+                          {fieldTypeDescription(field().type)}
+                        </p>
+                      </Show>
                       <label class="ml-1 inline-flex items-center gap-2 text-xs ui-muted">
                         <input
                           type="checkbox"
@@ -1360,6 +1393,7 @@ function processFields(
     name: string;
     type: string;
     required: boolean;
+    semanticRole?: boolean;
     deprecated?: boolean;
     targetForm?: string;
     itemsType?: string;
@@ -1371,6 +1405,7 @@ function processFields(
     {
       type: string;
       required: boolean;
+      semantic_role?: string;
       deprecated?: boolean;
       target_form?: string;
       items?: { type: string; target_form?: string };
@@ -1393,8 +1428,9 @@ function processFields(
         : undefined;
       /* v8 ignore stop */
       fieldRecord[trimmedName] = {
-        type: f.type,
+        type: f.semanticRole ? "string" : f.type,
         required: f.required,
+        ...(f.semanticRole ? { semantic_role: HTML_TOOL_SEMANTIC_ROLE } : {}),
         ...(f.deprecated ? { deprecated: true } : {}),
         target_form,
         items,
@@ -1455,6 +1491,7 @@ export function EditFormDialog(props: EditFormDialogProps) {
       name: string;
       type: string;
       required: boolean;
+      semanticRole?: boolean;
       deprecated?: boolean;
       targetForm?: string;
       itemsType?: string;
@@ -1523,6 +1560,7 @@ export function EditFormDialog(props: EditFormDialogProps) {
         name,
         type: def.type,
         required: def.required,
+        semanticRole: def.semantic_role === HTML_TOOL_SEMANTIC_ROLE,
         deprecated: def.deprecated,
         targetForm: def.target_form,
         itemsType: def.items?.type,
@@ -1683,16 +1721,42 @@ export function EditFormDialog(props: EditFormDialogProps) {
                         <div class={columnEditorControlsClass}>
                           <select
                             aria-label={t("createDialog.form.fieldTypeLabel")}
-                            value={field().type}
-                            onChange={(e) =>
-                              updateField(i, "type", e.currentTarget.value)}
+                            value={field().semanticRole
+                              ? HTML_TOOL_FIELD_OPTION
+                              : field().type}
+                            onChange={(e) => {
+                              const nextType = e.currentTarget.value;
+                              if (nextType === HTML_TOOL_FIELD_OPTION) {
+                                if (
+                                  fields().some((item, index) =>
+                                    index !== i && item.semanticRole
+                                  )
+                                ) return;
+                                updateField(i, "type", "string");
+                                updateField(i, "semanticRole", true);
+                              } else {
+                                updateField(i, "type", nextType);
+                                updateField(i, "semanticRole", false);
+                              }
+                            }}
                             disabled={!field().isNew}
                             class={columnTypeSelectClass}
-                            aria-describedby={`edit-form-field-type-${i}-description`}
+                            aria-describedby={field().semanticRole
+                              ? undefined
+                              : `edit-form-field-type-${i}-description`}
                           >
                             <For each={props.columnTypes}>
                               {(type) => <option value={type}>{type}</option>}
                             </For>
+                            <option
+                              value={HTML_TOOL_FIELD_OPTION}
+                              disabled={!field().semanticRole &&
+                                fields().some((item, index) =>
+                                  index !== i && item.semanticRole
+                                )}
+                            >
+                              {t("createDialog.form.fieldType.htmlTool")}
+                            </option>
                           </select>
                           <button
                             type="button"
@@ -1705,12 +1769,14 @@ export function EditFormDialog(props: EditFormDialogProps) {
                           </button>
                         </div>
                       </div>
-                      <p
-                        id={`edit-form-field-type-${i}-description`}
-                        class="ml-1 text-xs ui-muted"
-                      >
-                        {fieldTypeDescription(field().type)}
-                      </p>
+                      <Show when={!field().semanticRole}>
+                        <p
+                          id={`edit-form-field-type-${i}-description`}
+                          class="ml-1 text-xs ui-muted"
+                        >
+                          {fieldTypeDescription(field().type)}
+                        </p>
+                      </Show>
                       <label class="ml-1 inline-flex items-center gap-2 text-xs ui-muted">
                         <input
                           type="checkbox"

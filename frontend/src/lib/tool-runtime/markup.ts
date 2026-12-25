@@ -355,7 +355,10 @@ const safeAttributes = (
   return result;
 };
 
-export const parseToolDocument = (source: string): ParsedToolDocument => {
+const parseToolMarkupDocument = (
+  source: string,
+  requireApiVersion: boolean,
+): ParsedToolDocument => {
   const sourceBytes = new TextEncoder().encode(source).byteLength;
   if (sourceBytes > TOOL_SOURCE_MAX_BYTES) {
     throw new ToolMarkupError(
@@ -365,8 +368,8 @@ export const parseToolDocument = (source: string): ParsedToolDocument => {
   }
   const root = parse(source) as unknown as ParseNode;
   validateDocumentComplexity(root);
-  validateApiVersion(root);
-  const scripts = collectInlineScripts(root);
+  if (requireApiVersion) validateApiVersion(root);
+  const scripts = requireApiVersion ? collectInlineScripts(root) : [];
   let textBytes = 0;
   const usedIds = new Set<string>();
   const convert = (node: ParseNode, depth: number): SafeToolNode[] => {
@@ -403,7 +406,16 @@ export const parseToolDocument = (source: string): ParsedToolDocument => {
   const nodes = bodyChildren(root).flatMap((node) => convert(node, 0));
   return {
     nodes,
-    script: scripts.join("\n"),
+    // Render fragments are data. Never return their script content to a caller
+    // that could accidentally evaluate it after constructing the safe tree.
+    script: requireApiVersion ? scripts.join("\n") : "",
     apiVersion: 1,
   };
 };
+
+export const parseToolDocument = (source: string): ParsedToolDocument =>
+  parseToolMarkupDocument(source, true);
+
+/** Parse safe UI markup emitted by a running Tool; scripts are discarded. */
+export const parseToolMarkup = (source: string): ParsedToolDocument =>
+  parseToolMarkupDocument(source, false);

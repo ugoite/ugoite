@@ -1,0 +1,31 @@
+requirements:
+  REQ-TOOL-001:
+    criteria:
+      exact-revision-launch:
+        statement: Entry detail and revision review classify a Tool using exactly one string source field and its value from the selected revision's captured Form definition; a historical revision opens read-only without restoring it.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.exact-revision-classification
+        - spec:FEAT-TOOL-001#target.tool-dialog
+      fixed-caller-api:
+        statement: The client host opens the exact revision with the caller's current authorization by default and accepts only the fixed read DTOs, without exposing capability, Space selection, actor, route selection, or write publication to Tool code.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.tool-dialog
+        - spec:FEAT-TOOL-001#target.host-api
+      safe-host-rendering:
+        statement: Tool markup and later render fragments create only parser-approved host nodes; scripts, external resources, and native form navigation are not executed by the Ugoite surface.
+        governed_by:
+        - POL-002#rule.default
+        - POL-011#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.safe-renderer
+        - spec:FEAT-TOOL-001#target.runtime-boundary
