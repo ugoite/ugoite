@@ -138,6 +138,9 @@ const appConfig = {
           // worker under /_build cannot precache Workbox's default relative
           // index.html fallback, so let navigations reach the server.
           globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
+          // The runner has an isolated, route-specific CSP and must always be
+          // fetched through the active Ugoite origin.
+          globIgnores: ["tool-runner.html"],
           additionalManifestEntries: brandIconPrecacheEntries,
         },
       }),

@@ -200,6 +200,8 @@ pub const OPENAPI_JSON: &str = include_str!("openapi.json");
 const OAUTH_RESOURCE_DOCUMENTATION_URL: &str =
     "https://ugoite.github.io/ugoite/docs/operate/identity-access/";
 const SECURITY_HEADERS_CSP: &str = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; frame-src 'self' blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; manifest-src 'self'";
+const TOOL_RUNNER_PATH: &str = "/_ugoite/tool-runner";
+const TOOL_RUNNER_CSP: &str = include_str!("../../../frontend/src/lib/tool-runtime/runner-csp.txt");
 const HSTS_VALUE: &str = "max-age=31536000; includeSubDomains";
 const MAX_SIGNED_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_STARTUP_REFRESH_REARM_RETRIES: usize = 8;
@@ -1969,9 +1971,15 @@ async fn add_security_headers(
         .unwrap_or_else(|| request.uri().clone());
     let is_head = request.method() == Method::HEAD;
     let is_service_worker_script = request.uri().path() == "/_build/sw.js";
+    let is_tool_runner_document =
+        uri.path() == TOOL_RUNNER_PATH && matches!(*request.method(), Method::GET | Method::HEAD);
     let scope = response_signing_scope(&uri);
     let mut response = next.run(request).await;
-    state.security_headers.apply(response.headers_mut());
+    if is_tool_runner_document && response.status().is_success() {
+        apply_tool_runner_security_headers(response.headers_mut(), state.security_headers);
+    } else {
+        state.security_headers.apply(response.headers_mut());
+    }
     add_service_worker_scope_header(response.headers_mut(), is_service_worker_script);
     if no_store {
         response.headers_mut().insert(
@@ -2030,6 +2038,38 @@ async fn add_security_headers(
     response
 }
 
+fn apply_tool_runner_security_headers(headers: &mut HeaderMap, policy: SecurityHeadersPolicy) {
+    headers.insert(
+        HeaderName::from_static("content-security-policy"),
+        HeaderValue::from_str(TOOL_RUNNER_CSP.trim()).expect("valid Tool runner CSP"),
+    );
+    headers.insert(
+        HeaderName::from_static("x-content-type-options"),
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        HeaderName::from_static("x-frame-options"),
+        HeaderValue::from_static("SAMEORIGIN"),
+    );
+    headers.insert(
+        HeaderName::from_static("referrer-policy"),
+        HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(
+        HeaderName::from_static("permissions-policy"),
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
+    );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    if policy.hsts {
+        headers.insert(
+            HeaderName::from_static("strict-transport-security"),
+            HeaderValue::from_static(HSTS_VALUE),
+        );
+    } else {
+        headers.remove("strict-transport-security");
+    }
+}
+
 async fn validate_unsafe_origin(
     State(state): State<AppState>,
     request: Request,
@@ -2077,6 +2117,14 @@ fn app_with_static_dir(state: AppState, static_dir: Option<String>) -> Router {
             .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
             .route("/openapi.json", get(|| async { OPENAPI_JSON }))
             .route("/mcp", any(mcp::handle))
+            .route_service(
+                TOOL_RUNNER_PATH,
+                SetResponseHeader::if_not_present(
+                    ServeFile::new(format!("{static_dir}/tool-runner.html")),
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("no-store"),
+                ),
+            )
             .route_service(
                 "/",
                 SetResponseHeader::if_not_present(

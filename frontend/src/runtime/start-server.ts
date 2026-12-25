@@ -1,6 +1,40 @@
 // @refresh skip
 import { eventHandler } from "vinxi/http";
 import { brandIconLinksHtml } from "~/lib/brand-icon-links";
+import toolRunnerHtml from "~/lib/tool-runtime/runner.html?raw";
+import toolRunnerCsp from "~/lib/tool-runtime/runner-csp.txt?raw";
+
+const TOOL_RUNNER_PATH = "/_ugoite/tool-runner";
+const TOOL_RUNNER_HTML = toolRunnerHtml;
+const TOOL_RUNNER_CSP = toolRunnerCsp.trim();
+
+type ToolRunnerRequestEvent = {
+  node?: { req?: { url?: string; method?: string } };
+  req?: { url?: string; method?: string };
+};
+
+export const toolRunnerResponse = (event: unknown): Response | undefined => {
+  const requestEvent = event as ToolRunnerRequestEvent;
+  const request = requestEvent.node?.req ?? requestEvent.req;
+  if (typeof request?.url !== "string") return undefined;
+  const url = new URL(request.url, "http://ugoite.invalid");
+  if (url.pathname !== TOOL_RUNNER_PATH) return undefined;
+  const method = request.method?.toUpperCase() ?? "GET";
+  if (method !== "GET" && method !== "HEAD") {
+    return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
+  }
+  return new Response(method === "HEAD" ? null : TOOL_RUNNER_HTML, {
+    headers: {
+      "cache-control": "no-store",
+      "content-security-policy": TOOL_RUNNER_CSP,
+      "content-type": "text/html; charset=utf-8",
+      "permissions-policy": "camera=(), microphone=(), geolocation=()",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+    },
+  });
+};
 
 type ManifestAsset = {
   attrs: Record<string, string>;
@@ -62,13 +96,19 @@ const buildClientBootHtml = async (): Promise<string> => {
       await Promise.all(
         Object.entries(clientManifest?.inputs ?? {}).map(async (
           [name, input],
-        ) => [
-          name,
-          {
-            output: { path: input.output.path },
-            assets: await input.assets(),
-          },
-        ]),
+        ) => {
+          const manifestInput = input as {
+            output: { path: string };
+            assets: () => Promise<unknown[]>;
+          };
+          return [
+            name,
+            {
+              output: { path: manifestInput.output.path },
+              assets: await manifestInput.assets(),
+            },
+          ];
+        }),
       ),
     );
   const manifestScript = `window.manifest = ${
@@ -94,7 +134,9 @@ export function createHandler(
   _fn: (context: PageEvent) => unknown,
   _options?: HandlerOptions,
 ) {
-  return eventHandler(async () => {
+  return eventHandler(async (event) => {
+    const runner = toolRunnerResponse(event);
+    if (runner) return runner;
     return new Response(await buildClientBootHtml(), {
       headers: {
         "content-type": "text/html; charset=utf-8",

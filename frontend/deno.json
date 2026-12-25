@@ -1,8 +1,8 @@
 {
   "tasks": {
     "dev": "deno run -A vinxi dev",
-    "build": "deno cache scripts/cache-build-dependencies.ts && sh -c 'mkdir -p node_modules && for pkg in solid-js tailwindcss; do test -e node_modules/$pkg || tar -C ../node_modules -chf - $pkg | tar -C node_modules -xf -; done' && deno run -A vinxi build && deno run -A scripts/generate-build-info.ts",
-    "check": "deno check app.config.ts error-handler.ts scripts/generate-brand-icons.ts scripts/generate-build-info.ts scripts/generate-static-index.ts vitest.config.ts",
+    "build": "deno run -A scripts/copy-tool-runner.ts && deno cache scripts/cache-build-dependencies.ts && sh -c 'mkdir -p node_modules && for pkg in solid-js tailwindcss; do test -e node_modules/$pkg || tar -C ../node_modules -chf - $pkg | tar -C node_modules -xf -; done' && deno run -A vinxi build && deno run -A scripts/generate-build-info.ts",
+    "check": "deno check app.config.ts error-handler.ts scripts/copy-tool-runner.ts scripts/generate-brand-icons.ts scripts/generate-build-info.ts scripts/generate-static-index.ts vitest.config.ts",
     "start": "deno run -A vinxi start",
     "test": "deno run -A vitest run",
     "coverage": "deno run -A vitest run --coverage --maxWorkers=1"
@@ -48,6 +48,7 @@
     "merge-anything": "npm:merge-anything@^6.0.9",
     "module": "node:module",
     "outvariant": "npm:outvariant@^1.4.3",
+    "parse5": "npm:parse5@8.1.1",
     "path-to-regexp": "npm:path-to-regexp@^9.0.0",
     "picocolors": "npm:picocolors@^1.1.1",
     "pretty-bytes": "npm:pretty-bytes@^7.2.0",

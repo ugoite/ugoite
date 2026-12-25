@@ -90,6 +90,7 @@ test.describe("Smoke Tests", { tag: "@smoke" }, () => {
     expect(body.toLowerCase()).toContain("<!doctype html>");
   });
 
+
   test("REQ-OPS-015: Passkey login produces only an opaque HttpOnly session cookie", async ({ page, context }) => {
     await page.goto("/spaces");
     await expect(page.getByText("Available")).toBeVisible();
