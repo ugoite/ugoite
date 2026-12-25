@@ -397,6 +397,7 @@ describe("ToolDialog", () => {
         operation: string;
         arguments: Record<string, unknown>;
       }) => Promise<unknown>;
+      onError: () => void;
     };
     const pending = callbacks.onApiCall({
       operation: "tool.entries.create",
@@ -413,6 +414,11 @@ describe("ToolDialog", () => {
       .toBeDisabled();
     fireEvent.keyDown(review, { key: "Escape" });
     expect(screen.getByRole("region", { name: "Review Tool changes" }))
+      .toBeInTheDocument();
+    callbacks.onError();
+    expect(screen.getByRole("region", { name: "Review Tool changes" }))
+      .toBeInTheDocument();
+    expect(within(review).getByRole("button", { name: "Check outcome" }))
       .toBeInTheDocument();
     fireEvent.click(
       within(review).getByRole("button", { name: "Check outcome" }),

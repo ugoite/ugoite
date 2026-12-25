@@ -339,7 +339,7 @@ export function ToolDialog(props: ToolDialogProps) {
         onRender: async (next) => render(next),
         onApiCall: handleApiCall,
         onError: () => {
-          cancelPendingWrite();
+          if (!writeOutcomeUnknown()) cancelPendingWrite();
           setError(t("tool.runtimeError"));
           setPhase("error");
         },
