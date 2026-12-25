@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
-import { changeApi, formApi, spaceApi } from "~/lib/ugoite-client";
+import { changeApi, entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
 import SpaceHistoryRoute from "./history";
 
 const searchParams = vi.hoisted(() => ({ value: {} as Record<string, string> }));
@@ -20,17 +20,24 @@ const setSearchParams = vi.hoisted(() => vi.fn((
   }
 }));
 vi.mock("@solidjs/router", () => ({
+  A: (props: { href: string; class?: string; children?: unknown }) => <a href={props.href} class={props.class}>{props.children}</a>,
   useParams: () => ({ space_id: "default" }),
   useLocation: () => ({ state: locationState.value }),
   useSearchParams: () => [searchParams.value, setSearchParams],
 }));
 vi.mock("~/lib/ugoite-client", () => ({
   changeApi: { query: vi.fn(), inspect: vi.fn(), affectedEntry: vi.fn(), revert: vi.fn(), undoRun: vi.fn() },
+  entryApi: { getRevision: vi.fn() },
   formApi: { list: vi.fn() },
   spaceApi: { listMembers: vi.fn() },
 }));
 
-const row = (id: string, count: number, runId: string | null = null) => ({
+const row = (
+  id: string,
+  count: number,
+  runId: string | null = null,
+  source: { kind: "tool"; entry_id: string; revision_id: string } | null = null,
+) => ({
   change_id: id,
   generation: count,
   change: {
@@ -39,6 +46,7 @@ const row = (id: string, count: number, runId: string | null = null) => ({
     reverts_change_id: null,
     run_id: runId,
     created_at_micros: 1767225600000000,
+    source,
   },
   publication: {
     generation: count,
@@ -57,6 +65,27 @@ const row = (id: string, count: number, runId: string | null = null) => ({
       affected_entry_count: count,
     }],
   },
+});
+
+const toolRevision = (revisionId: string) => ({
+  revision_id: revisionId,
+  markdown: "",
+  form_definition: {
+    id: "tool-form",
+    name: "Tool Form",
+    version: 1,
+    template: "",
+    fields: {
+      source: {
+        id: 1,
+        type: "string",
+        required: false,
+        semantic_role: "ugoite.tool.html",
+      },
+    },
+    allow_extra_attributes: "deny" as const,
+  },
+  fields: { source: "<p>Tool</p>" },
 });
 
 describe("space history list", () => {
@@ -86,6 +115,7 @@ describe("space history list", () => {
       changes: [row("change-1", 100, "run-1"), row("change-2", 40, "run-1")],
       next_cursor: null,
     });
+    vi.mocked(entryApi.getRevision).mockReset();
     vi.mocked(changeApi.revert).mockResolvedValue({
       change_id: "inverse-change",
       reverts_change_id: "change-1",
@@ -123,6 +153,7 @@ describe("space history list", () => {
     expect(screen.queryByText("change-1")).toBeNull();
     expect(screen.queryByText("run-1")).toBeNull();
     expect(changeApi.query).toHaveBeenCalledWith("default", expect.objectContaining({ limit: 50 }));
+    expect(entryApi.getRevision).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole("button", { name: "Open change" })[0]);
     expect(document.querySelector("tbody tr[aria-selected='true']")).toBeInTheDocument();
     expect(await screen.findByRole("dialog", { name: "Expenses · 100 entries" })).toBeInTheDocument();
@@ -132,6 +163,195 @@ describe("space history list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("searchbox", { name: "Search history" })).toHaveValue("");
+  });
+
+  it("links a Tool source only after a fresh read confirms the exact Tool revision", async () => {
+    const source = {
+      kind: "tool" as const,
+      entry_id: "entry-tool",
+      revision_id: "revision-tool",
+    };
+    const selected = row("change-tool", 1, null, source);
+    vi.mocked(changeApi.query).mockResolvedValue({ changes: [selected], next_cursor: null });
+    vi.mocked(changeApi.inspect).mockResolvedValue({
+      change_id: selected.change_id,
+      change: selected.change,
+      target_visibility: "complete",
+      summary: selected.summary,
+      targets: [],
+      next_cursor: null,
+    });
+    vi.mocked(entryApi.getRevision).mockResolvedValue({
+      ...toolRevision(source.revision_id),
+    });
+
+    render(() => <SpaceHistoryRoute />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Open change" }))[0]);
+
+    const link = await screen.findByRole("link", { name: "View Tool revision" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/spaces/default/entries/entry-tool/history/revision-tool",
+    );
+    expect(entryApi.getRevision).toHaveBeenCalledWith(
+      "default",
+      "entry-tool",
+      "revision-tool",
+      undefined,
+      { cache: "no-store" },
+    );
+    expect(document.body).not.toHaveTextContent("entry-tool");
+    expect(document.body).not.toHaveTextContent("revision-tool");
+  });
+
+  it("keeps the Tool source unavailable when the authorized exact revision cannot be read", async () => {
+    const source = {
+      kind: "tool" as const,
+      entry_id: "private-tool",
+      revision_id: "private-revision",
+    };
+    const selected = row("change-tool", 1, null, source);
+    vi.mocked(changeApi.query).mockResolvedValue({ changes: [selected], next_cursor: null });
+    vi.mocked(changeApi.inspect).mockResolvedValue({
+      change_id: selected.change_id,
+      change: selected.change,
+      target_visibility: "complete",
+      summary: selected.summary,
+      targets: [],
+      next_cursor: null,
+    });
+    vi.mocked(entryApi.getRevision).mockRejectedValue(new Error("Forbidden"));
+
+    render(() => <SpaceHistoryRoute />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Open change" }))[0]);
+
+    expect(await screen.findByText("Unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View Tool revision" })).toBeNull();
+    expect(document.body).not.toHaveTextContent("private-tool");
+    expect(document.body).not.toHaveTextContent("private-revision");
+  });
+
+  it("does not link when the authorized read returns a different revision", async () => {
+    const source = {
+      kind: "tool" as const,
+      entry_id: "entry-tool",
+      revision_id: "revision-tool",
+    };
+    const selected = row("change-tool", 1, null, source);
+    vi.mocked(changeApi.query).mockResolvedValue({ changes: [selected], next_cursor: null });
+    vi.mocked(changeApi.inspect).mockResolvedValue({
+      change_id: selected.change_id,
+      change: selected.change,
+      target_visibility: "complete",
+      summary: selected.summary,
+      targets: [],
+      next_cursor: null,
+    });
+    vi.mocked(entryApi.getRevision).mockResolvedValue({
+      revision_id: "different-revision",
+      markdown: "",
+    });
+
+    render(() => <SpaceHistoryRoute />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Open change" }))[0]);
+
+    expect(await screen.findByText("Unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View Tool revision" })).toBeNull();
+  });
+
+  it("does not link when the exact authorized revision is not a Tool", async () => {
+    const source = {
+      kind: "tool" as const,
+      entry_id: "entry-tool",
+      revision_id: "revision-tool",
+    };
+    const selected = row("change-tool", 1, null, source);
+    vi.mocked(changeApi.query).mockResolvedValue({ changes: [selected], next_cursor: null });
+    vi.mocked(changeApi.inspect).mockResolvedValue({
+      change_id: selected.change_id,
+      change: selected.change,
+      target_visibility: "complete",
+      summary: selected.summary,
+      targets: [],
+      next_cursor: null,
+    });
+    vi.mocked(entryApi.getRevision).mockResolvedValue({
+      revision_id: source.revision_id,
+      markdown: "",
+      fields: { source: "ordinary entry" },
+    });
+
+    render(() => <SpaceHistoryRoute />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Open change" }))[0]);
+
+    expect(await screen.findByText("Unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View Tool revision" })).toBeNull();
+  });
+
+  it("does not let a late source read link the previously selected Change", async () => {
+    const sourceA = {
+      kind: "tool" as const,
+      entry_id: "entry-a",
+      revision_id: "revision-a",
+    };
+    const sourceB = {
+      kind: "tool" as const,
+      entry_id: "entry-b",
+      revision_id: "revision-b",
+    };
+    const changeA = row("change-a", 100, null, sourceA);
+    const changeB = row("change-b", 40, null, sourceB);
+    vi.mocked(changeApi.query).mockResolvedValue({ changes: [changeA, changeB], next_cursor: null });
+    vi.mocked(changeApi.inspect).mockImplementation(async (_spaceId, changeId) => {
+      const selected = changeId === changeA.change_id ? changeA : changeB;
+      return {
+        change_id: selected.change_id,
+        change: selected.change,
+        target_visibility: "complete",
+        summary: selected.summary,
+        targets: [],
+        next_cursor: null,
+      };
+    });
+    let resolveSourceA: ((revision: ReturnType<typeof toolRevision>) => void) | undefined;
+    const lateSourceA = new Promise<ReturnType<typeof toolRevision>>((resolve) => {
+      resolveSourceA = resolve;
+    });
+    vi.mocked(entryApi.getRevision).mockImplementation((_spaceId, entryId, revisionId) =>
+      entryId === sourceA.entry_id
+        ? lateSourceA
+        : Promise.resolve(toolRevision(revisionId))
+    );
+
+    render(() => <SpaceHistoryRoute />);
+    const openButtons = await screen.findAllByRole("button", { name: "Open change" });
+    fireEvent.click(openButtons[0]);
+    await waitFor(() => expect(entryApi.getRevision).toHaveBeenCalledWith(
+      "default",
+      sourceA.entry_id,
+      sourceA.revision_id,
+      undefined,
+      { cache: "no-store" },
+    ));
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(openButtons[1]);
+    const sourceBLink = await screen.findByRole("link", { name: "View Tool revision" });
+    expect(sourceBLink).toHaveAttribute(
+      "href",
+      "/spaces/default/entries/entry-b/history/revision-b",
+    );
+
+    resolveSourceA?.(toolRevision(sourceA.revision_id));
+    await waitFor(() => expect(screen.getByRole("link", { name: "View Tool revision" })).toHaveAttribute(
+      "href",
+      "/spaces/default/entries/entry-b/history/revision-b",
+    ));
+    expect(screen.queryByRole("link", { name: "View Tool revision" })).not.toHaveAttribute(
+      "href",
+      "/spaces/default/entries/entry-a/history/revision-a",
+    );
   });
 
   it("Space History: announces list loading separately and renders the empty state", async () => {

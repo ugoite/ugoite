@@ -16,6 +16,11 @@ describe("changeApi.query", () => {
         reverts_change_id: null,
         run_id: "run-1",
         created_at_micros: 100,
+        source: {
+          kind: "tool",
+          entry_id: "entry-tool",
+          revision_id: "revision-tool",
+        },
       },
       publication: {
         generation: 12,
@@ -99,6 +104,7 @@ describe("changeApi.query", () => {
               change: {
                 actor_principal_id: "principal-1",
                 created_at_micros: 100,
+                source: { kind: "future-source", entry_id: "hidden" },
               },
               publication: {
                 generation: 12,
@@ -119,6 +125,7 @@ describe("changeApi.query", () => {
     const page = await changeApi.query("space-1");
     expect(page.changes[0].target_visibility).toBe("partial");
     expect(page.changes[0].summary).toBeNull();
+    expect(page.changes[0].change.source).toBeNull();
     expect(page.next_cursor).toBeNull();
   });
 
@@ -159,6 +166,7 @@ describe("changeApi.query", () => {
 
     const page = await changeApi.query("space-1");
     expect(page.changes[0].summary?.target_form_ids).toEqual([]);
+    expect(page.changes[0].change.source).toBeNull();
   });
 });
 
@@ -170,7 +178,15 @@ describe("changeApi inspection", () => {
         received = new URL(request.url);
         return HttpResponse.json({
           change_id: "change-1",
-          change: { actor_principal_id: "principal-1", created_at_micros: 100 },
+          change: {
+            actor_principal_id: "principal-1",
+            created_at_micros: 100,
+            source: {
+              kind: "tool",
+              entry_id: "entry-tool",
+              revision_id: "revision-tool",
+            },
+          },
           target_visibility: "complete",
           summary: null,
           targets: [{
@@ -183,10 +199,38 @@ describe("changeApi inspection", () => {
     );
 
     const page = await changeApi.inspect("space-1", "change-1", { limit: 8, cursor: "opaque cursor" });
+    expect(page.change.source).toEqual({
+      kind: "tool",
+      entry_id: "entry-tool",
+      revision_id: "revision-tool",
+    });
     expect(page.targets[0]).toMatchObject({ form_id: "form-1", entry_id: "entry-1", operation: "update" });
     expect(page.next_cursor).toBe("opaque-next");
     expect(received?.searchParams.get("limit")).toBe("8");
     expect(received?.searchParams.get("cursor")).toBe("opaque cursor");
+  });
+
+  it("ignores malformed provenance without invalidating Change inspection", async () => {
+    server.use(
+      http.get(testApiUrl("/spaces/space-1/changes/change-1/inspect"), () =>
+        HttpResponse.json({
+          change_id: "change-1",
+          change: {
+            actor_principal_id: "principal-1",
+            created_at_micros: 100,
+            source: { kind: "tool", entry_id: "entry-tool", revision_id: 7 },
+          },
+          target_visibility: "partial",
+          summary: null,
+          targets: [],
+          next_cursor: null,
+        })
+      ),
+    );
+
+    const change = await changeApi.inspect("space-1", "change-1");
+    expect(change.change.source).toBeNull();
+    expect(change.target_visibility).toBe("partial");
   });
 
   it("loads selected Entry field evidence through the authorized target endpoint", async () => {

@@ -21,6 +21,7 @@ export {
   type SpaceChangeQueryRow,
   type SpaceChangeSort,
   type SpaceChangeSummary,
+  type SpaceChangeSource,
 } from "../change-api";
 export { entryApi } from "../entry-api";
 export { formApi } from "../form-api";

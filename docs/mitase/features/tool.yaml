@@ -11,4 +11,6 @@ features:
       host-api: frontend/src/lib/tool-api.ts#symbol=callToolReadApi
       write-confirmation: frontend/src/lib/tool-write.ts#symbol=prepareToolWriteProposal
       safe-renderer: frontend/src/lib/tool-renderer.ts#symbol=renderToolNodes
+      change-provenance: frontend/src/lib/change-api.ts#symbol=SpaceChangeSource
+      space-history: frontend/src/routes/spaces/[space_id]/history.tsx#symbol=SpaceHistoryRoute
       runtime-boundary: docs/architecture/boundaries/tool-runtime.md

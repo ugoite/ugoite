@@ -37,3 +37,17 @@ requirements:
         governed_by:
         - POL-UI-005#rule.default
         implements: frontend/src/routes/spaces/[space_id]/history.tsx#symbol=SpaceHistoryRoute
+      tool-source:
+        statement: A Change detail resolves persisted Tool provenance through a fresh caller-authorized read of the
+          exact source revision. It links only when the returned revision matches and classifies as a Tool, shows
+          localized loading and unavailable states, and keeps provenance identifiers out of rendered and accessible
+          labels. A Change read does not grant access to its source, and stale reads never link another Change's source.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        - POL-UI-005#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - frontend/src/routes/spaces/[space_id]/history.tsx#symbol=SpaceHistoryRoute
+        - frontend/src/lib/change-api.ts#symbol=SpaceChangeSource

@@ -1,4 +1,4 @@
-import { useLocation, useParams, useSearchParams } from "@solidjs/router";
+import { A, useLocation, useParams, useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
@@ -9,9 +9,12 @@ import { HistoryChangeTable, type HistoryChangeColumn } from "~/components/Histo
 import { formatDateTimeLabel } from "~/lib/date-format";
 import { actorDisplayNameLookup } from "~/lib/entry-history";
 import { t } from "~/lib/i18n";
-import { changeApi, formApi, spaceApi, type SpaceChangeQueryRow, type SpaceChangeSort } from "~/lib/ugoite-client";
+import { changeApi, entryApi, formApi, spaceApi, type SpaceChangeQueryRow, type SpaceChangeSort } from "~/lib/ugoite-client";
 import type { Form, SpaceMember } from "~/lib/types";
 import { spaceRoute } from "~/lib/space-shell-route";
+import { htmlToolSource } from "~/lib/tool-source";
+import { spaceEntryPath } from "~/lib/space-path";
+import { UiIcon } from "~/components/UiIcon";
 
 export const route = spaceRoute({ navigation: "history" });
 
@@ -80,6 +83,44 @@ export default function SpaceHistoryRoute() {
     changeId ? changeApi.inspect(spaceId(), changeId, { limit: 10 }) : undefined
   );
   const inspectionValue = () => inspection.error ? undefined : inspection();
+  const toolSourceKey = () => {
+    const source = inspectionValue()?.change.source;
+    return source?.kind === "tool"
+      ? JSON.stringify([spaceId(), openChange(), source.entry_id, source.revision_id])
+      : undefined;
+  };
+  const [authorizedToolSource] = createResource(toolSourceKey, async (key) => {
+    if (!key) return undefined;
+    const [sourceSpaceId, changeId, entryId, revisionId] = JSON.parse(key) as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    try {
+      const revision = await entryApi.getRevision(
+        sourceSpaceId,
+        entryId,
+        revisionId,
+        undefined,
+        { cache: "no-store" },
+      );
+      if (
+        revision.revision_id !== revisionId || !htmlToolSource(revision)
+      ) return undefined;
+      return {
+        key: JSON.stringify([sourceSpaceId, changeId, entryId, revisionId]),
+        href: `${spaceEntryPath(sourceSpaceId, entryId)}/history/${encodeURIComponent(revisionId)}`,
+      };
+    } catch {
+      return undefined;
+    }
+  });
+  const visibleToolSource = () => {
+    const currentKey = toolSourceKey();
+    const authorized = authorizedToolSource();
+    return currentKey && authorized?.key === currentKey ? authorized : undefined;
+  };
   const [affectedEntry] = createResource(
     () => openChange() && selectedEntryId() ? `${openChange()}\n${selectedEntryId()}` : undefined,
     async (key) => {
@@ -154,12 +195,12 @@ export default function SpaceHistoryRoute() {
     );
     return form?.name ?? t("spaceHistory.unknownTarget");
   };
-  const fieldName = (formId: string, fieldId: string) => {
+  const fieldName = (formId: string, fieldId: number | string) => {
     const form = (forms() ?? []).find((candidate) =>
       candidate.id === formId || candidate.name === formId
     );
     const field = Object.entries(form?.fields ?? {}).find(([name, value]) =>
-      name === fieldId || value.id === fieldId
+      name === String(fieldId) || String(value.id) === String(fieldId)
     );
     return field?.[0] ?? t("spaceHistory.unknownField");
   };
@@ -604,6 +645,17 @@ export default function SpaceHistoryRoute() {
                 <Show when={inspection.error}><p class="ui-alert ui-alert-error" role="alert">{t("spaceHistory.loadError")}</p></Show>
                 <Show when={inspection.loading}><p>{t("spaceHistory.loading")}</p></Show>
                 <Show when={inspectionValue()}>
+                  <Show when={toolSourceKey()}>
+                    <section class="history-tool-source"><dl>
+                      <dt>{t("spaceHistory.toolSource")}</dt>
+                      <dd><Show when={visibleToolSource()} fallback={<span>{authorizedToolSource.loading ? t("spaceHistory.toolSourceLoading") : t("spaceHistory.toolSourceUnavailable")}</span>}>
+                        {(source) => <A class="ui-button ui-button-secondary history-tool-source-link" href={source().href}>
+                          <UiIcon name="history" />
+                          {t("spaceHistory.openToolSource")}
+                        </A>}
+                      </Show></dd>
+                    </dl></section>
+                  </Show>
                   <section><h3>{t("spaceHistory.confirmedBreakdown")}</h3>
                     <Show when={inspectionValue()!.target_visibility === "complete" && inspectionValue()!.summary} fallback={<p>{t("spaceHistory.restrictedSummary")}</p>}>
                       <ul class="history-summary-list"><For each={inspectionValue()!.summary!.field_groups}>{(group) => <li>{fieldName(group.form_id, group.field_id)}: {userValue(group.before)} → {userValue(group.after)} <span>({t("spaceHistory.targetCount", { count: group.affected_entry_count })})</span></li>}</For></ul>
