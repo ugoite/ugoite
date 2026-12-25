@@ -9,7 +9,7 @@
     "entries": "deno run --node-modules-dir=none -A @playwright/test test entries.test.ts",
     "navigation": "deno run --node-modules-dir=none -A @playwright/test test navigation.test.ts",
     "asset-owned": "deno run --node-modules-dir=none -A @playwright/test test entries.test.ts --grep REQ-FE-1877",
-    "smoke-and-asset-owned": "deno run --node-modules-dir=none -A @playwright/test test smoke.test.ts entries.test.ts entry-query-late-response.test.ts saved-sql-route.test.ts sql-filter-arguments.test.ts --grep \"@smoke|@asset-owned\"",
+    "smoke-and-asset-owned": "deno run --node-modules-dir=none -A @playwright/test test smoke.test.ts tool-runtime.test.ts entries.test.ts entry-query-late-response.test.ts saved-sql-route.test.ts sql-filter-arguments.test.ts --grep \"@smoke|@asset-owned\"",
     "owner-recovery": "deno run --node-modules-dir=none -A @playwright/test test owner-space-recovery.test.ts",
     "portable-space": "deno run --node-modules-dir=none -A @playwright/test test portable-space-onboarding.test.ts",
     "knowledge-journey": "deno run --node-modules-dir=none -A @playwright/test test knowledge-journey.test.ts",
