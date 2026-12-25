@@ -1,8 +1,4 @@
-import {
-  type ParsedToolDocument,
-  parseToolDocument,
-  parseToolMarkup,
-} from "./markup";
+import { type ParsedToolDocument, parseToolMarkup } from "./markup";
 
 export const TOOL_RUNNER_PATH = "/_ugoite/tool-runner";
 export const TOOL_RUNTIME_MAX_ARGS_BYTES = 1_000_000;

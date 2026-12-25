@@ -219,7 +219,9 @@ export function ToolDialog(props: ToolDialogProps) {
               <p class="ui-alert ui-alert-error" role="alert">{error()}</p>
             </Show>
             <div
-              ref={surfaceRef}
+              ref={(element) => {
+                surfaceRef = element;
+              }}
               class="tool-dialog-surface"
               role="group"
               aria-label={t("tool.surface")}
@@ -231,7 +233,9 @@ export function ToolDialog(props: ToolDialogProps) {
               onSubmit={handleSurfaceEvent}
             />
             <div
-              ref={runtimeFrameRef}
+              ref={(element) => {
+                runtimeFrameRef = element;
+              }}
               class="tool-runtime-frame"
               aria-hidden="true"
             />
