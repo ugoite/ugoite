@@ -1830,6 +1830,45 @@ textarea {
   overflow: hidden;
   pointer-events: none;
 }
+.tool-write-review {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.tool-write-review-value > span:last-child {
+  max-height: min(18vh, 180px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tool-write-review-target > div,
+.tool-write-review-value {
+  display: grid;
+  grid-template-columns: minmax(72px, 0.28fr) minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.tool-write-review-changes {
+  max-height: min(42vh, 420px);
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+.tool-write-review-change {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tool-write-review-value > span:first-child,
+.tool-write-review-target dt {
+  color: var(--muted);
+}
 @media (max-width: 640px) {
   .tool-form-scope {
     grid-template-columns: 1fr 1fr;

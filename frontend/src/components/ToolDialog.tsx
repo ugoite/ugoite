@@ -9,6 +9,7 @@ import {
 import { Portal } from "solid-js/web";
 import { handleDialogKeyDown, useDialogFocus } from "~/components/dialog-focus";
 import { UiIcon } from "~/components/UiIcon";
+import { ToolWriteReview } from "~/components/ToolWriteReview";
 import { t } from "~/lib/i18n";
 import { formApi } from "~/lib/ugoite-client";
 import {
@@ -17,6 +18,14 @@ import {
   type ToolAccessScope,
   type ToolRunHandle,
 } from "~/lib/tool-api";
+import {
+  commitToolWrite,
+  inspectToolWriteOutcome,
+  prepareToolWriteProposal,
+  ToolWriteOutcomeUnknownError,
+  type ToolWriteProposal,
+  type ToolWriteReceipt,
+} from "~/lib/tool-write";
 import {
   buildRestrictedToolAccess,
   emptyToolFormAccessDraft,
@@ -67,13 +76,28 @@ export function ToolDialog(props: ToolDialogProps) {
   const [scopeDrafts, setScopeDrafts] = createSignal<
     Record<string, ToolFormAccessDraft>
   >({});
+  const [writeReview, setWriteReview] = createSignal<ToolWriteProposal | null>(
+    null,
+  );
+  const [writeBusy, setWriteBusy] = createSignal(false);
+  const [writeOutcomeUnknown, setWriteOutcomeUnknown] = createSignal(false);
+  const [writeError, setWriteError] = createSignal<string | null>(null);
   let dialogRef: HTMLDivElement | undefined;
   let launchRef: HTMLButtonElement | undefined;
+  let writeCancelRef: HTMLButtonElement | undefined;
+  let writeActionRef: HTMLButtonElement | undefined;
+  let closeRef: HTMLButtonElement | undefined;
   let surfaceRef: HTMLDivElement | undefined;
   let runtimeFrameRef: HTMLDivElement | undefined;
   let session: ToolRuntimeSession | undefined;
   let run: ToolRunHandle | undefined;
   let disposed = false;
+  let writePreparing = false;
+  let pendingWrite: {
+    proposal: ToolWriteProposal;
+    resolve: (receipt: ToolWriteReceipt) => void;
+    reject: (error: Error) => void;
+  } | undefined;
   const namespace = `ugoite-tool-${createUniqueId()}`;
 
   const stop = () => {
@@ -89,8 +113,32 @@ export function ToolDialog(props: ToolDialogProps) {
 
   useDialogFocus(() => props.open, {
     dialog: () => dialogRef,
-    initialFocus: () => launchRef,
+    initialFocus: () =>
+      writeReview()
+        ? writeCancelRef
+        : phase() === "running"
+        ? surfaceRef
+        : launchRef,
     onClose: close,
+  });
+
+  createEffect(() => {
+    const review = writeReview();
+    const writeInProgress = writeBusy();
+    const outcomeUnknown = writeOutcomeUnknown();
+    const currentPhase = phase();
+    queueMicrotask(() => {
+      const target = review
+        ? writeInProgress
+          ? closeRef
+          : outcomeUnknown
+          ? writeActionRef
+          : writeCancelRef
+        : currentPhase === "running"
+        ? surfaceRef
+        : launchRef;
+      if (props.open && target?.isConnected) target.focus();
+    });
   });
 
   onCleanup(() => {
@@ -139,6 +187,126 @@ export function ToolDialog(props: ToolDialogProps) {
   const setFormDraft = (formId: string, draft: ToolFormAccessDraft) =>
     setScopeDrafts((current) => ({ ...current, [formId]: draft }));
 
+  const clearPendingWrite = () => {
+    pendingWrite = undefined;
+    setWriteReview(null);
+    setWriteBusy(false);
+    setWriteOutcomeUnknown(false);
+    setWriteError(null);
+  };
+
+  const cancelPendingWrite = () => {
+    const pending = pendingWrite;
+    if (!pending || writeBusy()) return;
+    const outcomeUnknown = writeOutcomeUnknown();
+    clearPendingWrite();
+    if (outcomeUnknown) setWriteOutcomeUnknown(true);
+    pending.reject(new Error("Tool write was cancelled by the user"));
+  };
+
+  const finishPendingWrite = (receipt: ToolWriteReceipt) => {
+    const pending = pendingWrite;
+    if (!pending) return;
+    clearPendingWrite();
+    pending.resolve(receipt);
+  };
+
+  const failPendingWrite = (message: string) => {
+    const pending = pendingWrite;
+    if (!pending) return;
+    clearPendingWrite();
+    pending.reject(new Error(message));
+    setError(message);
+  };
+
+  const onDialogKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && writeReview()) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!writeBusy() && !writeOutcomeUnknown()) cancelPendingWrite();
+      return;
+    }
+    handleDialogKeyDown(event, dialogRef, close);
+  };
+
+  const handleApiCall = async (
+    call: Parameters<typeof callToolReadApi>[1],
+  ): Promise<unknown> => {
+    const currentRun = run;
+    if (!currentRun) throw new Error("Tool run is closed");
+    if (
+      call.operation !== "tool.entries.create" &&
+      call.operation !== "tool.entries.patch"
+    ) return await callToolReadApi(currentRun, call);
+    if (props.readOnly) throw new Error("Historical Tool runs are read-only");
+    if (writePreparing || pendingWrite || writeOutcomeUnknown()) {
+      throw new Error("Another Tool write needs to be resolved first");
+    }
+    writePreparing = true;
+    try {
+      const proposal = await prepareToolWriteProposal(currentRun, call);
+      if (disposed || run !== currentRun) {
+        throw new Error("Tool run is closed");
+      }
+      return await new Promise<ToolWriteReceipt>((resolve, reject) => {
+        pendingWrite = { proposal, resolve, reject };
+        setWriteError(null);
+        setWriteOutcomeUnknown(false);
+        setWriteReview(proposal);
+      });
+    } finally {
+      writePreparing = false;
+    }
+  };
+
+  const confirmWrite = async () => {
+    const pending = pendingWrite;
+    const currentRun = run;
+    if (!pending || !currentRun || writeBusy() || writeOutcomeUnknown()) return;
+    setWriteBusy(true);
+    setWriteError(null);
+    try {
+      const receipt = await commitToolWrite(currentRun, pending.proposal);
+      finishPendingWrite(receipt);
+    } catch (error) {
+      if (error instanceof ToolWriteOutcomeUnknownError) {
+        if (disposed) {
+          failPendingWrite(t("tool.write.outcomeUnknown"));
+        } else {
+          setWriteOutcomeUnknown(true);
+          setWriteError(t("tool.write.outcomeUnknown"));
+        }
+      } else {
+        failPendingWrite(t("tool.write.rejected"));
+      }
+    } finally {
+      setWriteBusy(false);
+    }
+  };
+
+  const checkWriteOutcome = async () => {
+    const pending = pendingWrite;
+    const currentRun = run;
+    if (!pending || !currentRun || writeBusy()) return;
+    setWriteBusy(true);
+    setWriteError(null);
+    try {
+      const receipt = await inspectToolWriteOutcome(
+        currentRun,
+        pending.proposal,
+      );
+      if (receipt) {
+        finishPendingWrite(receipt);
+      } else if (disposed) {
+        failPendingWrite(t("tool.write.outcomeUnknown"));
+      } else {
+        setWriteError(t("tool.write.outcomeUnknown"));
+      }
+    } finally {
+      setWriteBusy(false);
+    }
+  };
+
   createEffect(() => {
     const parsed = safeDocument();
     if (parsed && surfaceRef) {
@@ -169,11 +337,9 @@ export function ToolDialog(props: ToolDialogProps) {
       surfaceRef?.focus();
       session = startToolRuntime(runtimeFrameRef, initial.script, {
         onRender: async (next) => render(next),
-        onApiCall: (call) => {
-          if (!run) throw new Error("Tool run is closed");
-          return callToolReadApi(run, call);
-        },
+        onApiCall: handleApiCall,
         onError: () => {
+          if (!writeOutcomeUnknown()) cancelPendingWrite();
           setError(t("tool.runtimeError"));
           setPhase("error");
         },
@@ -238,11 +404,14 @@ export function ToolDialog(props: ToolDialogProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            onKeyDown={(event) => handleDialogKeyDown(event, dialogRef, close)}
+            onKeyDown={onDialogKeyDown}
           >
             <header class="tool-dialog-header">
               <h2 id={titleId} class="ui-dialog-title">{t("tool.title")}</h2>
               <button
+                ref={(element) => {
+                  closeRef = element;
+                }}
                 type="button"
                 class="ui-button ui-button-secondary tool-dialog-close"
                 aria-label={t("common.close")}
@@ -358,6 +527,21 @@ export function ToolDialog(props: ToolDialogProps) {
             <Show when={error()}>
               <p class="ui-alert ui-alert-error" role="alert">{error()}</p>
             </Show>
+            <ToolWriteReview
+              review={writeReview()?.review ?? null}
+              busy={writeBusy()}
+              outcomeUnknown={writeOutcomeUnknown()}
+              error={writeError()}
+              cancelRef={(element) => {
+                writeCancelRef = element;
+              }}
+              actionRef={(element) => {
+                writeActionRef = element;
+              }}
+              onConfirm={() => void confirmWrite()}
+              onCheckOutcome={() => void checkWriteOutcome()}
+              onCancel={cancelPendingWrite}
+            />
             <div
               ref={(element) => {
                 surfaceRef = element;
@@ -366,7 +550,7 @@ export function ToolDialog(props: ToolDialogProps) {
               role="group"
               aria-label={t("tool.surface")}
               tabIndex={-1}
-              hidden={phase() !== "running"}
+              hidden={phase() !== "running" || writeReview() !== null}
               onClick={handleSurfaceEvent}
               onInput={handleSurfaceEvent}
               onChange={handleSurfaceEvent}

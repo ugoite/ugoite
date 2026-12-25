@@ -8,15 +8,23 @@ import {
 } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
+import {
+  ToolWriteOutcomeUnknownError,
+  type ToolWriteProposal,
+} from "~/lib/tool-write";
 import { ToolDialog } from "./ToolDialog";
 
 const mocks = vi.hoisted(() => ({
   openToolRun: vi.fn(),
   callToolReadApi: vi.fn(),
+  prepareToolWriteProposal: vi.fn(),
+  commitToolWrite: vi.fn(),
+  inspectToolWriteOutcome: vi.fn(),
   startToolRuntime: vi.fn(),
   stop: vi.fn(),
   sendUiEvent: vi.fn(),
   listForms: vi.fn(),
+  queryEntries: vi.fn(),
 }));
 
 vi.mock("~/lib/tool-api", () => ({
@@ -24,12 +32,24 @@ vi.mock("~/lib/tool-api", () => ({
   callToolReadApi: mocks.callToolReadApi,
 }));
 
+vi.mock("~/lib/tool-write", async () => {
+  const actual = await vi.importActual<typeof import("~/lib/tool-write")>(
+    "~/lib/tool-write",
+  );
+  return {
+    ...actual,
+    prepareToolWriteProposal: mocks.prepareToolWriteProposal,
+    commitToolWrite: mocks.commitToolWrite,
+    inspectToolWriteOutcome: mocks.inspectToolWriteOutcome,
+  };
+});
+
 vi.mock("~/lib/tool-runtime/bridge", () => ({
   startToolRuntime: mocks.startToolRuntime,
 }));
 
 vi.mock("~/lib/ugoite-client", () => ({
-  entryApi: { query: vi.fn() },
+  entryApi: { query: mocks.queryEntries },
   formApi: { list: mocks.listForms },
 }));
 
@@ -203,5 +223,299 @@ describe("ToolDialog", () => {
       "revision-1",
       { kind: "caller_read_only" },
     );
+  });
+
+  it("waits for explicit host approval before dispatching a frozen create", async () => {
+    const proposal = {
+      operation: "tool.entries.create",
+      changeId: "change-1",
+      formId: source.formId,
+      formVersion: source.formVersion,
+      args: { form_id: source.formId, form_version: source.formVersion },
+      review: {
+        operation: "tool.entries.create",
+        formName: "Expenses",
+        changes: [{
+          label: "Amount",
+          beforePresent: false,
+          after: 20,
+        }],
+      },
+    } satisfies ToolWriteProposal;
+    const receipt = {
+      id: "entry-1",
+      revision_id: "revision-1",
+      change_id: "change-1",
+    };
+    mocks.prepareToolWriteProposal.mockResolvedValue(proposal);
+    let resolveCommit!: (value: typeof receipt) => void;
+    mocks.commitToolWrite.mockReturnValue(
+      new Promise((resolve) => {
+        resolveCommit = resolve;
+      }),
+    );
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-2"
+        source={source}
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
+      onApiCall: (call: {
+        operation: string;
+        arguments: Record<string, unknown>;
+      }) => Promise<unknown>;
+    };
+    const pending = callbacks.onApiCall({
+      operation: "tool.entries.create",
+      arguments: { form_id: source.formId, form_version: source.formVersion },
+    });
+
+    const review = await screen.findByRole("region", {
+      name: "Review Tool changes",
+    });
+    expect(within(review).getByText("Amount")).toBeInTheDocument();
+    expect(within(review).getByRole("button", { name: "Cancel" }))
+      .toHaveFocus();
+    expect(mocks.commitToolWrite).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(review).getByRole("button", { name: "Create Entry" }),
+    );
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "Close" }))
+        .toHaveFocus();
+    });
+    resolveCommit(receipt);
+    await expect(pending).resolves.toEqual(receipt);
+    await waitFor(() => {
+      expect(screen.getByRole("group", { name: "Tool" })).toHaveFocus();
+    });
+    expect(mocks.commitToolWrite).toHaveBeenCalledWith(
+      { spaceId: "space-1", capability: "opaque-capability" },
+      proposal,
+    );
+    expect(screen.queryByRole("region", { name: "Review Tool changes" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("cancels a write proposal without dispatching it", async () => {
+    mocks.prepareToolWriteProposal.mockResolvedValue({
+      operation: "tool.entries.create",
+      changeId: "change-1",
+      formId: source.formId,
+      formVersion: source.formVersion,
+      args: { form_id: source.formId, form_version: source.formVersion },
+      review: {
+        operation: "tool.entries.create",
+        formName: "Expenses",
+        changes: [],
+      },
+    });
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-2"
+        source={source}
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
+      onApiCall: (call: {
+        operation: string;
+        arguments: Record<string, unknown>;
+      }) => Promise<unknown>;
+    };
+    const pending = callbacks.onApiCall({
+      operation: "tool.entries.create",
+      arguments: { form_id: source.formId, form_version: source.formVersion },
+    });
+    const review = await screen.findByRole("region", {
+      name: "Review Tool changes",
+    });
+
+    fireEvent.click(within(review).getByRole("button", { name: "Cancel" }));
+
+    await expect(pending).rejects.toThrow("cancelled");
+    expect(mocks.commitToolWrite).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.getByRole("group", { name: "Tool" })).toHaveFocus();
+    });
+  });
+
+  it("checks an unknown write outcome without dispatching the write again", async () => {
+    const proposal = {
+      operation: "tool.entries.create",
+      changeId: "change-1",
+      formId: source.formId,
+      formVersion: source.formVersion,
+      args: { form_id: source.formId, form_version: source.formVersion },
+      review: {
+        operation: "tool.entries.create",
+        formName: "Expenses",
+        changes: [],
+      },
+    } satisfies ToolWriteProposal;
+    const receipt = {
+      id: "entry-1",
+      revision_id: "revision-1",
+      change_id: "change-1",
+    };
+    mocks.prepareToolWriteProposal.mockResolvedValue(proposal);
+    mocks.commitToolWrite.mockRejectedValue(
+      new ToolWriteOutcomeUnknownError("change-1"),
+    );
+    mocks.inspectToolWriteOutcome.mockResolvedValue(receipt);
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-2"
+        source={source}
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
+      onApiCall: (call: {
+        operation: string;
+        arguments: Record<string, unknown>;
+      }) => Promise<unknown>;
+      onError: () => void;
+    };
+    const pending = callbacks.onApiCall({
+      operation: "tool.entries.create",
+      arguments: { form_id: source.formId, form_version: source.formVersion },
+    });
+    const review = await screen.findByRole("region", {
+      name: "Review Tool changes",
+    });
+    fireEvent.click(
+      within(review).getByRole("button", { name: "Create Entry" }),
+    );
+    await screen.findByRole("button", { name: "Check outcome" });
+    expect(within(review).getByRole("button", { name: "Cancel" }))
+      .toBeDisabled();
+    fireEvent.keyDown(review, { key: "Escape" });
+    expect(screen.getByRole("region", { name: "Review Tool changes" }))
+      .toBeInTheDocument();
+    callbacks.onError();
+    expect(screen.getByRole("region", { name: "Review Tool changes" }))
+      .toBeInTheDocument();
+    expect(within(review).getByRole("button", { name: "Check outcome" }))
+      .toBeInTheDocument();
+    fireEvent.click(
+      within(review).getByRole("button", { name: "Check outcome" }),
+    );
+
+    await expect(pending).resolves.toEqual(receipt);
+    expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1);
+    expect(mocks.inspectToolWriteOutcome).toHaveBeenCalledWith(
+      { spaceId: "space-1", capability: "opaque-capability" },
+      proposal,
+    );
+  });
+
+  it("settles the Tool call when the dialog closes during an ambiguous send", async () => {
+    const proposal = {
+      operation: "tool.entries.create",
+      changeId: "change-1",
+      formId: source.formId,
+      formVersion: source.formVersion,
+      args: { form_id: source.formId, form_version: source.formVersion },
+      review: {
+        operation: "tool.entries.create",
+        formName: "Expenses",
+        changes: [],
+      },
+    } satisfies ToolWriteProposal;
+    let rejectCommit!: (error: Error) => void;
+    mocks.prepareToolWriteProposal.mockResolvedValue(proposal);
+    mocks.commitToolWrite.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectCommit = reject;
+      }),
+    );
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-2"
+        source={source}
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
+      onApiCall: (call: {
+        operation: string;
+        arguments: Record<string, unknown>;
+      }) => Promise<unknown>;
+    };
+    const pending = callbacks.onApiCall({
+      operation: "tool.entries.create",
+      arguments: { form_id: source.formId, form_version: source.formVersion },
+    });
+    const review = await screen.findByRole("region", {
+      name: "Review Tool changes",
+    });
+    fireEvent.click(
+      within(review).getByRole("button", { name: "Create Entry" }),
+    );
+    await waitFor(() => expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    rejectCommit(new ToolWriteOutcomeUnknownError("change-1"));
+
+    await expect(pending).rejects.toThrow("outcome is unclear");
+    expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects historical write requests before preparing or reviewing them", async () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-1"
+        source={source}
+        readOnly={true}
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
+      onApiCall: (call: {
+        operation: string;
+        arguments: Record<string, unknown>;
+      }) => Promise<unknown>;
+    };
+
+    await expect(callbacks.onApiCall({
+      operation: "tool.entries.create",
+      arguments: { form_id: source.formId, form_version: source.formVersion },
+    })).rejects.toThrow("read-only");
+    expect(mocks.prepareToolWriteProposal).not.toHaveBeenCalled();
+    expect(mocks.commitToolWrite).not.toHaveBeenCalled();
   });
 });

@@ -63,5 +63,16 @@ and Change identities. The durable Change descriptor keeps the Tool source
 reference as provenance; that reference is descriptive and never grants
 Knowledge access.
 
+Before dispatch, the Browser host validates the untrusted request, reads the
+current Form and update target through the run capability, resolves Field IDs
+to current Form labels, and shows the exact proposed field and tag changes. For
+an update, existing values are matched from the target revision's captured Form
+definition by stable Field ID, including when a field name has changed. It
+freezes that request with one host-generated Change ID. The write is sent only
+after the user confirms; cancellation sends no write. If the response is
+ambiguous, the host inspects that Change ID and never replays the mutation.
+While the outcome remains unknown, the run cannot submit another write.
+Closing the Tool does not cancel a write that was already sent.
+
 The write API does not expose delete, Form mutation, sharing, credentials,
 arbitrary HTTP, or general REST passthrough.

@@ -36,4 +36,16 @@ describe("classifyMutationOutcome", () => {
       kind: "transport",
     })).toBeNull();
   });
+
+  it("classifies Tool write transport failures for Change reconciliation", () => {
+    expect(classifyMutationOutcome({
+      operation: "tool.entries.create",
+      kind: "transport",
+    })).toBe("unknown");
+    expect(classifyMutationOutcome({
+      operation: "tool.entries.patch",
+      status: 409,
+      kind: "conflict",
+    })).toBe("rejected");
+  });
 });
