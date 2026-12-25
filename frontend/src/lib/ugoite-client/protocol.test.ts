@@ -260,7 +260,7 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
         testApiUrl("/spaces/demo/tools/entries/query"),
         () =>
           new Response(
-            '{"rows":[{"id":"entry-1","form_id":"11111111-1111-4111-8111-111111111111","revision_id":"rev-1","created_at_micros":1700000000000000,"updated_at_micros":1700000000000001,"properties":{"count":9007199254740995}}],"has_more":false}',
+            '{"rows":[null,{"id":"entry-1","form_id":"11111111-1111-4111-8111-111111111111","revision_id":"rev-1","created_at_micros":1700000000000000,"updated_at_micros":1700000000000001,"properties":{"count":9007199254740995}}],"has_more":false}',
             { headers: { "content-type": "application/json" } },
           ),
       ),
@@ -290,7 +290,7 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     );
 
     expect(entry.fields.count).toBe("9007199254740993");
-    expect(page.rows[0].properties.count).toBe("9007199254740995");
+    expect(page.rows[1].properties.count).toBe("9007199254740995");
   });
 
   it("prepares the portable offline SQL lint operation", async () => {
