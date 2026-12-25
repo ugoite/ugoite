@@ -54,8 +54,15 @@ The Worker may request only:
 The host validates message shapes and byte limits before dispatch. Knowledge
 requests go through the authenticated fixed API and its per-run scope. Create
 and patch are routed through Ugoite's confirmation and publication boundary; the
-Worker cannot publish a Change directly. Closing the Tool, changing the session,
-or receiving a runtime error removes the frame and its Worker.
+Worker cannot publish a Change directly. Before dispatch, the host validates and
+freezes one request, reads current Form and Entry coordinates, and shows human
+Form labels with the proposed values. Existing update values are mapped from
+the target revision's captured Form by stable Field ID, even if a field name
+changed. Only an explicit host confirmation dispatches the write. An ambiguous
+response is reconciled by inspecting its host-generated Change ID; the host
+does not replay that mutation. A run with an unresolved outcome cannot submit
+another write. Closing the Tool, changing the session, or receiving a runtime
+error removes the frame and its Worker.
 
 ## Safe UI construction
 

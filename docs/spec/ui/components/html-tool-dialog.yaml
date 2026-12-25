@@ -27,6 +27,17 @@ component:
       source_display: safe-host-built-dom
       script: client-runner-worker
       close: terminate-runner
+      write_review:
+        presentation: host-review-phase-in-same-dialog
+        controls: [form-name, target-preview, before-after-values, confirm, cancel]
+        initial_focus: cancel
+        focus_owner: tool-dialog
+        tool_surface: hidden-during-review
+        pending_limit: one-per-run
+        confirm: dispatch-exact-frozen-request
+        cancel: no-write
+        ambiguous_outcome: inspect-host-change-id-without-replay
+        unknown_outcome: block-further-writes-in-run
     error:
       content: localized-error
       recovery: retry-open-or-close

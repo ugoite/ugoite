@@ -9,5 +9,6 @@ features:
       server-access-scope: crates/ugoite-domain/src/tool.rs#symbol=ToolAccessScope
       server-run-open: crates/ugoite-server/src/lib.rs#symbol=tool_runs_open
       host-api: frontend/src/lib/tool-api.ts#symbol=callToolReadApi
+      write-confirmation: frontend/src/lib/tool-write.ts#symbol=prepareToolWriteProposal
       safe-renderer: frontend/src/lib/tool-renderer.ts#symbol=renderToolNodes
       runtime-boundary: docs/architecture/boundaries/tool-runtime.md

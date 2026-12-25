@@ -34,6 +34,17 @@ requirements:
         - spec:FEAT-TOOL-001#target.server-run-open
         - spec:FEAT-TOOL-001#target.tool-dialog
         - spec:FEAT-TOOL-001#target.host-api
+      host-write-confirmation:
+        statement: The Browser host validates each Tool write request against the current Form and Entry, resolves stable Field IDs to human labels, displays the proposed changes, and dispatches the frozen request only after explicit user confirmation; cancellation sends no write, and ambiguous outcomes are inspected without replay while the run blocks further writes.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.write-confirmation
+        - spec:FEAT-TOOL-001#target.tool-dialog
+        - spec:FEAT-TOOL-001#target.runtime-boundary
       safe-host-rendering:
         statement: Tool markup and later render fragments create only parser-approved host nodes; scripts, external resources, and native form navigation are not executed by the Ugoite surface.
         governed_by:

@@ -35,6 +35,8 @@ const MUTATION_OPERATIONS = new Set([
   "agent.revoke",
   "approval.issue",
   "access.put",
+  "tool.entries.create",
+  "tool.entries.patch",
   "asset.upload",
   "asset.delete",
 ]);
