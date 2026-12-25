@@ -317,6 +317,21 @@ export interface ToolRunHandle {
   capability: string;
 }
 
+export type ToolEntryGrant =
+  | { kind: "none" }
+  | { kind: "all_current" }
+  | { kind: "only"; entry_ids: string[] };
+
+export interface ToolFormAccess {
+  read: ToolEntryGrant;
+  create: boolean;
+  update: ToolEntryGrant;
+}
+
+export type ToolAccessScope =
+  | { kind: "caller" }
+  | { kind: "restricted"; forms: Record<string, ToolFormAccess> };
+
 const translateApiError = (error: unknown): Error => {
   if (error instanceof UgoiteApiError) {
     const status = error.status;
@@ -335,14 +350,16 @@ export async function openToolRun(
   spaceId: string,
   entryId: string,
   revisionId: string,
+  access: ToolAccessScope = { kind: "caller" },
 ): Promise<ToolRunHandle> {
+  const validatedAccess = validateToolAccessScope(access);
   const response = await protocolFetch<{ capability: string }>(
     "tool.runs.open",
     { space_id: spaceId },
     {
       tool_entry_id: entryId,
       tool_revision_id: revisionId,
-      access: { kind: "caller" },
+      access: validatedAccess,
     },
   );
   if (
@@ -351,6 +368,79 @@ export async function openToolRun(
     throw new Error("Tool run could not be opened");
   }
   return { spaceId, capability: response.capability };
+}
+
+function validateToolGrant(value: unknown, name: string): ToolEntryGrant {
+  const input = record(value, name);
+  if (input.kind === "none" || input.kind === "all_current") {
+    exactKeys(input, ["kind"], ["kind"], name);
+    return { kind: input.kind };
+  }
+  if (input.kind !== "only" || !Array.isArray(input.entry_ids)) {
+    throw new TypeError(`${name} is invalid`);
+  }
+  exactKeys(input, ["kind", "entry_ids"], ["kind", "entry_ids"], name);
+  if (input.entry_ids.length > 10_000) {
+    throw new TypeError(`${name} contains too many Entry IDs`);
+  }
+  const entryIds = input.entry_ids.map((entryId) => {
+    if (typeof entryId !== "string" || !ENTRY_ID.test(entryId)) {
+      throw new TypeError(`${name} contains an invalid Entry ID`);
+    }
+    return entryId;
+  });
+  return { kind: "only", entry_ids: [...new Set(entryIds)].sort() };
+}
+
+/** Validate and copy the launch ceiling before it crosses the host boundary. */
+export function validateToolAccessScope(value: unknown): ToolAccessScope {
+  const input = record(value, "Tool access scope");
+  if (input.kind === "caller") {
+    exactKeys(input, ["kind"], ["kind"], "Tool access scope");
+    return { kind: "caller" };
+  }
+  if (input.kind !== "restricted" || !isRecord(input.forms)) {
+    throw new TypeError("Tool access scope is invalid");
+  }
+  exactKeys(input, ["kind", "forms"], ["kind", "forms"], "Tool access scope");
+  const formEntries = Object.entries(input.forms);
+  if (formEntries.length > 1_024) {
+    throw new TypeError("Tool access scope contains too many Forms");
+  }
+  const forms: Record<string, ToolFormAccess> = Object.create(null);
+  let entryCount = 0;
+  for (const [formId, rawAccess] of formEntries) {
+    if (!UUID.test(formId)) throw new TypeError("Tool Form ID is invalid");
+    const formAccess = record(rawAccess, "Tool Form access");
+    exactKeys(
+      formAccess,
+      ["read", "create", "update"],
+      ["read", "create", "update"],
+      "Tool Form access",
+    );
+    if (typeof formAccess.create !== "boolean") {
+      throw new TypeError("Tool create access is invalid");
+    }
+    const read = validateToolGrant(formAccess.read, "Tool read grant");
+    const update = validateToolGrant(formAccess.update, "Tool update grant");
+    if (read.kind === "only") entryCount += read.entry_ids.length;
+    if (update.kind === "only") entryCount += update.entry_ids.length;
+    if (entryCount > 10_000) {
+      throw new TypeError("Tool access scope contains too many Entry IDs");
+    }
+    if (update.kind === "all_current" && read.kind !== "all_current") {
+      throw new TypeError("Tool update grant exceeds its read grant");
+    }
+    if (
+      update.kind === "only" &&
+      (read.kind === "none" || (read.kind === "only" &&
+        update.entry_ids.some((entryId) => !read.entry_ids.includes(entryId))))
+    ) {
+      throw new TypeError("Tool update grant exceeds its read grant");
+    }
+    forms[formId] = { read, create: formAccess.create, update };
+  }
+  return { kind: "restricted", forms };
 }
 
 /** Fixed host adapter. Tool input never chooses an HTTP route or authority. */

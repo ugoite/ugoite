@@ -9,9 +9,10 @@ component:
     action: Open Tool from the Entry detail or selected revision
     historical_revision: opens read-only and never restores the revision
     default_access: caller
+    restricted_access: selected readable Forms and Entry grants within current user permissions
   states:
     launch:
-      controls: [open-tool, cancel, close]
+      controls: [caller-access, restricted-access, form-grants, entry-grants, open-tool, cancel, close]
       initial_focus: open-tool
     running:
       source_display: safe-host-built-dom

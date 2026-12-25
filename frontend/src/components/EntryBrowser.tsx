@@ -23,7 +23,7 @@ import { LocalBusyIndicator } from "./LocalBusyIndicator";
 import { ResultPagination } from "./ResultPagination";
 import { UiIcon } from "./UiIcon";
 
-export type EntryBrowserMode = "browse" | "select_one";
+export type EntryBrowserMode = "browse" | "select_one" | "select_many";
 export type EntryBrowserFormLabelsState = "loading" | "ready" | "error";
 
 export interface EntryBrowserProps {
@@ -40,7 +40,12 @@ export interface EntryBrowserProps {
   showEmptyState?: boolean;
   /** State of the optional Space-scoped Form label metadata. */
   formLabelsState?: EntryBrowserFormLabelsState;
+  /** Stable IDs selected by the host for a multi-selection browser. */
+  selectedEntryIds?: readonly string[];
+  /** Optional allow-list for rows that can be toggled in multi-selection. */
+  selectableEntryIds?: readonly string[];
   onSelect?: (row: EntryQueryResult) => void;
+  onToggleSelect?: (row: EntryQueryResult) => void;
 }
 
 const fieldKey = (field: EntryFieldRef): string => JSON.stringify(field);
@@ -299,57 +304,59 @@ export function EntryBrowser(props: EntryBrowserProps) {
         >
           {props.searchControl}
         </Show>
-        <div class="entry-browser-display-actions">
-          <For
-            each={[
-              {
-                mode: "columns" as const,
-                icon: "columns" as const,
-                key: "entryBrowser.columns" as const,
-              },
-              {
-                mode: "filter" as const,
-                icon: "filter" as const,
-                key: "entryBrowser.filter" as const,
-              },
-              {
-                mode: "sort" as const,
-                icon: "sort" as const,
-                key: "entryBrowser.sort" as const,
-              },
-            ]}
-          >
-            {(action) => (
-              <button
-                type="button"
-                class="ui-button ui-button-secondary entry-browser-display-button"
-                aria-label={`${t(action.key)}${
-                  appliedCount(action.mode) > 0
-                    ? `, ${
-                      t("entryBrowser.appliedCount", {
-                        count: appliedCount(action.mode),
-                      })
-                    }`
-                    : ""
-                }`}
-                title={t(action.key)}
-                aria-haspopup="dialog"
-                aria-expanded={dialogMode() === action.mode}
-                onClick={(event) => {
-                  setDialogTrigger(event.currentTarget);
-                  setDialogMode(action.mode);
-                }}
-              >
-                <UiIcon name={action.icon} />
-                <Show when={appliedCount(action.mode) > 0}>
-                  <span class="entry-browser-count-badge" aria-hidden="true">
-                    {appliedCount(action.mode)}
-                  </span>
-                </Show>
-              </button>
-            )}
-          </For>
-        </div>
+        <Show when={mode() !== "select_many"}>
+          <div class="entry-browser-display-actions">
+            <For
+              each={[
+                {
+                  mode: "columns" as const,
+                  icon: "columns" as const,
+                  key: "entryBrowser.columns" as const,
+                },
+                {
+                  mode: "filter" as const,
+                  icon: "filter" as const,
+                  key: "entryBrowser.filter" as const,
+                },
+                {
+                  mode: "sort" as const,
+                  icon: "sort" as const,
+                  key: "entryBrowser.sort" as const,
+                },
+              ]}
+            >
+              {(action) => (
+                <button
+                  type="button"
+                  class="ui-button ui-button-secondary entry-browser-display-button"
+                  aria-label={`${t(action.key)}${
+                    appliedCount(action.mode) > 0
+                      ? `, ${
+                        t("entryBrowser.appliedCount", {
+                          count: appliedCount(action.mode),
+                        })
+                      }`
+                      : ""
+                  }`}
+                  title={t(action.key)}
+                  aria-haspopup="dialog"
+                  aria-expanded={dialogMode() === action.mode}
+                  onClick={(event) => {
+                    setDialogTrigger(event.currentTarget);
+                    setDialogMode(action.mode);
+                  }}
+                >
+                  <UiIcon name={action.icon} />
+                  <Show when={appliedCount(action.mode) > 0}>
+                    <span class="entry-browser-count-badge" aria-hidden="true">
+                      {appliedCount(action.mode)}
+                    </span>
+                  </Show>
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <Show when={props.toolbarNavigation}>
           <div class="entry-browser-toolbar-navigation">
             {props.toolbarNavigation}
@@ -466,11 +473,20 @@ export function EntryBrowser(props: EntryBrowserProps) {
           tableLabel={t("entryBrowser.pagination")}
           selectedEntryId={selectedEntryId()}
           onSelectEntry={(row) => setSelectedEntryId(row.id)}
-          trailingAction={mode() === "select_one" ? "confirm" : "open"}
+          trailingAction={mode() === "select_many"
+            ? "toggle"
+            : mode() === "select_one"
+            ? "confirm"
+            : "open"}
           openLabel={t("entryBrowser.openEntry")}
           confirmLabel={t("entryBrowser.confirm")}
+          toggleSelectedLabel={t("entryBrowser.removeEntry")}
+          toggleUnselectedLabel={t("entryBrowser.selectEntry")}
+          selectedEntryIds={props.selectedEntryIds}
+          selectableEntryIds={props.selectableEntryIds}
           busy={loadingState()}
           onOpenEntry={(row) => props.onSelect?.(row)}
+          onToggleEntry={(row) => props.onToggleSelect?.(row)}
         />
       </Show>
       <ResultPagination

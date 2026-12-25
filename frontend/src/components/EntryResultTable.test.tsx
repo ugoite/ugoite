@@ -1,5 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@solidjs/testing-library";
 import { describe, expect, it, vi } from "vitest";
 import { EntryResultTable } from "./EntryResultTable";
 import type { EntryQueryResult } from "~/lib/entry-query";
@@ -138,6 +144,37 @@ describe("EntryResultTable", () => {
     fireEvent.click(action);
     expect(onOpenEntry).toHaveBeenCalledTimes(1);
     expect(onSelectEntry).not.toHaveBeenCalled();
+  });
+
+  it("toggles many stable Entry selections and disables IDs outside the read grant", () => {
+    const onToggleEntry = vi.fn();
+    render(() => (
+      <EntryResultTable
+        columns={columns}
+        rows={rows(2)}
+        pageIdentity="entry-page-scope"
+        tableLabel="Scope entries"
+        trailingAction="toggle"
+        toggleSelectedLabel="Remove entry from scope"
+        toggleUnselectedLabel="Add entry to scope"
+        selectedEntryIds={["entry-0"]}
+        selectableEntryIds={["entry-0"]}
+        onToggleEntry={onToggleEntry}
+      />
+    ));
+    const selected = screen.getByRole("button", {
+      name: "Remove entry from scope",
+    });
+    expect(selected).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("row", { name: /Entry 0/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    fireEvent.click(selected);
+    expect(onToggleEntry).toHaveBeenCalledTimes(1);
+    expect(onToggleEntry.mock.calls[0][0].id).toBe("entry-0");
+    expect(screen.getByRole("button", { name: "Add entry to scope" }))
+      .toBeDisabled();
   });
 
   it("moves keyboard focus between row actions", async () => {

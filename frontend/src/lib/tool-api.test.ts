@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { validateToolEntryPageRequest } from "./tool-api";
+import {
+  validateToolAccessScope,
+  validateToolEntryPageRequest,
+} from "./tool-api";
 
 const formId = "11111111-1111-4111-8111-111111111111";
+const entryId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 describe("validateToolEntryPageRequest", () => {
   it("rebuilds a bounded canonical query DTO", () => {
@@ -73,5 +77,62 @@ describe("validateToolEntryPageRequest", () => {
         limit: 101,
       })
     ).toThrow(/limit/i);
+  });
+});
+
+describe("validateToolAccessScope", () => {
+  it("rebuilds restricted scope with stable IDs and an update subset", () => {
+    expect(validateToolAccessScope({
+      kind: "restricted",
+      forms: {
+        [formId]: {
+          read: { kind: "only", entry_ids: [entryId, entryId] },
+          create: true,
+          update: { kind: "only", entry_ids: [entryId] },
+        },
+      },
+    })).toEqual({
+      kind: "restricted",
+      forms: {
+        [formId]: {
+          read: { kind: "only", entry_ids: [entryId] },
+          create: true,
+          update: { kind: "only", entry_ids: [entryId] },
+        },
+      },
+    });
+  });
+
+  it("rejects authority fields, malformed IDs, and update outside read", () => {
+    expect(() =>
+      validateToolAccessScope({
+        kind: "caller",
+        capability: "forged",
+      })
+    ).toThrow(/unsupported fields/i);
+    expect(() =>
+      validateToolAccessScope({
+        kind: "restricted",
+        forms: {
+          [formId]: {
+            read: { kind: "only", entry_ids: ["bad id"] },
+            create: false,
+            update: { kind: "none" },
+          },
+        },
+      })
+    ).toThrow(/Entry ID/i);
+    expect(() =>
+      validateToolAccessScope({
+        kind: "restricted",
+        forms: {
+          [formId]: {
+            read: { kind: "none" },
+            create: false,
+            update: { kind: "only", entry_ids: [entryId] },
+          },
+        },
+      })
+    ).toThrow(/exceeds its read grant/i);
   });
 });

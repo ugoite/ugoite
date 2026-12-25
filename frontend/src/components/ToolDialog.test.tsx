@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   startToolRuntime: vi.fn(),
   stop: vi.fn(),
   sendUiEvent: vi.fn(),
+  listForms: vi.fn(),
 }));
 
 vi.mock("~/lib/tool-api", () => ({
@@ -25,6 +26,11 @@ vi.mock("~/lib/tool-api", () => ({
 
 vi.mock("~/lib/tool-runtime/bridge", () => ({
   startToolRuntime: mocks.startToolRuntime,
+}));
+
+vi.mock("~/lib/ugoite-client", () => ({
+  entryApi: { query: vi.fn() },
+  formApi: { list: mocks.listForms },
 }));
 
 describe("ToolDialog", () => {
@@ -43,6 +49,14 @@ describe("ToolDialog", () => {
       spaceId: "space-1",
       capability: "opaque-capability",
     });
+    mocks.listForms.mockResolvedValue([{
+      id: "11111111-1111-4111-8111-111111111111",
+      name: "Orders",
+      version: 1,
+      template: "",
+      fields: {},
+      allow_extra_attributes: "deny",
+    }]);
     mocks.startToolRuntime.mockReturnValue({
       frame: document.createElement("iframe"),
       sendUiEvent: mocks.sendUiEvent,
@@ -70,6 +84,7 @@ describe("ToolDialog", () => {
       "space-1",
       "tool-1",
       "revision-2",
+      { kind: "caller" },
     );
     expect(mocks.startToolRuntime.mock.calls[0][1]).toContain("tool.ui.on");
 
@@ -119,5 +134,50 @@ describe("ToolDialog", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mocks.startToolRuntime).not.toHaveBeenCalled();
+  });
+
+  it("passes only the selected launch ceiling to the Tool run", async () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-2"
+        source={source}
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    fireEvent.click(
+      within(dialog).getByRole("radio", { name: "Restrict access" }),
+    );
+    const formToggle = await within(dialog).findByRole("checkbox", {
+      name: "Orders",
+    });
+    fireEvent.click(formToggle);
+    fireEvent.change(within(dialog).getByLabelText("Read"), {
+      target: { value: "all_current" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Update"), {
+      target: { value: "all_current" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    expect(mocks.openToolRun).toHaveBeenCalledWith(
+      "space-1",
+      "tool-1",
+      "revision-2",
+      {
+        kind: "restricted",
+        forms: {
+          "11111111-1111-4111-8111-111111111111": {
+            read: { kind: "all_current" },
+            create: false,
+            update: { kind: "all_current" },
+          },
+        },
+      },
+    );
   });
 });

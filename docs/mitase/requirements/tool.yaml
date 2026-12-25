@@ -12,12 +12,24 @@ requirements:
         - spec:FEAT-TOOL-001#target.exact-revision-classification
         - spec:FEAT-TOOL-001#target.tool-dialog
       fixed-caller-api:
-        statement: The client host opens the exact revision with the caller's current authorization by default and accepts only the fixed read DTOs, without exposing capability, Space selection, actor, route selection, or write publication to Tool code.
+        statement: The client host opens the exact revision with the caller's current authorization by default, and can send a narrower launch ceiling; it accepts only fixed API DTOs without exposing capability, Space selection, actor, route selection, or write publication to Tool code.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default
         - POL-011#rule.default
         implements:
+        - spec:FEAT-TOOL-001#target.tool-dialog
+        - spec:FEAT-TOOL-001#target.host-api
+      launch-access-ceiling:
+        statement: A user can restrict one Tool launch to selected readable Forms, Entry read grants, and permitted create or update grants; stable Entry IDs are used, update is contained by read, and historical launches cannot request writes.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.launch-access-scope
+        - spec:FEAT-TOOL-001#target.launch-api-scope
         - spec:FEAT-TOOL-001#target.tool-dialog
         - spec:FEAT-TOOL-001#target.host-api
       safe-host-rendering:

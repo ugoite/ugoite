@@ -14,6 +14,12 @@ never returned as a navigable HTML document, published as an asset, or evaluated
 on the server. The fixed runtime shell is application code; a Tool is data read
 through the signed-in user's existing Knowledge access.
 
+Each launch uses the caller's current Knowledge permissions by default. The
+user can choose a narrower set of Forms and Entry read, create, and update
+grants for that run. An update grant must fit inside the read grant. The
+server intersects that ceiling with the caller's current authorization on
+every request; a Tool cannot inspect or change the ceiling.
+
 The source declares exactly one `<meta name="ugoite-api" content="1">`.
 JavaScript uses the fixed `tool.forms` and `tool.entries` API and the `tool.ui`
 render and event API. It cannot select a network route or provide an actor,
