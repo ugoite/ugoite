@@ -9,6 +9,14 @@ export type SpaceChange = {
   reverts_change_id: string | null;
   run_id: string | null;
   created_at_micros: number;
+  source: SpaceChangeSource | null;
+};
+
+/** Descriptive origin for a Change; it does not grant access to the source. */
+export type SpaceChangeSource = {
+  kind: "tool";
+  entry_id: string;
+  revision_id: string;
 };
 
 export type SpaceChangeDescriptor = Pick<
@@ -18,6 +26,7 @@ export type SpaceChangeDescriptor = Pick<
   | "reverts_change_id"
   | "run_id"
   | "created_at_micros"
+  | "source"
 >;
 
 export type SpaceChangeComparedValue = {
@@ -102,6 +111,15 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 
 const asString = (value: unknown): string | null =>
   typeof value === "string" ? value : null;
+
+const decodeSource = (value: unknown): SpaceChangeSource | null => {
+  const source = asRecord(value);
+  if (source.kind !== "tool") return null;
+  const entryId = asString(source.entry_id);
+  const revisionId = asString(source.revision_id);
+  if (!entryId?.trim() || !revisionId?.trim()) return null;
+  return { kind: "tool", entry_id: entryId, revision_id: revisionId };
+};
 
 const requiredString = (value: unknown, field: string): string => {
   const result = asString(value);
@@ -198,6 +216,7 @@ const decodeQueryRow = (value: unknown): SpaceChangeQueryRow => {
         change.created_at_micros,
         "change.created_at_micros",
       ),
+      source: decodeSource(change.source),
     },
     publication: {
       generation: requiredNumber(
@@ -273,6 +292,7 @@ const decodeInspection = (value: unknown): SpaceChangeInspection => {
         change.created_at_micros,
         "change.created_at_micros",
       ),
+      source: decodeSource(change.source),
     },
     target_visibility: targetVisibility,
     summary: decodeSummary(row.summary ?? null),
@@ -321,6 +341,7 @@ export const changeApi = {
         created_at_micros: typeof change.created_at_micros === "number"
           ? change.created_at_micros
           : 0,
+        source: decodeSource(change.source),
       };
     });
   },

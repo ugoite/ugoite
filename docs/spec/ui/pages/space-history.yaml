@@ -39,11 +39,19 @@ components:
         - confirmed field-change breakdown
         - affected Entry selector and selected Entry diff
         - related Changes in the same Run when present
+        - Tool source row when the selected Change carries Tool provenance
+      tool_source:
+        source: change.inspect.change.source
+        authorize: fresh caller-authorized exact Entry revision read with matching revision_id and Tool classification
+        destination: /spaces/{space_id}/entries/{entry_id}/history/{revision_id}
+        identifiers: never rendered in labels, accessible names, or technical details
       states:
         loading: localized status inside the dialog
         inspection-error: localized alert while the dialog remains open
         affected-entry-error: localized alert beside the selected Entry diff
         target-page-loading: separate localized status
+        tool-source-loading: localized status while the exact revision is read
+        tool-source-unavailable: localized neutral status when read is denied, missing, mismatched, or not a Tool
       technical_identifiers:
         presentation: native collapsed disclosure
         label: localized Technical info

@@ -1625,6 +1625,25 @@ textarea {
 .history-detail-content section {
   margin-bottom: 22px;
 }
+.history-tool-source dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+}
+.history-tool-source dt {
+  font-weight: 600;
+}
+.history-tool-source dd {
+  margin: 0;
+}
+.history-tool-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
 .history-summary-list, .history-affected-list, .history-related-list {
   list-style: none;
   padding: 0;

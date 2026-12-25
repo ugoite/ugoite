@@ -16,7 +16,11 @@ import type {
 } from "./entry-query";
 import { normalizeEntryRecord, normalizeTimestamp } from "./date-format";
 import { buildStructuredEntryFields } from "./entry-input";
-import { protocolFetch, UgoiteApiError } from "./ugoite-client/protocol";
+import {
+  protocolFetch,
+  UgoiteApiError,
+  type ProtocolFetchOptions,
+} from "./ugoite-client/protocol";
 
 type EntryResponse = Entry;
 
@@ -226,13 +230,14 @@ export const entryApi = {
     entryId: string,
     revisionId: string,
     pin?: string,
+    options?: ProtocolFetchOptions,
   ): Promise<EntryRevisionContent> {
     return await protocolFetch<EntryRevisionContent>("entry.revision", {
       space_id: spaceId,
       entry_id: entryId,
       revision_id: revisionId,
       ...(pin ? { pin } : {}),
-    });
+    }, undefined, options);
   },
 
   async restore(
