@@ -149,8 +149,8 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     assert_eq!(
         created
             .as_object()
-            .map(|value| value.keys().map(String::as_str).collect::<Vec<_>>()),
-        Some(vec!["change_id", "id", "revision_id"]),
+            .map(|value| { value.keys().map(String::as_str).collect::<BTreeSet<_>>() }),
+        Some(BTreeSet::from(["change_id", "id", "revision_id"])),
         "local write results match the remote Tool API"
     );
     assert_eq!(created["change_id"], "local-tool-create");
@@ -252,8 +252,8 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     assert_eq!(
         updated
             .as_object()
-            .map(|value| value.keys().map(String::as_str).collect::<Vec<_>>()),
-        Some(vec!["change_id", "id", "revision_id"]),
+            .map(|value| { value.keys().map(String::as_str).collect::<BTreeSet<_>>() }),
+        Some(BTreeSet::from(["change_id", "id", "revision_id"])),
         "local write results match the remote Tool API"
     );
     assert_eq!(updated["change_id"], "local-tool-update");
