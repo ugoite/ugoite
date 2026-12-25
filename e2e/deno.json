@@ -4,7 +4,7 @@
     "install:browsers:ci": "bash scripts/install-ci-browsers.sh",
     "docsite:navigation:raw": "deno run --node-modules-dir=none -A @playwright/test test docsite-mobile-nav.test.ts docsite-links.test.ts",
     "docsite:navigation": "bash scripts/run-docsite-navigation.sh",
-    "smoke": "deno run --node-modules-dir=none -A @playwright/test test smoke.test.ts entry-query-late-response.test.ts",
+    "smoke": "deno run --node-modules-dir=none -A @playwright/test test smoke.test.ts tool-runtime.test.ts entry-query-late-response.test.ts",
     "late-query-response": "deno run --node-modules-dir=none -A @playwright/test test entry-query-late-response.test.ts",
     "entries": "deno run --node-modules-dir=none -A @playwright/test test entries.test.ts",
     "navigation": "deno run --node-modules-dir=none -A @playwright/test test navigation.test.ts",
