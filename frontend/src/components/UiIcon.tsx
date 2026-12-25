@@ -24,6 +24,7 @@ export type UiIconName =
   | "trash"
   | "edit"
   | "preview"
+  | "play"
   | "download"
   | "close"
   | "arrow-up"
@@ -185,6 +186,7 @@ const paths: Record<UiIconName, () => JSX.Element> = {
       <circle cx="12" cy="12" r="2.5" />
     </>
   ),
+  play: () => <path d="M7 4.75v14.5L19 12 7 4.75z" />,
   download: () => (
     <>
       <path d="M12 3v12" />

@@ -14,16 +14,15 @@ user-chosen slugs and internal Space UIDs, is specified in
 `components/space-selection.yaml`.
 
 FormTable's Form-field columns, optional timestamps, and accessible column
-picker are described in `components/form-table.yaml`.
-The Form-owned asset reference field's human labels and hidden Asset ID boundary
-are described in `components/asset-field.yaml`.
-The shared visual and accessibility contract for source-native Entry and SQL
-result tables is in `components/result-table.yaml`. The shared SQL editing,
-parameter, preview, and result contract is in `components/sql-workspace.yaml`.
-These files do not imply manual screen-reader validation. The
-[compact-control browser evidence](compact-controls-evidence.md) records its
-9 tested surfaces, the 320px effective-width proxy, and the remaining manual
-screen-reader gap.
+picker are described in `components/form-table.yaml`. The Form-owned asset
+reference field's human labels and hidden Asset ID boundary are described in
+`components/asset-field.yaml`. The shared visual and accessibility contract for
+source-native Entry and SQL result tables is in `components/result-table.yaml`.
+The shared SQL editing, parameter, preview, and result contract is in
+`components/sql-workspace.yaml`. These files do not imply manual screen-reader
+validation. The [compact-control browser evidence](compact-controls-evidence.md)
+records its 9 tested surfaces, the 320px effective-width proxy, and the
+remaining manual screen-reader gap.
 
 The current browser is server-backed and authenticated. Shared navigation and
 the Browser Konase panel reference are described in
@@ -35,36 +34,37 @@ actions, recovery, and transient authentication states are described in
 one-time Recovery Code handoff are described in
 `components/space-access-recovery.yaml`; the `/recover/account` factor form and
 one-time Recovery Code handoff are described in
-`components/account-recovery.yaml`;
-first-run administrator setup and its recovery handoff are described in
-`components/setup.yaml`. The `/device` consent context and hidden identifier
-boundaries are described in `components/device-approval.yaml`. Account security
-credential tabs and identifier disclosure are described in
-`components/account-security.yaml`; the `/step-up` CLI approval task and its
-opaque challenge boundary are described in `components/step-up.yaml`. The
-shared compact utility toolbar is
-described in `components/action-icon-bar.yaml`; the EntryBrowser result-table
-contract is in `components/entry-browser.yaml`, and the editable Form-scoped
-table contract is in `components/form-table.yaml`. Row Reference selected and
-candidate labels and their stable-ID boundary are described in
-`components/row-reference-select.yaml`. The invitation Join surface is
-described in `components/invitation-join.yaml`; page files live under
-`pages/`. The persistent shell owns visible section context on Space-scoped
-routes: pages must not restate the active section identity. Pages own nested
-object or task identity. The mobile bottom bar changes the navigation mechanism
-without changing context ownership. The unauthenticated root route offers a
-single Login action; `/login` owns authentication methods, authentication state,
-and recovery. Space selection follows authentication. Product overview lives in
-Docs, the single documentation authority; `/about` redirects there. The
-Space-scoped shell groups Assets and Forms under Knowledge on desktop, with
-Assets in the mobile More menu. Route behavior, API calls, loading/error states
-remain authoritative in the corresponding TSX files and tests.
+`components/account-recovery.yaml`; first-run administrator setup and its
+recovery handoff are described in `components/setup.yaml`. The `/device` consent
+context and hidden identifier boundaries are described in
+`components/device-approval.yaml`. Account security credential tabs and
+identifier disclosure are described in `components/account-security.yaml`; the
+`/step-up` CLI approval task and its opaque challenge boundary are described in
+`components/step-up.yaml`. The shared compact utility toolbar is described in
+`components/action-icon-bar.yaml`; the EntryBrowser result-table contract is in
+`components/entry-browser.yaml`, and the editable Form-scoped table contract is
+in `components/form-table.yaml`. Row Reference selected and candidate labels and
+their stable-ID boundary are described in
+`components/row-reference-select.yaml`. HTML Tool launch and host-owned
+rendering are described in `components/html-tool-dialog.yaml`. The invitation
+Join surface is described in `components/invitation-join.yaml`; page files live
+under `pages/`. The persistent shell owns visible section context on
+Space-scoped routes: pages must not restate the active section identity. Pages
+own nested object or task identity. The mobile bottom bar changes the navigation
+mechanism without changing context ownership. The unauthenticated root route
+offers a single Login action; `/login` owns authentication methods,
+authentication state, and recovery. Space selection follows authentication.
+Product overview lives in Docs, the single documentation authority; `/about`
+redirects there. The Space-scoped shell groups Assets and Forms under Knowledge
+on desktop, with Assets in the mobile More menu. Route behavior, API calls,
+loading/error states remain authoritative in the corresponding TSX files and
+tests.
 
 Implemented page routes include Space home/dashboard, Form-first New Entry,
-Entries and history/restore, the
-list-only Forms list with form-scoped Entry lists and column types,
-keyword/advanced search, saved SQL and saved queries, the Form-owned Asset
-reference workspace, persistent Settings sections, and connection testing.
+Entries and history/restore, the list-only Forms list with form-scoped Entry
+lists and column types, keyword/advanced search, saved SQL and saved queries,
+the Form-owned Asset reference workspace, persistent Settings sections, and
+connection testing.
 
 When changing a route:
 

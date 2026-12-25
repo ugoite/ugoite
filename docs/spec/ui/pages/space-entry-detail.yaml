@@ -40,7 +40,7 @@ components:
       type: toolbar
       component: ActionIconBar
       reference: ../components/action-icon-bar.yaml
-      description: Save and Delete keep visible labels. History and Info use named icon-only utility controls. Delete retains danger styling and confirmation.
+      description: Save and Delete keep visible labels. History and Info use named icon-only utility controls. A saved Entry whose exact current revision has one string field marked `ugoite.tool.html` adds Open Tool; dirty source edits disable launch until saved. Delete retains danger styling and confirmation.
       keyboard_shortcut_scope: Entry editor and associated action bar only; unrelated shell controls do not trigger or consume Save shortcuts.
       actions:
         - id: save
@@ -64,6 +64,12 @@ components:
           presentation: icon-label
           danger: true
           confirmation: required
+        - id: open-tool
+          type: button
+          presentation: icon-label
+          visible_when: exact-current-revision-is-html-tool
+          source: entry.revision using that revision's historical Form definition
+          opens: html-tool-dialog
       save_status:
         id: entry-save-status
         role: status

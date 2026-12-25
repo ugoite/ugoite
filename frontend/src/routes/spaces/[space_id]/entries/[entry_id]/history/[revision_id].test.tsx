@@ -1,5 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
 import { entryApi, spaceApi } from "~/lib/ugoite-client";
@@ -142,6 +148,44 @@ describe("entry revision review route", () => {
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith("/spaces/default/entries/entry-1")
     );
+  });
+
+  it("opens a Tool from the exact historical revision with a read-only marker", async () => {
+    vi.mocked(entryApi.getRevision).mockResolvedValueOnce({
+      revision_id: "rev-old",
+      timestamp: "2026-01-01T00:00:00Z",
+      form: "Tool",
+      form_id: "11111111-1111-4111-8111-111111111111",
+      form_version: 2,
+      form_definition: {
+        id: "11111111-1111-4111-8111-111111111111",
+        name: "Tool",
+        version: 2,
+        template: "",
+        allow_extra_attributes: "deny",
+        fields: {
+          Source: {
+            type: "string",
+            required: true,
+            semantic_role: "ugoite.tool.html",
+          },
+        },
+      },
+      operation: "upsert",
+      markdown: "",
+      fields: {
+        Source:
+          '<meta name="ugoite-api" content="1"><script>tool.ui.on("click", "run", () => {})</script>',
+      },
+    });
+    render(() => <SpaceEntryRevisionRoute />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open Tool" }));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText("Read-only")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Open Tool" }))
+      .toBeInTheDocument();
   });
 
   it("REQ-UX-ENTRY-HISTORY-001: keeps exact revision and actor IDs in collapsed details and copies them", async () => {

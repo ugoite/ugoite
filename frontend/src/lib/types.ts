@@ -217,6 +217,9 @@ export interface EntryRevisionContent {
   parent_revision_id?: string | null;
   timestamp?: string | number;
   form?: string;
+  form_id?: string;
+  form_version?: number;
+  form_definition?: Form;
   tags?: string[];
   operation?: string;
   restored_from?: string | null;
@@ -272,6 +275,8 @@ export interface FormField {
   required: boolean;
   /** Human label; the backend falls back to the field name when omitted. */
   label?: string;
+  /** Semantic role for host-owned Form behavior, when declared. */
+  semantic_role?: string;
   /** Deprecated fields remain readable but are not required for new entries. */
   deprecated?: boolean;
   target_form?: string;

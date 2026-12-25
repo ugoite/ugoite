@@ -1,4 +1,8 @@
-import { type ParsedToolDocument, parseToolDocument } from "./markup";
+import {
+  type ParsedToolDocument,
+  parseToolDocument,
+  parseToolMarkup,
+} from "./markup";
 
 export const TOOL_RUNNER_PATH = "/_ugoite/tool-runner";
 export const TOOL_RUNTIME_MAX_ARGS_BYTES = 1_000_000;
@@ -21,7 +25,7 @@ export type ToolUiEventType = "click" | "change" | "input" | "submit";
 export type ToolUiEvent = {
   value?: string;
   checked?: boolean;
-  values?: Record<string, string | boolean>;
+  values?: Record<string, string | boolean | string[]>;
 };
 
 export type ToolApiCall = {
@@ -178,7 +182,7 @@ export const startToolRuntime = (
         ) {
           throw new TypeError("Tool UI markup is invalid");
         }
-        const parsed = parseToolDocument(message.args.markup);
+        const parsed = parseToolMarkup(message.args.markup);
         await callbacks.onRender(parsed);
         respond(requestId as number, true, { rendered: true });
         return;

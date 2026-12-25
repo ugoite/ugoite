@@ -1,11 +1,18 @@
 ---
-title: 'HTML Tool API v1'
+title: "HTML Tool API v1"
 ---
 
 An HTML Tool is a normal Form-backed Entry. Its source is a `string` field with
 `semantic_role: "ugoite.tool.html"`. Ugoite reads one exact Entry revision and
 its historical Form definition through the ordinary authorized Knowledge read
 path. The source is never returned as an HTML page or executable Asset.
+
+The Entry owns the Tool, its title, Form identity, values, and immutable source
+history. The Browser opens the exact saved revision from the Entry surface. It
+does not download or open a local file. The fixed Ugoite runner is application
+code; the saved HTML remains revision data, and the Browser constructs its
+surface from the parser-approved node tree. A historical revision may be opened
+for review, but it is not restored as part of opening and cannot publish writes.
 
 ## Run context
 
@@ -18,41 +25,41 @@ cannot edit the launch ceiling or reuse a capability as another user. No actor,
 credential, Space selection, or arbitrary API path is accepted from Tool code.
 The API client exposes only the operations listed below to the Tool host.
 
-`Caller` uses the caller's current Knowledge authorization. `Restricted`
-contains stable Form IDs and, for read/update, optional Entry ID allow-lists.
-`None` denies an operation, `AllCurrent` allows all currently existing Entries
-in that Form, and `Only` allows the listed IDs. Update must be contained in the
-read grant because a Tool update requires the caller to read the current Entry.
-Create is a separate Form-level boolean. The storage query intersects this
-ceiling with current ACL scopes before query planning and paging; each
-continuation is bound to the ceiling. The current ACL is checked again on every
-request.
+`Caller` is the default and uses the caller's current Knowledge authorization.
+`Restricted` contains stable Form IDs and, for read/update, optional Entry ID
+allow-lists. `None` denies an operation, `AllCurrent` allows all currently
+existing Entries in that Form, and `Only` allows the listed IDs. Update must be
+contained in the read grant because a Tool update requires the caller to read
+the current Entry. Create is a separate Form-level boolean. The storage query
+intersects this ceiling with current ACL scopes before query planning and
+paging; each continuation is bound to the ceiling. The current ACL is checked
+again on every request.
 
 ## Operations
 
-All operations use JSON `POST` requests under
-`/spaces/{space_id}/tools/`. They require an authenticated caller.
+All operations use JSON `POST` requests under `/spaces/{space_id}/tools/`. They
+require an authenticated caller.
 
-| Operation | Route suffix | Purpose |
-| --- | --- | --- |
-| `tool.runs.open` | `runs/open` | Open a Tool revision and mint its immutable run capability |
-| `tool.forms.list` | `forms/list` | List caller-readable Forms allowed by this run |
-| `tool.forms.get` | `forms/get` | Read a Form definition by stable Form ID |
-| `tool.entries.query` | `entries/query` | Run canonical EntryQuery within the run ceiling |
-| `tool.entries.get` | `entries/get` | Read the exact current Entry revision |
-| `tool.entries.create` | `entries` | Propose and publish a Form-backed Entry create |
-| `tool.entries.patch` | `entries/patch` | Propose and publish a partial Entry update |
+| Operation             | Route suffix    | Purpose                                                    |
+| --------------------- | --------------- | ---------------------------------------------------------- |
+| `tool.runs.open`      | `runs/open`     | Open a Tool revision and mint its immutable run capability |
+| `tool.forms.list`     | `forms/list`    | List caller-readable Forms allowed by this run             |
+| `tool.forms.get`      | `forms/get`     | Read a Form definition by stable Form ID                   |
+| `tool.entries.query`  | `entries/query` | Run canonical EntryQuery within the run ceiling            |
+| `tool.entries.get`    | `entries/get`   | Read the exact current Entry revision                      |
+| `tool.entries.create` | `entries`       | Propose and publish a Form-backed Entry create             |
+| `tool.entries.patch`  | `entries/patch` | Propose and publish a partial Entry update                 |
 
 Entry create and patch inputs name fields by stable Field ID and include the
 Form ID and Form version used to prepare the values. Patch also requires the
 Entry's base Revision ID. The server maps Field IDs to the current Form
 definition, applies shared Core validation, and rejects stale coordinates or
 scope violations. The Tool cannot choose the authenticated actor or Change
-source. The host creates a Change ID; the server records the authenticated
-actor and the source Tool Entry/revision and returns the committed Entry,
-Revision, and Change identities.
-The durable Change descriptor keeps the Tool source reference as provenance;
-that reference is descriptive and never grants Knowledge access.
+source. The host creates a Change ID; the server records the authenticated actor
+and the source Tool Entry/revision and returns the committed Entry, Revision,
+and Change identities. The durable Change descriptor keeps the Tool source
+reference as provenance; that reference is descriptive and never grants
+Knowledge access.
 
 The write API does not expose delete, Form mutation, sharing, credentials,
 arbitrary HTTP, or general REST passthrough.

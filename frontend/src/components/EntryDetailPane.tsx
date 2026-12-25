@@ -13,6 +13,7 @@ import { AssetField } from "~/components/AssetField";
 import { ActionIconBar } from "~/components/ActionIconBar";
 import { BackLink } from "~/components/BackLink";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
+import { ToolDialog } from "~/components/ToolDialog";
 import {
   createEntryFieldInputId,
   type EntryFieldDescriptor,
@@ -38,9 +39,15 @@ import {
   isActiveRequiredField,
   validateEntryDraftViaWasm,
 } from "~/lib/entry-validation";
-import type { Entry, Form, FormField, StructuredEntryFields } from "~/lib/types";
+import type {
+  Entry,
+  Form,
+  FormField,
+  StructuredEntryFields,
+} from "~/lib/types";
 import { isAssetReferenceListField } from "~/lib/asset-reference";
 import { formatUserFacingError } from "~/lib/user-facing-error";
+import { htmlToolSource } from "~/lib/tool-source";
 import {
   clearCreateEntryDraftSession,
   createEntryDraftSessionKey,
@@ -254,6 +261,29 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       }
     },
   );
+  const [toolRevision] = createResource(
+    () => {
+      const savedEntry = remoteEntry();
+      const entryId = props.entryId?.() ?? "";
+      return savedEntry && entryId
+        ? {
+          spaceId: props.spaceId(),
+          entryId,
+          revisionId: savedEntry.revision_id,
+        }
+        : null;
+    },
+    async (coordinates) =>
+      await entryApi.getRevision(
+        coordinates.spaceId,
+        coordinates.entryId,
+        coordinates.revisionId,
+      ),
+  );
+  const savedToolSource = createMemo(() =>
+    toolRevision() ? htmlToolSource(toolRevision()!) : null
+  );
+  const [toolDialogOpen, setToolDialogOpen] = createSignal(false);
 
   const isCreateMode = createMemo(() =>
     !createdEntry() && Boolean(props.createForm?.())
@@ -737,8 +767,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
 
   let entryEditorRoot: HTMLDivElement | undefined;
   const handleSaveShortcut = (event: KeyboardEvent) => {
-    const matchesSaveShortcut =
-      (event.metaKey || event.ctrlKey) &&
+    const matchesSaveShortcut = (event.metaKey || event.ctrlKey) &&
       !event.altKey &&
       !event.shiftKey &&
       event.key.toLowerCase() === "s";
@@ -762,7 +791,9 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
 
   if (typeof document !== "undefined") {
     document.addEventListener("keydown", handleSaveShortcut);
-    onCleanup(() => document.removeEventListener("keydown", handleSaveShortcut));
+    onCleanup(() =>
+      document.removeEventListener("keydown", handleSaveShortcut)
+    );
   }
 
   const openDeleteConfirm = () => {
@@ -1076,6 +1107,17 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     class: "ui-entry-tool ui-entry-tool-danger",
                     onClick: openDeleteConfirm,
                   },
+                  ...(savedToolSource()
+                    ? [{
+                      key: "tool",
+                      label: t("entryDetail.action.toolShort"),
+                      accessibleName: t("entryDetail.openTool"),
+                      icon: "play" as const,
+                      class: "ui-entry-tool",
+                      disabled: isDirty() || isSaving(),
+                      onClick: () => setToolDialogOpen(true),
+                    }]
+                    : []),
                 ]}
               />
               <Show when={isSaving() || saveNotice()}>
@@ -1333,6 +1375,16 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         onConfirm={confirmLeave}
         onClose={cancelLeave}
       />
+      <Show when={toolDialogOpen() && savedToolSource() && toolRevision()}>
+        <ToolDialog
+          open={toolDialogOpen()}
+          spaceId={props.spaceId()}
+          entryId={props.entryId?.() ?? ""}
+          revisionId={toolRevision()!.revision_id}
+          source={savedToolSource()!}
+          onClose={() => setToolDialogOpen(false)}
+        />
+      </Show>
     </div>
   );
   /* v8 ignore stop */

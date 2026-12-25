@@ -64,6 +64,7 @@ vi.mock("~/lib/ugoite-client", () => {
   return {
     entryApi: {
       get: vi.fn(),
+      getRevision: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
@@ -147,6 +148,54 @@ describe("EntryDetailPane safety/recovery", () => {
     }
     expect(remove).toHaveClass("tool-danger");
     expect(container.querySelectorAll(".actionbar")).toHaveLength(1);
+  });
+
+  it("offers Open Tool from the saved revision's historical Form definition", async () => {
+    const currentForm: Form = {
+      id: "00000000-0000-7000-8000-000000000003",
+      name: "ToolForm",
+      version: 2,
+      template: "# ToolForm\n\n## Source\n",
+      fields: { Source: { id: 102, type: "string", required: true } },
+      allow_extra_attributes: "deny",
+    };
+    (entryApi.get as ReturnType<typeof vi.fn>).mockResolvedValue(
+      storedEntry({ form: "ToolForm", fields: { Source: "saved source" } }),
+    );
+    (entryApi.getRevision as ReturnType<typeof vi.fn>).mockResolvedValue({
+      revision_id: "rev-1",
+      markdown: "",
+      form_id: currentForm.id,
+      form_version: 1,
+      form_definition: {
+        ...currentForm,
+        version: 1,
+        fields: {
+          Source: {
+            id: 102,
+            type: "string",
+            required: true,
+            semantic_role: "ugoite.tool.html",
+          },
+        },
+      },
+      fields: {
+        Source: '<meta name="ugoite-api" content="1"><script></script>',
+      },
+    });
+
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        entryId={() => "entry-1"}
+        forms={() => [currentForm]}
+        onDeleted={vi.fn()}
+      />
+    ));
+
+    const openTool = await screen.findByRole("button", { name: "Open Tool" });
+    fireEvent.click(openTool);
+    expect(screen.getByRole("dialog", { name: "Tool" })).toBeInTheDocument();
   });
 
   it("REQ-FE-005: saves Markdown Entry content with Ctrl+S and Cmd+S", async () => {
