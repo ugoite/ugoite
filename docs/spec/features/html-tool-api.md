@@ -26,14 +26,16 @@ credential, Space selection, or arbitrary API path is accepted from Tool code.
 The API client exposes only the operations listed below to the Tool host.
 
 `Caller` is the default and uses the caller's current Knowledge authorization.
-`Restricted` contains stable Form IDs and, for read/update, optional Entry ID
-allow-lists. `None` denies an operation, `AllCurrent` allows all currently
-existing Entries in that Form, and `Only` allows the listed IDs. Update must be
-contained in the read grant because a Tool update requires the caller to read
-the current Entry. Create is a separate Form-level boolean. The storage query
-intersects this ceiling with current ACL scopes before query planning and
-paging; each continuation is bound to the ceiling. The current ACL is checked
-again on every request.
+`CallerReadOnly` applies the same current authorization to reads while denying
+Tool create and update actions. Ugoite uses this scope when a historical Tool
+revision is opened. `Restricted` contains stable Form IDs and, for read/update,
+optional Entry ID allow-lists. `None` denies an operation, `AllCurrent` allows
+all currently existing Entries in that Form, and `Only` allows the listed IDs.
+Update must be contained in the read grant because a Tool update requires the
+caller to read the current Entry. Create is a separate Form-level boolean. The
+storage query intersects this ceiling with current ACL scopes before query
+planning and paging; each continuation is bound to the ceiling. The current ACL
+is checked again on every request.
 
 ## Operations
 

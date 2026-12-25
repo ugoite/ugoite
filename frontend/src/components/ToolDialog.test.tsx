@@ -180,4 +180,28 @@ describe("ToolDialog", () => {
       },
     );
   });
+
+  it("opens a historical Tool revision with caller reads and no write grant", async () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-1"
+        source={source}
+        readOnly={true}
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    expect(mocks.openToolRun).toHaveBeenCalledWith(
+      "space-1",
+      "tool-1",
+      "revision-1",
+      { kind: "caller_read_only" },
+    );
+  });
 });

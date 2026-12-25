@@ -330,6 +330,7 @@ export interface ToolFormAccess {
 
 export type ToolAccessScope =
   | { kind: "caller" }
+  | { kind: "caller_read_only" }
   | { kind: "restricted"; forms: Record<string, ToolFormAccess> };
 
 const translateApiError = (error: unknown): Error => {
@@ -395,9 +396,9 @@ function validateToolGrant(value: unknown, name: string): ToolEntryGrant {
 /** Validate and copy the launch ceiling before it crosses the host boundary. */
 export function validateToolAccessScope(value: unknown): ToolAccessScope {
   const input = record(value, "Tool access scope");
-  if (input.kind === "caller") {
+  if (input.kind === "caller" || input.kind === "caller_read_only") {
     exactKeys(input, ["kind"], ["kind"], "Tool access scope");
-    return { kind: "caller" };
+    return { kind: input.kind };
   }
   if (input.kind !== "restricted" || !isRecord(input.forms)) {
     throw new TypeError("Tool access scope is invalid");

@@ -153,7 +153,7 @@ export function ToolDialog(props: ToolDialogProps) {
     try {
       const initial = parseToolDocument(props.source.source);
       const access: ToolAccessScope = scopeMode() === "caller"
-        ? { kind: "caller" }
+        ? props.readOnly ? { kind: "caller_read_only" } : { kind: "caller" }
         : buildRestrictedToolAccess(scopeDrafts(), props.readOnly);
       const nextRun = await openToolRun(
         props.spaceId,

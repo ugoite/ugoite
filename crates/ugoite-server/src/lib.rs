@@ -9313,7 +9313,7 @@ async fn verify_tool_run_context(
     principal_ids: &[Uuid],
     context: &ToolRunContext,
     require_current_revision: bool,
-) -> ApiResult<Value> {
+) -> ApiResult<bool> {
     context.validate().map_err(|_| {
         ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -9333,9 +9333,9 @@ async fn verify_tool_run_context(
         .get_entry_authorized_for_principals(space_id, &tool_entry_id, principal_ids)
         .await
         .map_err(ApiError::from_core)?;
-    if require_current_revision
-        && current.get("revision_id").and_then(Value::as_str) != Some(&tool_revision_id)
-    {
+    let is_current_revision =
+        current.get("revision_id").and_then(Value::as_str) == Some(tool_revision_id.as_str());
+    if require_current_revision && !is_current_revision {
         return Err(ApiError::from_core(
             AppError::conflict(
                 ErrorCode::RevisionConflict,
@@ -9380,7 +9380,7 @@ async fn verify_tool_run_context(
             "Tool source field is invalid in this revision",
         ));
     }
-    Ok(revision)
+    Ok(is_current_revision)
 }
 
 async fn authorize_tool_run_capability(
@@ -9398,8 +9398,16 @@ async fn authorize_tool_run_capability(
     if claims.principal_id != principal_id {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "Tool run not found"));
     }
-    verify_tool_run_context(state, space_id, principal_ids, &claims.context, false).await?;
-    Ok(claims.context)
+    let is_current_revision =
+        verify_tool_run_context(state, space_id, principal_ids, &claims.context, false).await?;
+    if is_current_revision {
+        Ok(claims.context)
+    } else {
+        Ok(ToolRunContext {
+            access: claims.context.access.read_only(),
+            ..claims.context
+        })
+    }
 }
 
 async fn authorized_tool_form(
@@ -9529,13 +9537,17 @@ async fn tool_runs_open(
     let principals = authorization_principal_ids(&identity, principal_id);
     let space_uid = Uuid::parse_str(&space_id)
         .map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "Tool not found in this Space"))?;
-    let context = ToolRunContext {
+    let mut context = ToolRunContext {
         space_id: SpaceId::from_uuid(space_uid),
         tool_entry_id: payload.tool_entry_id,
         tool_revision_id: payload.tool_revision_id,
         access: payload.access,
     };
-    verify_tool_run_context(&state, &space_id, &principals, &context, false).await?;
+    let is_current_revision =
+        verify_tool_run_context(&state, &space_id, &principals, &context, false).await?;
+    if !is_current_revision {
+        context.access = context.access.read_only();
+    }
     let capability = state
         .service
         .issue_tool_run_capability(
@@ -13584,6 +13596,70 @@ mod html_tool_api_tests {
                 &[owner],
             )
             .await?;
+        let read_only_response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/runs/open"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "tool_entry_id": "expense-tool",
+                            "tool_revision_id": tool_revision_id,
+                            "access": {"kind": "caller_read_only"}
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(read_only_response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(read_only_response.into_body(), usize::MAX).await?;
+        let read_only_open_result: Value = serde_json::from_slice(&body)?;
+        let read_only_capability = read_only_open_result["capability"]
+            .as_str()
+            .expect("read-only run returns a capability")
+            .to_string();
+        let base_revision_id = expense["revision_id"]
+            .as_str()
+            .expect("Expense has a revision")
+            .to_string();
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/entries"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": read_only_capability.clone(),
+                            "form_id": expense_form_id,
+                            "form_version": 1,
+                            "fields": [{"field_id": 101, "value": 200}],
+                            "change_id": "read-only-tool-create-change"
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/entries/patch"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": read_only_capability,
+                            "form_id": expense_form_id,
+                            "form_version": 1,
+                            "entry_id": expense["id"],
+                            "base_revision_id": base_revision_id,
+                            "fields": [{"field_id": 101, "value": 250}],
+                            "change_id": "read-only-tool-patch-change"
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
         let response = route
             .clone()
             .oneshot(
@@ -13729,6 +13805,99 @@ mod html_tool_api_tests {
         .await
         .expect_err("another principal cannot reuse a Tool run capability");
         assert_eq!(denied.status, StatusCode::NOT_FOUND);
+
+        let old_revision = tool_revision_id.to_string();
+        state
+            .service
+            .update_structured_entry_authorized_for_principals(
+                &space_id,
+                "expense-tool",
+                Some("Tool".to_string()),
+                None,
+                BTreeMap::from([("source".to_string(), json!("<form>new</form>"))]),
+                BTreeMap::new(),
+                Some(&old_revision),
+                &owner.to_string(),
+                &[owner],
+            )
+            .await?;
+        let historical_open = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/runs/open"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "tool_entry_id": "expense-tool",
+                            "tool_revision_id": old_revision,
+                            "access": {"kind": "caller"}
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(historical_open.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(historical_open.into_body(), usize::MAX).await?;
+        let historical_open_result: Value = serde_json::from_slice(&body)?;
+        let historical_capability = historical_open_result["capability"]
+            .as_str()
+            .expect("historical run returns a capability");
+        let historical_claims = state
+            .service
+            .verify_tool_run_capability(&space_id, historical_capability)
+            .await?;
+        assert_eq!(
+            historical_claims.context.access,
+            ToolAccessScope::CallerReadOnly
+        );
+
+        let historical_restricted_open = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/runs/open"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "tool_entry_id": "expense-tool",
+                            "tool_revision_id": tool_revision_id,
+                            "access": {
+                                "kind": "restricted",
+                                "forms": {
+                                    expense_form_id.to_string(): {
+                                        "read": {"kind": "all_current"},
+                                        "create": true,
+                                        "update": {"kind": "all_current"}
+                                    }
+                                }
+                            }
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(historical_restricted_open.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(historical_restricted_open.into_body(), usize::MAX).await?;
+        let historical_restricted_result: Value = serde_json::from_slice(&body)?;
+        let historical_restricted_capability = historical_restricted_result["capability"]
+            .as_str()
+            .expect("historical restricted run returns a capability");
+        let historical_restricted_claims = state
+            .service
+            .verify_tool_run_capability(&space_id, historical_restricted_capability)
+            .await?;
+        assert_eq!(
+            historical_restricted_claims.context.access,
+            ToolAccessScope::Restricted {
+                forms: BTreeMap::from([(
+                    FormId::from_uuid(expense_form_id),
+                    ToolFormAccess {
+                        read: ToolEntryGrant::AllCurrent,
+                        create: false,
+                        update: ToolEntryGrant::None,
+                    },
+                )]),
+            }
+        );
         Ok(())
     }
 }

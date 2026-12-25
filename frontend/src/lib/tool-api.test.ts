@@ -81,6 +81,12 @@ describe("validateToolEntryPageRequest", () => {
 });
 
 describe("validateToolAccessScope", () => {
+  it("preserves the caller read-only scope as a distinct server ceiling", () => {
+    expect(validateToolAccessScope({ kind: "caller_read_only" })).toEqual({
+      kind: "caller_read_only",
+    });
+  });
+
   it("rebuilds restricted scope with stable IDs and an update subset", () => {
     expect(validateToolAccessScope({
       kind: "restricted",

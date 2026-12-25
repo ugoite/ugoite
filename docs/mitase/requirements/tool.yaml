@@ -30,6 +30,8 @@ requirements:
         implements:
         - spec:FEAT-TOOL-001#target.launch-access-scope
         - spec:FEAT-TOOL-001#target.launch-api-scope
+        - spec:FEAT-TOOL-001#target.server-access-scope
+        - spec:FEAT-TOOL-001#target.server-run-open
         - spec:FEAT-TOOL-001#target.tool-dialog
         - spec:FEAT-TOOL-001#target.host-api
       safe-host-rendering:
