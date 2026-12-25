@@ -38,6 +38,7 @@ COPY rust-toolchain.toml ./
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY vendor ./vendor
+COPY frontend/src/lib/tool-runtime/runner-csp.txt ./frontend/src/lib/tool-runtime/runner-csp.txt
 RUN cargo build -p ugoite-server --release --locked
 RUN cargo build -p ugoite-cli --release --locked
 

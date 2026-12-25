@@ -21,7 +21,7 @@ const QUIET_ACCENT_STYLES: clap::builder::Styles = clap::builder::Styles::styled
     name = "ugoite",
     about = "Ugoite CLI - Knowledge base management",
     version = env!("CARGO_PKG_VERSION"),
-    long_about = "Ugoite CLI - Knowledge base management\n\nQuick start:\n  mkdir knowledge\n  cd knowledge\n  ugoite config init\n  ugoite space create demo\n  ugoite entry list\n  ugoite entry list --text planning\n\nSwitch contexts or select one for a single invocation:\n  ugoite context use work\n  ugoite --context research entry list --text catalyst\n\nManage remote connections with `ugoite config connection` and pair a named credential with `ugoite auth login --connection NAME --credential NAME`.",
+    long_about = "Ugoite CLI - Knowledge base management\n\nQuick start:\n  mkdir knowledge\n  cd knowledge\n  ugoite config init\n  ugoite space create demo\n  ugoite entry list\n  ugoite entry list --text planning\n  ugoite tool open expense-tool\n\nSwitch contexts or select one for a single invocation:\n  ugoite context use work\n  ugoite --context research entry list --text catalyst\n\nManage remote connections with `ugoite config connection` and pair a named credential with `ugoite auth login --connection NAME --credential NAME`.",
     styles = QUIET_ACCENT_STYLES
 )]
 struct Cli {
@@ -78,6 +78,7 @@ impl Cli {
             | Commands::Context(_)
             | Commands::Space(_)
             | Commands::Index(_) => false,
+            Commands::Tool(_) => false,
             // Konase can fail during a read-only model/tool phase as well as
             // during a write. Its executor emits its own unconfirmed-write
             // diagnostic, so blanket classification here would be false.
@@ -124,6 +125,8 @@ enum Commands {
     Index(commands::index::IndexCmd),
     /// Start the Konase assistant
     Konase(commands::konase::KonaseCmd),
+    /// Open a saved HTML Tool
+    Tool(commands::tool::ToolCmd),
 }
 
 fn main() {
@@ -182,6 +185,7 @@ async fn run(cli: Cli) -> Result<()> {
         Commands::Konase(cmd) => {
             commands::konase::run(cmd, explicit_config, explicit_context).await
         }
+        Commands::Tool(cmd) => commands::tool::run(cmd, explicit_config, explicit_context).await,
     }
 }
 
@@ -227,5 +231,30 @@ mod tests {
 
         let run_write = Cli::try_parse_from(["ugoite", "run", "undo", "run-id"]).unwrap();
         assert!(run_write.is_mutation_command());
+    }
+
+    #[test]
+    fn tool_open_accepts_an_exact_revision_and_is_read_only_command() {
+        let cli = Cli::try_parse_from([
+            "ugoite",
+            "--context",
+            "research",
+            "tool",
+            "open",
+            "expense-tool",
+            "--revision",
+            "0192d3e2-06a5-7a10-9f01-18fb567f311e",
+        ])
+        .unwrap();
+        assert!(!cli.is_mutation_command());
+        assert!(matches!(
+            cli.command,
+            Commands::Tool(commands::tool::ToolCmd {
+                sub: commands::tool::ToolSubCmd::Open {
+                    entry_id,
+                    revision: Some(_),
+                }
+            }) if entry_id == "expense-tool"
+        ));
     }
 }
