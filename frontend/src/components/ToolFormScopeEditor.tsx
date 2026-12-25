@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { Form } from "~/lib/types";
 import {
   createEntryQueryController,
@@ -46,6 +46,10 @@ export function ToolFormScopeEditor(props: ToolFormScopeEditorProps) {
   const [pickerFor, setPickerFor] = createSignal<"read" | "update" | null>(
     null,
   );
+  createEffect(() => {
+    if (pickerFor()) void controller.load();
+    else controller.cancel();
+  });
 
   const updateRead = (kind: ToolGrantKind) =>
     props.onChange(updateToolReadGrant(props.draft, kind));
