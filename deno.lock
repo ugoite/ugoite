@@ -9853,6 +9853,7 @@
           "npm:vite-plugin-solid@^2.11.17",
           "npm:vite@^8.3.8",
           "npm:vitefu@^1.1.4",
+          "npm:vitest@5.1.1",
           "npm:vitest@^5.1.1",
           "npm:workbox-build@^7.4.1",
           "npm:workbox-window@^7.4.1",
