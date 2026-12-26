@@ -214,7 +214,9 @@ fn apply_prepared_request_body(
 ) -> Result<reqwest::RequestBuilder> {
     match (prepared.body_kind, prepared.body.as_ref()) {
         (RequestBodyKind::None, _) => Ok(request),
-        (RequestBodyKind::Json, Some(body)) => Ok(request.body(body.clone())),
+        (RequestBodyKind::Json, Some(body)) => Ok(request
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body.clone())),
         (RequestBodyKind::Json, None) => bail!("operation {operation} requires a JSON body"),
         (RequestBodyKind::Multipart, _) => {
             bail!("operation {operation} requires the multipart transport")
@@ -322,12 +324,7 @@ async fn execute_prepared_for_target_with_headers(
     let operation = prepared.operation.clone();
     let (_, mut request) =
         authenticated_request_for_target(base_url, connection, credential, &prepared).await?;
-    request = match (prepared.body_kind, prepared.body) {
-        (RequestBodyKind::Multipart, _) => bail!("operation {operation} requires multipart"),
-        (RequestBodyKind::Json, Some(body)) => request.body(body),
-        (RequestBodyKind::Json, None) => bail!("operation {operation} requires a JSON body"),
-        (RequestBodyKind::None, _) => request,
-    };
+    request = apply_prepared_request_body(&operation, request, &prepared)?;
     send_and_decode_with_headers(&operation, request).await
 }
 

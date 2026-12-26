@@ -129,13 +129,15 @@ pub async fn run(
             let target = resolve_command_target(explicit_config, context_override, "tool publish")?;
             let receipt = publish(
                 target,
-                &input,
-                &form,
-                &fields,
-                &fields_files,
-                &tags,
-                entry.as_deref(),
-                parent_revision_id.as_deref(),
+                PublishOptions {
+                    input: &input,
+                    form_name: &form,
+                    field_args: &fields,
+                    field_files: &fields_files,
+                    requested_tags: &tags,
+                    entry_id: entry.as_deref(),
+                    parent_revision_id: parent_revision_id.as_deref(),
+                },
             )
             .await?;
             emit_success(&receipt, &format, None);
@@ -309,16 +311,26 @@ fn package_reference_from_revision(revision: &Value) -> Result<PackageReference>
     })
 }
 
-async fn publish(
-    target: SpaceTarget,
-    input: &Path,
-    form_name: &str,
-    field_args: &[String],
-    field_files: &[String],
-    requested_tags: &[String],
-    entry_id: Option<&str>,
-    parent_revision_id: Option<&str>,
-) -> Result<Value> {
+struct PublishOptions<'a> {
+    input: &'a Path,
+    form_name: &'a str,
+    field_args: &'a [String],
+    field_files: &'a [String],
+    requested_tags: &'a [String],
+    entry_id: Option<&'a str>,
+    parent_revision_id: Option<&'a str>,
+}
+
+async fn publish(target: SpaceTarget, options: PublishOptions<'_>) -> Result<Value> {
+    let PublishOptions {
+        input,
+        form_name,
+        field_args,
+        field_files,
+        requested_tags,
+        entry_id,
+        parent_revision_id,
+    } = options;
     if entry_id.is_some() != parent_revision_id.is_some() {
         bail!("--entry and --parent-revision-id must be used together");
     }
@@ -806,14 +818,14 @@ async fn read_revision_package_bytes(
                     service
                         .read_tool_package_blob_local(
                             space_id,
-                            &context,
+                            context,
                             &ToolPackageDigest::parse(digest.to_owned())?,
                         )
                         .await?
                 }
                 None => {
                     service
-                        .read_tool_package_manifest_local(space_id, &context)
+                        .read_tool_package_manifest_local(space_id, context)
                         .await?
                 }
             }
@@ -969,7 +981,7 @@ fn collect_work_files(
             if relative.is_empty() || relative.starts_with('/') || relative.contains("../") {
                 bail!("Tool Work contains an invalid relative path");
             }
-            if files.len() >= TOOL_PACKAGE_MAX_FILES + 1 {
+            if files.len() > TOOL_PACKAGE_MAX_FILES {
                 bail!("Tool Work contains too many files");
             }
             let remaining = TOOL_PACKAGE_MAX_TOTAL_BYTES.saturating_sub(total);
