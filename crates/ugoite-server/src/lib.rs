@@ -13966,8 +13966,8 @@ mod tool_package_api_tests {
                 .blobs
                 .get(&digest)
                 .expect("built Package includes each required blob");
-            let boundary = format!("ugoite-package-{digest_text}");
-            let multipart_body = test_multipart_file_body(&boundary, blob);
+            let boundary = "ugoite-package-test";
+            let multipart_body = test_multipart_file_body(boundary, blob);
             let upload_response = route
                 .clone()
                 .oneshot(
