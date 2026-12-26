@@ -42,7 +42,7 @@ test.describe("HTML Tool runtime", { tag: "@smoke" }, () => {
 
     const result = await page.evaluate(async () => {
       const probeUrl = `${location.origin}/_ugoite-tool-probe.js`;
-      const source = `
+      const script = `
         const url = ${JSON.stringify(probeUrl)};
         const blocked = [];
         try { await fetch(url); blocked.push(false); } catch { blocked.push(true); }
@@ -98,7 +98,15 @@ test.describe("HTML Tool runtime", { tag: "@smoke" }, () => {
           };
           channel.port1.start();
           frame.contentWindow!.postMessage(
-            { kind: "tool.runner.start", source },
+            {
+              kind: "tool.runner.start",
+              entrypoint_path: "runtime/index.html",
+              scripts: [{
+                kind: "inline",
+                path: "runtime/index.html",
+                source: script,
+              }],
+            },
             "*",
             [channel.port2],
           );

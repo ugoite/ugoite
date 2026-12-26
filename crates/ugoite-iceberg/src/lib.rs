@@ -103,6 +103,8 @@ use ugoite_domain::form::{
     FormDefinition, FormField, ListItemDefinition,
 };
 use ugoite_domain::id::{validate_checkpoint_name, EntryId, FormId, RevisionId, SpaceId};
+use ugoite_domain::tool_package::{ToolPackageDigest, TOOL_PACKAGE_SEMANTIC_ROLE};
+use ugoite_domain::tool_runtime_profile::validate_tool_package_runtime_v1;
 
 use crate::logical_storage::{logical_space_uid, logical_uri};
 use ugoite_storage::{is_local_operator, operator_from_uri, SpaceCatalogStore};
@@ -335,6 +337,62 @@ pub struct IcebergWorkspace {
 }
 
 impl IcebergWorkspace {
+    async fn validate_tool_package_revisions(
+        &self,
+        form_id: FormId,
+        revisions: &[EntryRevision],
+    ) -> Result<()> {
+        let form = self.load_form(form_id).await?;
+        if form.tool_package_profile != Some(ugoite_domain::tool_package::TOOL_PACKAGE_PROFILE_V1) {
+            return Ok(());
+        }
+        let mut package_fields = form
+            .fields
+            .iter()
+            .filter(|field| field.semantic_role.as_deref() == Some(TOOL_PACKAGE_SEMANTIC_ROLE));
+        let Some(package_field) = package_fields.next() else {
+            return Ok(());
+        };
+        if package_fields.next().is_some()
+            || package_field.field_type != FieldType::String
+            || !package_field.required
+        {
+            return Err(anyhow!("Form Tool Package field is invalid"));
+        }
+        let catalog = self
+            .space_catalog
+            .as_ref()
+            .context("Tool Package validation requires the authoritative Space Catalog")?;
+        let store = catalog.tool_package_store()?;
+        let mut validated = HashSet::new();
+        for revision in revisions
+            .iter()
+            .filter(|revision| !matches!(revision.operation, EntryOperation::Delete))
+        {
+            let Some(FieldValue::String(root)) = revision.values.get(&package_field.id) else {
+                return Err(anyhow!("Tool Package revision is missing its root digest"));
+            };
+            let digest = ToolPackageDigest::parse(root.clone())?;
+            if validated.insert(digest.clone()) {
+                let package = store.get_package(&digest).await.with_context(|| {
+                    format!(
+                        "validate Tool Package closure for Entry {}",
+                        revision.entry_id
+                    )
+                })?;
+                validate_tool_package_runtime_v1(&package.validated, &package.blobs).with_context(
+                    || {
+                        format!(
+                            "validate Tool Package Runtime Profile for Entry {}",
+                            revision.entry_id
+                        )
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) async fn publish_asset_upload(
         &self,
         asset_id: &str,
@@ -3432,6 +3490,9 @@ impl SpaceCommitCoordinator {
                     data_file_count: publication.data_file_count,
                 });
             }
+            attempt
+                .validate_tool_package_revisions(form_id, &revisions)
+                .await?;
             let new_entry_ids = revisions
                 .iter()
                 .filter(|revision| {

@@ -63,7 +63,9 @@ use ugoite_domain::identity::{
 };
 use ugoite_domain::tool::{
     ToolAccessScope, ToolAction, ToolFieldValue, ToolRunCapabilityClaims, ToolRunContext,
-    HTML_TOOL_SEMANTIC_ROLE,
+};
+use ugoite_domain::tool_package::{
+    ToolPackageDigest, TOOL_PACKAGE_PROFILE_V1, TOOL_PACKAGE_SEMANTIC_ROLE,
 };
 use ugoite_iceberg::{
     audit::{self, AuditCheckpointRecord, AuditCheckpointStore, AuditListOptions},
@@ -73,8 +75,8 @@ use ugoite_iceberg::{
     },
     form, saved_sql,
     service::{
-        ApplyOperation, SpaceOnboardingState, SpacePermission, UgoiteService,
-        MEMBERSHIP_MANAGED_SPACE_SETTING_KEYS,
+        ApplyOperation, SpaceOnboardingState, SpacePermission, ToolPackagePublishAttemptRequest,
+        ToolPackagePublishPrepareRequest, UgoiteService, MEMBERSHIP_MANAGED_SPACE_SETTING_KEYS,
     },
     space,
 };
@@ -1727,6 +1729,41 @@ fn protected_routes(state: AppState) -> Router<AppState> {
         )
         .route("/spaces/{space_id}/entries/query", post(query_entry_page))
         .route("/spaces/{space_id}/tools/runs/open", post(tool_runs_open))
+        .route(
+            "/spaces/{space_id}/tools/packages/manifest",
+            post(tool_package_manifest),
+        )
+        .route(
+            "/spaces/{space_id}/tools/packages/blob",
+            post(tool_package_blob),
+        )
+        .route(
+            "/spaces/{space_id}/tools/packages/revision/manifest",
+            post(tool_package_revision_manifest),
+        )
+        .route(
+            "/spaces/{space_id}/tools/packages/revision/blob",
+            post(tool_package_revision_blob),
+        )
+        .route(
+            "/spaces/{space_id}/tools/packages/publish/prepare",
+            post(tool_package_publish_prepare),
+        )
+        .route(
+            "/spaces/{space_id}/tools/packages/publish/{attempt_id}/blobs/{digest}",
+            post(tool_package_publish_upload).layer(DefaultBodyLimit::max(
+                ugoite_domain::tool_package::TOOL_PACKAGE_MAX_RUNTIME_BYTES
+                    + ugoite_iceberg::asset::MAX_ASSET_MULTIPART_OVERHEAD_BYTES,
+            )),
+        )
+        .route(
+            "/spaces/{space_id}/tools/packages/publish/finalize",
+            post(tool_package_publish_finalize),
+        )
+        .route(
+            "/spaces/{space_id}/tools/packages/publish/status",
+            post(tool_package_publish_status),
+        )
         .route("/spaces/{space_id}/tools/forms/list", post(tool_forms_list))
         .route("/spaces/{space_id}/tools/forms/get", post(tool_forms_get))
         .route(
@@ -9216,6 +9253,34 @@ struct ToolFormListRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ToolPackageManifestRequest {
+    capability: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolPackageBlobRequest {
+    capability: String,
+    digest: ToolPackageDigest,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolPackageRevisionManifestRequest {
+    entry_id: String,
+    revision_id: RevisionId,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolPackageRevisionBlobRequest {
+    entry_id: String,
+    revision_id: RevisionId,
+    digest: ToolPackageDigest,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ToolFormGetRequest {
     capability: String,
     form_id: FormId,
@@ -9354,6 +9419,14 @@ async fn verify_tool_run_context(
         )
         .await
         .map_err(ApiError::from_core)?;
+    if revision
+        .get("form_definition")
+        .and_then(|form| form.get("tool_package_profile"))
+        .and_then(Value::as_u64)
+        != Some(TOOL_PACKAGE_PROFILE_V1 as u64)
+    {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "Tool not found"));
+    }
     let definitions = revision
         .get("form_definition")
         .and_then(|form| form.get("fields"))
@@ -9361,23 +9434,26 @@ async fn verify_tool_run_context(
     let Some(definitions) = definitions else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "Tool not found"));
     };
-    let mut source_fields = definitions.iter().filter(|(_, definition)| {
-        definition.get("semantic_role").and_then(Value::as_str) == Some(HTML_TOOL_SEMANTIC_ROLE)
+    let mut package_fields = definitions.iter().filter(|(_, definition)| {
+        definition.get("semantic_role").and_then(Value::as_str) == Some(TOOL_PACKAGE_SEMANTIC_ROLE)
     });
-    let Some((field_name, source_definition)) = source_fields.next() else {
+    let Some((field_name, package_definition)) = package_fields.next() else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "Tool not found"));
     };
-    if source_fields.next().is_some()
-        || source_definition.get("type").and_then(Value::as_str) != Some("string")
-        || revision
-            .get("fields")
-            .and_then(|fields| fields.get(field_name))
-            .and_then(Value::as_str)
-            .is_none()
+    let package_root = revision
+        .get("fields")
+        .and_then(|fields| fields.get(field_name))
+        .and_then(Value::as_str);
+    if package_fields.next().is_some()
+        || package_definition.get("type").and_then(Value::as_str) != Some("string")
+        || package_definition.get("required").and_then(Value::as_bool) != Some(true)
+        || package_root
+            .map(|root| ToolPackageDigest::parse(root.to_string()).is_err())
+            .unwrap_or(true)
     {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
-            "Tool source field is invalid in this revision",
+            "Tool Package field is invalid in this revision",
         ));
     }
     Ok(is_current_revision)
@@ -9545,6 +9621,17 @@ async fn tool_runs_open(
     };
     let is_current_revision =
         verify_tool_run_context(&state, &space_id, &principals, &context, false).await?;
+    let revision_id = context.tool_revision_id.to_string();
+    state
+        .service
+        .validate_tool_package_revision_authorized_for_principals(
+            &space_id,
+            &context.tool_entry_id,
+            &revision_id,
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
     if !is_current_revision {
         context.access = context.access.read_only();
     }
@@ -9590,6 +9677,256 @@ async fn tool_forms_list(
         })
         .collect::<Vec<_>>();
     Ok(Json(Value::Array(forms)))
+}
+
+async fn tool_package_manifest(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolPackageManifestRequest>,
+) -> ApiResult<Response> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let context = authorize_tool_run_capability(
+        &state,
+        &space_id,
+        principal_id,
+        &principals,
+        &payload.capability,
+    )
+    .await?;
+    let bytes = state
+        .service
+        .read_tool_package_manifest_local(&space_id, &context)
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(tool_package_bytes_response(bytes))
+}
+
+async fn tool_package_blob(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolPackageBlobRequest>,
+) -> ApiResult<Response> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let context = authorize_tool_run_capability(
+        &state,
+        &space_id,
+        principal_id,
+        &principals,
+        &payload.capability,
+    )
+    .await?;
+    let bytes = state
+        .service
+        .read_tool_package_blob_local(&space_id, &context, &payload.digest)
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(tool_package_bytes_response(bytes))
+}
+
+async fn tool_package_revision_manifest(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolPackageRevisionManifestRequest>,
+) -> ApiResult<Response> {
+    validate_id(&payload.entry_id, "entry_id")?;
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let bytes = state
+        .service
+        .read_tool_package_manifest_authorized_for_principals(
+            &space_id,
+            &payload.entry_id,
+            &payload.revision_id.to_string(),
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(tool_package_bytes_response(bytes))
+}
+
+async fn tool_package_revision_blob(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolPackageRevisionBlobRequest>,
+) -> ApiResult<Response> {
+    validate_id(&payload.entry_id, "entry_id")?;
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let bytes = state
+        .service
+        .read_tool_package_blob_authorized_for_principals(
+            &space_id,
+            &payload.entry_id,
+            &payload.revision_id.to_string(),
+            &payload.digest,
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(tool_package_bytes_response(bytes))
+}
+
+async fn tool_package_publish_prepare(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolPackagePublishPrepareRequest>,
+) -> ApiResult<Json<Value>> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::WriteContent).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let result = state
+        .service
+        .prepare_tool_package_publish_authorized_for_principals(
+            &space_id,
+            actor_principal_id,
+            payload,
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(Json(
+        serde_json::to_value(result).map_err(|error| ApiError::from_core(error.into()))?,
+    ))
+}
+
+async fn tool_package_publish_upload(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path((space_id, attempt_id, digest)): Path<(String, Uuid, ToolPackageDigest)>,
+    mut multipart: Multipart,
+) -> ApiResult<Json<Value>> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::WriteContent).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let field = multipart
+        .next_field()
+        .await
+        .map_err(|error| ApiError::new(error.status(), error.body_text()))?
+        .ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "file is required"))?;
+    if field.name() != Some("file") {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "multipart field `file` is required",
+        ));
+    }
+    let bytes = field
+        .bytes()
+        .await
+        .map_err(|error| ApiError::new(error.status(), error.body_text()))?;
+    if bytes.len() > ugoite_domain::tool_package::TOOL_PACKAGE_MAX_TOTAL_BYTES {
+        return Err(ApiError::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Tool Package blob exceeds the 32 MiB upload limit",
+        ));
+    }
+    if multipart
+        .next_field()
+        .await
+        .map_err(|error| ApiError::new(error.status(), error.body_text()))?
+        .is_some()
+    {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "only the `file` multipart field is allowed",
+        ));
+    }
+    state
+        .service
+        .upload_tool_package_publish_blob_authorized_for_principals(
+            &space_id,
+            actor_principal_id,
+            attempt_id,
+            &digest,
+            &bytes,
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(Json(
+        json!({"attempt_id": attempt_id, "digest": digest, "status": "uploaded"}),
+    ))
+}
+
+async fn tool_package_publish_finalize(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolPackagePublishAttemptRequest>,
+) -> ApiResult<Json<Value>> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::WriteContent).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let result = state
+        .service
+        .finalize_tool_package_publish_authorized_for_principals(
+            &space_id,
+            actor_principal_id,
+            payload.attempt_id,
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    Ok(Json(result))
+}
+
+async fn tool_package_publish_status(
+    State(state): State<AppState>,
+    Extension(identity): Extension<RequestIdentityContext>,
+    Path(space_id): Path<String>,
+    Json(payload): Json<ToolPackagePublishAttemptRequest>,
+) -> ApiResult<Json<Value>> {
+    require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let principal_id = principal_for_space(&state, &space_id, &identity).await?;
+    let principals = authorization_principal_ids(&identity, principal_id);
+    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let status = state
+        .service
+        .tool_package_publish_status_authorized_for_principals(
+            &space_id,
+            actor_principal_id,
+            payload.attempt_id,
+            &principals,
+        )
+        .await
+        .map_err(ApiError::from_core)?;
+    if status.get("state").and_then(Value::as_str) == Some("committed") {
+        return status.get("entry").cloned().map(Json).ok_or_else(|| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Committed Tool Package result is missing its Entry",
+            )
+        });
+    }
+    Ok(Json(status))
+}
+
+fn tool_package_bytes_response(bytes: Vec<u8>) -> Response {
+    let mut response = bytes.into_response();
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/octet-stream"),
+    );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(
+        HeaderName::from_static("x-content-type-options"),
+        HeaderValue::from_static("nosniff"),
+    );
+    response
 }
 
 async fn tool_forms_get(
@@ -13466,11 +13803,23 @@ mod canonical_entry_query_tests {
 }
 
 #[cfg(test)]
-mod html_tool_api_tests {
+mod tool_package_api_tests {
     use super::*;
     use axum::{body::Body, http::Request, routing::post};
     use tower::ServiceExt;
     use ugoite_domain::tool::{ToolEntryGrant, ToolFormAccess};
+    use ugoite_domain::tool_package::{build_tool_package_v1, ToolPackageInputFile};
+    use ugoite_storage::{OpendalStorage, ToolPackageStore};
+
+    fn test_multipart_file_body(boundary: &str, bytes: &[u8]) -> Vec<u8> {
+        let mut body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"blob\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        body
+    }
 
     #[tokio::test]
     async fn run_capability_keeps_the_launch_scope_immutable() -> anyhow::Result<()> {
@@ -13484,6 +13833,20 @@ mod html_tool_api_tests {
         let space_uid = state.service.space_uid(&space_id).await?;
         let tool_form_id = Uuid::from_u128(0x81002);
         let expense_form_id = Uuid::from_u128(0x81003);
+        let package = build_tool_package_v1(
+            vec![ToolPackageInputFile {
+                path: "runtime/index.html".to_string(),
+                bytes:
+                    b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><title>Expense</title>"
+                        .to_vec(),
+            }],
+            "index.html",
+        )?;
+        let package_store = ToolPackageStore::new(
+            OpendalStorage::from_operator(state.service.operator()),
+            state.service.workspace_path(&space_id),
+        )?;
+        package_store.put_package(&package).await?;
         state
             .service
             .upsert_form(
@@ -13492,11 +13855,13 @@ mod html_tool_api_tests {
                     "id": tool_form_id,
                     "name": "Tool",
                     "version": 1,
+                    "tool_package_profile": TOOL_PACKAGE_PROFILE_V1,
                     "fields": {
-                        "source": {
+                        "package": {
                             "id": 100,
                             "type": "string",
-                            "semantic_role": HTML_TOOL_SEMANTIC_ROLE
+                            "required": true,
+                            "semantic_role": TOOL_PACKAGE_SEMANTIC_ROLE
                         }
                     }
                 }),
@@ -13521,7 +13886,10 @@ mod html_tool_api_tests {
                 "expense-tool",
                 "Tool".to_string(),
                 Vec::new(),
-                BTreeMap::from([("source".to_string(), json!("<form></form>"))]),
+                BTreeMap::from([(
+                    "package".to_string(),
+                    json!(package.root_digest.to_string()),
+                )]),
                 BTreeMap::new(),
                 &owner.to_string(),
                 &[owner],
@@ -13533,6 +13901,41 @@ mod html_tool_api_tests {
             .parse::<Uuid>()?;
         let route = Router::new()
             .route("/spaces/{space_id}/tools/runs/open", post(tool_runs_open))
+            .route(
+                "/spaces/{space_id}/tools/packages/manifest",
+                post(tool_package_manifest),
+            )
+            .route(
+                "/spaces/{space_id}/tools/packages/blob",
+                post(tool_package_blob),
+            )
+            .route(
+                "/spaces/{space_id}/tools/packages/revision/manifest",
+                post(tool_package_revision_manifest),
+            )
+            .route(
+                "/spaces/{space_id}/tools/packages/revision/blob",
+                post(tool_package_revision_blob),
+            )
+            .route(
+                "/spaces/{space_id}/tools/packages/publish/prepare",
+                post(tool_package_publish_prepare),
+            )
+            .route(
+                "/spaces/{space_id}/tools/packages/publish/{attempt_id}/blobs/{digest}",
+                post(tool_package_publish_upload).layer(DefaultBodyLimit::max(
+                    ugoite_domain::tool_package::TOOL_PACKAGE_MAX_RUNTIME_BYTES
+                        + ugoite_iceberg::asset::MAX_ASSET_MULTIPART_OVERHEAD_BYTES,
+                )),
+            )
+            .route(
+                "/spaces/{space_id}/tools/packages/publish/finalize",
+                post(tool_package_publish_finalize),
+            )
+            .route(
+                "/spaces/{space_id}/tools/packages/publish/status",
+                post(tool_package_publish_status),
+            )
             .route("/spaces/{space_id}/tools/forms/list", post(tool_forms_list))
             .route(
                 "/spaces/{space_id}/tools/entries/get",
@@ -13550,6 +13953,133 @@ mod html_tool_api_tests {
                 super::authentication_regression_tests::content_identity(owner, space_uid),
             ))
             .with_state(state.clone());
+        let prepare_response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/packages/publish/prepare"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "form_id": tool_form_id,
+                            "form_version": 1,
+                            "manifest": String::from_utf8(package.manifest_bytes.clone())?,
+                            "fields": {},
+                            "tags": [],
+                            "extra_attributes": {},
+                            "reuse_from": []
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(prepare_response.status(), StatusCode::OK);
+        let prepare_body = axum::body::to_bytes(prepare_response.into_body(), usize::MAX).await?;
+        let prepared: Value = serde_json::from_slice(&prepare_body)?;
+        let attempt_id = prepared["attemptId"]
+            .as_str()
+            .expect("prepare returns an attempt ID");
+        for required in prepared["requiredBlobs"]
+            .as_array()
+            .expect("prepare returns required blobs")
+        {
+            let digest_text = required["digest"].as_str().expect("required blob digest");
+            let digest = ToolPackageDigest::parse(digest_text.to_string())?;
+            let blob = package
+                .blobs
+                .get(&digest)
+                .expect("built Package includes each required blob");
+            let boundary = format!("ugoite-package-{digest_text}");
+            let multipart_body = test_multipart_file_body(&boundary, blob);
+            let upload_response = route
+                .clone()
+                .oneshot(
+                    Request::post(format!(
+                        "/spaces/{space_id}/tools/packages/publish/{attempt_id}/blobs/{digest_text}"
+                    ))
+                    .header(
+                        header::CONTENT_TYPE,
+                        format!("multipart/form-data; boundary={boundary}"),
+                    )
+                    .body(Body::from(multipart_body))?,
+                )
+                .await?;
+            let upload_status = upload_response.status();
+            let upload_body = axum::body::to_bytes(upload_response.into_body(), usize::MAX).await?;
+            assert_eq!(
+                upload_status,
+                StatusCode::OK,
+                "{}",
+                String::from_utf8_lossy(&upload_body)
+            );
+        }
+        let finalize_response = route
+            .clone()
+            .oneshot(
+                Request::post(format!(
+                    "/spaces/{space_id}/tools/packages/publish/finalize"
+                ))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"attempt_id": attempt_id}).to_string()))?,
+            )
+            .await?;
+        assert_eq!(finalize_response.status(), StatusCode::OK);
+        let finalize_body = axum::body::to_bytes(finalize_response.into_body(), usize::MAX).await?;
+        let finalized: Value = serde_json::from_slice(&finalize_body)?;
+        let status_response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/packages/publish/status"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({"attempt_id": attempt_id}).to_string()))?,
+            )
+            .await?;
+        assert_eq!(status_response.status(), StatusCode::OK);
+        let status_body = axum::body::to_bytes(status_response.into_body(), usize::MAX).await?;
+        let status: Value = serde_json::from_slice(&status_body)?;
+        assert_eq!(status, finalized);
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!(
+                    "/spaces/{space_id}/tools/packages/revision/manifest"
+                ))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "entry_id": "expense-tool",
+                        "revision_id": tool_revision_id
+                    })
+                    .to_string(),
+                ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let exact_manifest = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        assert_eq!(exact_manifest.as_ref(), package.manifest_bytes.as_slice());
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/packages/revision/blob"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "entry_id": "expense-tool",
+                            "revision_id": tool_revision_id,
+                            "digest": package.descriptors[0].digest.to_string()
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let exact_blob = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        assert_eq!(
+            exact_blob.as_ref(),
+            b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><title>Expense</title>"
+        );
+
         let access = ToolAccessScope::Restricted {
             forms: BTreeMap::from([(
                 FormId::from_uuid(expense_form_id),
@@ -13582,6 +14112,70 @@ mod html_tool_api_tests {
             .as_str()
             .expect("run open returns a capability")
             .to_string();
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/packages/manifest"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({"capability": capability.clone()}).to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers().get(header::CONTENT_TYPE),
+            Some(&HeaderValue::from_static("application/octet-stream"))
+        );
+        assert_eq!(
+            response.headers().get(header::CACHE_CONTROL),
+            Some(&HeaderValue::from_static("no-store"))
+        );
+        assert_eq!(
+            response.headers().get("x-content-type-options"),
+            Some(&HeaderValue::from_static("nosniff"))
+        );
+        let manifest_body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        assert_eq!(manifest_body.as_ref(), package.manifest_bytes.as_slice());
+
+        let entrypoint_digest = package.descriptors[0].digest.to_string();
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/packages/blob"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": capability.clone(),
+                            "digest": entrypoint_digest
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let blob_body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        assert_eq!(
+            blob_body.as_ref(),
+            b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><title>Expense</title>"
+        );
+
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!("/spaces/{space_id}/tools/packages/blob"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "capability": capability.clone(),
+                            "digest": format!("sha256:{}", "A".repeat(64))
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
         let expense = state
             .service
@@ -13807,6 +14401,14 @@ mod html_tool_api_tests {
         assert_eq!(denied.status, StatusCode::NOT_FOUND);
 
         let old_revision = tool_revision_id.to_string();
+        let revised_package = build_tool_package_v1(
+            vec![ToolPackageInputFile {
+                path: "runtime/index.html".to_string(),
+                bytes: b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><title>Revised Expense</title>".to_vec(),
+            }],
+            "index.html",
+        )?;
+        package_store.put_package(&revised_package).await?;
         state
             .service
             .update_structured_entry_authorized_for_principals(
@@ -13814,13 +14416,39 @@ mod html_tool_api_tests {
                 "expense-tool",
                 Some("Tool".to_string()),
                 None,
-                BTreeMap::from([("source".to_string(), json!("<form>new</form>"))]),
+                BTreeMap::from([(
+                    "package".to_string(),
+                    json!(revised_package.root_digest.to_string()),
+                )]),
                 BTreeMap::new(),
                 Some(&old_revision),
                 &owner.to_string(),
                 &[owner],
             )
             .await?;
+        let response = route
+            .clone()
+            .oneshot(
+                Request::post(format!(
+                    "/spaces/{space_id}/tools/packages/revision/manifest"
+                ))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "entry_id": "expense-tool",
+                        "revision_id": old_revision
+                    })
+                    .to_string(),
+                ))?,
+            )
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let historical_manifest = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        assert_eq!(
+            historical_manifest.as_ref(),
+            package.manifest_bytes.as_slice()
+        );
+
         let historical_open = route
             .clone()
             .oneshot(

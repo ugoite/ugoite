@@ -1,56 +1,82 @@
 requirements:
   REQ-TOOL-001:
     criteria:
-      exact-revision-launch:
-        statement: Entry detail and revision review classify a Tool using exactly one string source field and its value from the selected revision's captured Form definition; a historical revision opens read-only without restoring it.
+      immutable-form-profile:
+        statement: A Form opts into Tool Package v1 only when it is created with immutable tool_package_profile 1; without that marker, ugoite.tool.package remains ordinary Form metadata.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.domain-profile
+      exact-revision-package:
+        statement: A Tool is classified only from the immutable Tool Package v1 marker and unique required string Package role in the exact Entry Revision's captured Form definition, and its root digest resolves to a valid Space-scoped package closure.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default
         - POL-011#rule.default
         - POL-UI-007#rule.default
         implements:
-        - spec:FEAT-TOOL-001#target.exact-revision-classification
-        - spec:FEAT-TOOL-001#target.tool-dialog
-      fixed-caller-api:
-        statement: The client host opens the exact revision with the caller's current authorization by default, and can send a narrower launch ceiling; it accepts only fixed API DTOs without exposing capability, Space selection, actor, route selection, or write publication to Tool code.
+        - spec:FEAT-TOOL-001#target.package-role
+        - spec:FEAT-TOOL-001#target.domain-profile
+        - spec:FEAT-TOOL-001#target.package-storage
+        - spec:FEAT-TOOL-001#target.frontend-tool-entry
+      atomic-authorized-publication:
+        statement: Publication binds the actor, exact Form coordinates, Entry or new Entry, parent revision, full ordinary draft, exact manifest, and authorized reuse sources; uploads accept only declared missing blobs, finalization rechecks authorization and commits one Entry Change, and status reconciles its exact Change without inferring from latest head.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default
         - POL-011#rule.default
         implements:
-        - spec:FEAT-TOOL-001#target.tool-dialog
-        - spec:FEAT-TOOL-001#target.host-api
-      launch-access-ceiling:
-        statement: A user can restrict one Tool launch to selected readable Forms, Entry read grants, and permitted create or update grants; stable Entry IDs are used, update is contained by read, and historical launches cannot request writes.
+        - spec:FEAT-TOOL-001#target.entry-publication
+        - spec:FEAT-TOOL-001#target.package-storage
+      revision-bound-package-read:
+        statement: Package reads are authorized against the exact Entry Revision, and a blob is readable only when its digest is declared by that revision's validated manifest; digests do not grant access.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.package-read
+        - spec:FEAT-TOOL-001#target.server-package-read
+      user-authorized-run:
+        statement: Run API access uses the current signed-in user's permissions by default and may be narrowed by a launch ceiling that cannot exceed those permissions; historical revisions are read-only and current ACLs are checked on every operation.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default
         - POL-011#rule.default
         - POL-UI-007#rule.default
         implements:
-        - spec:FEAT-TOOL-001#target.launch-access-scope
-        - spec:FEAT-TOOL-001#target.launch-api-scope
-        - spec:FEAT-TOOL-001#target.server-access-scope
+        - spec:FEAT-TOOL-001#target.run-access-scope
         - spec:FEAT-TOOL-001#target.server-run-open
-        - spec:FEAT-TOOL-001#target.tool-dialog
-        - spec:FEAT-TOOL-001#target.host-api
-      host-write-confirmation:
-        statement: The Browser host validates each Tool write request against the current Form and Entry, resolves stable Field IDs to human labels, displays the proposed changes, and dispatches the frozen request only after explicit user confirmation; cancellation sends no write, and ambiguous outcomes are inspected without replay while the run blocks further writes.
+        - spec:FEAT-TOOL-001#target.frontend-tool-dialog
+      fixed-host-api-and-write-review:
+        statement: Tool code can call only fixed Ugoite read and write proposal operations; the host confirms frozen writes and reconciles uncertain outcomes by Change ID without blind replay.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default
         - POL-011#rule.default
         - POL-UI-007#rule.default
         implements:
-        - spec:FEAT-TOOL-001#target.write-confirmation
-        - spec:FEAT-TOOL-001#target.tool-dialog
+        - spec:FEAT-TOOL-001#target.frontend-tool-dialog
+        - spec:FEAT-TOOL-001#target.package-runtime
         - spec:FEAT-TOOL-001#target.runtime-boundary
-      safe-host-rendering:
-        statement: Tool markup and later render fragments create only parser-approved host nodes; scripts, external resources, and native form navigation are not executed by the Ugoite surface.
+      isolated-offline-runtime:
+        statement: The client executes only the verified Package runtime closure in the opaque-origin iframe and Worker boundary; Tool code has no external network, dynamic import, storage, or external resource access.
         governed_by:
         - POL-002#rule.default
         - POL-011#rule.default
         - POL-UI-007#rule.default
         implements:
-        - spec:FEAT-TOOL-001#target.safe-renderer
+        - spec:FEAT-TOOL-001#target.package-runtime
         - spec:FEAT-TOOL-001#target.runtime-boundary
+      ordinary-entry-authoring-and-portability:
+        statement: Frontend Work and CLI publish/open/export use normal Entry Form, fields, tags, history, receipts, and exact parent revisions; a Save publishes files and ordinary values in one revision, Preview has no write authority, and complete Space backup and deep verification include all retained package closures.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.frontend-tool-entry
+        - spec:FEAT-TOOL-001#target.cli-tool
+        - spec:FEAT-TOOL-001#target.space-portability

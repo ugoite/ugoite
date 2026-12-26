@@ -45,8 +45,8 @@ identifier disclosure are described in `components/account-security.yaml`; the
 `components/entry-browser.yaml`, and the editable Form-scoped table contract is
 in `components/form-table.yaml`. Row Reference selected and candidate labels and
 their stable-ID boundary are described in
-`components/row-reference-select.yaml`. HTML Tool launch and host-owned
-rendering are described in `components/html-tool-dialog.yaml`. The invitation
+`components/row-reference-select.yaml`. Tool launch and host-owned
+rendering are described in `components/tool-dialog.yaml`. The invitation
 Join surface is described in `components/invitation-join.yaml`; page files live
 under `pages/`. The persistent shell owns visible section context on
 Space-scoped routes: pages must not restate the active section identity. Pages

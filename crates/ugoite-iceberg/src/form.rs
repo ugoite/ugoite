@@ -313,6 +313,13 @@ fn is_form_version_conflict(error: &anyhow::Error) -> bool {
 }
 
 fn form_changes(current: &FormDefinition, desired: &FormDefinition) -> Result<Vec<FormChange>> {
+    if current.tool_package_profile != desired.tool_package_profile {
+        return Err(AppError::invalid_input(
+            ErrorCode::InvalidInput,
+            "Tool Package Profile is fixed when the Form is created",
+        )
+        .into());
+    }
     let mut changes = Vec::new();
     if current.name != desired.name {
         changes.push(FormChange::RenameForm {
@@ -487,6 +494,15 @@ fn to_domain_form_inner(
         .and_then(Value::as_str)
         .context("Form definition missing name")?
         .to_string();
+    let tool_package_profile = match form_def.get("tool_package_profile") {
+        None => None,
+        Some(value) => Some(
+            value
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+                .context("Form Tool Package Profile must be an unsigned version")?,
+        ),
+    };
     let mut fields = Vec::new();
     if let Some(field_map) = form_def.get("fields").and_then(Value::as_object) {
         for (name, definition) in field_map {
@@ -598,6 +614,7 @@ fn to_domain_form_inner(
             .and_then(Value::as_str)
             .map(str::to_owned),
         fields,
+        tool_package_profile,
         allow_extra_attributes: form_def
             .get("allow_extra_attributes")
             .and_then(Value::as_str)
@@ -685,7 +702,7 @@ pub(crate) fn from_domain_form(form: &FormDefinition) -> Value {
             }),
         );
     }
-    serde_json::json!({
+    let mut definition = serde_json::json!({
         "id": form.id.to_string(),
         "name": form.name,
         "version": form.version.get(),
@@ -697,7 +714,11 @@ pub(crate) fn from_domain_form(form: &FormDefinition) -> Value {
             .and_then(Value::as_str)
             .filter(|value| matches!(*value, "allow_json" | "allow_columns" | "deny"))
             .unwrap_or(if form.allow_extra_attributes { "allow_json" } else { "deny" }),
-    })
+    });
+    if let Some(profile) = form.tool_package_profile {
+        definition["tool_package_profile"] = Value::from(profile);
+    }
+    definition
 }
 
 fn domain_field_type_name(field_type: &FieldType) -> &'static str {
@@ -754,13 +775,39 @@ fn normalize_form_definition_with_options(
         )));
     }
 
-    Ok(serde_json::json!({
+    let tool_package_profile = match form_def.get("tool_package_profile") {
+        None => None,
+        Some(Value::Number(value)) => {
+            let profile = value
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+                .context("Form Tool Package Profile must be an unsigned version")?;
+            if profile != ugoite_domain::tool_package::TOOL_PACKAGE_PROFILE_V1 {
+                return Err(invalid_form_input(
+                    "Unsupported Tool Package Profile version",
+                ));
+            }
+            Some(profile)
+        }
+        Some(_) => {
+            return Err(invalid_form_input(
+                "Form Tool Package Profile must be an unsigned version",
+            ));
+        }
+    };
+
+    let mut normalized = serde_json::json!({
         "id": form_id,
         "name": name,
         "version": version,
         "fields": fields,
         "allow_extra_attributes": allow_extra_attributes,
-    }))
+    });
+    if let Some(profile) = tool_package_profile {
+        normalized["tool_package_profile"] = Value::from(profile);
+    }
+
+    Ok(normalized)
 }
 
 fn validate_row_reference_field_defs(field_map: &Map<String, Value>) -> Result<()> {
@@ -1118,6 +1165,32 @@ mod tests {
         assert_eq!(
             capability["supported_operators"],
             serde_json::json!(["equals", "contains"])
+        );
+    }
+
+    #[test]
+    fn generic_semantic_role_is_preserved_without_tool_package_profile() {
+        let form = serde_json::json!({
+            "id": "00000000-0000-7000-8000-000000000001",
+            "name": "LegacyGenericRole",
+            "version": 1,
+            "fields": {
+                "payload": {
+                    "id": 100,
+                    "type": "string",
+                    "required": false,
+                    "semantic_role": "ugoite.tool.package"
+                }
+            }
+        });
+
+        let domain = to_domain_form(&form).expect("generic Form remains valid");
+        assert_eq!(domain.tool_package_profile, None);
+        let serialized = from_domain_form(&domain);
+        assert!(serialized.get("tool_package_profile").is_none());
+        assert_eq!(
+            serialized["fields"]["payload"]["semantic_role"],
+            "ugoite.tool.package"
         );
     }
 }

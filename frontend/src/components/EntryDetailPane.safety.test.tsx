@@ -175,12 +175,12 @@ describe("EntryDetailPane safety/recovery", () => {
             id: 102,
             type: "string",
             required: true,
-            semantic_role: "ugoite.tool.html",
+            semantic_role: "ugoite.tool.package",
           },
         },
       },
       fields: {
-        Source: '<meta name="ugoite-api" content="1"><script></script>',
+        Source: `sha256:${"a".repeat(64)}`,
       },
     });
 
