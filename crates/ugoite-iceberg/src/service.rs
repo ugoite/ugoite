@@ -5473,7 +5473,7 @@ impl UgoiteService {
         {
             let attempt = attempts
                 .get(&attempt_id)
-                .ok_or_else(|| expired_tool_package_attempt())?;
+                .ok_or_else(expired_tool_package_attempt)?;
             validate_tool_package_attempt_owner(attempt, space_id, actor_principal_id)?;
             if attempt.expires_at <= Instant::now() {
                 return Err(expired_tool_package_attempt());
@@ -5545,7 +5545,7 @@ impl UgoiteService {
             }
             let attempt = attempts
                 .get_mut(&attempt_id)
-                .ok_or_else(|| expired_tool_package_attempt())?;
+                .ok_or_else(expired_tool_package_attempt)?;
             attempt
                 .uploaded_blobs
                 .insert(digest.clone(), bytes.to_vec());
@@ -5569,7 +5569,7 @@ impl UgoiteService {
             let mut attempts = self.tool_package_attempts.lock().await;
             let attempt = attempts
                 .get_mut(&attempt_id)
-                .ok_or_else(|| expired_tool_package_attempt())?;
+                .ok_or_else(expired_tool_package_attempt)?;
             validate_tool_package_attempt_owner(attempt, space_id, actor_principal_id)?;
             if attempt.expires_at <= Instant::now() {
                 return Err(expired_tool_package_attempt());
@@ -5681,7 +5681,7 @@ impl UgoiteService {
             let attempts = self.tool_package_attempts.lock().await;
             let attempt = attempts
                 .get(&attempt_id)
-                .ok_or_else(|| expired_tool_package_attempt())?;
+                .ok_or_else(expired_tool_package_attempt)?;
             validate_tool_package_attempt_owner(attempt, space_id, actor_principal_id)?;
             if attempt.expires_at <= Instant::now() {
                 return Err(expired_tool_package_attempt());
@@ -5912,7 +5912,7 @@ impl UgoiteService {
             let mut attempts = self.tool_package_attempts.lock().await;
             let current = attempts
                 .get_mut(&attempt.attempt_id)
-                .ok_or_else(|| expired_tool_package_attempt())?;
+                .ok_or_else(expired_tool_package_attempt)?;
             if current.expires_at <= Instant::now() {
                 current.finalizing = false;
                 return Err(expired_tool_package_attempt());

@@ -155,6 +155,7 @@ describe("EntryDetailPane safety/recovery", () => {
       id: "00000000-0000-7000-8000-000000000003",
       name: "ToolForm",
       version: 2,
+      tool_package_profile: 1,
       template: "# ToolForm\n\n## Source\n",
       fields: { Source: { id: 102, type: "string", required: true } },
       allow_extra_attributes: "deny",
