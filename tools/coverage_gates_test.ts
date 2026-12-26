@@ -54,7 +54,7 @@ Deno.test("root quality entrypoints retain required validation suites", async ()
 Deno.test("required CI aggregator waits for every required lane", async () => {
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
   assertEquals(
-    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-owner-recovery,\s*e2e-portable,\s*docsite-nav,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,?\s*\]/
+    /needs:\s*\[\s*impact,\s*rust-check,\s*rust-test,\s*s3-shared-authorization,\s*web,\s*artifact-build,\s*e2e-smoke-mobile,\s*e2e-owner-recovery,\s*e2e-portable,\s*docsite-nav,\s*cp1-fixtures,\s*cp1-query,\s*cp1-export,\s*docker-rust-source-build,?\s*\]/
       .test(workflow),
     true,
     "required CI aggregator must wait for every required lane",
@@ -73,6 +73,8 @@ Deno.test("required CI aggregator waits for every required lane", async () => {
       "S3_SHARED_AUTHORIZATION_RESULT: ${{ needs.s3-shared-authorization.result }}",
       "WEB_RESULT: ${{ needs.web.result }}",
       "ARTIFACT_BUILD_RESULT: ${{ needs.artifact-build.result }}",
+      "PLAN_DOCKER_RUST_SOURCE_BUILD: ${{ needs.impact.outputs.plan_docker_rust_source_build }}",
+      "DOCKER_RUST_SOURCE_BUILD_RESULT: ${{ needs.docker-rust-source-build.result }}",
       "E2E_SMOKE_MOBILE_RESULT: ${{ needs.e2e-smoke-mobile.result }}",
       "E2E_OWNER_RECOVERY_RESULT: ${{ needs.e2e-owner-recovery.result }}",
       "E2E_PORTABLE_RESULT: ${{ needs.e2e-portable.result }}",

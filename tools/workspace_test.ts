@@ -552,16 +552,22 @@ Deno.test("CI image and E2E tasks preserve the build-once contract", async () =>
 
 Deno.test("artifact CI builds the Docker Rust source stage", async () => {
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
-  const artifactBuild = workflow.split("  artifact-build:")[1].split(
-    "\n  e2e-smoke-mobile:",
-  )[0];
+  const dockerRustBuild =
+    workflow.split("  docker-rust-source-build:")[1].split(
+      "\n  e2e-smoke-mobile:",
+    )[0];
 
   assertEquals(
-    artifactBuild.includes(
+    dockerRustBuild.includes(
       "docker buildx build --target rust-build --tag ugoite:rust-source-check --load .",
     ),
     true,
-    "artifact CI must compile the Docker Rust source stage",
+    "artifact CI must compile the Docker Rust source stage in its parallel job",
+  );
+  assertEquals(dockerRustBuild.includes("needs: impact"), true);
+  assertEquals(
+    dockerRustBuild.includes("plan_docker_rust_source_build != 'false'"),
+    true,
   );
 });
 

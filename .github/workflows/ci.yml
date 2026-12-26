@@ -445,10 +445,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Verify Docker Rust source build
-        if: needs.impact.outputs.plan_docker_rust_source_build != 'false'
-        run: docker buildx build --target rust-build --tag ugoite:rust-source-check --load .
-
       - name: Resolve production Pages metadata
         id: pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -663,6 +659,22 @@ jobs:
             echo "- DENO_DIR: \`${deno_cache_size_bytes}\` bytes"
             echo "- target/artifacts: \`${artifact_size_bytes}\` bytes"
           } >>"$GITHUB_STEP_SUMMARY"
+
+  docker-rust-source-build:
+    name: docker-rust-source-build
+    needs: impact
+    if: needs.impact.result == 'success' && needs.impact.outputs.plan_docker_rust_source_build != 'false'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Verify Docker Rust source build
+        run: docker buildx build --target rust-build --tag ugoite:rust-source-check --load .
 
   e2e-smoke-mobile:
     name: ci-e2e-smoke-mobile
@@ -1093,6 +1105,7 @@ jobs:
       cp1-fixtures,
       cp1-query,
       cp1-export,
+      docker-rust-source-build,
     ]
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -1116,6 +1129,7 @@ jobs:
           PLAN_RUST_TEST: ${{ needs.impact.outputs.plan_rust_test }}
           PLAN_WEB: ${{ needs.impact.outputs.plan_web }}
           PLAN_ARTIFACTS: ${{ needs.impact.outputs.plan_artifacts }}
+          PLAN_DOCKER_RUST_SOURCE_BUILD: ${{ needs.impact.outputs.plan_docker_rust_source_build }}
           PLAN_DOCSITE_NAV: ${{ needs.impact.outputs.plan_docsite_nav }}
           PLAN_CP1_ACCEPTANCE: ${{ needs.impact.outputs.plan_cp1_acceptance }}
           RUST_CHECK_RESULT: ${{ needs.rust-check.result }}
@@ -1123,6 +1137,7 @@ jobs:
           S3_SHARED_AUTHORIZATION_RESULT: ${{ needs.s3-shared-authorization.result }}
           WEB_RESULT: ${{ needs.web.result }}
           ARTIFACT_BUILD_RESULT: ${{ needs.artifact-build.result }}
+          DOCKER_RUST_SOURCE_BUILD_RESULT: ${{ needs.docker-rust-source-build.result }}
           E2E_SMOKE_MOBILE_RESULT: ${{ needs.e2e-smoke-mobile.result }}
           E2E_OWNER_RECOVERY_RESULT: ${{ needs.e2e-owner-recovery.result }}
           E2E_PORTABLE_RESULT: ${{ needs.e2e-portable.result }}
