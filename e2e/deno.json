@@ -21,7 +21,7 @@
     "screenshot": "deno run --node-modules-dir=none -A @playwright/test test ui-pages-screenshots.test.ts"
   },
   "imports": {
-    "@playwright/test": "npm:@playwright/test@^1.60.0",
+    "@playwright/test": "npm:@playwright/test@^1.66.1",
     "yaml": "npm:yaml@^2.9.1"
   }
 }
