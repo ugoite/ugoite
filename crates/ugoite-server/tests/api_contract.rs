@@ -1571,7 +1571,7 @@ fn issue_2037_openapi_publishes_the_public_knowledge_contract() {
 }
 
 #[test]
-fn html_tool_api_documents_signed_run_capabilities_and_fixed_operations() {
+fn tool_package_api_documents_signed_run_capabilities_and_fixed_operations() {
     let snapshot = ugoite_server::openapi_snapshot();
     let expected = [
         (

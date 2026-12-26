@@ -488,6 +488,7 @@ mod tests {
                     deprecated: false,
                 })
                 .collect(),
+            tool_package_profile: None,
             allow_extra_attributes: false,
             extension_metadata: BTreeMap::new(),
         }

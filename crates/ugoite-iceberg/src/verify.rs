@@ -7,6 +7,9 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::{authorization::Authorizer, iceberg_store, space};
+use ugoite_domain::tool_package::{inspect_tool_package_manifest_v1, ToolPackageDigest};
+use ugoite_domain::tool_runtime_profile::validate_tool_package_runtime_v1;
+use ugoite_storage::{OpendalStorage, ToolPackageStore};
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -45,6 +48,7 @@ pub struct VerifySections {
     pub entries: VerifySection,
     pub changes_and_audit: VerifySection,
     pub assets: VerifySection,
+    pub tool_packages: VerifySection,
     pub derived: VerifySection,
     pub authorization: VerifySection,
 }
@@ -173,8 +177,8 @@ pub async fn verify_space(
     } else {
         None
     };
-    let (entries, asset_references) = match entries_result {
-        Some(Ok((entry_count, revision_count, asset_references))) => (
+    let (entries, asset_references, tool_package_references) = match entries_result {
+        Some(Ok((entry_count, revision_count, asset_references, tool_packages))) => (
             VerifySection {
                 status: VerifyStatus::Valid,
                 checked: true,
@@ -182,9 +186,11 @@ pub async fn verify_space(
                 count: Some(revision_count),
             },
             asset_references,
+            tool_packages,
         ),
         Some(Err(error)) => (
             section(evidence_error_status(&error), true, Some(error.to_string())),
+            Vec::new(),
             Vec::new(),
         ),
         None => (
@@ -193,6 +199,7 @@ pub async fn verify_space(
                 false,
                 Some("Catalog is invalid; Entry tables were not opened".to_string()),
             ),
+            Vec::new(),
             Vec::new(),
         ),
     };
@@ -214,6 +221,17 @@ pub async fn verify_space(
         },
         Err(error) => section(evidence_error_status(&error), true, Some(error.to_string())),
     };
+    let tool_packages =
+        match verify_tool_packages(operator, &workspace_path, &tool_package_references, deep).await
+        {
+            Ok(count) => VerifySection {
+                status: VerifyStatus::Valid,
+                checked: true,
+                detail: None,
+                count: Some(count),
+            },
+            Err(error) => section(evidence_error_status(&error), true, Some(error.to_string())),
+        };
     let derived = match crate::derived_relation::asset_text_refresh_needed(
         operator,
         &workspace_path,
@@ -252,6 +270,7 @@ pub async fn verify_space(
         entries,
         changes_and_audit,
         assets,
+        tool_packages,
         derived,
         authorization,
     };
@@ -262,6 +281,7 @@ pub async fn verify_space(
         sections.entries.status,
         sections.changes_and_audit.status,
         sections.assets.status,
+        sections.tool_packages.status,
         sections.derived.status,
     ];
     let status = if statuses.contains(&VerifyStatus::Invalid) {
@@ -311,6 +331,7 @@ fn metadata_failure_report(
             entries: incomplete.clone(),
             changes_and_audit: incomplete.clone(),
             assets: incomplete.clone(),
+            tool_packages: incomplete.clone(),
             derived: incomplete.clone(),
             authorization: incomplete,
         },
@@ -347,7 +368,8 @@ fn catalog_failure_report(
             forms: incomplete.clone(),
             entries: incomplete.clone(),
             changes_and_audit: incomplete.clone(),
-            assets: incomplete,
+            assets: incomplete.clone(),
+            tool_packages: incomplete,
             derived: section(
                 VerifyStatus::ValidWithRebuildableDerivedState,
                 true,
@@ -392,10 +414,10 @@ fn health_issue_status(code: &str) -> VerifyStatus {
 async fn verify_entries(
     operator: &Operator,
     workspace_path: &str,
-) -> Result<(usize, usize, Vec<Value>)> {
-    let (entry_count, revision_count, assets) =
+) -> Result<(usize, usize, Vec<Value>, Vec<(String, String, String)>)> {
+    let (entry_count, revision_count, assets, tool_packages) =
         crate::entry::verify_history_integrity(operator, workspace_path).await?;
-    Ok((entry_count, revision_count, assets))
+    Ok((entry_count, revision_count, assets, tool_packages))
 }
 
 async fn verify_assets(
@@ -463,6 +485,36 @@ async fn verify_assets(
         }
     }
     Ok(seen.len())
+}
+
+async fn verify_tool_packages(
+    operator: &Operator,
+    workspace_path: &str,
+    references: &[(String, String, String)],
+    deep: bool,
+) -> Result<usize> {
+    let store = ToolPackageStore::new(OpendalStorage::new(operator.clone()), workspace_path)?;
+    let mut roots = std::collections::BTreeMap::new();
+    for (entry_id, revision_id, root) in references {
+        roots
+            .entry(root.clone())
+            .or_insert_with(|| (entry_id.clone(), revision_id.clone()));
+    }
+
+    for (root, (entry_id, revision_id)) in &roots {
+        let context = || format!("Entry {entry_id} revision {revision_id} Tool Package {root}");
+        let digest = ToolPackageDigest::parse(root.clone()).context(context())?;
+        if deep {
+            let package = store.get_package(&digest).await.with_context(context)?;
+            validate_tool_package_runtime_v1(&package.validated, &package.blobs)
+                .with_context(context)?;
+        } else {
+            let manifest = store.get_manifest(&digest).await.with_context(context)?;
+            let plan = inspect_tool_package_manifest_v1(&manifest).with_context(context)?;
+            anyhow::ensure!(plan.root_digest == digest, "{} root mismatch", context());
+        }
+    }
+    Ok(roots.len())
 }
 
 #[cfg(test)]

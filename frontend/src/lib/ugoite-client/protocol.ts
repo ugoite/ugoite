@@ -220,6 +220,73 @@ export const validateAssetReference = async (
     value,
   });
 
+export type ToolPackageDescriptor = {
+  path: string;
+  mediaType: string;
+  digest: string;
+  size: number;
+};
+
+export type BuiltToolPackageV1 = {
+  rootDigest: string;
+  manifestBytesBase64: string;
+  configDigest: string;
+  configBytesBase64: string;
+  descriptors: ToolPackageDescriptor[];
+};
+
+export type InspectedToolPackageManifestV1 = {
+  rootDigest: string;
+  configDigest: string;
+  configSize: number;
+  descriptors: ToolPackageDescriptor[];
+};
+
+const encodeBase64 = (bytes: Uint8Array): string => {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
+    binary += String.fromCharCode(
+      ...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.byteLength)),
+    );
+  }
+  return btoa(binary);
+};
+
+/** Build a deterministic Package Profile v1 manifest through the Rust domain contract. */
+export const buildToolPackageV1 = async (
+  entrypoint: string,
+  files: ReadonlyMap<string, Uint8Array>,
+): Promise<BuiltToolPackageV1> => {
+  const encodedFiles = [...files].map(([path, bytes]) => ({
+    path,
+    content_base64: encodeBase64(bytes),
+  }));
+  return await invokeProtocol<BuiltToolPackageV1>({
+    action: "domain.build_tool_package_v1",
+    value: { entrypoint, files: encodedFiles },
+  });
+};
+
+/** Strictly inspect saved OCI Manifest bytes using the Rust domain contract. */
+export const inspectToolPackageManifestV1 = async (
+  manifestBytes: Uint8Array,
+): Promise<InspectedToolPackageManifestV1> =>
+  await invokeProtocol<InspectedToolPackageManifestV1>({
+    action: "domain.inspect_tool_package_manifest_v1",
+    value: { manifest_bytes_base64: encodeBase64(manifestBytes) },
+  });
+
+/** Decode a bounded WASM response field into exact raw Package bytes. */
+export const decodeToolPackageBytes = (base64: string): Uint8Array => {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+};
+
 /** Half-open UTF-8 byte offsets into the UTF-8 encoding of SqlDocument.source. */
 export type SqlDocumentSourceRange = {
   start: number;
@@ -715,6 +782,8 @@ export type ProtocolFetchOptions =
   >
   & {
     body?: BodyInit | null;
+    /** JSON body for an operation that returns a non-JSON response. */
+    jsonBody?: unknown;
   };
 
 const executeProtocolRequest = async (
@@ -724,8 +793,9 @@ const executeProtocolRequest = async (
   options: ProtocolFetchOptions,
 ): Promise<Response> => {
   const prepared = await prepareApiRequest(operation, argumentsValue, body);
-  if (options.signal?.aborted) {
-    throw options.signal.reason ?? new DOMException(
+  const { jsonBody: _jsonBody, ...fetchOptions } = options;
+  if (fetchOptions.signal?.aborted) {
+    throw fetchOptions.signal.reason ?? new DOMException(
       "The operation was aborted",
       "AbortError",
     );
@@ -734,22 +804,22 @@ const executeProtocolRequest = async (
   for (const header of prepared.headers) {
     headers.set(header.name, header.value);
   }
-  const optionHeaders = new Headers(options.headers);
+  const optionHeaders = new Headers(fetchOptions.headers);
   optionHeaders.forEach((value, name) => headers.set(name, value));
 
   const requestBody = prepared.body_kind === "json"
     ? prepared.body
-    : options.body;
+    : fetchOptions.body;
   try {
     return await apiFetch(prepared.path, {
-      ...options,
+      ...fetchOptions,
       method: prepared.method,
       headers,
       body: requestBody,
     });
   } catch (error) {
     if (
-      options.signal?.aborted &&
+      fetchOptions.signal?.aborted &&
       classifyMutationOutcome({ operation, kind: "transport" }) === null
     ) {
       throw error;
@@ -797,7 +867,7 @@ export const protocolFetchResponse = async (
   const response = await executeProtocolRequest(
     operation,
     argumentsValue,
-    undefined,
+    options.jsonBody,
     options,
   );
   if (!response.ok) {

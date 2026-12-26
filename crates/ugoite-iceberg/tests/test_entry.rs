@@ -140,24 +140,24 @@ async fn current_entry_content_keeps_the_exact_revision_form_schema() -> anyhow:
         &op,
         ws_path,
         &serde_json::json!({
-            "name": "Tools",
+            "name": "Records",
             "fields": {
                 "Name": {"type": "string", "required": true},
                 "Source": {
                     "type": "string",
                     "required": true,
-                    "semantic_role": "ugoite.tool.html"
+                    "semantic_role": "example.source"
                 }
             }
         }),
     )
     .await?;
-    let source = "<!doctype html>\n<h1>費用</h1>";
+    let source = "record-source-v1";
     entry::create_structured_entry_with_scopes_and_change(
         &op,
         ws_path,
-        "saved-tool",
-        "Tools".to_owned(),
+        "saved-entry",
+        "Records".to_owned(),
         Vec::new(),
         BTreeMap::from([
             ("Name".to_owned(), serde_json::json!("経費登録")),
@@ -170,19 +170,19 @@ async fn current_entry_content_keeps_the_exact_revision_form_schema() -> anyhow:
         None,
     )
     .await?;
-    let initial_form = form::get_form(&op, ws_path, "Tools").await?;
+    let initial_form = form::get_form(&op, ws_path, "Records").await?;
 
     form::upsert_form(
         &op,
         ws_path,
         &serde_json::json!({
-            "name": "Tools",
+            "name": "Records",
             "fields": {
                 "Name": {"type": "string", "required": true},
                 "Source": {
                     "type": "string",
                     "required": true,
-                    "semantic_role": "ugoite.tool.html"
+                    "semantic_role": "example.source"
                 },
                 "Category": {"type": "string"}
             }
@@ -190,9 +190,10 @@ async fn current_entry_content_keeps_the_exact_revision_form_schema() -> anyhow:
     )
     .await?;
 
-    let current = entry::get_entry_content(&op, ws_path, "saved-tool").await?;
+    let current = entry::get_entry_content(&op, ws_path, "saved-entry").await?;
     let old_revision =
-        entry::get_entry_revision_content(&op, ws_path, "saved-tool", &current.revision_id).await?;
+        entry::get_entry_revision_content(&op, ws_path, "saved-entry", &current.revision_id)
+            .await?;
     assert_eq!(current.form_id, initial_form["id"].as_str().unwrap());
     assert_eq!(
         current.form_version,
@@ -203,22 +204,19 @@ async fn current_entry_content_keeps_the_exact_revision_form_schema() -> anyhow:
     assert_eq!(old_revision.form_definition, current.form_definition);
     assert_eq!(
         current.form_definition["fields"]["Source"]["semantic_role"],
-        "ugoite.tool.html"
+        "example.source"
     );
     assert!(current.form_definition["fields"].get("Category").is_none());
 
     entry::update_structured_entry_authorized_with_change(
         &op,
         ws_path,
-        "saved-tool",
-        Some("Tools".to_owned()),
+        "saved-entry",
+        Some("Records".to_owned()),
         None,
         BTreeMap::from([
             ("Name".to_owned(), serde_json::json!("経費登録")),
-            (
-                "Source".to_owned(),
-                serde_json::json!("<!doctype html>\n<h1>updated</h1>"),
-            ),
+            ("Source".to_owned(), serde_json::json!("record-source-v2")),
         ]),
         BTreeMap::new(),
         Some(&current.revision_id),
@@ -231,18 +229,18 @@ async fn current_entry_content_keeps_the_exact_revision_form_schema() -> anyhow:
     entry::restore_entry(
         &op,
         ws_path,
-        "saved-tool",
+        "saved-entry",
         &current.revision_id,
         "author",
         &FakeIntegrityProvider,
     )
     .await?;
-    let restored = entry::get_entry_content(&op, ws_path, "saved-tool").await?;
+    let restored = entry::get_entry_content(&op, ws_path, "saved-entry").await?;
     assert_eq!(restored.fields["Source"], source);
     assert_eq!(restored.form_version, 2);
     assert_eq!(
         restored.form_definition["fields"]["Source"]["semantic_role"],
-        "ugoite.tool.html"
+        "example.source"
     );
     Ok(())
 }

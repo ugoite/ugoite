@@ -21,7 +21,7 @@ import type { SpaceMember } from "~/lib/types";
 import { createResource } from "~/lib/recoverable-resource";
 import { spaceEntryPath } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
-import { htmlToolSource } from "~/lib/tool-source";
+import { toolPackageReference } from "~/lib/tool-package";
 
 export const route = spaceRoute({ navigation: "forms" });
 
@@ -48,8 +48,8 @@ export default function SpaceEntryRevisionRoute() {
   const [revision] = createResource(() =>
     entryApi.getRevision(spaceId(), entryId(), revisionId())
   );
-  const toolSource = createMemo(() =>
-    revision() ? htmlToolSource(revision()!) : null
+  const toolPackage = createMemo(() =>
+    revision() ? toolPackageReference(revision()!) : null
   );
   const [toolDialogOpen, setToolDialogOpen] = createSignal(false);
   // Best-effort member directory for the actor display name (same view
@@ -186,7 +186,7 @@ export default function SpaceEntryRevisionRoute() {
           />
 
           <div class="revision-restore-row">
-            <Show when={toolSource()}>
+            <Show when={toolPackage()}>
               <button
                 type="button"
                 class="ui-button ui-button-secondary ui-entry-history-tool"
@@ -284,13 +284,13 @@ export default function SpaceEntryRevisionRoute() {
         onConfirm={() => void handleRestore()}
         onClose={closeRestoreConfirm}
       />
-      <Show when={toolDialogOpen() && toolSource()}>
+      <Show when={toolDialogOpen() && toolPackage()}>
         <ToolDialog
           open={toolDialogOpen()}
           spaceId={spaceId()}
           entryId={entryId()}
           revisionId={revisionId()}
-          source={toolSource()!}
+          packageReference={toolPackage()!}
           readOnly
           onClose={() => setToolDialogOpen(false)}
         />

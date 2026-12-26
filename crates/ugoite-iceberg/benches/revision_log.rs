@@ -27,6 +27,7 @@ fn fixture(entry_count: usize, revisions_per_entry: usize) -> (FormDefinition, V
             enum_values: Vec::new(),
             deprecated: false,
         }],
+        tool_package_profile: None,
         allow_extra_attributes: false,
         extension_metadata: BTreeMap::new(),
     };

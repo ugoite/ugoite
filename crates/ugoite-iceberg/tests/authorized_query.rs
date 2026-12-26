@@ -33,6 +33,7 @@ fn form(id: u128, name: &str) -> FormDefinition {
             enum_values: Vec::new(),
             deprecated: false,
         }],
+        tool_package_profile: None,
         allow_extra_attributes: false,
         extension_metadata: BTreeMap::new(),
     }
@@ -65,6 +66,7 @@ fn aggregate_form(id: u128) -> FormDefinition {
             field(102, "optional amount", FieldType::Double),
             field(103, "empty amount", FieldType::Double),
         ],
+        tool_package_profile: None,
         allow_extra_attributes: false,
         extension_metadata: BTreeMap::new(),
     }

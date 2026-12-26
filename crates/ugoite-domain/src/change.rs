@@ -554,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn tool_source_is_part_of_the_portable_change_descriptor() {
+    fn tool_run_source_is_part_of_the_portable_change_descriptor() {
         let source = ChangeSource::Tool {
             entry_id: "saved-tool".to_owned(),
             revision_id: RevisionId::from_uuid(uuid::Uuid::from_u128(9)),

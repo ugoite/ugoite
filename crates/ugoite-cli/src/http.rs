@@ -135,6 +135,25 @@ pub async fn execute_bytes_for_target(
     operation: &str,
     arguments: Value,
 ) -> Result<Vec<u8>> {
+    execute_bytes_for_target_with_optional_json_body(target, operation, arguments, None).await
+}
+
+/// Execute a remote JSON operation and return its successful response as raw bytes.
+pub async fn execute_bytes_for_target_with_json_body(
+    target: &crate::cli_config::SpaceTarget,
+    operation: &str,
+    arguments: Value,
+    body: Value,
+) -> Result<Vec<u8>> {
+    execute_bytes_for_target_with_optional_json_body(target, operation, arguments, Some(body)).await
+}
+
+async fn execute_bytes_for_target_with_optional_json_body(
+    target: &crate::cli_config::SpaceTarget,
+    operation: &str,
+    arguments: Value,
+    body: Option<Value>,
+) -> Result<Vec<u8>> {
     let (base, connection, credential) = match target {
         crate::cli_config::SpaceTarget::Core { .. } => {
             bail!("operation {operation} does not use the remote transport")
@@ -147,9 +166,9 @@ pub async fn execute_bytes_for_target(
         } => (base.clone(), connection.clone(), credential.clone()),
     };
     fail_fast_for_anonymous(operation, &connection, credential.as_deref())?;
-    let prepared = prepare_request(operation, &arguments, None)?;
-    if prepared.body_kind != RequestBodyKind::None {
-        bail!("operation {operation} does not return raw bytes");
+    let prepared = prepare_request(operation, &arguments, body.as_ref())?;
+    if prepared.body_kind == RequestBodyKind::Multipart {
+        bail!("operation {operation} requires the multipart transport");
     }
     let (_, request) = authenticated_request_for_target(
         &base,
@@ -158,6 +177,7 @@ pub async fn execute_bytes_for_target(
         &prepared,
     )
     .await?;
+    let request = apply_prepared_request_body(operation, request, &prepared)?;
     let response = request
         .send()
         .await
@@ -185,6 +205,23 @@ pub async fn execute_bytes_for_target(
         }
     }
     Ok(bytes)
+}
+
+fn apply_prepared_request_body(
+    operation: &str,
+    request: reqwest::RequestBuilder,
+    prepared: &PreparedRequest,
+) -> Result<reqwest::RequestBuilder> {
+    match (prepared.body_kind, prepared.body.as_ref()) {
+        (RequestBodyKind::None, _) => Ok(request),
+        (RequestBodyKind::Json, Some(body)) => Ok(request
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body.clone())),
+        (RequestBodyKind::Json, None) => bail!("operation {operation} requires a JSON body"),
+        (RequestBodyKind::Multipart, _) => {
+            bail!("operation {operation} requires the multipart transport")
+        }
+    }
 }
 
 /// Multipart variant of [`execute_for_target`] with the same safety boundary.
@@ -287,12 +324,7 @@ async fn execute_prepared_for_target_with_headers(
     let operation = prepared.operation.clone();
     let (_, mut request) =
         authenticated_request_for_target(base_url, connection, credential, &prepared).await?;
-    request = match (prepared.body_kind, prepared.body) {
-        (RequestBodyKind::Multipart, _) => bail!("operation {operation} requires multipart"),
-        (RequestBodyKind::Json, Some(body)) => request.body(body),
-        (RequestBodyKind::Json, None) => bail!("operation {operation} requires a JSON body"),
-        (RequestBodyKind::None, _) => request,
-    };
+    request = apply_prepared_request_body(&operation, request, &prepared)?;
     send_and_decode_with_headers(&operation, request).await
 }
 
@@ -428,12 +460,49 @@ fn join_base_and_path(base_url: &str, path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{client, join_base_and_path, send_multipart_upload_and_decode};
+    use super::{
+        apply_prepared_request_body, client, join_base_and_path, send_multipart_upload_and_decode,
+    };
+    use serde_json::json;
     #[test]
     fn joins_prepared_paths_without_double_slashes() {
         assert_eq!(
             join_base_and_path("https://example.com/api/", "/spaces/demo"),
             "https://example.com/api/spaces/demo"
+        );
+    }
+
+    #[test]
+    fn raw_package_request_keeps_its_json_body() {
+        let body = json!({"capability": "run-capability", "digest": "sha256:abc"});
+        let prepared = super::prepare_request(
+            "tool.packages.blob",
+            &json!({"space_id": "demo"}),
+            Some(&body),
+        )
+        .expect("Package blob request prepares");
+        let request = apply_prepared_request_body(
+            "tool.packages.blob",
+            client().post("http://localhost/spaces/demo/tools/packages/blob"),
+            &prepared,
+        )
+        .expect("prepared JSON body is attached")
+        .build()
+        .expect("request builds");
+
+        assert_eq!(request.method(), reqwest::Method::POST);
+        assert_eq!(
+            request.headers().get(reqwest::header::CONTENT_TYPE),
+            Some(&reqwest::header::HeaderValue::from_static(
+                "application/json"
+            ))
+        );
+        assert_eq!(
+            request
+                .body()
+                .and_then(|body| body.as_bytes())
+                .map(|bytes| std::str::from_utf8(bytes).expect("JSON body is UTF-8")),
+            prepared.body.as_deref()
         );
     }
 

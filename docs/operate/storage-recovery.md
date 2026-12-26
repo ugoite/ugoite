@@ -15,9 +15,9 @@ identity or the encryption root.
 
 For every Space, preserve the complete configured prefix: Catalog Head,
 reachable publication chain, Iceberg metadata, manifests, data files, Entries,
-Forms, Assets, saved SQL, and Space authorization state. Use a complete prefix
-copy or the storage backend's native consistent snapshot while writes are
-stopped.
+Forms, Assets, Tool Package manifests and blobs, saved SQL, and Space
+authorization state. Use a complete prefix copy or the storage backend's
+native consistent snapshot while writes are stopped.
 
 Do not choose files from an object listing, rebuild Iceberg metadata, or
 reconstruct the Catalog Head. A complete Space prefix is the portable move unit
@@ -108,8 +108,10 @@ Node control-store prefix or Node secret; keep those as separate recovery
 inputs as described above.
 
 A recovery is successful when the restored Space opens, its Forms and Entries
-read back, Asset references resolve, and a representative edit followed by
-history and restore produces a new append-only revision. Search indexes and SQL
+read back, Asset references and retained Tool Package closures resolve, and a
+representative edit followed by history and restore produces a new append-only
+revision. Deep Space verification checks each retained Tool Package manifest,
+config, and file blob, deduplicating checks by digest. Search indexes and SQL
 sessions may be rebuilt; they are not evidence that the authoritative Space is
 intact.
 

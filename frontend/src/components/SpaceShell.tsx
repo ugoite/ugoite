@@ -9,6 +9,8 @@ import { createSpaceStore } from "~/lib/space-store";
 import { spaceDisplayLabel } from "~/lib/space-label";
 import { spaceUid } from "~/lib/space-list";
 import { spacePath, spaceSettingsPath } from "~/lib/space-path";
+import type { KonaseToolWork } from "~/lib/konase/tool-work";
+import { SpaceShellContext } from "~/components/space-shell-context";
 
 // Form-first navigation: Forms is the entry point to a Form's Entries.
 // Desktop: Home / Knowledge(Assets, Forms) / Explore(Search)
@@ -135,6 +137,14 @@ export function SpaceShell(props: SpaceShellProps) {
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = createSignal(false);
   const [konaseOpen, setKonaseOpen] = createSignal(false);
+  const [konaseToolWork, setKonaseToolWork] = createSignal<KonaseToolWork>();
+  const bindToolWork = (work: KonaseToolWork) => {
+    if (work.spaceId !== props.spaceId) return () => undefined;
+    setKonaseToolWork(work);
+    return () => {
+      setKonaseToolWork((current) => current === work ? undefined : current);
+    };
+  };
   onMount(() => {
     void spaceStore.loadSpaces().catch(() => undefined);
   });
@@ -212,6 +222,12 @@ export function SpaceShell(props: SpaceShellProps) {
   );
 
   return (
+    <SpaceShellContext.Provider
+      value={{
+        bindToolWork,
+        openKonase: () => setKonaseOpen(true),
+      }}
+    >
     <main class="app workspaceApp">
       <div class="desktopSidebar">{sidebar()}</div>
       <Show when={drawerOpen()}>
@@ -253,12 +269,18 @@ export function SpaceShell(props: SpaceShellProps) {
           </div>
         </header>
         <div class="konasePopover" hidden={!konaseOpen()}>
-          <KonasePanel spaceId={props.spaceId} />
+          <KonasePanel
+            spaceId={props.spaceId}
+            toolWork={konaseToolWork()?.spaceId === props.spaceId
+              ? konaseToolWork()
+              : undefined}
+          />
         </div>
         <div class="content">{props.children}</div>
       </section>
       {mobileNavigation()}
     </main>
+    </SpaceShellContext.Provider>
   );
 
   function sidebar() {

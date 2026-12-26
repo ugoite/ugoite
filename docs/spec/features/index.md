@@ -7,6 +7,6 @@ The current feature and surface bindings live in
 The contracts below describe the behavior shared by the adapters.
 
 - [Entry query](entry-query.md)
-- [HTML Tool API v1](html-tool-api.md)
+- [Tool Package API v1](tool-package.md)
 - [Stateless SQL](sql-query.md)
 - [Saved SQL](sql.md)

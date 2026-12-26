@@ -26,7 +26,10 @@ describe("Tool runner security boundary", () => {
     expect(scriptEnd).toBeGreaterThan(scriptStart);
     expect(runnerHtml.indexOf("<script>", scriptStart + 1)).toBe(-1);
     const bootstrapHash = createHash("sha256")
-      .update(runnerHtml.slice(scriptStart + "<script>".length, scriptEnd), "utf8")
+      .update(
+        runnerHtml.slice(scriptStart + "<script>".length, scriptEnd),
+        "utf8",
+      )
       .digest("base64");
 
     expect(runnerCsp).toContain(`script-src 'sha256-${bootstrapHash}'`);
@@ -41,10 +44,18 @@ describe("Tool runner security boundary", () => {
     expect(appConfig).toMatch(/globIgnores:\s*\["tool-runner\.html"\]/);
   });
 
-  it("keeps untrusted Tool source inside a dedicated Worker", () => {
+  it("keeps the ordered Package program inside a dedicated Worker", () => {
     expect(runnerHtml).toContain(
       'new Worker(workerUrl, { name: "ugoite-tool" })',
     );
+    expect(runnerHtml).toContain("const scripts = event.data.scripts");
+    expect(runnerHtml).toContain('Object.defineProperty(self, "tool"');
+    expect(runnerHtml).not.toContain("__TOOL_SOURCE__");
+    expect(runnerHtml).not.toContain("event.data.source");
+    expect(runnerHtml).toContain(
+      "Tool Package JavaScript exceeds its total size limit",
+    );
+    expect(runnerHtml).toContain("event.stopImmediatePropagation()");
     expect(runnerCsp).toContain("connect-src 'none'");
     for (
       const api of [
@@ -60,5 +71,34 @@ describe("Tool runner security boundary", () => {
     }
     expect(runnerHtml).toContain("Tool stopped responding");
     expect(runnerHtml).toContain("tool.runner.ready");
+  });
+
+  it("closes the trusted bootstrap before Tool code and blocks external I/O", () => {
+    const programStart = runnerHtml.indexOf("const workerProgram =");
+    const bootstrapSource = runnerHtml.indexOf(
+      "workerBootstrap.toString()",
+      programStart,
+    );
+    expect(programStart).toBeGreaterThanOrEqual(0);
+    expect(bootstrapSource).toBeGreaterThan(programStart);
+    expect(runnerHtml).toContain("const workerProgram =");
+    expect(runnerHtml).toContain(
+      "workerBootstrap.toString()})();\\n(function () {\\n",
+    );
+    expect(runnerHtml).toContain(
+      '"use strict";\\n${source}\\n}).call(undefined);',
+    );
+    for (
+      const disabled of [
+        '"fetch"',
+        '"XMLHttpRequest"',
+        '"WebSocket"',
+        '"EventSource"',
+        '"importScripts"',
+        '"Worker"',
+      ]
+    ) {
+      expect(runnerHtml).toContain(disabled);
+    }
   });
 });

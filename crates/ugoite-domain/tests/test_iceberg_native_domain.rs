@@ -34,6 +34,7 @@ fn form() -> FormDefinition {
             enum_values: Vec::new(),
             deprecated: false,
         }],
+        tool_package_profile: None,
         allow_extra_attributes: false,
         extension_metadata: BTreeMap::new(),
     }

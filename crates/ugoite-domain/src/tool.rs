@@ -1,4 +1,4 @@
-//! Portable contracts for running an HTML Tool against Knowledge.
+//! Portable contracts for running a Tool Package against Knowledge.
 //!
 //! A Tool is still a Form-backed Entry. These values describe the capability
 //! ceiling selected for one launch; they are not credentials or ACL grants.
@@ -9,7 +9,6 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
-pub const HTML_TOOL_SEMANTIC_ROLE: &str = "ugoite.tool.html";
 pub const MAX_TOOL_SCOPE_FORMS: usize = 1_024;
 pub const MAX_TOOL_SCOPE_ENTRIES: usize = 10_000;
 

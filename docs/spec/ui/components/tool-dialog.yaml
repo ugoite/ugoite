@@ -1,14 +1,17 @@
 version: "0.1"
 updated: "2026-12-25"
 component:
-  id: html-tool-dialog
-  title: HTML Tool
+  id: tool-dialog
+  title: Tool
   implementation: implemented
   host:
-    source: one exact saved Entry revision and its captured Form definition
+    package: one exact saved Entry revision, its captured Form definition, and its validated Package closure
     action: Open Tool from the Entry detail or selected revision
+    work_preview: frozen-local-Package-Work-through-the-same-Runner-without-package-read-or-Tool-API-access
+    draft_preview: CLI-owned bounded Package bytes read only through fixed loopback revision routes
     historical_revision: opens read-only and never restores the revision
     historical_access: caller read-only or restricted read-only
+    draft_preview_access: no ToolRunContext, no Knowledge API calls, no access-scope controls
     default_access: caller
     restricted_access: selected readable Forms and Entry grants within current user permissions
   states:
@@ -24,12 +27,18 @@ component:
       ]
       initial_focus: open-tool
     running:
-      source_display: safe-host-built-dom
-      script: client-runner-worker
+      package_display: safe-host-built-dom-from-verified-runtime-closure
+      scripts: ordered-package-classic-scripts-in-client-worker
       close: terminate-runner
       write_review:
         presentation: host-review-phase-in-same-dialog
-        controls: [form-name, target-preview, before-after-values, confirm, cancel]
+        controls: [
+          form-name,
+          target-preview,
+          before-after-values,
+          confirm,
+          cancel,
+        ]
         initial_focus: cancel
         focus_owner: tool-dialog
         tool_surface: hidden-during-review
@@ -42,10 +51,12 @@ component:
       content: localized-error
       recovery: retry-open-or-close
   boundary:
-    source_html_page: never-served
+    tool_html_page: never-served
     tool_network: fixed-ugoite-api-only
     tool_dom: opaque-worker-does-not-receive-host-dom
     markup: parser-approved-node-tree
+    package_reads: exact-revision-bound-manifest-member-checked-and-digest-verified
+    external_resources: forbidden
   responsive:
     desktop: bounded-modal
     mobile: full-viewport

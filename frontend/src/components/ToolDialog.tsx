@@ -15,7 +15,6 @@ import { formApi } from "~/lib/ugoite-client";
 import {
   callToolReadApi,
   openToolRun,
-  type ToolAccessScope,
   type ToolRunHandle,
 } from "~/lib/tool-api";
 import {
@@ -36,25 +35,37 @@ import type { Form } from "~/lib/types";
 import { renderToolNodes, toolEventValues } from "~/lib/tool-renderer";
 import {
   type ParsedToolDocument,
-  parseToolDocument,
+  parseToolPackageDocument,
 } from "~/lib/tool-runtime/markup";
+import {
+  loadAuthorizedToolPackage,
+  type ToolPackageReference,
+} from "~/lib/tool-package";
 import {
   startToolRuntime,
   type ToolRuntimeSession,
 } from "~/lib/tool-runtime/bridge";
-import type { HtmlToolSource } from "~/lib/tool-source";
 
 export interface ToolDialogProps {
   open: boolean;
   spaceId: string;
   entryId: string;
   revisionId: string;
-  source: HtmlToolSource;
+  packageReference?: ToolPackageReference;
+  workPreview?: ToolPackageRuntimeInput;
+  draftPreview?: boolean;
   readOnly?: boolean;
   onClose: () => void;
 }
 
+export interface ToolPackageRuntimeInput {
+  entrypointPath: string;
+  entrypointHtml: string;
+  runtimeFiles: ReadonlyMap<string, Uint8Array>;
+}
+
 export function ToolDialog(props: ToolDialogProps) {
+  const previewOnly = () => Boolean(props.draftPreview || props.workPreview);
   const titleId = `tool-dialog-title-${createUniqueId()}`;
   const [phase, setPhase] = createSignal<"launch" | "running" | "error">(
     "launch",
@@ -232,6 +243,9 @@ export function ToolDialog(props: ToolDialogProps) {
   const handleApiCall = async (
     call: Parameters<typeof callToolReadApi>[1],
   ): Promise<unknown> => {
+    if (previewOnly()) {
+      throw new Error("Tool preview cannot call the Knowledge API");
+    }
     const currentRun = run;
     if (!currentRun) throw new Error("Tool run is closed");
     if (
@@ -319,23 +333,43 @@ export function ToolDialog(props: ToolDialogProps) {
     setBusy(true);
     setError(null);
     try {
-      const initial = parseToolDocument(props.source.source);
-      const access: ToolAccessScope = scopeMode() === "caller"
-        ? props.readOnly ? { kind: "caller_read_only" } : { kind: "caller" }
-        : buildRestrictedToolAccess(scopeDrafts(), props.readOnly);
-      const nextRun = await openToolRun(
-        props.spaceId,
-        props.entryId,
-        props.revisionId,
-        access,
+      if (previewOnly() && !props.readOnly) {
+        throw new Error("Tool Work preview must be read-only");
+      }
+      const packageWork = props.workPreview ?? (props.packageReference
+        ? await loadAuthorizedToolPackage(
+          props.spaceId,
+          props.entryId,
+          props.revisionId,
+          props.packageReference,
+        )
+        : (() => {
+          throw new Error("Tool Package reference is unavailable");
+        })());
+      const initial = parseToolPackageDocument(
+        packageWork.entrypointPath,
+        packageWork.entrypointHtml,
+        packageWork.runtimeFiles,
       );
+      const nextRun = previewOnly()
+        ? undefined
+        : await openToolRun(
+          props.spaceId,
+          props.entryId,
+          props.revisionId,
+          scopeMode() === "caller"
+            ? props.readOnly
+              ? { kind: "caller_read_only" }
+              : { kind: "caller" }
+            : buildRestrictedToolAccess(scopeDrafts(), props.readOnly),
+        );
       if (disposed) return;
       run = nextRun;
       setSafeDocument(initial);
       setPhase("running");
       if (!runtimeFrameRef) throw new Error("Tool runtime is unavailable");
       surfaceRef?.focus();
-      session = startToolRuntime(runtimeFrameRef, initial.script, {
+      session = startToolRuntime(runtimeFrameRef, initial.runtimeProgram, {
         onRender: async (next) => render(next),
         onApiCall: handleApiCall,
         onError: () => {
@@ -427,81 +461,83 @@ export function ToolDialog(props: ToolDialogProps) {
               </span>
             </Show>
             <Show when={phase() === "launch" || phase() === "error"}>
-              <fieldset class="tool-scope-mode">
-                <legend>{t("tool.scope.access")}</legend>
-                <label class="tool-scope-radio">
-                  <input
-                    type="radio"
-                    name={`${namespace}-access`}
-                    value="caller"
-                    checked={scopeMode() === "caller"}
-                    onChange={() => selectScopeMode("caller")}
-                  />
-                  <span>{t("tool.scope.caller")}</span>
-                </label>
-                <label class="tool-scope-radio">
-                  <input
-                    type="radio"
-                    name={`${namespace}-access`}
-                    value="restricted"
-                    checked={scopeMode() === "restricted"}
-                    onChange={() => selectScopeMode("restricted")}
-                  />
-                  <span>{t("tool.scope.restricted")}</span>
-                </label>
-              </fieldset>
-              <Show when={scopeMode() === "restricted"}>
-                <div class="tool-scope-forms">
-                  <Show when={scopeFormsLoading()}>
-                    <span class="ui-muted" role="status">
-                      {t("tool.scope.loading")}
-                    </span>
-                  </Show>
-                  <Show when={scopeFormsError()}>
-                    <button
-                      type="button"
-                      class="ui-button ui-button-secondary"
-                      onClick={() => void loadScopeForms()}
-                    >
-                      {t("common.retry")}
-                    </button>
-                  </Show>
-                  <Show when={scopeFormsLoaded() && scopeForms().length === 0}>
-                    <span class="ui-muted">{t("tool.scope.noForms")}</span>
-                  </Show>
-                  <For each={scopeForms()}>
-                    {(form) => {
-                      const selected = () => !!scopeDrafts()[form.id];
-                      return (
-                        <section class="tool-scope-form" data-form-id={form.id}>
-                          <label class="tool-scope-form-toggle">
-                            <input
-                              type="checkbox"
-                              checked={selected()}
-                              onChange={(event) =>
-                                setFormIncluded(
-                                  form.id,
-                                  event.currentTarget.checked,
-                                )}
-                            />
-                            <span>{form.name}</span>
-                          </label>
-                          <Show when={selected()}>
-                            <ToolFormScopeEditor
-                              spaceId={props.spaceId}
-                              form={form}
-                              draft={scopeDrafts()[form.id] ??
-                                emptyToolFormAccessDraft()}
-                              readOnly={props.readOnly}
-                              onChange={(draft) =>
-                                setFormDraft(form.id, draft)}
-                            />
-                          </Show>
-                        </section>
-                      );
-                    }}
-                  </For>
-                </div>
+              <Show when={!previewOnly()}>
+                <fieldset class="tool-scope-mode">
+                  <legend>{t("tool.scope.access")}</legend>
+                  <label class="tool-scope-radio">
+                    <input
+                      type="radio"
+                      name={`${namespace}-access`}
+                      value="caller"
+                      checked={scopeMode() === "caller"}
+                      onChange={() => selectScopeMode("caller")}
+                    />
+                    <span>{t("tool.scope.caller")}</span>
+                  </label>
+                  <label class="tool-scope-radio">
+                    <input
+                      type="radio"
+                      name={`${namespace}-access`}
+                      value="restricted"
+                      checked={scopeMode() === "restricted"}
+                      onChange={() => selectScopeMode("restricted")}
+                    />
+                    <span>{t("tool.scope.restricted")}</span>
+                  </label>
+                </fieldset>
+                <Show when={scopeMode() === "restricted"}>
+                  <div class="tool-scope-forms">
+                    <Show when={scopeFormsLoading()}>
+                      <span class="ui-muted" role="status">
+                        {t("tool.scope.loading")}
+                      </span>
+                    </Show>
+                    <Show when={scopeFormsError()}>
+                      <button
+                        type="button"
+                        class="ui-button ui-button-secondary"
+                        onClick={() => void loadScopeForms()}
+                      >
+                        {t("common.retry")}
+                      </button>
+                    </Show>
+                    <Show when={scopeFormsLoaded() && scopeForms().length === 0}>
+                      <span class="ui-muted">{t("tool.scope.noForms")}</span>
+                    </Show>
+                    <For each={scopeForms()}>
+                      {(form) => {
+                        const selected = () => !!scopeDrafts()[form.id];
+                        return (
+                          <section class="tool-scope-form" data-form-id={form.id}>
+                            <label class="tool-scope-form-toggle">
+                              <input
+                                type="checkbox"
+                                checked={selected()}
+                                onChange={(event) =>
+                                  setFormIncluded(
+                                    form.id,
+                                    event.currentTarget.checked,
+                                  )}
+                              />
+                              <span>{form.name}</span>
+                            </label>
+                            <Show when={selected()}>
+                              <ToolFormScopeEditor
+                                spaceId={props.spaceId}
+                                form={form}
+                                draft={scopeDrafts()[form.id] ??
+                                  emptyToolFormAccessDraft()}
+                                readOnly={props.readOnly}
+                                onChange={(draft) =>
+                                  setFormDraft(form.id, draft)}
+                              />
+                            </Show>
+                          </section>
+                        );
+                      }}
+                    </For>
+                  </div>
+                </Show>
               </Show>
               <div class="tool-launch-actions">
                 <button

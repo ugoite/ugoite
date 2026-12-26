@@ -260,7 +260,7 @@ pub enum KonaseEffect {
 pub struct JobRequest {
     pub job: JobSpec,
     pub context: ContextCapsule,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub resource_admission: Vec<ResourceAdmission>,
 }
 

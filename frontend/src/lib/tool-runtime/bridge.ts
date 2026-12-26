@@ -1,8 +1,16 @@
-import { type ParsedToolDocument, parseToolMarkup } from "./markup";
+import {
+  type ParsedToolDocument,
+  parseToolMarkup,
+  TOOL_RUNTIME_MAX_SCRIPTS,
+  TOOL_RUNTIME_PATH_MAX_LENGTH,
+  TOOL_RUNTIME_SCRIPT_FILE_MAX_BYTES,
+  type ToolRuntimeProgram,
+} from "./markup";
 
 export const TOOL_RUNNER_PATH = "/_ugoite/tool-runner";
 export const TOOL_RUNTIME_MAX_ARGS_BYTES = 1_000_000;
 export const TOOL_RUNTIME_MAX_RESULT_BYTES = 1_000_000;
+export const TOOL_RUNTIME_MAX_SCRIPT_BYTES = 8 * 1024 * 1024;
 export const TOOL_RUNTIME_MAX_PENDING_CALLS = 32;
 
 export const TOOL_API_OPERATIONS = [
@@ -56,6 +64,14 @@ const jsonBytes = (value: unknown): number => {
 const asError = (value: unknown): Error =>
   value instanceof Error ? value : new Error(String(value));
 
+const isSafeRuntimePath = (path: string): boolean =>
+  path.length <= TOOL_RUNTIME_PATH_MAX_LENGTH &&
+  /^runtime\/[A-Za-z0-9._/-]+$/.test(path) &&
+  path.split("/").every((segment) =>
+    segment.length > 0 && segment.length <= 100 && segment !== "." &&
+    segment !== ".." && !segment.endsWith(".")
+  );
+
 export type ToolRuntimeSession = {
   readonly frame: HTMLIFrameElement;
   sendUiEvent: (
@@ -68,15 +84,53 @@ export type ToolRuntimeSession = {
 
 export const startToolRuntime = (
   container: HTMLElement,
-  source: string,
+  program: ToolRuntimeProgram,
   callbacks: ToolRuntimeCallbacks,
 ): ToolRuntimeSession => {
   if (typeof window === "undefined" || typeof MessageChannel === "undefined") {
     throw new Error("Tool runtime requires a browser");
   }
-  const sourceBytes = new TextEncoder().encode(source).byteLength;
-  if (sourceBytes > TOOL_RUNTIME_MAX_ARGS_BYTES) {
-    throw new Error("Tool script exceeds its size limit");
+  if (
+    !program || typeof program.entrypointHtml !== "string" ||
+    typeof program.entrypointPath !== "string" ||
+    !isSafeRuntimePath(program.entrypointPath) ||
+    new TextEncoder().encode(program.entrypointHtml).byteLength >
+      TOOL_RUNTIME_MAX_ARGS_BYTES ||
+    !Array.isArray(program.scripts) ||
+    program.scripts.length > TOOL_RUNTIME_MAX_SCRIPTS
+  ) {
+    throw new Error("Tool Package runtime input is invalid");
+  }
+  let scriptBytes = 0;
+  for (const script of program.scripts) {
+    if (
+      !script || typeof script.path !== "string" ||
+      typeof script.source !== "string" ||
+      (script.kind !== "inline" && script.kind !== "package")
+    ) {
+      throw new Error("Tool Package runtime script is invalid");
+    }
+    if (
+      script.kind === "package" &&
+      (!isSafeRuntimePath(script.path) ||
+        !script.path.toLowerCase().endsWith(".js"))
+    ) {
+      throw new Error("Tool Package runtime path is invalid");
+    }
+    if (script.kind === "inline" && script.path !== program.entrypointPath) {
+      throw new Error("Tool Package inline script path is invalid");
+    }
+    const bytes = new TextEncoder().encode(script.source).byteLength;
+    if (
+      script.kind === "package" &&
+      bytes > TOOL_RUNTIME_SCRIPT_FILE_MAX_BYTES
+    ) {
+      throw new Error("Tool Package script exceeds its file size limit");
+    }
+    scriptBytes += bytes;
+    if (scriptBytes > TOOL_RUNTIME_MAX_SCRIPT_BYTES) {
+      throw new Error("Tool Package JavaScript exceeds its total size limit");
+    }
   }
 
   const frame = document.createElement("iframe");
@@ -238,7 +292,11 @@ export const startToolRuntime = (
     };
     port.start();
     frame.contentWindow.postMessage(
-      { kind: "tool.runner.start", source },
+      {
+        kind: "tool.runner.start",
+        entrypoint_path: program.entrypointPath,
+        scripts: program.scripts,
+      },
       "*",
       [channel.port2],
     );

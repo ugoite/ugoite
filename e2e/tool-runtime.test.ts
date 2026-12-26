@@ -42,17 +42,19 @@ test.describe("HTML Tool runtime", { tag: "@smoke" }, () => {
 
     const result = await page.evaluate(async () => {
       const probeUrl = `${location.origin}/_ugoite-tool-probe.js`;
-      const source = `
-        const url = ${JSON.stringify(probeUrl)};
-        const blocked = [];
-        try { await fetch(url); blocked.push(false); } catch { blocked.push(true); }
-        try { new XMLHttpRequest(); blocked.push(false); } catch { blocked.push(true); }
-        try { new WebSocket(url.replace(/^http/, "ws")); blocked.push(false); } catch { blocked.push(true); }
-        try { importScripts(url); blocked.push(false); } catch { blocked.push(true); }
-        try { await import(url); blocked.push(false); } catch { blocked.push(true); }
-        try { await caches.open("ugoite-tool-probe"); blocked.push(false); } catch { blocked.push(true); }
-        const forms = await tool.forms.list();
-        await tool.ui.render(JSON.stringify({ blocked, forms }));
+      const script = `
+        (async () => {
+          const url = ${JSON.stringify(probeUrl)};
+          const blocked = [];
+          try { await fetch(url); blocked.push(false); } catch { blocked.push(true); }
+          try { new XMLHttpRequest(); blocked.push(false); } catch { blocked.push(true); }
+          try { new WebSocket(url.replace(/^http/, "ws")); blocked.push(false); } catch { blocked.push(true); }
+          try { importScripts(url); blocked.push(false); } catch { blocked.push(true); }
+          try { await import(url); blocked.push(false); } catch { blocked.push(true); }
+          try { await caches.open("ugoite-tool-probe"); blocked.push(false); } catch { blocked.push(true); }
+          const forms = await tool.forms.list();
+          await tool.ui.render(JSON.stringify({ blocked, forms }));
+        })();
       `;
       const frame = document.createElement("iframe");
       frame.hidden = true;
@@ -98,7 +100,15 @@ test.describe("HTML Tool runtime", { tag: "@smoke" }, () => {
           };
           channel.port1.start();
           frame.contentWindow!.postMessage(
-            { kind: "tool.runner.start", source },
+            {
+              kind: "tool.runner.start",
+              entrypoint_path: "runtime/index.html",
+              scripts: [{
+                kind: "inline",
+                path: "runtime/index.html",
+                source: script,
+              }],
+            },
             "*",
             [channel.port2],
           );

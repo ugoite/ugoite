@@ -552,6 +552,65 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     await expect(response.text()).resolves.toBe("asset bytes");
   });
 
+  it("posts JSON capabilities and returns Tool Package bytes", async () => {
+    server.use(
+      http.post(
+        testApiUrl("/spaces/demo/tools/packages/manifest"),
+        async ({ request }) => {
+          expect(request.headers.get("content-type")).toContain(
+            "application/json",
+          );
+          await expect(request.json()).resolves.toEqual({
+            capability: "run-capability",
+          });
+          return new HttpResponse("package manifest bytes", {
+            status: 200,
+            headers: { "content-type": "application/octet-stream" },
+          });
+        },
+      ),
+    );
+
+    const response = await protocolFetchResponse(
+      "tool.packages.manifest",
+      { space_id: "demo" },
+      { jsonBody: { capability: "run-capability" } },
+    );
+    await expect(response.text()).resolves.toBe("package manifest bytes");
+  });
+
+  it("reads a Tool Package blob by its exact Entry revision", async () => {
+    server.use(
+      http.post(
+        testApiUrl("/spaces/demo/tools/packages/revision/blob"),
+        async ({ request }) => {
+          await expect(request.json()).resolves.toEqual({
+            entry_id: "tool-entry",
+            revision_id: "tool-revision",
+            digest: `sha256:${"a".repeat(64)}`,
+          });
+          return new HttpResponse("tool entrypoint bytes", {
+            status: 200,
+            headers: { "content-type": "application/octet-stream" },
+          });
+        },
+      ),
+    );
+
+    const response = await protocolFetchResponse(
+      "tool.packages.revision.blob",
+      { space_id: "demo" },
+      {
+        jsonBody: {
+          entry_id: "tool-entry",
+          revision_id: "tool-revision",
+          digest: `sha256:${"a".repeat(64)}`,
+        },
+      },
+    );
+    await expect(response.text()).resolves.toBe("tool entrypoint bytes");
+  });
+
   it("REQ-API-001: exposes protocol errors with stable error-code fallbacks", () => {
     expect(
       new UgoiteApiError({

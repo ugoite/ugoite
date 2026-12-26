@@ -39,7 +39,7 @@ impl Cli {
     fn is_mutation_command(&self) -> bool {
         use ugoite_cli::commands::{
             asset::AssetSubCmd, change::ChangeSubCmd, entry::EntrySubCmd, form::FormSubCmd,
-            pin::PinSubCmd, run::RunSubCmd, sql::SavedSqlSubCmd,
+            pin::PinSubCmd, run::RunSubCmd, sql::SavedSqlSubCmd, tool::ToolSubCmd,
         };
 
         match &self.command {
@@ -65,6 +65,7 @@ impl Cli {
                 &command.sub,
                 PinSubCmd::Create { .. } | PinSubCmd::Delete { .. }
             ),
+            Commands::Tool(command) => matches!(&command.sub, ToolSubCmd::Publish { .. }),
             Commands::Sql(command) => matches!(
                 &command.sub,
                 ugoite_cli::commands::sql::SqlSubCmd::Saved(
@@ -78,7 +79,6 @@ impl Cli {
             | Commands::Context(_)
             | Commands::Space(_)
             | Commands::Index(_) => false,
-            Commands::Tool(_) => false,
             // Konase can fail during a read-only model/tool phase as well as
             // during a write. Its executor emits its own unconfirmed-write
             // diagnostic, so blanket classification here would be false.
@@ -125,7 +125,7 @@ enum Commands {
     Index(commands::index::IndexCmd),
     /// Start the Konase assistant
     Konase(commands::konase::KonaseCmd),
-    /// Open a saved HTML Tool
+    /// Publish, open, or export a saved Tool Package
     Tool(commands::tool::ToolCmd),
 }
 
@@ -250,11 +250,46 @@ mod tests {
         assert!(matches!(
             cli.command,
             Commands::Tool(commands::tool::ToolCmd {
+                format: None,
                 sub: commands::tool::ToolSubCmd::Open {
                     entry_id,
                     revision: Some(_),
+                    draft: None,
                 }
-            }) if entry_id == "expense-tool"
+            }) if entry_id.as_deref() == Some("expense-tool")
         ));
+    }
+
+    #[test]
+    fn tool_open_accepts_draft_work_without_an_entry_id() {
+        let cli = Cli::try_parse_from(["ugoite", "tool", "open", "--draft", "./work"]).unwrap();
+        assert!(!cli.is_mutation_command());
+        assert!(matches!(
+            cli.command,
+            Commands::Tool(commands::tool::ToolCmd {
+                sub: commands::tool::ToolSubCmd::Open {
+                    entry_id: None,
+                    revision: None,
+                    draft: Some(_),
+                },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn tool_publish_is_classified_as_a_mutation() {
+        let cli = Cli::try_parse_from([
+            "ugoite",
+            "tool",
+            "publish",
+            "work",
+            "--form",
+            "Expense",
+            "--field",
+            "amount=12",
+        ])
+        .unwrap();
+        assert!(cli.is_mutation_command());
     }
 }

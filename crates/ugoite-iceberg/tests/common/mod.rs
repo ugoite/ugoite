@@ -105,6 +105,7 @@ pub async fn seed_preexisting_form(
             .and_then(Value::as_str)
             .map(str::to_string),
         fields,
+        tool_package_profile: None,
         allow_extra_attributes: policy == "allow_json",
         extension_metadata,
     };

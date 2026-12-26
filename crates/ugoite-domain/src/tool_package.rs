@@ -19,6 +19,8 @@ use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest as Sha2Digest, Sha256};
 
 pub const TOOL_PACKAGE_ARTIFACT_TYPE: &str = "application/vnd.ugoite.tool.package.v1";
+pub const TOOL_PACKAGE_SEMANTIC_ROLE: &str = "ugoite.tool.package";
+pub const TOOL_PACKAGE_PROFILE_V1: u32 = 1;
 pub const TOOL_PACKAGE_CONFIG_MEDIA_TYPE: &str = "application/vnd.ugoite.tool.config.v1+json";
 pub const TOOL_PACKAGE_MANIFEST_MEDIA_TYPE: &str = "application/vnd.oci.image.manifest.v1+json";
 pub const TOOL_PACKAGE_PATH_ANNOTATION: &str = "org.opencontainers.image.title";
@@ -141,6 +143,18 @@ pub struct BuiltToolPackageV1 {
 pub struct ValidatedToolPackageV1 {
     pub root_digest: ToolPackageDigest,
     pub config: ToolPackageConfigV1,
+    pub descriptors: Vec<ToolPackageFileDescriptor>,
+}
+
+/// A structurally validated manifest whose blobs have not yet been loaded.
+/// This is the safe input to the bounded Prepare/Upload/Finalize protocol:
+/// callers may learn the declared closure only after authorizing the owning
+/// Entry revision, and Finalize still verifies every byte.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToolPackageManifestPlanV1 {
+    pub root_digest: ToolPackageDigest,
+    pub config_digest: ToolPackageDigest,
+    pub config_size: u64,
     pub descriptors: Vec<ToolPackageFileDescriptor>,
 }
 
@@ -273,24 +287,22 @@ pub fn build_tool_package_v1(
     );
     let root_digest = ToolPackageDigest::from_bytes(&manifest_bytes);
 
-    Ok(BuiltToolPackageV1 {
+    let package = BuiltToolPackageV1 {
         root_digest,
         manifest_bytes,
         config_bytes,
         descriptors,
         blobs,
-    })
+    };
+    let validated = validate_tool_package_v1(&package.manifest_bytes, &package.blobs)?;
+    crate::tool_runtime_profile::validate_tool_package_runtime_v1(&validated, &package.blobs)?;
+    Ok(package)
 }
 
-/// Validate an exact manifest byte sequence and every config/file blob it names.
-///
-/// The blob map must contain exactly the unique config and file descriptors in
-/// the manifest. The manifest itself is separately identified by the returned
-/// root digest and is not included in that map.
-pub fn validate_tool_package_v1(
+/// Inspect and structurally validate a manifest before its blobs are loaded.
+pub fn inspect_tool_package_manifest_v1(
     manifest_bytes: &[u8],
-    blobs: &BTreeMap<ToolPackageDigest, Vec<u8>>,
-) -> Result<ValidatedToolPackageV1> {
+) -> Result<ToolPackageManifestPlanV1> {
     ensure!(
         !manifest_bytes.is_empty() && manifest_bytes.len() <= TOOL_PACKAGE_MAX_MANIFEST_BYTES,
         "Tool Package manifest exceeds its size limit"
@@ -332,6 +344,10 @@ pub fn validate_tool_package_v1(
         manifest.config.annotations.is_empty(),
         "Tool Package config has unsupported annotations"
     );
+    ensure!(
+        manifest.config.size > 0 && manifest.config.size <= TOOL_PACKAGE_MAX_CONFIG_BYTES as u64,
+        "Tool Package config exceeds its size limit"
+    );
 
     let mut descriptors = Vec::with_capacity(manifest.layers.len());
     for layer in manifest.layers {
@@ -364,22 +380,41 @@ pub fn validate_tool_package_v1(
     )?;
     validate_descriptor_limits(&descriptors)?;
 
-    let expected_blobs = descriptors
+    Ok(ToolPackageManifestPlanV1 {
+        root_digest: ToolPackageDigest::from_bytes(manifest_bytes),
+        config_digest: manifest.config.digest,
+        config_size: manifest.config.size,
+        descriptors,
+    })
+}
+
+/// Validate an exact manifest byte sequence and every config/file blob it names.
+///
+/// The blob map must contain exactly the unique config and file descriptors in
+/// the manifest. The manifest itself is separately identified by the returned
+/// root digest and is not included in that map.
+pub fn validate_tool_package_v1(
+    manifest_bytes: &[u8],
+    blobs: &BTreeMap<ToolPackageDigest, Vec<u8>>,
+) -> Result<ValidatedToolPackageV1> {
+    let plan = inspect_tool_package_manifest_v1(manifest_bytes)?;
+    let expected_blobs = plan
+        .descriptors
         .iter()
         .map(|descriptor| descriptor.digest.clone())
-        .chain(std::iter::once(manifest.config.digest.clone()))
+        .chain(std::iter::once(plan.config_digest.clone()))
         .collect::<BTreeSet<_>>();
     ensure!(
         blobs.keys().cloned().collect::<BTreeSet<_>>() == expected_blobs,
         "Tool Package blob set does not match its manifest"
     );
-    verify_blob(blobs, &manifest.config.digest, manifest.config.size)?;
-    for descriptor in &descriptors {
+    verify_blob(blobs, &plan.config_digest, plan.config_size)?;
+    for descriptor in &plan.descriptors {
         verify_blob(blobs, &descriptor.digest, descriptor.size)?;
     }
 
     let config_bytes = blobs
-        .get(&manifest.config.digest)
+        .get(&plan.config_digest)
         .context("Tool Package config blob is missing")?;
     ensure!(
         !config_bytes.is_empty() && config_bytes.len() <= TOOL_PACKAGE_MAX_CONFIG_BYTES,
@@ -397,7 +432,8 @@ pub fn validate_tool_package_v1(
         "Tool Package runtime root must be runtime/"
     );
     validate_relative_path(&config.entrypoint).context("invalid Tool Package entrypoint")?;
-    let has_source = descriptors
+    let has_source = plan
+        .descriptors
         .iter()
         .any(|descriptor| descriptor.path.starts_with("source/"));
     ensure!(
@@ -405,7 +441,8 @@ pub fn validate_tool_package_v1(
         "Tool Package source root does not match its file set"
     );
     let entrypoint_path = format!("runtime/{}", config.entrypoint);
-    let entrypoint = descriptors
+    let entrypoint = plan
+        .descriptors
         .iter()
         .find(|descriptor| descriptor.path == entrypoint_path)
         .context("Tool Package entrypoint file is missing")?;
@@ -423,9 +460,9 @@ pub fn validate_tool_package_v1(
     std::str::from_utf8(entrypoint_bytes).context("Tool Package entrypoint must be UTF-8")?;
 
     Ok(ValidatedToolPackageV1 {
-        root_digest: ToolPackageDigest::from_bytes(manifest_bytes),
+        root_digest: plan.root_digest,
         config,
-        descriptors,
+        descriptors: plan.descriptors,
     })
 }
 
@@ -815,6 +852,19 @@ mod tests {
         assert_eq!(
             validate_tool_package_v1(&first.manifest_bytes, &first.blobs)?.root_digest,
             first.root_digest
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn manifest_plan_exposes_only_the_validated_blob_closure() -> Result<()> {
+        let package = package()?;
+        let plan = inspect_tool_package_manifest_v1(&package.manifest_bytes)?;
+        assert_eq!(plan.root_digest, package.root_digest);
+        assert_eq!(plan.descriptors, package.descriptors);
+        assert_eq!(
+            plan.config_size,
+            package.blobs[&plan.config_digest].len() as u64
         );
         Ok(())
     }

@@ -75,17 +75,18 @@ const toolRevision = (revisionId: string) => ({
     name: "Tool Form",
     version: 1,
     template: "",
+    tool_package_profile: 1,
     fields: {
       source: {
         id: 1,
         type: "string",
-        required: false,
-        semantic_role: "ugoite.tool.html",
+        required: true,
+        semantic_role: "ugoite.tool.package",
       },
     },
     allow_extra_attributes: "deny" as const,
   },
-  fields: { source: "<p>Tool</p>" },
+  fields: { source: `sha256:${"a".repeat(64)}` },
 });
 
 describe("space history list", () => {
@@ -165,7 +166,7 @@ describe("space history list", () => {
     expect(screen.getByRole("searchbox", { name: "Search history" })).toHaveValue("");
   });
 
-  it("links a Tool source only after a fresh read confirms the exact Tool revision", async () => {
+  it("links a Tool revision only after a fresh read confirms the exact Tool revision", async () => {
     const source = {
       kind: "tool" as const,
       entry_id: "entry-tool",
@@ -204,7 +205,7 @@ describe("space history list", () => {
     expect(document.body).not.toHaveTextContent("revision-tool");
   });
 
-  it("keeps the Tool source unavailable when the authorized exact revision cannot be read", async () => {
+  it("keeps the Tool revision unavailable when the authorized exact revision cannot be read", async () => {
     const source = {
       kind: "tool" as const,
       entry_id: "private-tool",
@@ -412,7 +413,7 @@ describe("space history list", () => {
       { limit: 10 },
     ));
 
-    expect(screen.queryByText("Tool source")).toBeNull();
+    expect(screen.queryByText("Tool revision")).toBeNull();
     expect(entryApi.getRevision).toHaveBeenCalledTimes(1);
 
     resolveInspectionB?.(inspectRow(changeB));

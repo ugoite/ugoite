@@ -894,6 +894,102 @@ pub fn prepare_request(
             ],
             vec![],
         ),
+        "tool.packages.manifest" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "manifest".into(),
+            ],
+            vec![],
+        ),
+        "tool.packages.blob" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "blob".into(),
+            ],
+            vec![],
+        ),
+        "tool.packages.revision.manifest" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "revision".into(),
+                "manifest".into(),
+            ],
+            vec![],
+        ),
+        "tool.packages.revision.blob" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "revision".into(),
+                "blob".into(),
+            ],
+            vec![],
+        ),
+        "tool.packages.publish.prepare" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "publish".into(),
+                "prepare".into(),
+            ],
+            vec![],
+        ),
+        "tool.packages.publish.upload" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "publish".into(),
+                required_string(operation, args, "attempt_id")?,
+                "blobs".into(),
+                required_string(operation, args, "digest")?,
+            ],
+            vec![],
+        ),
+        "tool.packages.publish.finalize" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "publish".into(),
+                "finalize".into(),
+            ],
+            vec![],
+        ),
+        "tool.packages.publish.status" => (
+            (),
+            vec![
+                "spaces".into(),
+                required_string(operation, args, "space_id")?,
+                "tools".into(),
+                "packages".into(),
+                "publish".into(),
+                "status".into(),
+            ],
+            vec![],
+        ),
         "tool.forms.get" => (
             (),
             vec![
@@ -1605,6 +1701,14 @@ operation_registry! {
     "entry.query" => HttpMethod::Post, "Failed to query entries", RequestBodyKind::Json, AuthIntent::AllowAnonymous;
     "entry.query.count" => HttpMethod::Post, "Failed to count entries", RequestBodyKind::Json, AuthIntent::AllowAnonymous;
     "tool.runs.open" => HttpMethod::Post, "Failed to open Tool run", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.packages.manifest" => HttpMethod::Post, "Failed to read Tool Package manifest", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.packages.blob" => HttpMethod::Post, "Failed to read Tool Package blob", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.packages.revision.manifest" => HttpMethod::Post, "Failed to read Tool Package revision manifest", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.packages.revision.blob" => HttpMethod::Post, "Failed to read Tool Package revision blob", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.packages.publish.prepare" => HttpMethod::Post, "Failed to prepare Tool Package publication", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.packages.publish.upload" => HttpMethod::Post, "Failed to upload Tool Package blob", RequestBodyKind::Multipart, AuthIntent::RequireCredential;
+    "tool.packages.publish.finalize" => HttpMethod::Post, "Failed to finalize Tool Package publication", RequestBodyKind::Json, AuthIntent::RequireCredential;
+    "tool.packages.publish.status" => HttpMethod::Post, "Failed to inspect Tool Package publication", RequestBodyKind::Json, AuthIntent::RequireCredential;
     "tool.forms.list" => HttpMethod::Post, "Failed to list Forms for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
     "tool.forms.get" => HttpMethod::Post, "Failed to get Form for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
     "tool.entries.query" => HttpMethod::Post, "Failed to query Entries for Tool", RequestBodyKind::Json, AuthIntent::RequireCredential;
@@ -1916,6 +2020,31 @@ mod tests {
     fn tool_operations_use_only_the_scoped_post_routes() {
         for (operation, path) in [
             ("tool.runs.open", "/spaces/demo/tools/runs/open"),
+            (
+                "tool.packages.manifest",
+                "/spaces/demo/tools/packages/manifest",
+            ),
+            ("tool.packages.blob", "/spaces/demo/tools/packages/blob"),
+            (
+                "tool.packages.revision.manifest",
+                "/spaces/demo/tools/packages/revision/manifest",
+            ),
+            (
+                "tool.packages.revision.blob",
+                "/spaces/demo/tools/packages/revision/blob",
+            ),
+            (
+                "tool.packages.publish.prepare",
+                "/spaces/demo/tools/packages/publish/prepare",
+            ),
+            (
+                "tool.packages.publish.finalize",
+                "/spaces/demo/tools/packages/publish/finalize",
+            ),
+            (
+                "tool.packages.publish.status",
+                "/spaces/demo/tools/packages/publish/status",
+            ),
             ("tool.forms.list", "/spaces/demo/tools/forms/list"),
             ("tool.forms.get", "/spaces/demo/tools/forms/get"),
             ("tool.entries.query", "/spaces/demo/tools/entries/query"),
@@ -1935,6 +2064,72 @@ mod tests {
                 AuthIntent::RequireCredential
             );
         }
+    }
+
+    #[test]
+    fn tool_package_reads_require_authenticated_json_requests() {
+        for (operation, body) in [
+            (
+                "tool.packages.manifest",
+                json!({"capability": "run-capability"}),
+            ),
+            (
+                "tool.packages.blob",
+                json!({"capability": "run-capability", "digest": "sha256:abc"}),
+            ),
+            (
+                "tool.packages.revision.manifest",
+                json!({"entry_id": "tool-entry", "revision_id": "tool-revision"}),
+            ),
+            (
+                "tool.packages.revision.blob",
+                json!({
+                    "entry_id": "tool-entry",
+                    "revision_id": "tool-revision",
+                    "digest": "sha256:abc"
+                }),
+            ),
+        ] {
+            let request = prepare_request(operation, &json!({"space_id": "demo"}), Some(&body))
+                .expect("Tool Package read request prepares");
+            let encoded_body = serde_json::to_string(&body).expect("body serializes");
+            assert_eq!(request.method, HttpMethod::Post);
+            assert_eq!(request.body_kind, RequestBodyKind::Json);
+            assert_eq!(request.body.as_deref(), Some(encoded_body.as_str()));
+            assert_eq!(
+                operation_spec(operation)
+                    .expect("operation spec")
+                    .auth_intent,
+                AuthIntent::RequireCredential
+            );
+        }
+    }
+
+    #[test]
+    fn tool_package_upload_uses_attempt_and_digest_path_with_multipart_body() {
+        let request = prepare_request(
+            "tool.packages.publish.upload",
+            &json!({
+                "space_id": "demo",
+                "attempt_id": "attempt-1",
+                "digest": "sha256:abc"
+            }),
+            None,
+        )
+        .expect("Tool Package upload request prepares");
+        assert_eq!(request.method, HttpMethod::Post);
+        assert_eq!(
+            request.path,
+            "/spaces/demo/tools/packages/publish/attempt-1/blobs/sha256:abc"
+        );
+        assert_eq!(request.body_kind, RequestBodyKind::Multipart);
+        assert!(request.body.is_none());
+        assert_eq!(
+            operation_spec("tool.packages.publish.upload")
+                .expect("operation spec")
+                .auth_intent,
+            AuthIntent::RequireCredential
+        );
     }
 
     #[test]
@@ -2933,6 +3128,10 @@ mod tests {
             arguments.insert("asset_id".into(), json!("asset-1"));
             arguments.insert("form".into(), json!("Meeting"));
             arguments.insert("entry_id".into(), json!("entry-1"));
+        }
+        if operation == "tool.packages.publish.upload" {
+            arguments.insert("attempt_id".into(), json!("attempt-1"));
+            arguments.insert("digest".into(), json!("sha256:abc"));
         }
         if operation == "pin.delete" {
             arguments.insert("pin_name".into(), json!("release-current"));

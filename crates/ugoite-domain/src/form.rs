@@ -134,6 +134,10 @@ pub struct FormDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub fields: Vec<FormField>,
+    /// Activates immutable Tool Package field semantics. A matching historical
+    /// `semantic_role` value by itself remains ordinary Form metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_package_profile: Option<u32>,
     #[serde(default)]
     pub allow_extra_attributes: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -164,6 +168,13 @@ impl FormDefinition {
         }
         let mut ids = BTreeSet::new();
         let mut names = BTreeSet::new();
+        let tool_package_profile = self.tool_package_profile;
+        if tool_package_profile
+            .is_some_and(|profile| profile != crate::tool_package::TOOL_PACKAGE_PROFILE_V1)
+        {
+            return Err(DomainError::InvalidToolPackageField);
+        }
+        let mut tool_package_fields = 0usize;
         for field in &self.fields {
             if field.name.trim().is_empty() {
                 return Err(DomainError::EmptyName);
@@ -176,6 +187,15 @@ impl FormDefinition {
             }
             if !names.insert(field.name.as_str()) {
                 return Err(DomainError::DuplicateFieldName(field.name.clone()));
+            }
+            if tool_package_profile.is_some()
+                && field.semantic_role.as_deref()
+                    == Some(crate::tool_package::TOOL_PACKAGE_SEMANTIC_ROLE)
+            {
+                tool_package_fields += 1;
+                if field.field_type != FieldType::String || !field.required {
+                    return Err(DomainError::InvalidToolPackageField);
+                }
             }
             match field.field_type {
                 FieldType::RowReference if field.reference_form.is_none() => {
@@ -207,6 +227,9 @@ impl FormDefinition {
                 }
                 _ => {}
             }
+        }
+        if tool_package_profile.is_some() && tool_package_fields != 1 {
+            return Err(DomainError::InvalidToolPackageField);
         }
         Ok(())
     }
@@ -291,8 +314,12 @@ impl FormDefinition {
 
 #[cfg(test)]
 mod tests {
-    use super::{sql_column_name, sql_relation_name};
+    use super::{
+        sql_column_name, sql_relation_name, FieldType, FormDefinition, FormField, FormVersion,
+    };
     use crate::id::{FieldId, FormId};
+    use serde_json::Value;
+    use std::collections::BTreeMap;
     use uuid::Uuid;
 
     #[test]
@@ -303,6 +330,83 @@ mod tests {
             "form_00000000000000000000000000000001"
         );
         assert_eq!(sql_column_name(FieldId::new(104).unwrap()), "field_104");
+    }
+
+    #[test]
+    fn tool_package_role_is_single_required_string_field() {
+        let field = |id, field_type, required| FormField {
+            id: FieldId::new(id).unwrap(),
+            name: format!("field-{id}"),
+            field_type,
+            required,
+            label: None,
+            description: None,
+            semantic_role: Some(crate::tool_package::TOOL_PACKAGE_SEMANTIC_ROLE.to_string()),
+            reference_form: None,
+            list_item: None,
+            validation: None,
+            enum_values: Vec::new(),
+            deprecated: false,
+        };
+        let form = |fields| FormDefinition {
+            id: FormId::from(Uuid::from_u128(1)),
+            version: FormVersion::new(1).unwrap(),
+            name: "Tools".to_string(),
+            description: None,
+            fields,
+            tool_package_profile: Some(crate::tool_package::TOOL_PACKAGE_PROFILE_V1),
+            allow_extra_attributes: false,
+            extension_metadata: BTreeMap::<String, Value>::new(),
+        };
+
+        assert!(form(vec![field(100, FieldType::String, true)])
+            .validate()
+            .is_ok());
+        assert_eq!(
+            form(vec![field(100, FieldType::String, false)]).validate(),
+            Err(super::DomainError::InvalidToolPackageField)
+        );
+        assert_eq!(
+            form(vec![field(100, FieldType::Markdown, true)]).validate(),
+            Err(super::DomainError::InvalidToolPackageField)
+        );
+        assert_eq!(
+            form(vec![
+                field(100, FieldType::String, true),
+                field(101, FieldType::String, true),
+            ])
+            .validate(),
+            Err(super::DomainError::InvalidToolPackageField)
+        );
+    }
+
+    #[test]
+    fn matching_semantic_role_remains_generic_without_tool_profile() {
+        let form = FormDefinition {
+            id: FormId::from(Uuid::from_u128(1)),
+            version: FormVersion::new(1).unwrap(),
+            name: "Ordinary Form".to_string(),
+            description: None,
+            fields: vec![FormField {
+                id: FieldId::new(100).unwrap(),
+                name: "ordinary".to_string(),
+                field_type: FieldType::Integer,
+                required: false,
+                label: None,
+                description: None,
+                semantic_role: Some(crate::tool_package::TOOL_PACKAGE_SEMANTIC_ROLE.to_string()),
+                reference_form: None,
+                list_item: None,
+                validation: None,
+                enum_values: Vec::new(),
+                deprecated: false,
+            }],
+            tool_package_profile: None,
+            allow_extra_attributes: false,
+            extension_metadata: BTreeMap::new(),
+        };
+
+        assert!(form.validate().is_ok());
     }
 }
 
@@ -409,6 +513,7 @@ pub enum DomainError {
     ReferenceTargetMissing(FieldId),
     InvalidReferenceTarget(FieldId),
     InvalidListItemType(FieldId),
+    InvalidToolPackageField,
 }
 
 impl fmt::Display for DomainError {
