@@ -13809,7 +13809,6 @@ mod tool_package_api_tests {
     use tower::ServiceExt;
     use ugoite_domain::tool::{ToolEntryGrant, ToolFormAccess};
     use ugoite_domain::tool_package::{build_tool_package_v1, ToolPackageInputFile};
-    use ugoite_storage::{OpendalStorage, ToolPackageStore};
 
     fn test_multipart_file_body(boundary: &str, bytes: &[u8]) -> Vec<u8> {
         let mut body = format!(
@@ -13842,11 +13841,6 @@ mod tool_package_api_tests {
             }],
             "index.html",
         )?;
-        let package_store = ToolPackageStore::new(
-            OpendalStorage::from_operator(state.service.operator()),
-            state.service.workspace_path(&space_id),
-        )?;
-        package_store.put_package(&package).await?;
         state
             .service
             .upsert_form(
@@ -13879,26 +13873,6 @@ mod tool_package_api_tests {
                 }),
             )
             .await?;
-        let source = state
-            .service
-            .create_structured_entry_authorized_for_principals(
-                &space_id,
-                "expense-tool",
-                "Tool".to_string(),
-                Vec::new(),
-                BTreeMap::from([(
-                    "package".to_string(),
-                    json!(package.root_digest.to_string()),
-                )]),
-                BTreeMap::new(),
-                &owner.to_string(),
-                &[owner],
-            )
-            .await?;
-        let tool_revision_id = source["revision_id"]
-            .as_str()
-            .expect("created Tool has a revision")
-            .parse::<Uuid>()?;
         let route = Router::new()
             .route("/spaces/{space_id}/tools/runs/open", post(tool_runs_open))
             .route(
@@ -13978,6 +13952,10 @@ mod tool_package_api_tests {
         let attempt_id = prepared["attemptId"]
             .as_str()
             .expect("prepare returns an attempt ID");
+        let tool_entry_id = prepared["entryId"]
+            .as_str()
+            .expect("prepare returns a Tool Entry ID")
+            .to_owned();
         for required in prepared["requiredBlobs"]
             .as_array()
             .expect("prepare returns required blobs")
@@ -14025,6 +14003,11 @@ mod tool_package_api_tests {
         assert_eq!(finalize_response.status(), StatusCode::OK);
         let finalize_body = axum::body::to_bytes(finalize_response.into_body(), usize::MAX).await?;
         let finalized: Value = serde_json::from_slice(&finalize_body)?;
+        assert_eq!(finalized["id"], tool_entry_id);
+        let tool_revision_id = finalized["revision_id"]
+            .as_str()
+            .expect("finalized Tool has a revision")
+            .parse::<Uuid>()?;
         let status_response = route
             .clone()
             .oneshot(
@@ -14047,7 +14030,7 @@ mod tool_package_api_tests {
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
-                        "entry_id": "expense-tool",
+                        "entry_id": tool_entry_id,
                         "revision_id": tool_revision_id
                     })
                     .to_string(),
@@ -14065,7 +14048,7 @@ mod tool_package_api_tests {
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
                         json!({
-                            "entry_id": "expense-tool",
+                            "entry_id": tool_entry_id,
                             "revision_id": tool_revision_id,
                             "digest": package.descriptors[0].digest.to_string()
                         })
@@ -14097,7 +14080,7 @@ mod tool_package_api_tests {
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
                         json!({
-                            "tool_entry_id": "expense-tool",
+                            "tool_entry_id": tool_entry_id,
                             "tool_revision_id": tool_revision_id,
                             "access": access
                         })
@@ -14197,7 +14180,7 @@ mod tool_package_api_tests {
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
                         json!({
-                            "tool_entry_id": "expense-tool",
+                            "tool_entry_id": tool_entry_id,
                             "tool_revision_id": tool_revision_id,
                             "access": {"kind": "caller_read_only"}
                         })
@@ -14372,7 +14355,7 @@ mod tool_package_api_tests {
             .collect::<Vec<_>>();
         assert_eq!(tool_changes.len(), 2);
         assert!(tool_changes.iter().all(|change| {
-            change["change"]["source"]["entry_id"] == "expense-tool"
+            change["change"]["source"]["entry_id"] == tool_entry_id
                 && change["change"]["source"]["revision_id"] == tool_revision_id.to_string()
         }));
 
@@ -14408,22 +14391,19 @@ mod tool_package_api_tests {
             }],
             "index.html",
         )?;
-        package_store.put_package(&revised_package).await?;
         state
             .service
-            .update_structured_entry_authorized_for_principals(
+            .publish_tool_package_local(
                 &space_id,
-                "expense-tool",
-                Some("Tool".to_string()),
-                None,
-                BTreeMap::from([(
-                    "package".to_string(),
-                    json!(revised_package.root_digest.to_string()),
-                )]),
-                BTreeMap::new(),
+                FormId::from_uuid(tool_form_id),
+                1,
+                &revised_package,
+                Some(&tool_entry_id),
                 Some(&old_revision),
+                BTreeMap::new(),
+                None,
+                BTreeMap::new(),
                 &owner.to_string(),
-                &[owner],
             )
             .await?;
         let response = route
@@ -14435,7 +14415,7 @@ mod tool_package_api_tests {
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
-                        "entry_id": "expense-tool",
+                        "entry_id": tool_entry_id,
                         "revision_id": old_revision
                     })
                     .to_string(),
@@ -14456,7 +14436,7 @@ mod tool_package_api_tests {
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
                         json!({
-                            "tool_entry_id": "expense-tool",
+                            "tool_entry_id": tool_entry_id,
                             "tool_revision_id": old_revision,
                             "access": {"kind": "caller"}
                         })
@@ -14486,7 +14466,7 @@ mod tool_package_api_tests {
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
                         json!({
-                            "tool_entry_id": "expense-tool",
+                            "tool_entry_id": tool_entry_id,
                             "tool_revision_id": tool_revision_id,
                             "access": {
                                 "kind": "restricted",
