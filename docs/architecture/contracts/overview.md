@@ -86,3 +86,8 @@ deterministic state machine returns host effects for model, MCP, and
 confirmation boundaries; it does not perform those operations itself. The
 initial WASM actions are a JSON adapter for this state machine, not a browser
 local persistence implementation.
+
+Tool Package Profile v1 is the deterministic OCI-compatible file envelope for
+future Tool Entry integration. The package root and its immutable blobs are
+Space-scoped; authorization to read or publish them remains in the existing
+Knowledge service. See the [Tool Package Profile contract](tool-package-profile.md).

@@ -21,6 +21,9 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex as AsyncMutex;
 use uuid::Uuid;
 
+mod tool_package;
+pub use tool_package::ToolPackageStore;
+
 pub use ugoite_domain as domain;
 pub use ugoite_domain::space_key::{SpaceKey, SpaceKeyError, SpaceUri};
 
@@ -4479,6 +4482,13 @@ pub struct StorageEntry {
     pub is_dir: bool,
 }
 
+/// Result of an atomic create-if-absent storage write.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ConditionalWriteOutcome {
+    Created,
+    AlreadyExists,
+}
+
 #[async_trait]
 pub trait StorageBackend: Send + Sync {
     async fn exists(&self, path: &str) -> Result<bool>;
@@ -4689,6 +4699,159 @@ impl OpendalStorage {
         ))
     }
 
+    async fn sync_local_directory_chain(&self, directory: &Path) -> Result<()> {
+        #[cfg(unix)]
+        {
+            let root_value = self.operator.info().root();
+            let root = Path::new(root_value.as_str());
+            let mut current = Some(directory);
+            while let Some(path) = current {
+                tokio::fs::File::open(path).await?.sync_all().await?;
+                if path == root {
+                    break;
+                }
+                current = path.parent();
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = directory;
+        Ok(())
+    }
+
+    /// Read a stat-sized prefix and probe one byte beyond it with bounded
+    /// backend range requests.
+    pub async fn read_limited(&self, path: &str, max_bytes: u64) -> Result<Vec<u8>> {
+        let metadata = self.operator.stat(path).await?;
+        let declared_size = metadata.content_length();
+        if declared_size > max_bytes {
+            return Err(anyhow!(
+                "storage object exceeds its {max_bytes}-byte read limit: {path}"
+            ));
+        }
+        let probe_end = declared_size
+            .checked_add(1)
+            .context("storage object size is too large to probe")?;
+        let etag = metadata.etag().filter(|etag| !etag.is_empty());
+        let bytes = if declared_size == 0 {
+            Vec::new()
+        } else {
+            self.operator
+                .read_options(
+                    path,
+                    ReadOptions {
+                        range: (0..declared_size).into(),
+                        if_match: etag.map(str::to_owned),
+                        ..Default::default()
+                    },
+                )
+                .await?
+                .to_vec()
+        };
+        if bytes.len() as u64 != declared_size {
+            return Err(anyhow!(
+                "storage object size changed or exceeded its read limit: {path}"
+            ));
+        }
+        match self
+            .operator
+            .read_options(
+                path,
+                ReadOptions {
+                    range: (declared_size..probe_end).into(),
+                    if_match: etag.map(str::to_owned),
+                    ..Default::default()
+                },
+            )
+            .await
+        {
+            Ok(extra) if extra.is_empty() => Ok(bytes),
+            Ok(_) => Err(anyhow!(
+                "storage object grew beyond its declared size: {path}"
+            )),
+            Err(error) if error.kind() == ErrorKind::RangeNotSatisfied => Ok(bytes),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Atomically create an object and distinguish an actual conditional-write
+    /// conflict from other backend errors.
+    pub async fn write_if_absent_outcome(
+        &self,
+        path: &str,
+        data: Vec<u8>,
+    ) -> Result<ConditionalWriteOutcome> {
+        if let Some(target) = self.local_path(path)? {
+            let parent = target
+                .parent()
+                .ok_or_else(|| anyhow!("storage path has no parent: {path}"))?;
+            let file_name = target
+                .file_name()
+                .ok_or_else(|| anyhow!("storage path has no file name: {path}"))?
+                .to_string_lossy();
+            let temporary = parent.join(format!(".{file_name}.{}.tmp", Uuid::now_v7()));
+            let mut options = tokio::fs::OpenOptions::new();
+            options.create_new(true).write(true);
+            #[cfg(unix)]
+            {
+                options.mode(0o600);
+            }
+            let mut file = options.open(&temporary).await?;
+            file.write_all(&data).await?;
+            file.sync_all().await?;
+            drop(file);
+
+            // Link a complete, synced temporary object into place so readers
+            // never observe a partially written CAS blob.
+            let link_result = tokio::fs::hard_link(&temporary, &target).await;
+            let cleanup_result = tokio::fs::remove_file(&temporary).await;
+            match link_result {
+                Ok(()) => {
+                    cleanup_result?;
+                    self.sync_local_directory_chain(parent).await?;
+                    Ok(ConditionalWriteOutcome::Created)
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let _ = cleanup_result;
+                    self.sync_local_directory_chain(parent).await?;
+                    Ok(ConditionalWriteOutcome::AlreadyExists)
+                }
+                Err(error) => {
+                    let _ = cleanup_result;
+                    Err(error.into())
+                }
+            }
+        } else {
+            if !self.operator.info().capability().write_with_if_not_exists {
+                return Err(anyhow!(
+                    "storage backend does not support conditional object creation"
+                ));
+            }
+            match self
+                .operator
+                .write_options(
+                    path,
+                    data,
+                    WriteOptions {
+                        if_not_exists: true,
+                        ..Default::default()
+                    },
+                )
+                .await
+            {
+                Ok(_) => Ok(ConditionalWriteOutcome::Created),
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        ErrorKind::AlreadyExists | ErrorKind::ConditionNotMatch
+                    ) =>
+                {
+                    Ok(ConditionalWriteOutcome::AlreadyExists)
+                }
+                Err(error) => Err(error.into()),
+            }
+        }
+    }
+
     async fn write_local_json_atomic(&self, path: &str, data: &[u8]) -> Result<bool> {
         let Some(target) = self.local_path(path)? else {
             return Ok(false);
@@ -4762,62 +4925,24 @@ impl StorageBackend for OpendalStorage {
     }
 
     async fn write_if_absent(&self, path: &str, data: Vec<u8>) -> Result<()> {
-        if let Some(target) = self.local_path(path)? {
-            let parent = target
-                .parent()
-                .ok_or_else(|| anyhow!("storage path has no parent: {path}"))?;
-            let file_name = target
-                .file_name()
-                .ok_or_else(|| anyhow!("storage path has no file name: {path}"))?
-                .to_string_lossy();
-            let temporary = parent.join(format!(".{file_name}.{}.tmp", Uuid::now_v7()));
-            let mut options = tokio::fs::OpenOptions::new();
-            options.create_new(true).write(true);
-            #[cfg(unix)]
-            {
-                options.mode(0o600);
+        match self.write_if_absent_outcome(path, data).await? {
+            ConditionalWriteOutcome::Created => Ok(()),
+            ConditionalWriteOutcome::AlreadyExists => {
+                if self.local_path(path)?.is_some() {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::AlreadyExists,
+                        format!("storage object already exists: {path}"),
+                    )
+                    .into())
+                } else {
+                    Err(opendal::Error::new(
+                        ErrorKind::AlreadyExists,
+                        format!("storage object already exists: {path}"),
+                    )
+                    .into())
+                }
             }
-            let mut file = options.open(&temporary).await?;
-            file.write_all(&data).await?;
-            file.sync_all().await?;
-
-            // A direct create_new(target) makes a partially written target
-            // visible to readers. Publish a fully written, synced temporary
-            // file through a hard link instead: link(2) is atomic and fails
-            // when another writer already owns the destination.
-            drop(file);
-            let link_result = tokio::fs::hard_link(&temporary, &target).await;
-            let cleanup_result = tokio::fs::remove_file(&temporary).await;
-            if let Err(error) = link_result {
-                let _ = cleanup_result;
-                return Err(error.into());
-            }
-            cleanup_result?;
-
-            #[cfg(unix)]
-            if let Ok(directory) = tokio::fs::File::open(parent).await {
-                directory.sync_all().await?;
-            }
-
-            return Ok(());
         }
-
-        if !self.operator.info().capability().write_with_if_not_exists {
-            return Err(anyhow!(
-                "storage backend does not support conditional object creation"
-            ));
-        }
-        self.operator
-            .write_options(
-                path,
-                data,
-                WriteOptions {
-                    if_not_exists: true,
-                    ..Default::default()
-                },
-            )
-            .await?;
-        Ok(())
     }
 
     async fn write_json<T>(&self, path: &str, value: &T) -> Result<()>
@@ -4864,7 +4989,12 @@ impl StorageBackend for OpendalStorage {
     }
 
     async fn create_dir(&self, path: &str) -> Result<()> {
-        self.operator.create_dir(path).await?;
+        if let Some(directory) = self.local_path(path)? {
+            tokio::fs::create_dir_all(&directory).await?;
+            self.sync_local_directory_chain(&directory).await?;
+        } else {
+            self.operator.create_dir(path).await?;
+        }
         Ok(())
     }
 
@@ -4885,10 +5015,11 @@ impl StorageBackend for OpendalStorage {
 mod tests {
     use super::{
         canonical_head_bytes, classify_publication_write_error, operator_from_uri,
-        operator_from_uri_with_endpoint, CasOutcome, CatalogWriteMode, CreateOutcome,
-        DerivedRelationHead, DerivedRelationHeadStore, OpendalPublicationStore, OpendalStorage,
-        PublicationError, PublicationProbeCleanup, PublicationStore, ServerTimeProbeCleanup,
-        SpaceCatalogStore, SpaceKey, StorageBackend, MAX_DERIVED_TERMINAL_TOMBSTONES_PER_PASS,
+        operator_from_uri_with_endpoint, CasOutcome, CatalogWriteMode, ConditionalWriteOutcome,
+        CreateOutcome, DerivedRelationHead, DerivedRelationHeadStore, OpendalPublicationStore,
+        OpendalStorage, PublicationError, PublicationProbeCleanup, PublicationStore,
+        ServerTimeProbeCleanup, SpaceCatalogStore, SpaceKey, StorageBackend,
+        MAX_DERIVED_TERMINAL_TOMBSTONES_PER_PASS,
     };
     use anyhow::Result;
     use futures::future::join_all;
@@ -5146,7 +5277,7 @@ mod tests {
             let storage = storage.clone();
             async move {
                 storage
-                    .write_if_absent(
+                    .write_if_absent_outcome(
                         "response_hmac/default.json",
                         format!("key-{index}").into_bytes(),
                     )
@@ -5155,7 +5286,21 @@ mod tests {
         }))
         .await;
 
-        assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, Ok(ConditionalWriteOutcome::Created)))
+                .count(),
+            1
+        );
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, Ok(ConditionalWriteOutcome::AlreadyExists)))
+                .count(),
+            7
+        );
+        assert!(results.iter().all(Result::is_ok));
         let published = storage.read("response_hmac/default.json").await?;
         assert!(published.starts_with(b"key-"));
         storage.set_private("response_hmac/default.json").await?;
