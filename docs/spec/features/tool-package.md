@@ -2,6 +2,9 @@
 title: "Tool Package API v1"
 ---
 
+This specification defines how Ugoite stores, authorizes, edits, and opens a
+Tool Package from an exact Knowledge Entry Revision.
+
 ## Purpose and identity
 
 A Tool is a normal Form-backed Knowledge Entry. A Form opts into Tool Package
