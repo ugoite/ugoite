@@ -1362,12 +1362,13 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
           typeof committedFields[packageFieldName] === "string"
         ? committedFields[packageFieldName] as string
         : committedJournal?.rootDigest ?? packageWork?.rootDigest;
-      const packageWorkUnchanged = packageWork
-        ? toolPackageGeneration() === requestToolWorkGeneration
-        : recoveredAfterReload || (
-          pendingWorkGeneration !== undefined &&
-          toolPackageGeneration() === pendingWorkGeneration
-        );
+      const packageWorkUnchanged = !packageFieldName ||
+        (packageWork
+          ? toolPackageGeneration() === requestToolWorkGeneration
+          : recoveredAfterReload || (
+            pendingWorkGeneration !== undefined &&
+            toolPackageGeneration() === pendingWorkGeneration
+          ));
       if (committedPackageRoot && packageFieldName) {
         if (committedPackageRoot !== savedToolPackage()?.rootDigest) {
           setSavedPackageSnapshot(undefined);
