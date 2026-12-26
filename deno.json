@@ -7,7 +7,7 @@
   ],
   "nodeModulesDir": "auto",
   "imports": {
-    "sharp": "npm:sharp@0.35.5"
+    "sharp": "npm:sharp@0.35.6"
   },
   "tasks": {
     "dev": "deno run -A tools/dev.ts",
@@ -80,18 +80,18 @@
   },
   "scopes": {
     "./docsite/": {
-      "@astrojs/starlight": "npm:@astrojs/starlight@0.41.11",
+      "@astrojs/starlight": "npm:@astrojs/starlight@0.43.4",
       "@tailwindcss/node": "npm:@tailwindcss/node@4.3.5",
-      "astro": "npm:astro@7.4.13",
+      "astro": "npm:astro@7.5.3",
       "zod": "npm:zod@4.6.7"
     },
     "./frontend/": {
-      "@solidjs/start": "npm:@solidjs/start@^1.5.1",
+      "@solidjs/start": "npm:@solidjs/start@^2.2.5",
       "@testing-library/jest-dom": "npm:@testing-library/jest-dom@^8.0.0",
       "@vinxi/server-components": "npm:@vinxi/server-components@^0.5.1",
-      "msw": "npm:msw@^3.0.7",
+      "msw": "npm:msw@^3.0.13",
       "vinxi": "npm:vinxi@^0.5.11",
-      "vitest/config": "npm:vitest@^5.1.1/config"
+      "vitest/config": "npm:vitest@^5.1.2/config"
     },
     "./tools/": {
       "@std/assert": "jsr:@std/assert@1.0.19"
