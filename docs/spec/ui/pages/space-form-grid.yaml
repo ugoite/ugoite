@@ -21,11 +21,29 @@ components:
         - edit-form
         - open-form-entries
       form_field_types:
-        html_tool:
-          visible_label: HTML Tool
+        tool_package:
+          visible_label: Tool
           stored_type: string
-          semantic_role: ugoite.tool.html
+          semantic_role: ugoite.tool.package
           multiplicity: one-per-form
+          profile: tool_package_profile=1
+          profile_immutable_after_create: true
+      create_form:
+        tool_preset:
+          visible_when: no-columns-in-current-draft
+          opts_into_profile: tool_package_profile=1
+          fills_editable_fields:
+            - name: Name
+              type: string
+              required: true
+            - name: Description
+              type: string
+              required: false
+            - name: Tool
+              type: string
+              required: true
+              semantic_role: ugoite.tool.package
+          persists_without_explicit_create: false
     - id: system-form-visibility
       type: filter-button
       description: Reserved system Forms stay hidden until the compact visibility toggle is enabled.

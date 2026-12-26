@@ -1,16 +1,18 @@
 features:
   FEAT-TOOL-001:
-    description: Open an HTML Tool from its saved Knowledge revision through the authenticated Ugoite host and fixed client runtime.
+    description: Store, publish, inspect, and execute immutable Tool Packages through ordinary Knowledge revisions and the user's current authorization.
     targets:
-      exact-revision-classification: frontend/src/lib/tool-source.ts#symbol=htmlToolSource
-      tool-dialog: frontend/src/components/ToolDialog.tsx#symbol=ToolDialog
-      launch-access-scope: frontend/src/components/ToolFormScopeEditor.tsx#symbol=ToolFormScopeEditor
-      launch-api-scope: frontend/src/lib/tool-api.ts#symbol=validateToolAccessScope
-      server-access-scope: crates/ugoite-domain/src/tool.rs#symbol=ToolAccessScope
+      package-role: frontend/src/lib/tool-package.ts#symbol=TOOL_PACKAGE_SEMANTIC_ROLE
+      domain-profile: crates/ugoite-domain/src/tool_package.rs#symbol=validate_tool_package_v1
+      package-storage: crates/ugoite-storage/src/tool_package.rs#symbol=ToolPackageStore
+      entry-publication: crates/ugoite-iceberg/src/service.rs#symbol=ToolPackagePublishPrepareRequest
+      package-read: crates/ugoite-iceberg/src/service.rs#symbol=read_tool_package_manifest_local
+      run-access-scope: crates/ugoite-domain/src/tool.rs#symbol=ToolAccessScope
       server-run-open: crates/ugoite-server/src/lib.rs#symbol=tool_runs_open
-      host-api: frontend/src/lib/tool-api.ts#symbol=callToolReadApi
-      write-confirmation: frontend/src/lib/tool-write.ts#symbol=prepareToolWriteProposal
-      safe-renderer: frontend/src/lib/tool-renderer.ts#symbol=renderToolNodes
-      change-provenance: frontend/src/lib/change-api.ts#symbol=SpaceChangeSource
-      space-history: frontend/src/routes/spaces/[space_id]/history.tsx#symbol=SpaceHistoryRoute
+      server-package-read: crates/ugoite-server/src/lib.rs#symbol=tool_package_manifest
+      frontend-tool-entry: frontend/src/components/ToolPackageField.tsx#symbol=ToolPackageField
+      frontend-tool-dialog: frontend/src/components/ToolDialog.tsx#symbol=ToolDialog
+      package-runtime: frontend/src/lib/tool-runtime/runner.html
+      cli-tool: crates/ugoite-cli/src/commands/tool.rs#symbol=ToolCmd
+      space-portability: docs/spec/features/tool-package.md
       runtime-boundary: docs/architecture/boundaries/tool-runtime.md

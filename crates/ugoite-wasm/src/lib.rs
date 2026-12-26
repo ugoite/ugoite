@@ -13,6 +13,14 @@ pub use ugoite_domain as domain;
 pub use ugoite_konase as konase;
 
 const MAX_PROTOCOL_REQUEST_BYTES: usize = 256 * 1024;
+// Package source bytes are sent to this pure adapter once as standard base64.
+// Reserve enough envelope space for base64 expansion plus bounded path and
+// descriptor metadata, while rejecting input before JSON parsing.
+const MAX_TOOL_PACKAGE_BUILD_REQUEST_BYTES: usize =
+    ugoite_domain::tool_package::TOOL_PACKAGE_MAX_TOTAL_BYTES * 4 / 3 + 1024 * 1024;
+const MAX_TOOL_PACKAGE_MANIFEST_INSPECT_REQUEST_BYTES: usize =
+    ugoite_domain::tool_package::TOOL_PACKAGE_MAX_MANIFEST_BYTES * 4 / 3 + 1024;
+const MAX_TOOL_PACKAGE_BUILD_RESPONSE_BYTES: usize = 1024 * 1024;
 // JSON can expand each control byte in a SQL source to a six-byte `\u00xx`
 // escape. Allow that worst case plus a small action envelope for parsing.
 const MAX_SQL_DOCUMENT_REQUEST_BYTES: usize =
@@ -112,12 +120,24 @@ struct KonaseEffectRequest {
 pub fn invoke_json(input: &str) -> String {
     if input.len() > MAX_PROTOCOL_REQUEST_BYTES {
         // Bound JSON decoding before inspecting the action. SQL Document
-        // transactions can exceed the ordinary protocol request cap.
-        let max_special_request_bytes =
-            MAX_SQL_DOCUMENT_RENAME_REQUEST_BYTES.max(MAX_SQL_DOCUMENT_EDIT_REQUEST_BYTES);
+        // transactions and Tool Package builds have larger explicit caps than
+        // the ordinary protocol request envelope.
+        let max_special_request_bytes = MAX_SQL_DOCUMENT_RENAME_REQUEST_BYTES
+            .max(MAX_SQL_DOCUMENT_EDIT_REQUEST_BYTES)
+            .max(MAX_TOOL_PACKAGE_BUILD_REQUEST_BYTES);
         if input.len() <= max_special_request_bytes {
             if let Ok(request) = serde_json::from_str::<serde_json::Value>(input) {
                 if let Some(action) = request.get("action").and_then(serde_json::Value::as_str) {
+                    if action == "domain.build_tool_package_v1"
+                        && input.len() <= MAX_TOOL_PACKAGE_BUILD_REQUEST_BYTES
+                    {
+                        return invoke_tool_package_build(request);
+                    }
+                    if action == "domain.inspect_tool_package_manifest_v1"
+                        && input.len() <= MAX_TOOL_PACKAGE_MANIFEST_INSPECT_REQUEST_BYTES
+                    {
+                        return invoke_tool_package_manifest_inspect(request);
+                    }
                     if sql_document_request_limit(action).is_some_and(|limit| input.len() <= limit)
                     {
                         return invoke_domain(request);
@@ -293,6 +313,10 @@ fn invoke_konase(request: serde_json::Value) -> String {
 
 fn invoke_domain(request: serde_json::Value) -> String {
     match request.get("action").and_then(serde_json::Value::as_str) {
+        Some("domain.build_tool_package_v1") => return invoke_tool_package_build(request),
+        Some("domain.inspect_tool_package_manifest_v1") => {
+            return invoke_tool_package_manifest_inspect(request);
+        }
         Some("domain.parse_sql_document") => return invoke_sql_document(request),
         Some("domain.lint_sql") => return invoke_sql_lint(request),
         Some("domain.normalize_sql_template") => {
@@ -423,6 +447,210 @@ fn invoke_domain(request: serde_json::Value) -> String {
     match result {
         Ok(value) => serde_json::json!({"ok": true, "value": value}).to_string(),
         Err(message) => serde_json::json!({"ok": false, "error": {"kind": "domain_validation", "message": message}}).to_string(),
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolPackageBuildProtocolRequest {
+    entrypoint: String,
+    files: Vec<ToolPackageBuildFile>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolPackageBuildFile {
+    path: String,
+    content_base64: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolPackageBuildDescriptor {
+    path: String,
+    media_type: String,
+    digest: ugoite_domain::tool_package::ToolPackageDigest,
+    size: u64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolPackageBuildProtocolResponse {
+    root_digest: ugoite_domain::tool_package::ToolPackageDigest,
+    manifest_bytes_base64: String,
+    config_digest: ugoite_domain::tool_package::ToolPackageDigest,
+    config_bytes_base64: String,
+    descriptors: Vec<ToolPackageBuildDescriptor>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolPackageManifestInspectProtocolRequest {
+    manifest_bytes_base64: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolPackageManifestInspectProtocolResponse {
+    root_digest: ugoite_domain::tool_package::ToolPackageDigest,
+    config_digest: ugoite_domain::tool_package::ToolPackageDigest,
+    config_size: u64,
+    descriptors: Vec<ToolPackageBuildDescriptor>,
+}
+
+fn invoke_tool_package_build(request: serde_json::Value) -> String {
+    let result = (|| -> Result<serde_json::Value, String> {
+        let payload = request
+            .get("value")
+            .cloned()
+            .ok_or_else(|| "value is required".to_string())?;
+        let request: ToolPackageBuildProtocolRequest = serde_json::from_value(payload)
+            .map_err(|_| "Tool Package build request is invalid".to_string())?;
+        if request.files.is_empty()
+            || request.files.len() > ugoite_domain::tool_package::TOOL_PACKAGE_MAX_FILES
+        {
+            return Err("Tool Package file count is outside its supported range".to_string());
+        }
+
+        let max_encoded_file_bytes =
+            ugoite_domain::tool_package::TOOL_PACKAGE_MAX_TOTAL_BYTES * 4 / 3 + 4;
+        let mut encoded_file_bytes = 0usize;
+        let mut files = Vec::with_capacity(request.files.len());
+        let mut decoded_total_bytes = 0usize;
+        for file in request.files {
+            encoded_file_bytes = encoded_file_bytes
+                .checked_add(file.content_base64.len())
+                .ok_or_else(|| "Tool Package input size is invalid".to_string())?;
+            if encoded_file_bytes > max_encoded_file_bytes {
+                return Err("Tool Package input exceeds its size limit".to_string());
+            }
+            let bytes = base64::Engine::decode(
+                &base64::engine::general_purpose::STANDARD,
+                file.content_base64.as_bytes(),
+            )
+            .map_err(|_| "Tool Package file bytes are invalid base64".to_string())?;
+            decoded_total_bytes = decoded_total_bytes
+                .checked_add(bytes.len())
+                .ok_or_else(|| "Tool Package input size is invalid".to_string())?;
+            if decoded_total_bytes > ugoite_domain::tool_package::TOOL_PACKAGE_MAX_TOTAL_BYTES {
+                return Err("Tool Package input exceeds its size limit".to_string());
+            }
+            files.push(ugoite_domain::tool_package::ToolPackageInputFile {
+                path: file.path,
+                bytes,
+            });
+        }
+
+        let built = ugoite_domain::tool_package::build_tool_package_v1(files, request.entrypoint)
+            .map_err(|error| error.to_string())?;
+        let config_digest =
+            ugoite_domain::tool_package::ToolPackageDigest::from_bytes(&built.config_bytes);
+        let response = ToolPackageBuildProtocolResponse {
+            root_digest: built.root_digest,
+            manifest_bytes_base64: base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                built.manifest_bytes,
+            ),
+            config_digest,
+            config_bytes_base64: base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                built.config_bytes,
+            ),
+            descriptors: built
+                .descriptors
+                .into_iter()
+                .map(|descriptor| ToolPackageBuildDescriptor {
+                    path: descriptor.path,
+                    media_type: descriptor.media_type,
+                    digest: descriptor.digest,
+                    size: descriptor.size,
+                })
+                .collect(),
+        };
+        serde_json::to_value(response).map_err(|error| error.to_string())
+    })();
+
+    match result {
+        Ok(value) => {
+            let envelope = serde_json::json!({"ok": true, "value": value});
+            if ensure_json_size(&envelope, MAX_TOOL_PACKAGE_BUILD_RESPONSE_BYTES).is_err() {
+                return serde_json::json!({
+                    "ok": false,
+                    "error": {
+                        "kind": "domain_output_too_large",
+                        "message": "Tool Package response exceeds its size limit",
+                    },
+                })
+                .to_string();
+            }
+            envelope.to_string()
+        }
+        Err(message) => serde_json::json!({
+            "ok": false,
+            "error": { "kind": "domain_validation", "message": message },
+        })
+        .to_string(),
+    }
+}
+
+fn invoke_tool_package_manifest_inspect(request: serde_json::Value) -> String {
+    let result = (|| -> Result<serde_json::Value, String> {
+        let payload = request
+            .get("value")
+            .cloned()
+            .ok_or_else(|| "value is required".to_string())?;
+        let request: ToolPackageManifestInspectProtocolRequest = serde_json::from_value(payload)
+            .map_err(|_| "Tool Package manifest inspection request is invalid".to_string())?;
+        let max_encoded_bytes =
+            ugoite_domain::tool_package::TOOL_PACKAGE_MAX_MANIFEST_BYTES * 4 / 3 + 4;
+        if request.manifest_bytes_base64.len() > max_encoded_bytes {
+            return Err("Tool Package manifest exceeds its size limit".to_string());
+        }
+        let manifest_bytes = base64::Engine::decode(
+            &base64::engine::general_purpose::STANDARD,
+            request.manifest_bytes_base64.as_bytes(),
+        )
+        .map_err(|_| "Tool Package manifest bytes are invalid base64".to_string())?;
+        let plan = ugoite_domain::tool_package::inspect_tool_package_manifest_v1(&manifest_bytes)
+            .map_err(|error| error.to_string())?;
+        let response = ToolPackageManifestInspectProtocolResponse {
+            root_digest: plan.root_digest,
+            config_digest: plan.config_digest,
+            config_size: plan.config_size,
+            descriptors: plan
+                .descriptors
+                .into_iter()
+                .map(|descriptor| ToolPackageBuildDescriptor {
+                    path: descriptor.path,
+                    media_type: descriptor.media_type,
+                    digest: descriptor.digest,
+                    size: descriptor.size,
+                })
+                .collect(),
+        };
+        serde_json::to_value(response).map_err(|error| error.to_string())
+    })();
+
+    match result {
+        Ok(value) => {
+            let envelope = serde_json::json!({"ok": true, "value": value});
+            if ensure_json_size(&envelope, MAX_TOOL_PACKAGE_BUILD_RESPONSE_BYTES).is_err() {
+                return serde_json::json!({
+                    "ok": false,
+                    "error": {
+                        "kind": "domain_output_too_large",
+                        "message": "Tool Package manifest inspection exceeds its size limit",
+                    },
+                })
+                .to_string();
+            }
+            envelope.to_string()
+        }
+        Err(message) => serde_json::json!({
+            "ok": false,
+            "error": { "kind": "domain_validation", "message": message },
+        })
+        .to_string(),
     }
 }
 
@@ -1002,7 +1230,174 @@ mod abi {
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
     use serde_json::Value;
+
+    #[test]
+    fn tool_package_builder_uses_the_domain_profile_and_returns_upload_metadata() {
+        let html = b"<!doctype html><meta name=\"ugoite-api\" content=\"1\">";
+        let request = serde_json::json!({
+            "action": "domain.build_tool_package_v1",
+            "value": {
+                "entrypoint": "index.html",
+                "files": [{
+                    "path": "runtime/index.html",
+                    "content_base64": base64::engine::general_purpose::STANDARD.encode(html),
+                }]
+            }
+        });
+        let response: Value = serde_json::from_str(&super::invoke_json(&request.to_string()))
+            .expect("WASM package build response is JSON");
+        assert_eq!(response["ok"], true, "{response}");
+        let value = &response["value"];
+        let manifest = base64::engine::general_purpose::STANDARD
+            .decode(
+                value["manifestBytesBase64"]
+                    .as_str()
+                    .expect("manifest base64"),
+            )
+            .expect("manifest base64 decodes");
+        assert_eq!(
+            value["rootDigest"],
+            ugoite_domain::tool_package::ToolPackageDigest::from_bytes(&manifest).as_str()
+        );
+        let config = base64::engine::general_purpose::STANDARD
+            .decode(value["configBytesBase64"].as_str().expect("config base64"))
+            .expect("config base64 decodes");
+        assert_eq!(
+            value["configDigest"],
+            ugoite_domain::tool_package::ToolPackageDigest::from_bytes(&config).as_str()
+        );
+        assert_eq!(value["descriptors"][0]["path"], "runtime/index.html");
+        assert_eq!(value["descriptors"][0]["size"], html.len());
+        assert!(!response.to_string().contains("ugoite-api"));
+    }
+
+    #[test]
+    fn tool_package_builder_accepts_bounded_large_requests_above_protocol_default() {
+        let mut html = b"<!doctype html><meta name=\"ugoite-api\" content=\"1\">".to_vec();
+        html.resize(200_000, b' ');
+        let request = serde_json::json!({
+            "action": "domain.build_tool_package_v1",
+            "value": {
+                "entrypoint": "index.html",
+                "files": [{
+                    "path": "runtime/index.html",
+                    "content_base64": base64::engine::general_purpose::STANDARD.encode(&html),
+                }]
+            }
+        });
+        let input = request.to_string();
+        assert!(input.len() > super::MAX_PROTOCOL_REQUEST_BYTES);
+        let response: Value = serde_json::from_str(&super::invoke_json(&input))
+            .expect("WASM package build response is JSON");
+        assert_eq!(response["ok"], true, "{response}");
+        assert_eq!(response["value"]["descriptors"][0]["size"], html.len());
+    }
+
+    #[test]
+    fn tool_package_builder_rejects_invalid_base64_and_unknown_request_fields() {
+        let invalid_base64 = serde_json::json!({
+            "action": "domain.build_tool_package_v1",
+            "value": {
+                "entrypoint": "index.html",
+                "files": [{"path": "runtime/index.html", "content_base64": "%%%"}]
+            }
+        });
+        let response: Value =
+            serde_json::from_str(&super::invoke_json(&invalid_base64.to_string())).unwrap();
+        assert_eq!(response["ok"], false);
+
+        let unknown_field = serde_json::json!({
+            "action": "domain.build_tool_package_v1",
+            "value": {
+                "entrypoint": "index.html",
+                "unexpected": true,
+                "files": [{
+                    "path": "runtime/index.html",
+                    "content_base64": base64::engine::general_purpose::STANDARD.encode(b"html"),
+                }]
+            }
+        });
+        let response: Value =
+            serde_json::from_str(&super::invoke_json(&unknown_field.to_string())).unwrap();
+        assert_eq!(response["ok"], false);
+    }
+
+    #[test]
+    fn tool_package_manifest_inspection_uses_exact_bytes_and_sorted_profile_descriptors() {
+        let built = ugoite_domain::tool_package::build_tool_package_v1(
+            vec![
+                ugoite_domain::tool_package::ToolPackageInputFile {
+                    path: "runtime/index.html".to_string(),
+                    bytes: b"<!doctype html><meta name=\"ugoite-api\" content=\"1\">".to_vec(),
+                },
+                ugoite_domain::tool_package::ToolPackageInputFile {
+                    path: "runtime/app.js".to_string(),
+                    bytes: b"void 0;".to_vec(),
+                },
+            ],
+            "index.html",
+        )
+        .expect("canonical Tool Package");
+        let mut exact_manifest_bytes = built.manifest_bytes;
+        exact_manifest_bytes.push(b'\n');
+        let request = serde_json::json!({
+            "action": "domain.inspect_tool_package_manifest_v1",
+            "value": {
+                "manifest_bytes_base64":
+                    base64::engine::general_purpose::STANDARD.encode(&exact_manifest_bytes),
+            }
+        });
+        let response: Value = serde_json::from_str(&super::invoke_json(&request.to_string()))
+            .expect("WASM manifest inspection response is JSON");
+        assert_eq!(response["ok"], true, "{response}");
+        assert_eq!(
+            response["value"]["rootDigest"],
+            ugoite_domain::tool_package::ToolPackageDigest::from_bytes(&exact_manifest_bytes)
+                .as_str()
+        );
+        assert_eq!(
+            response["value"]["configDigest"],
+            ugoite_domain::tool_package::ToolPackageDigest::from_bytes(&built.config_bytes)
+                .as_str()
+        );
+        assert_eq!(
+            response["value"]["configSize"],
+            built.config_bytes.len() as u64
+        );
+        assert_eq!(
+            response["value"]["descriptors"][0]["path"],
+            "runtime/app.js"
+        );
+        assert_eq!(
+            response["value"]["descriptors"][1]["path"],
+            "runtime/index.html"
+        );
+    }
+
+    #[test]
+    fn tool_package_manifest_inspection_rejects_invalid_and_oversized_input() {
+        let invalid = serde_json::json!({
+            "action": "domain.inspect_tool_package_manifest_v1",
+            "value": {"manifest_bytes_base64": "%%%"}
+        });
+        let response: Value =
+            serde_json::from_str(&super::invoke_json(&invalid.to_string())).unwrap();
+        assert_eq!(response["ok"], false);
+
+        let oversized = serde_json::json!({
+            "action": "domain.inspect_tool_package_manifest_v1",
+            "value": {
+                "manifest_bytes_base64": "A".repeat(
+                    ugoite_domain::tool_package::TOOL_PACKAGE_MAX_MANIFEST_BYTES * 4 / 3 + 8
+                )
+            }
+        });
+        let response: Value =
+            serde_json::from_str(&super::invoke_json(&oversized.to_string())).unwrap();
+        assert_eq!(response["ok"], false);
+    }
 
     #[test]
     fn konase_shared_write_contract_is_exposed_through_wasm() {

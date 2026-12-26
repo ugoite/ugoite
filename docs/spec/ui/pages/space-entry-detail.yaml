@@ -13,7 +13,11 @@ page:
     revision_conflict:
       content: localized-conflict-summary
       preserves: current-user-draft
-      recovery_actions: [review-latest-saved-version, adopt-latest-revision, save-again]
+      recovery_actions: [
+        review-latest-saved-version,
+        adopt-latest-revision,
+        save-again,
+      ]
       primary_feedback: human-readable-newer-revision-state
       raw_revision_id: advanced-entry-info-only
 components:
@@ -40,7 +44,11 @@ components:
       type: toolbar
       component: ActionIconBar
       reference: ../components/action-icon-bar.yaml
-      description: Save and Delete keep visible labels. History and Info use named icon-only utility controls. A saved Entry whose exact current revision has one string field marked `ugoite.tool.html` adds Open Tool; dirty source edits disable launch until saved. Delete retains danger styling and confirmation.
+      description: >-
+        Save and Delete keep visible labels. History and Info use named icon-only utility controls.
+        A saved Entry whose exact current revision has a `tool_package_profile: 1` Form with one
+        required string field marked `ugoite.tool.package` adds Open Tool; dirty Work disables the
+        saved-revision launch until saved. Delete retains danger styling and confirmation.
       keyboard_shortcut_scope: Entry editor and associated action bar only; unrelated shell controls do not trigger or consume Save shortcuts.
       actions:
         - id: save
@@ -67,9 +75,9 @@ components:
         - id: open-tool
           type: button
           presentation: icon-label
-          visible_when: exact-current-revision-is-html-tool
-          source: entry.revision using that revision's historical Form definition
-          opens: html-tool-dialog
+          visible_when: exact-current-revision-has-a-valid-tool-package-reference
+          source: entry.revision and captured Form profile and definition
+          opens: tool-dialog
       save_status:
         id: entry-save-status
         role: status
@@ -83,6 +91,19 @@ components:
         - typed-form-fields
       description: Form fields only. A Form-defined Title or Name renders as a normal field with no Entry-level semantics; a Markdown field stays multiline and adds an icon-only preview dialog. Row Reference feedback uses a resolved Form name or localized unknown-Form label for wrong-Form and unavailable-target states; it never renders an unresolved stable Form UUID or stable Entry ID.
       field_controls:
+        tool_package:
+          component: ToolPackageField
+          role: ugoite.tool.package
+          saved_display: file-work-editor-with-entrypoint-marker
+          editing: same-entry-work-with-editable-runtime-and-optional-source-files
+          default_work: runtime-index-html-with-version-1-api-declaration
+          file_actions: [add, replace, rename, remove, select-entrypoint, import-folder, import-zip, import-oci-layout]
+          import_validation: normalize-all-paths-and-resolve-runtime-entrypoint-before-replacing-work
+          preview: same-runner-from-validated-local-Work-without-Package-read-or-Tool-API-access
+          konase: icon-only-action-binds-this-Work-to-the-existing-SpaceShell-panel
+          save: one-entry-save-publishes-package-and-commits-one-change
+          dirty_state: shared-with-normal-fields-and-tags
+          raw_digest: hidden-from-normal-field-rendering
         asset_reference:
           component: AssetField
           reference: ../components/asset-field.yaml

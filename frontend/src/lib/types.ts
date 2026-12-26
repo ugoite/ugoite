@@ -314,6 +314,8 @@ export interface Form {
   version: number;
   template: string;
   fields: Record<string, FormField>;
+  /** Explicit activation for the versioned Tool Package Form contract. */
+  tool_package_profile?: number;
   defaults?: Record<string, unknown>;
   /** Transport-preserved server policy. */
   allow_extra_attributes: FormExtraAttributesPolicy;
@@ -324,6 +326,7 @@ export interface FormCreatePayload {
   version?: number;
   template: string;
   fields: Record<string, FormField>;
+  tool_package_profile?: number;
   defaults?: Record<string, unknown>;
   allow_extra_attributes?: FormExtraAttributesPolicy;
 }

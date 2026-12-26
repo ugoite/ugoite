@@ -25,3 +25,4 @@ pub mod sql_lint;
 pub mod text;
 pub mod tool;
 pub mod tool_package;
+pub mod tool_runtime_profile;

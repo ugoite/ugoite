@@ -15,7 +15,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 use tokio::task::JoinHandle;
 use uuid::Uuid;
@@ -32,6 +32,105 @@ const RUN_INSPECT_DEFAULT_LIMIT: usize = 10;
 const RUN_UNDO_PREVIEW_MAX_CHANGES: usize = 100;
 const TOOL_RUN_CAPABILITY_MAX_PAYLOAD_BYTES: usize = 1_000_000;
 const TOOL_RUN_CAPABILITY_MAX_TOKEN_BYTES: usize = 1_400_000;
+const TOOL_PACKAGE_PUBLISH_ATTEMPT_TTL: Duration = Duration::from_secs(10 * 60);
+// One accepted Package closure is at most 32 MiB. Staging budgets cap request
+// memory at 128 MiB process-wide and 64 MiB per Space; finalization is
+// serialized and builds at most one additional 32 MiB closure at a time.
+const TOOL_PACKAGE_PUBLISH_MAX_ATTEMPTS: usize = 16;
+const TOOL_PACKAGE_PUBLISH_MAX_ATTEMPTS_PER_ACTOR: usize = 2;
+const TOOL_PACKAGE_PUBLISH_MAX_RECEIPTS: usize = 512;
+const TOOL_PACKAGE_PUBLISH_MAX_REUSE_SOURCES: usize = 256;
+const TOOL_PACKAGE_PUBLISH_MAX_DRAFT_BYTES: usize = 1_000_000;
+const TOOL_PACKAGE_PUBLISH_MAX_ACTIVE_STAGING_BYTES: u64 = 128 * 1024 * 1024;
+const TOOL_PACKAGE_PUBLISH_MAX_SPACE_STAGING_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolPackageRevisionRef {
+    pub entry_id: String,
+    pub revision_id: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolPackagePublishPrepareRequest {
+    pub form_id: FormId,
+    pub form_version: u32,
+    #[serde(default)]
+    pub entry_id: Option<String>,
+    #[serde(default)]
+    pub parent_revision_id: Option<String>,
+    /// Exact UTF-8 bytes of the canonical OCI Image Manifest.
+    pub manifest: String,
+    #[serde(default)]
+    pub fields: BTreeMap<String, Value>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub extra_attributes: BTreeMap<String, Value>,
+    #[serde(default)]
+    pub reuse_from: Vec<ToolPackageRevisionRef>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolPackagePublishAttemptRequest {
+    pub attempt_id: Uuid,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolPackagePublishBlob {
+    pub digest: ToolPackageDigest,
+    pub size: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolPackagePublishPrepareResult {
+    pub attempt_id: Uuid,
+    pub entry_id: String,
+    pub change_id: String,
+    pub root_digest: ToolPackageDigest,
+    pub required_blobs: Vec<ToolPackagePublishBlob>,
+    pub expires_at_micros: i64,
+}
+
+#[derive(Clone, Debug)]
+struct ToolPackagePublishAttempt {
+    attempt_id: Uuid,
+    space_id: String,
+    actor_principal_id: Uuid,
+    form_id: FormId,
+    form_version: u32,
+    entry_id: String,
+    parent_revision_id: Option<String>,
+    package_field_name: String,
+    fields: BTreeMap<String, Value>,
+    tags: Vec<String>,
+    extra_attributes: BTreeMap<String, Value>,
+    manifest_bytes: Vec<u8>,
+    plan: ToolPackageManifestPlanV1,
+    declared_blobs: BTreeMap<ToolPackageDigest, u64>,
+    reuse_from: Vec<ToolPackageRevisionRef>,
+    reusable_digests: BTreeSet<ToolPackageDigest>,
+    uploaded_blobs: BTreeMap<ToolPackageDigest, Vec<u8>>,
+    uploaded_bytes: u64,
+    form_name: String,
+    change_id: String,
+    expires_at: Instant,
+    commit_started: bool,
+    finalizing: bool,
+    committed: Option<ToolPackagePublishReceipt>,
+    failed: bool,
+}
+
+#[derive(Clone, Debug)]
+struct ToolPackagePublishReceipt {
+    entry_id: String,
+    revision_id: String,
+    change_id: String,
+}
 
 #[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
 struct ChangeHistoryPageToken {
@@ -158,11 +257,17 @@ use ugoite_domain::id::{
 use ugoite_domain::identity::{Action, PrincipalKind, PrincipalState, SpaceRole};
 use ugoite_domain::tool::{
     ToolAccessScope, ToolAction, ToolEntryGrant, ToolFieldValue, ToolRunCapabilityClaims,
-    ToolRunContext, HTML_TOOL_SEMANTIC_ROLE,
+    ToolRunContext,
 };
+use ugoite_domain::tool_package::{
+    inspect_tool_package_manifest_v1, validate_tool_package_v1, BuiltToolPackageV1,
+    ToolPackageDigest, ToolPackageManifestPlanV1, TOOL_PACKAGE_MAX_MANIFEST_BYTES,
+    TOOL_PACKAGE_MAX_TOTAL_BYTES, TOOL_PACKAGE_PROFILE_V1, TOOL_PACKAGE_SEMANTIC_ROLE,
+};
+use ugoite_domain::tool_runtime_profile::validate_tool_package_runtime_v1;
 use ugoite_storage::{
     is_local_operator, operator_from_uri, operator_from_uri_with_endpoint, OpendalStorage,
-    SpaceCatalogStore, StorageBackend,
+    SpaceCatalogStore, StorageBackend, ToolPackageStore,
 };
 
 #[path = "service/sql_execution.rs"]
@@ -562,6 +667,8 @@ pub struct UgoiteService {
     root_uri: String,
     background_refresh: bool,
     audit_checkpoint: Option<AuditCheckpointConfig>,
+    tool_package_attempts: Arc<AsyncMutex<BTreeMap<Uuid, ToolPackagePublishAttempt>>>,
+    tool_package_finalizer: Arc<AsyncMutex<()>>,
 }
 
 struct AssetTextRefreshWorker {
@@ -765,6 +872,7 @@ async fn acquire_local_space_slug_claim_lock(
 /// and `workspace` are the mutation context, and the held lease keeps the
 /// authorization snapshot pinned across the write.
 struct EntryAuthorizedWritePrelude {
+    authorization_state: AuthorizationState,
     scopes: BTreeMap<String, EntryScope>,
     integrity: RealIntegrityProvider,
     workspace: String,
@@ -785,6 +893,8 @@ impl UgoiteService {
             root_uri,
             background_refresh: true,
             audit_checkpoint: None,
+            tool_package_attempts: Arc::new(AsyncMutex::new(BTreeMap::new())),
+            tool_package_finalizer: Arc::new(AsyncMutex::new(())),
         })
     }
 
@@ -800,6 +910,8 @@ impl UgoiteService {
             root_uri,
             background_refresh: false,
             audit_checkpoint: None,
+            tool_package_attempts: Arc::new(AsyncMutex::new(BTreeMap::new())),
+            tool_package_finalizer: Arc::new(AsyncMutex::new(())),
         })
     }
 
@@ -809,6 +921,8 @@ impl UgoiteService {
             root_uri: root_uri.into(),
             background_refresh: true,
             audit_checkpoint: None,
+            tool_package_attempts: Arc::new(AsyncMutex::new(BTreeMap::new())),
+            tool_package_finalizer: Arc::new(AsyncMutex::new(())),
         }
     }
 
@@ -4438,6 +4552,7 @@ impl UgoiteService {
         let workspace = self.workspace_path(space_id);
         let authorization_fence = authorization_lease.write_fence();
         Ok(EntryAuthorizedWritePrelude {
+            authorization_state: state,
             scopes,
             integrity,
             workspace,
@@ -4531,6 +4646,13 @@ impl UgoiteService {
         let prelude = self
             .entry_authorized_write_prelude(space_id, entry_id, Action::Create, None, principal_ids)
             .await?;
+        self.reject_generic_tool_package_create(
+            space_id,
+            &form_name,
+            &prelude.authorization_state,
+            principal_ids,
+        )
+        .await?;
         let (_, receipt) = crate::authorization::with_authorization_write_fence(
             prelude.authorization_fence.clone(),
             entry::create_structured_entry_with_scopes_and_change_with_receipt(
@@ -4587,6 +4709,13 @@ impl UgoiteService {
                 principal_ids,
             )
             .await?;
+        self.reject_generic_tool_package_create(
+            space_id,
+            &form_name,
+            &prelude.authorization_state,
+            principal_ids,
+        )
+        .await?;
         let request = entry::EntryDraftRequest {
             entry_id: entry_id.clone(),
             draft: ugoite_core::entry::structured_fields_to_draft(
@@ -4864,6 +4993,19 @@ impl UgoiteService {
                 principal_ids,
             )
             .await?;
+        let current = entry::get_entry(&self.operator, &prelude.workspace, entry_id).await?;
+        self.reject_generic_tool_package_root_change(
+            space_id,
+            current
+                .get("form")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+            &fields,
+            current.get("fields"),
+            &prelude.authorization_state,
+            principal_ids,
+        )
+        .await?;
         let result = crate::authorization::with_authorization_write_fence(
             prelude.authorization_fence.clone(),
             entry::update_structured_entry_authorized_with_change(
@@ -4920,6 +5062,19 @@ impl UgoiteService {
                 principal_ids,
             )
             .await?;
+        let current = entry::get_entry(&self.operator, &prelude.workspace, entry_id).await?;
+        self.reject_generic_tool_package_root_change(
+            space_id,
+            current
+                .get("form")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+            &fields,
+            current.get("fields"),
+            &prelude.authorization_state,
+            principal_ids,
+        )
+        .await?;
         let result = crate::authorization::with_authorization_write_fence(
             prelude.authorization_fence.clone(),
             entry::update_structured_entry_authorized_with_expected_form_and_change(
@@ -4952,6 +5107,1192 @@ impl UgoiteService {
         Ok(result)
     }
 
+    /// Package roots are executable content references. Ordinary Entry and
+    /// Tool API mutations may retain a Tool's current root, but may not
+    /// introduce another root by digest alone. New roots must go through the
+    /// authenticated Prepare/Upload/Finalize publication contract, which
+    /// proves the bytes came from an authorized source or this upload.
+    async fn reject_generic_tool_package_create(
+        &self,
+        space_id: &str,
+        form_name: &str,
+        state: &AuthorizationState,
+        principal_ids: &[Uuid],
+    ) -> Result<()> {
+        for principal_id in principal_ids {
+            let actions = effective_actions_for_state(
+                state,
+                *principal_id,
+                Some(&ResourceRef {
+                    kind: ResourceKind::Form,
+                    id: form_name.to_string(),
+                    parent: None,
+                }),
+            )?;
+            if !actions.contains(&Action::Read) {
+                return Err(AppError::not_found(
+                    ErrorCode::FormNotFound,
+                    format!("Form not found: {form_name}"),
+                )
+                .into());
+            }
+        }
+        let form =
+            form::get_form(&self.operator, &self.workspace_path(space_id), form_name).await?;
+        let Some(field_name) = tool_package_field_name(&form)? else {
+            return Ok(());
+        };
+        Err(AppError::invalid_input(
+            ErrorCode::InvalidInput,
+            format!(
+                "Tool Package field {field_name} must be created through Tool Package publication"
+            ),
+        )
+        .into())
+    }
+
+    /// Keep the existing exact root during an ordinary metadata/data update.
+    /// A changed root is accepted only by the Package publication use case.
+    async fn reject_generic_tool_package_root_change(
+        &self,
+        space_id: &str,
+        form_name: &str,
+        fields: &BTreeMap<String, Value>,
+        current_fields: Option<&Value>,
+        state: &AuthorizationState,
+        principal_ids: &[Uuid],
+    ) -> Result<()> {
+        for principal_id in principal_ids {
+            let actions = effective_actions_for_state(
+                state,
+                *principal_id,
+                Some(&ResourceRef {
+                    kind: ResourceKind::Form,
+                    id: form_name.to_string(),
+                    parent: None,
+                }),
+            )?;
+            if !actions.contains(&Action::Read) {
+                return Err(AppError::not_found(
+                    ErrorCode::FormNotFound,
+                    format!("Form not found: {form_name}"),
+                )
+                .into());
+            }
+        }
+        let form =
+            form::get_form(&self.operator, &self.workspace_path(space_id), form_name).await?;
+        let Some(field_name) = tool_package_field_name(&form)? else {
+            return Ok(());
+        };
+        let Some(next_root) = fields.get(&field_name) else {
+            return Ok(());
+        };
+        let current_root = current_fields
+            .and_then(Value::as_object)
+            .and_then(|values| values.get(&field_name));
+        if current_root == Some(next_root) {
+            return Ok(());
+        }
+        Err(AppError::invalid_input(
+            ErrorCode::InvalidInput,
+            format!(
+                "Tool Package field {field_name} can only be changed through Tool Package publication"
+            ),
+        )
+        .into())
+    }
+
+    async fn read_committed_tool_package_publish_receipt(
+        &self,
+        space_id: &str,
+        attempt: &ToolPackagePublishAttempt,
+        receipt: &ToolPackagePublishReceipt,
+        principal_ids: &[Uuid],
+    ) -> Result<Value> {
+        if receipt.entry_id != attempt.entry_id {
+            bail!("Tool Package publish receipt target changed");
+        }
+        let mut revision = self
+            .entry_revision_authorized_for_principals(
+                space_id,
+                &receipt.entry_id,
+                &receipt.revision_id,
+                principal_ids,
+            )
+            .await?;
+        if revision.get("revision_id").and_then(Value::as_str) != Some(receipt.revision_id.as_str())
+            || validate_tool_package_revision(&revision)? != attempt.plan.root_digest
+            || revision
+                .get("fields")
+                .and_then(|fields| fields.get(&attempt.package_field_name))
+                .and_then(Value::as_str)
+                != Some(attempt.plan.root_digest.as_str())
+        {
+            bail!("Tool Package publish receipt no longer matches its exact revision");
+        }
+        revision["id"] = json!(receipt.entry_id);
+        revision["change_id"] = json!(receipt.change_id);
+        Ok(revision)
+    }
+
+    /// Prepare one immutable Tool Package publication against an ordinary
+    /// Form-backed Entry. The returned descriptor list contains only blobs
+    /// that were not proven reusable from one of the explicitly authorized
+    /// source revisions.
+    pub async fn prepare_tool_package_publish_authorized_for_principals(
+        &self,
+        space_id: &str,
+        actor_principal_id: Uuid,
+        request: ToolPackagePublishPrepareRequest,
+        principal_ids: &[Uuid],
+    ) -> Result<ToolPackagePublishPrepareResult> {
+        require_tool_package_publish_actor(actor_principal_id, principal_ids)?;
+        if request.reuse_from.len() > TOOL_PACKAGE_PUBLISH_MAX_REUSE_SOURCES {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                format!(
+                    "Tool Package publication may reuse at most {TOOL_PACKAGE_PUBLISH_MAX_REUSE_SOURCES} source revisions"
+                ),
+            )
+            .into());
+        }
+        let manifest_bytes = request.manifest.as_bytes().to_vec();
+        if manifest_bytes.len() > TOOL_PACKAGE_MAX_MANIFEST_BYTES {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Tool Package manifest exceeds its size limit",
+            )
+            .into());
+        }
+        let draft_bytes =
+            serde_json::to_vec(&(&request.fields, &request.tags, &request.extra_attributes))?;
+        if draft_bytes.len() > TOOL_PACKAGE_PUBLISH_MAX_DRAFT_BYTES {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Tool Package Entry draft exceeds its size limit",
+            )
+            .into());
+        }
+        let plan = inspect_tool_package_manifest_v1(&manifest_bytes).map_err(|error| {
+            AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                format!("Tool Package manifest is invalid: {error:#}"),
+            )
+        })?;
+        let mut declared_blobs = BTreeMap::new();
+        declared_blobs.insert(plan.config_digest.clone(), plan.config_size);
+        for descriptor in &plan.descriptors {
+            if declared_blobs
+                .insert(descriptor.digest.clone(), descriptor.size)
+                .is_some_and(|previous_size| previous_size != descriptor.size)
+            {
+                return Err(AppError::invalid_input(
+                    ErrorCode::InvalidInput,
+                    "Tool Package declares one digest with conflicting sizes",
+                )
+                .into());
+            }
+        }
+        let declared_size = declared_blobs
+            .values()
+            .try_fold(0u64, |total, size| total.checked_add(*size))
+            .context("Tool Package declared size overflow")?;
+        if declared_size > TOOL_PACKAGE_MAX_TOTAL_BYTES as u64 {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Tool Package declared blobs exceed the total size limit",
+            )
+            .into());
+        }
+
+        let (form_name, package_field_name) = self
+            .authorized_tool_package_form(
+                space_id,
+                request.form_id,
+                request.form_version,
+                principal_ids,
+            )
+            .await?;
+        let entry_id = canonical_entry_id(request.entry_id.as_deref());
+        let update = request.entry_id.is_some();
+        if update != request.parent_revision_id.is_some() {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "updating a Tool Entry requires its exact parent revision",
+            )
+            .into());
+        }
+        validate_storage_id(validate_entry_id(&entry_id))?;
+        if let Some(parent_revision_id) = request.parent_revision_id.as_deref() {
+            validate_storage_id(validate_revision_id(parent_revision_id))?;
+            let current = self
+                .get_entry_authorized_for_principals(space_id, &entry_id, principal_ids)
+                .await?;
+            let current_revision = current
+                .get("revision_id")
+                .and_then(Value::as_str)
+                .context("Entry response is missing revision_id")?;
+            if current_revision != parent_revision_id
+                || current.get("form").and_then(Value::as_str) != Some(form_name.as_str())
+            {
+                return Err(AppError::conflict(
+                    ErrorCode::RevisionConflict,
+                    "Tool Entry changed or its Form no longer matches the publish request",
+                )
+                .into());
+            }
+        }
+        let action = if update {
+            Action::Update
+        } else {
+            Action::Create
+        };
+        self.entry_authorized_write_prelude(
+            space_id,
+            &entry_id,
+            action,
+            request.parent_revision_id.as_deref(),
+            principal_ids,
+        )
+        .await?;
+
+        let reusable_digests = self
+            .authorized_tool_package_reuse_digests(
+                space_id,
+                &request.reuse_from,
+                &declared_blobs,
+                principal_ids,
+            )
+            .await?;
+        let required_blobs = declared_blobs
+            .iter()
+            .filter(|(digest, _)| !reusable_digests.contains(*digest))
+            .map(|(digest, size)| ToolPackagePublishBlob {
+                digest: digest.clone(),
+                size: *size,
+            })
+            .collect::<Vec<_>>();
+
+        let attempt_id = Uuid::new_v4();
+        let change_id = Uuid::new_v4().to_string();
+        let expires_at = Instant::now() + TOOL_PACKAGE_PUBLISH_ATTEMPT_TTL;
+        let expires_at_micros = Utc::now()
+            .timestamp_micros()
+            .saturating_add(TOOL_PACKAGE_PUBLISH_ATTEMPT_TTL.as_micros() as i64);
+        let attempt = ToolPackagePublishAttempt {
+            attempt_id,
+            space_id: space_id.to_owned(),
+            actor_principal_id,
+            form_id: request.form_id,
+            form_version: request.form_version,
+            entry_id: entry_id.clone(),
+            parent_revision_id: request.parent_revision_id,
+            package_field_name,
+            fields: request.fields,
+            tags: request.tags,
+            extra_attributes: request.extra_attributes,
+            manifest_bytes,
+            plan: plan.clone(),
+            declared_blobs,
+            reuse_from: request.reuse_from,
+            reusable_digests,
+            uploaded_blobs: BTreeMap::new(),
+            uploaded_bytes: 0,
+            form_name,
+            change_id: change_id.clone(),
+            expires_at,
+            commit_started: false,
+            finalizing: false,
+            committed: None,
+            failed: false,
+        };
+        {
+            let now = Instant::now();
+            let mut attempts = self.tool_package_attempts.lock().await;
+            attempts.retain(|_, existing| existing.expires_at > now);
+            let active_count = attempts
+                .values()
+                .filter(|existing| existing.committed.is_none() && !existing.failed)
+                .count();
+            let actor_active_count = attempts
+                .values()
+                .filter(|existing| {
+                    existing.committed.is_none()
+                        && !existing.failed
+                        && existing.actor_principal_id == actor_principal_id
+                })
+                .count();
+            if active_count >= TOOL_PACKAGE_PUBLISH_MAX_ATTEMPTS
+                || actor_active_count >= TOOL_PACKAGE_PUBLISH_MAX_ATTEMPTS_PER_ACTOR
+            {
+                return Err(AppError::conflict(
+                    ErrorCode::InvalidInput,
+                    "Tool Package publish attempt capacity is temporarily full",
+                )
+                .into());
+            }
+            let mut committed = attempts
+                .iter()
+                .filter(|(_, existing)| existing.committed.is_some() || existing.failed)
+                .map(|(id, existing)| (*id, existing.expires_at))
+                .collect::<Vec<_>>();
+            committed.sort_by_key(|(_, expires_at)| *expires_at);
+            let receipts_to_remove = committed
+                .len()
+                .saturating_add(1)
+                .saturating_sub(TOOL_PACKAGE_PUBLISH_MAX_RECEIPTS);
+            for (receipt_id, _) in committed.into_iter().take(receipts_to_remove) {
+                attempts.remove(&receipt_id);
+            }
+            attempts.insert(attempt_id, attempt);
+        }
+        Ok(ToolPackagePublishPrepareResult {
+            attempt_id,
+            entry_id,
+            change_id,
+            root_digest: plan.root_digest,
+            required_blobs,
+            expires_at_micros,
+        })
+    }
+
+    /// Upload one bounded raw blob declared by a frozen Prepare request.
+    /// Digest membership and size are checked before storage is touched.
+    pub async fn upload_tool_package_publish_blob_authorized_for_principals(
+        &self,
+        space_id: &str,
+        actor_principal_id: Uuid,
+        attempt_id: Uuid,
+        digest: &ToolPackageDigest,
+        bytes: &[u8],
+        principal_ids: &[Uuid],
+    ) -> Result<()> {
+        require_tool_package_publish_actor(actor_principal_id, principal_ids)?;
+        let mut attempts = self.tool_package_attempts.lock().await;
+        {
+            let attempt = attempts
+                .get(&attempt_id)
+                .ok_or_else(expired_tool_package_attempt)?;
+            validate_tool_package_attempt_owner(attempt, space_id, actor_principal_id)?;
+            if attempt.expires_at <= Instant::now() {
+                return Err(expired_tool_package_attempt());
+            }
+            if attempt.finalizing || attempt.commit_started {
+                return Err(AppError::conflict(
+                    ErrorCode::InvalidInput,
+                    "Tool Package publish attempt is already finalizing",
+                )
+                .into());
+            }
+            let expected_size = *attempt
+                .declared_blobs
+                .get(digest)
+                .context("Tool Package upload digest was not declared by Prepare")?;
+            if attempt.reusable_digests.contains(digest) {
+                return Err(AppError::invalid_input(
+                    ErrorCode::InvalidInput,
+                    "Tool Package blob was declared reusable and must not be uploaded",
+                )
+                .into());
+            }
+            if bytes.len() as u64 != expected_size
+                || ToolPackageDigest::from_bytes(bytes) != *digest
+            {
+                return Err(AppError::invalid_input(
+                    ErrorCode::InvalidInput,
+                    "Tool Package upload does not match its declared digest and size",
+                )
+                .into());
+            }
+            if attempt.uploaded_blobs.contains_key(digest) {
+                return Ok(());
+            }
+            let next_uploaded_bytes = attempt.uploaded_bytes.saturating_add(bytes.len() as u64);
+            if next_uploaded_bytes > TOOL_PACKAGE_MAX_TOTAL_BYTES as u64 {
+                return Err(AppError::invalid_input(
+                    ErrorCode::InvalidInput,
+                    "Tool Package uploads exceed the total size limit",
+                )
+                .into());
+            }
+            let process_staged_bytes = attempts
+                .values()
+                .filter(|existing| existing.committed.is_none() && !existing.failed)
+                .fold(0u64, |total, existing| {
+                    total.saturating_add(existing.uploaded_bytes)
+                });
+            let space_staged_bytes = attempts
+                .values()
+                .filter(|existing| {
+                    existing.committed.is_none()
+                        && !existing.failed
+                        && existing.space_id == space_id
+                })
+                .fold(0u64, |total, existing| {
+                    total.saturating_add(existing.uploaded_bytes)
+                });
+            if process_staged_bytes.saturating_add(bytes.len() as u64)
+                > TOOL_PACKAGE_PUBLISH_MAX_ACTIVE_STAGING_BYTES
+                || space_staged_bytes.saturating_add(bytes.len() as u64)
+                    > TOOL_PACKAGE_PUBLISH_MAX_SPACE_STAGING_BYTES
+            {
+                return Err(AppError::conflict(
+                    ErrorCode::InvalidInput,
+                    "Tool Package upload staging capacity is temporarily full",
+                )
+                .into());
+            }
+            let attempt = attempts
+                .get_mut(&attempt_id)
+                .ok_or_else(expired_tool_package_attempt)?;
+            attempt
+                .uploaded_blobs
+                .insert(digest.clone(), bytes.to_vec());
+            attempt.uploaded_bytes = next_uploaded_bytes;
+        }
+        Ok(())
+    }
+
+    /// Finalize one frozen Package and publish its root in the same ordinary
+    /// Entry Change as the submitted Form fields, tags and extra attributes.
+    pub async fn finalize_tool_package_publish_authorized_for_principals(
+        &self,
+        space_id: &str,
+        actor_principal_id: Uuid,
+        attempt_id: Uuid,
+        principal_ids: &[Uuid],
+    ) -> Result<Value> {
+        require_tool_package_publish_actor(actor_principal_id, principal_ids)?;
+        let _finalizer = self.tool_package_finalizer.lock().await;
+        let (attempt, reconcile_only, cached_receipt) = {
+            let mut attempts = self.tool_package_attempts.lock().await;
+            let attempt = attempts
+                .get_mut(&attempt_id)
+                .ok_or_else(expired_tool_package_attempt)?;
+            validate_tool_package_attempt_owner(attempt, space_id, actor_principal_id)?;
+            if attempt.expires_at <= Instant::now() {
+                return Err(expired_tool_package_attempt());
+            }
+            if attempt.failed {
+                return Err(AppError::conflict(
+                    ErrorCode::InvalidInput,
+                    "Tool Package publish attempt was rejected; prepare a new attempt",
+                )
+                .into());
+            }
+            if attempt.committed.is_some() {
+                (attempt.clone(), true, attempt.committed.clone())
+            } else {
+                if attempt.finalizing && !attempt.commit_started {
+                    // The process-wide finalizer mutex is held for the live
+                    // request. If this request now owns that mutex, a stale
+                    // flag means its previous owner was cancelled before the
+                    // durable Change started; the same frozen attempt is safe
+                    // to retry.
+                    attempt.finalizing = false;
+                }
+                attempt.finalizing = true;
+                (attempt.clone(), attempt.commit_started, None)
+            }
+        };
+
+        if let Some(receipt) = cached_receipt {
+            return self
+                .read_committed_tool_package_publish_receipt(
+                    space_id,
+                    &attempt,
+                    &receipt,
+                    principal_ids,
+                )
+                .await;
+        }
+
+        if reconcile_only {
+            let result = self
+                .reconcile_tool_package_publish_change(space_id, &attempt, principal_ids)
+                .await;
+            let mut attempts = self.tool_package_attempts.lock().await;
+            if let Some(current) = attempts.get_mut(&attempt_id) {
+                current.finalizing = false;
+            }
+            drop(attempts);
+            match result? {
+                Some(committed) => {
+                    let mut attempts = self.tool_package_attempts.lock().await;
+                    if let Some(current) = attempts.get_mut(&attempt_id) {
+                        current.committed = Some(tool_package_publish_receipt(&committed)?);
+                        clear_tool_package_publish_staging(current);
+                    }
+                    return Ok(committed);
+                }
+                None => {
+                    return Err(AppError::conflict(
+                        ErrorCode::InvalidInput,
+                        "Tool Package publish result is not yet visible; inspect status before retrying",
+                    )
+                    .into());
+                }
+            }
+        }
+
+        let result = self
+            .finalize_tool_package_publish_attempt(space_id, &attempt, principal_ids)
+            .await;
+        match result {
+            Ok(committed) => {
+                let mut attempts = self.tool_package_attempts.lock().await;
+                if let Some(current) = attempts.get_mut(&attempt_id) {
+                    current.finalizing = false;
+                    current.commit_started = true;
+                    current.committed = Some(tool_package_publish_receipt(&committed)?);
+                    clear_tool_package_publish_staging(current);
+                }
+                Ok(committed)
+            }
+            Err(error) => {
+                let mut attempts = self.tool_package_attempts.lock().await;
+                if let Some(current) = attempts.get_mut(&attempt_id) {
+                    current.finalizing = false;
+                    if !current.commit_started
+                        && tool_package_publish_error_is_definitive_no_commit(&error)
+                    {
+                        current.failed = true;
+                        clear_tool_package_publish_staging(current);
+                    }
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Reconcile one publish attempt by its exact Change ID and target Entry.
+    /// It never substitutes the Entry's moving latest Head for the committed
+    /// revision.
+    pub async fn tool_package_publish_status_authorized_for_principals(
+        &self,
+        space_id: &str,
+        actor_principal_id: Uuid,
+        attempt_id: Uuid,
+        principal_ids: &[Uuid],
+    ) -> Result<Value> {
+        require_tool_package_publish_actor(actor_principal_id, principal_ids)?;
+        let attempt = {
+            let attempts = self.tool_package_attempts.lock().await;
+            let attempt = attempts
+                .get(&attempt_id)
+                .ok_or_else(expired_tool_package_attempt)?;
+            validate_tool_package_attempt_owner(attempt, space_id, actor_principal_id)?;
+            if attempt.expires_at <= Instant::now() {
+                return Err(expired_tool_package_attempt());
+            }
+            attempt.clone()
+        };
+        if let Some(receipt) = &attempt.committed {
+            let committed = self
+                .read_committed_tool_package_publish_receipt(
+                    space_id,
+                    &attempt,
+                    receipt,
+                    principal_ids,
+                )
+                .await?;
+            return Ok(json!({ "state": "committed", "entry": committed }));
+        }
+        if attempt.failed {
+            return Ok(json!({
+                "state": "rejected",
+                "attempt_id": attempt.attempt_id,
+                "entry_id": attempt.entry_id.as_str(),
+                "change_id": attempt.change_id.as_str(),
+                "root_digest": attempt.plan.root_digest.to_string(),
+            }));
+        }
+        if !attempt.commit_started {
+            return Ok(json!({
+                "state": if attempt.finalizing { "finalizing" } else { "prepared" },
+                "attempt_id": attempt.attempt_id,
+                "entry_id": attempt.entry_id.as_str(),
+                "change_id": attempt.change_id.as_str(),
+                "root_digest": attempt.plan.root_digest.to_string(),
+            }));
+        }
+        match self
+            .reconcile_tool_package_publish_change(space_id, &attempt, principal_ids)
+            .await?
+        {
+            Some(committed) => {
+                let mut attempts = self.tool_package_attempts.lock().await;
+                if let Some(current) = attempts.get_mut(&attempt_id) {
+                    current.finalizing = false;
+                    current.committed = Some(tool_package_publish_receipt(&committed)?);
+                    clear_tool_package_publish_staging(current);
+                }
+                Ok(json!({ "state": "committed", "entry": committed }))
+            }
+            None => Ok(json!({
+                "state": if attempt.finalizing { "finalizing" } else { "unknown" },
+                "attempt_id": attempt.attempt_id,
+                "entry_id": attempt.entry_id.as_str(),
+                "change_id": attempt.change_id.as_str(),
+                "root_digest": attempt.plan.root_digest.to_string(),
+            })),
+        }
+    }
+
+    async fn finalize_tool_package_publish_attempt(
+        &self,
+        space_id: &str,
+        attempt: &ToolPackagePublishAttempt,
+        principal_ids: &[Uuid],
+    ) -> Result<Value> {
+        self.authorized_tool_package_form(
+            space_id,
+            attempt.form_id,
+            attempt.form_version,
+            principal_ids,
+        )
+        .await
+        .and_then(|(form_name, package_field_name)| {
+            if form_name != attempt.form_name || package_field_name != attempt.package_field_name {
+                return Err(AppError::conflict(
+                    ErrorCode::FormVersionConflict,
+                    "Tool Form changed after Package publication was prepared",
+                )
+                .into());
+            }
+            Ok((form_name, package_field_name))
+        })?;
+        self.ensure_tool_package_publish_parent(space_id, attempt, principal_ids)
+            .await?;
+        let reusable_now = self
+            .authorized_tool_package_reuse_digests(
+                space_id,
+                &attempt.reuse_from,
+                &attempt.declared_blobs,
+                principal_ids,
+            )
+            .await?;
+        if reusable_now != attempt.reusable_digests {
+            return Err(AppError::conflict(
+                ErrorCode::InvalidInput,
+                "Tool Package reuse authorization changed after Prepare; prepare again",
+            )
+            .into());
+        }
+        let missing = attempt
+            .declared_blobs
+            .keys()
+            .filter(|digest| {
+                !attempt.reusable_digests.contains(*digest)
+                    && !attempt.uploaded_blobs.contains_key(*digest)
+            })
+            .map(ToString::to_string)
+            .collect::<Vec<_>>();
+        if !missing.is_empty() {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                format!(
+                    "Tool Package upload is incomplete: {} declared blobs are missing",
+                    missing.len()
+                ),
+            )
+            .into());
+        }
+        let store = self.tool_package_store(space_id)?;
+        let mut blobs = BTreeMap::new();
+        for (digest, size) in &attempt.declared_blobs {
+            let bytes = match attempt.uploaded_blobs.get(digest) {
+                Some(bytes) => bytes.clone(),
+                None => store.get_blob(digest, *size).await?,
+            };
+            blobs.insert(digest.clone(), bytes);
+        }
+        let config_bytes = blobs
+            .get(&attempt.plan.config_digest)
+            .context("Tool Package config blob is missing")?
+            .clone();
+        let package = BuiltToolPackageV1 {
+            root_digest: attempt.plan.root_digest.clone(),
+            manifest_bytes: attempt.manifest_bytes.clone(),
+            config_bytes,
+            descriptors: attempt.plan.descriptors.clone(),
+            blobs,
+        };
+        let validated =
+            validate_tool_package_v1(&package.manifest_bytes, &package.blobs).map_err(|error| {
+                AppError::invalid_input(
+                    ErrorCode::InvalidInput,
+                    format!("Tool Package closure is invalid: {error:#}"),
+                )
+            })?;
+        if validated.root_digest != package.root_digest {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Tool Package root does not match its manifest",
+            )
+            .into());
+        }
+        validate_tool_package_runtime_v1(&validated, &package.blobs).map_err(|error| {
+            AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                format!("Tool Package Runtime Profile is invalid: {error:#}"),
+            )
+        })?;
+        store
+            .put_package(&package)
+            .await
+            .context("store Tool Package after admission")?;
+
+        let form_fields = self
+            .authorized_tool_package_form(
+                space_id,
+                attempt.form_id,
+                attempt.form_version,
+                principal_ids,
+            )
+            .await?;
+        if form_fields.0 != attempt.form_name || form_fields.1 != attempt.package_field_name {
+            return Err(AppError::conflict(
+                ErrorCode::FormVersionConflict,
+                "Tool Form changed while Package blobs were being verified",
+            )
+            .into());
+        }
+        self.ensure_tool_package_publish_parent(space_id, attempt, principal_ids)
+            .await?;
+
+        let mut fields = attempt.fields.clone();
+        fields.insert(
+            attempt.package_field_name.clone(),
+            Value::String(attempt.plan.root_digest.to_string()),
+        );
+        let action = if attempt.parent_revision_id.is_some() {
+            Action::Update
+        } else {
+            Action::Create
+        };
+        let prelude = self
+            .entry_authorized_write_prelude(
+                space_id,
+                &attempt.entry_id,
+                action,
+                attempt.parent_revision_id.as_deref(),
+                principal_ids,
+            )
+            .await?;
+        let reusable_now = self
+            .authorized_tool_package_reuse_digests_in_state(
+                space_id,
+                &attempt.reuse_from,
+                &attempt.declared_blobs,
+                principal_ids,
+                &prelude.authorization_state,
+            )
+            .await?;
+        if reusable_now != attempt.reusable_digests {
+            return Err(AppError::conflict(
+                ErrorCode::InvalidInput,
+                "Tool Package reuse authorization changed before the Entry Change; prepare again",
+            )
+            .into());
+        }
+        // The Form coordinate is checked again inside the Entry adapter under
+        // the same authorization write fence that commits this Change.
+        let change = ChangeCommand {
+            change_id: attempt.change_id.clone(),
+            run_id: None,
+            actor_principal_id: attempt.actor_principal_id.to_string(),
+            message: None,
+            reverts_change_id: None,
+            source: None,
+            created_at_micros: Utc::now().timestamp_micros(),
+        };
+        {
+            let mut attempts = self.tool_package_attempts.lock().await;
+            let current = attempts
+                .get_mut(&attempt.attempt_id)
+                .ok_or_else(expired_tool_package_attempt)?;
+            if current.expires_at <= Instant::now() {
+                current.finalizing = false;
+                return Err(expired_tool_package_attempt());
+            }
+            current.commit_started = true;
+        }
+        let author = attempt.actor_principal_id.to_string();
+        let commit = if let Some(parent_revision_id) = attempt.parent_revision_id.as_deref() {
+            crate::authorization::with_authorization_write_fence(
+                prelude.authorization_fence.clone(),
+                entry::update_structured_entry_authorized_with_expected_form_and_change(
+                    &self.operator,
+                    &prelude.workspace,
+                    &attempt.entry_id,
+                    Some(attempt.form_name.clone()),
+                    Some(attempt.tags.clone()),
+                    fields,
+                    attempt.extra_attributes.clone(),
+                    Some(parent_revision_id),
+                    &author,
+                    &prelude.integrity,
+                    Some(&prelude.scopes),
+                    Some(entry::ExpectedFormCoordinate {
+                        form_id: attempt.form_id,
+                        form_version: attempt.form_version,
+                    }),
+                    Some(change),
+                ),
+            )
+            .await
+            .map(|_| ())
+        } else {
+            let request = entry::EntryDraftRequest {
+                entry_id: attempt.entry_id.clone(),
+                draft: ugoite_core::entry::structured_fields_to_draft(
+                    Some(attempt.form_name.clone()),
+                    attempt.tags.clone(),
+                    fields,
+                    attempt.extra_attributes.clone(),
+                ),
+                expected_form: Some(entry::ExpectedFormCoordinate {
+                    form_id: attempt.form_id,
+                    form_version: attempt.form_version,
+                }),
+            };
+            crate::authorization::with_authorization_write_fence(
+                prelude.authorization_fence.clone(),
+                entry::create_draft_entries_with_scopes_and_change_with_receipts(
+                    &self.operator,
+                    &prelude.workspace,
+                    vec![request],
+                    &author,
+                    &prelude.integrity,
+                    Some(&prelude.scopes),
+                    Some(change),
+                ),
+            )
+            .await
+            .and_then(|(_, receipts)| {
+                if receipts.is_empty() {
+                    Err(anyhow!(
+                        "Tool Package Entry create returned no Change receipt"
+                    ))
+                } else {
+                    Ok(())
+                }
+            })
+        };
+        // Release the authorization lease before reconciling by Change ID;
+        // reconciliation acquires its own authorization read fence.
+        drop(prelude);
+        if let Err(error) = commit {
+            if let Some(committed) = self
+                .reconcile_tool_package_publish_change(space_id, attempt, principal_ids)
+                .await?
+            {
+                self.schedule_asset_text_refresh(space_id);
+                self.record_committed_entry_revision(
+                    space_id,
+                    &attempt.entry_id,
+                    if attempt.parent_revision_id.is_some() {
+                        crate::mutation_audit::ENTRY_UPDATED_ACTION
+                    } else {
+                        crate::mutation_audit::ENTRY_CREATED_ACTION
+                    },
+                )
+                .await;
+                return Ok(committed);
+            }
+            if tool_package_publish_error_is_definitive_no_commit(&error) {
+                // The Entry adapter returned a typed rejection and exact
+                // Change reconciliation found no publication. Reset the
+                // pre-write marker so the outer attempt records a terminal
+                // rejection instead of leaving this frozen request unknown.
+                let mut attempts = self.tool_package_attempts.lock().await;
+                if let Some(current) = attempts.get_mut(&attempt.attempt_id) {
+                    current.commit_started = false;
+                }
+            }
+            return Err(error);
+        }
+        self.schedule_asset_text_refresh(space_id);
+        self.record_committed_entry_revision(
+            space_id,
+            &attempt.entry_id,
+            if attempt.parent_revision_id.is_some() {
+                crate::mutation_audit::ENTRY_UPDATED_ACTION
+            } else {
+                crate::mutation_audit::ENTRY_CREATED_ACTION
+            },
+        )
+        .await;
+        self.reconcile_tool_package_publish_change(space_id, attempt, principal_ids)
+            .await?
+            .context("committed Tool Package Change could not be read by its exact Change ID")
+    }
+
+    async fn reconcile_tool_package_publish_change(
+        &self,
+        space_id: &str,
+        attempt: &ToolPackagePublishAttempt,
+        principal_ids: &[Uuid],
+    ) -> Result<Option<Value>> {
+        let inspection = match self
+            .inspect_change_authorized_for_principals(
+                space_id,
+                &attempt.change_id,
+                Some(10),
+                None,
+                principal_ids,
+            )
+            .await
+        {
+            Ok(inspection) => inspection,
+            Err(error) if error_has_code(&error, ErrorCode::EntryNotFound) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let expected_actor_principal_id = attempt.actor_principal_id.to_string();
+        if inspection
+            .get("change")
+            .and_then(|change| change.get("actor_principal_id"))
+            .and_then(Value::as_str)
+            != Some(expected_actor_principal_id.as_str())
+        {
+            return Ok(None);
+        }
+        let Some(targets) = inspection.get("targets").and_then(Value::as_array) else {
+            return Ok(None);
+        };
+        if targets.len() != 1 {
+            return Ok(None);
+        }
+        let target = &targets[0];
+        if target.get("entry_id").and_then(Value::as_str) != Some(attempt.entry_id.as_str())
+            || target
+                .get("form_id")
+                .and_then(Value::as_str)
+                .and_then(|id| Uuid::parse_str(id).ok())
+                .map(FormId::from_uuid)
+                != Some(attempt.form_id)
+            || target.get("before_revision_id").and_then(Value::as_str)
+                != attempt.parent_revision_id.as_deref()
+        {
+            return Ok(None);
+        }
+        let Some(revision_id) = target.get("after_revision_id").and_then(Value::as_str) else {
+            return Ok(None);
+        };
+        let mut revision = self
+            .entry_revision_authorized_for_principals(
+                space_id,
+                &attempt.entry_id,
+                revision_id,
+                principal_ids,
+            )
+            .await?;
+        if revision.get("revision_id").and_then(Value::as_str) != Some(revision_id)
+            || revision
+                .get("fields")
+                .and_then(|fields| fields.get(&attempt.package_field_name))
+                .and_then(Value::as_str)
+                != Some(attempt.plan.root_digest.as_str())
+        {
+            return Ok(None);
+        }
+        revision["id"] = json!(attempt.entry_id.as_str());
+        revision["change_id"] = json!(attempt.change_id.as_str());
+        Ok(Some(revision))
+    }
+
+    async fn ensure_tool_package_publish_parent(
+        &self,
+        space_id: &str,
+        attempt: &ToolPackagePublishAttempt,
+        principal_ids: &[Uuid],
+    ) -> Result<()> {
+        match attempt.parent_revision_id.as_deref() {
+            Some(parent_revision_id) => {
+                let current = self
+                    .get_entry_authorized_for_principals(space_id, &attempt.entry_id, principal_ids)
+                    .await?;
+                if current.get("revision_id").and_then(Value::as_str) != Some(parent_revision_id)
+                    || current.get("form").and_then(Value::as_str)
+                        != Some(attempt.form_name.as_str())
+                {
+                    return Err(AppError::conflict(
+                        ErrorCode::RevisionConflict,
+                        "Tool Entry changed after Package publication was prepared",
+                    )
+                    .into());
+                }
+                Ok(())
+            }
+            None => {
+                self.entry_authorized_write_prelude(
+                    space_id,
+                    &attempt.entry_id,
+                    Action::Create,
+                    None,
+                    principal_ids,
+                )
+                .await?;
+                Ok(())
+            }
+        }
+    }
+
+    async fn authorized_tool_package_reuse_digests(
+        &self,
+        space_id: &str,
+        reuse_from: &[ToolPackageRevisionRef],
+        declared_blobs: &BTreeMap<ToolPackageDigest, u64>,
+        principal_ids: &[Uuid],
+    ) -> Result<BTreeSet<ToolPackageDigest>> {
+        let authorizer = Authorizer::new(self.operator.clone());
+        authorizer
+            .with_state_lock(space_id, |state| async move {
+                self.authorized_tool_package_reuse_digests_in_state(
+                    space_id,
+                    reuse_from,
+                    declared_blobs,
+                    principal_ids,
+                    &state,
+                )
+                .await
+            })
+            .await
+    }
+
+    async fn authorized_tool_package_reuse_digests_in_state(
+        &self,
+        space_id: &str,
+        reuse_from: &[ToolPackageRevisionRef],
+        declared_blobs: &BTreeMap<ToolPackageDigest, u64>,
+        principal_ids: &[Uuid],
+        state: &AuthorizationState,
+    ) -> Result<BTreeSet<ToolPackageDigest>> {
+        let mut seen = BTreeSet::new();
+        let mut reusable = BTreeSet::new();
+        let store = self.tool_package_store(space_id)?;
+        for source in reuse_from {
+            validate_storage_id(validate_entry_id(&source.entry_id))?;
+            validate_storage_id(validate_revision_id(&source.revision_id))?;
+            if !seen.insert((source.entry_id.clone(), source.revision_id.clone())) {
+                return Err(AppError::invalid_input(
+                    ErrorCode::InvalidInput,
+                    "Tool Package reuse sources must be unique",
+                )
+                .into());
+            }
+            let revision = self
+                .entry_revision_authorized_in_state(
+                    space_id,
+                    &source.entry_id,
+                    &source.revision_id,
+                    principal_ids,
+                    state,
+                )
+                .await?;
+            let root = validate_tool_package_revision(&revision)?;
+            let manifest = store.get_manifest(&root).await.context(
+                "authorized Tool Package reuse source manifest is incomplete or corrupt",
+            )?;
+            let plan = inspect_tool_package_manifest_v1(&manifest)
+                .context("authorized Tool Package reuse source manifest is invalid")?;
+            if plan.root_digest != root {
+                bail!("authorized Tool Package reuse source root does not match its manifest");
+            }
+            let source_blobs = std::iter::once((&plan.config_digest, plan.config_size)).chain(
+                plan.descriptors
+                    .iter()
+                    .map(|descriptor| (&descriptor.digest, descriptor.size)),
+            );
+            for (digest, size) in source_blobs {
+                if declared_blobs.get(digest) == Some(&size) {
+                    reusable.insert(digest.clone());
+                }
+            }
+        }
+        Ok(reusable)
+    }
+
+    async fn authorized_tool_package_form(
+        &self,
+        space_id: &str,
+        form_id: FormId,
+        form_version: u32,
+        principal_ids: &[Uuid],
+    ) -> Result<(String, String)> {
+        let forms = self
+            .list_forms_authorized_for_principals(space_id, principal_ids)
+            .await?;
+        let form_name = forms
+            .iter()
+            .find(|form| form_id_from_value(form) == Some(form_id))
+            .and_then(|form| form.get("name"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| AppError::not_found(ErrorCode::FormNotFound, "Tool Form not found"))?;
+        let form = self
+            .get_form_authorized_for_principals(space_id, &form_name, principal_ids)
+            .await?;
+        if form_id_from_value(&form) != Some(form_id) {
+            return Err(AppError::conflict(
+                ErrorCode::FormVersionConflict,
+                "Tool Form identity changed after it was selected",
+            )
+            .into());
+        }
+        let current_version = form
+            .get("version")
+            .and_then(Value::as_u64)
+            .and_then(|version| u32::try_from(version).ok())
+            .context("Tool Form version is invalid")?;
+        if current_version != form_version {
+            return Err(AppError::conflict(
+                ErrorCode::FormVersionConflict,
+                "Tool Form changed after Package publication was prepared",
+            )
+            .into());
+        }
+        if form.get("tool_package_profile").and_then(Value::as_u64)
+            != Some(TOOL_PACKAGE_PROFILE_V1 as u64)
+        {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Form does not activate Tool Package Profile v1",
+            )
+            .into());
+        }
+        let fields = form
+            .get("fields")
+            .and_then(Value::as_object)
+            .context("Tool Form fields are invalid")?;
+        let package_fields = fields
+            .iter()
+            .filter(|(_, definition)| {
+                definition.get("semantic_role").and_then(Value::as_str)
+                    == Some(TOOL_PACKAGE_SEMANTIC_ROLE)
+            })
+            .collect::<Vec<_>>();
+        let [(field_name, definition)] = package_fields.as_slice() else {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Form must contain exactly one Tool Package field",
+            )
+            .into());
+        };
+        if definition.get("type").and_then(Value::as_str) != Some("string")
+            || definition.get("required").and_then(Value::as_bool) != Some(true)
+        {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Tool Package field must be a required string field",
+            )
+            .into());
+        }
+        Ok((form_name, (*field_name).clone()))
+    }
+
     async fn local_tool_run_access(
         &self,
         space_id: &str,
@@ -4971,7 +6312,7 @@ impl UgoiteService {
         let revision = self
             .entry_revision(space_id, &context.tool_entry_id, &tool_revision_id)
             .await?;
-        validate_tool_source_revision(&revision)?;
+        validate_tool_package_revision(&revision)?;
         let is_current_revision = current_revision == tool_revision_id;
         if require_current_revision && !is_current_revision {
             return Err(AppError::conflict(
@@ -4985,6 +6326,226 @@ impl UgoiteService {
         } else {
             context.access.read_only()
         })
+    }
+
+    /// Publish a Package from the trusted local CLI against the ordinary
+    /// Entry boundary. Remote callers use the Prepare/Upload/Finalize API;
+    /// local Core mode already owns the selected Space and writes its CAS
+    /// blobs before committing one Entry Change that contains the root.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn publish_tool_package_local(
+        &self,
+        space_id: &str,
+        form_id: FormId,
+        form_version: u32,
+        package: &BuiltToolPackageV1,
+        entry_id: Option<&str>,
+        parent_revision_id: Option<&str>,
+        fields: BTreeMap<String, Value>,
+        tags: Option<Vec<String>>,
+        extra_attributes: BTreeMap<String, Value>,
+        author: &str,
+    ) -> Result<Value> {
+        self.ensure_mutation_admitted(space_id).await?;
+        self.validate_complete_space(space_id).await?;
+        if entry_id.is_some() != parent_revision_id.is_some() {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "updating a Tool Entry requires its exact parent revision",
+            )
+            .into());
+        }
+
+        let forms = self.list_forms(space_id).await?;
+        let form_name = forms
+            .iter()
+            .find(|form| form_id_from_value(form) == Some(form_id))
+            .and_then(|form| form.get("name"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| AppError::not_found(ErrorCode::FormNotFound, "Tool Form not found"))?;
+        let form = self.get_form(space_id, &form_name).await?;
+        if form.get("tool_package_profile").and_then(Value::as_u64)
+            != Some(TOOL_PACKAGE_PROFILE_V1 as u64)
+        {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Form does not activate Tool Package Profile v1",
+            )
+            .into());
+        }
+        let current_version = form
+            .get("version")
+            .and_then(Value::as_u64)
+            .and_then(|version| u32::try_from(version).ok())
+            .context("Tool Form version is invalid")?;
+        let fields_definition = form
+            .get("fields")
+            .and_then(Value::as_object)
+            .context("Tool Form fields are invalid")?;
+        let package_fields = fields_definition
+            .iter()
+            .filter(|(_, definition)| {
+                definition.get("semantic_role").and_then(Value::as_str)
+                    == Some(TOOL_PACKAGE_SEMANTIC_ROLE)
+            })
+            .collect::<Vec<_>>();
+        let [(package_field_name, definition)] = package_fields.as_slice() else {
+            return Err(AppError::invalid_input(
+                ErrorCode::InvalidInput,
+                "Form must contain exactly one Tool Package field",
+            )
+            .into());
+        };
+        if current_version != form_version
+            || definition.get("type").and_then(Value::as_str) != Some("string")
+            || definition.get("required").and_then(Value::as_bool) != Some(true)
+        {
+            return Err(AppError::conflict(
+                ErrorCode::FormVersionConflict,
+                "Tool Form changed after Package publication was prepared",
+            )
+            .into());
+        }
+        let package_field_name = (*package_field_name).clone();
+        let entry_id = canonical_entry_id(entry_id);
+        validate_storage_id(validate_entry_id(&entry_id))?;
+        if let Some(parent_revision_id) = parent_revision_id {
+            validate_storage_id(validate_revision_id(parent_revision_id))?;
+            let current = self.get_entry(space_id, &entry_id).await?;
+            if current.get("revision_id").and_then(Value::as_str) != Some(parent_revision_id)
+                || current.get("form").and_then(Value::as_str) != Some(form_name.as_str())
+            {
+                return Err(AppError::conflict(
+                    ErrorCode::RevisionConflict,
+                    "Tool Entry changed or its Form no longer matches the publish request",
+                )
+                .into());
+            }
+        }
+
+        self.tool_package_store(space_id)?
+            .put_package(package)
+            .await
+            .context("Tool Package is incomplete or invalid")?;
+
+        let change_id = Uuid::now_v7().to_string();
+        let change = ChangeCommand {
+            change_id: change_id.clone(),
+            run_id: None,
+            actor_principal_id: author.to_owned(),
+            message: None,
+            reverts_change_id: None,
+            source: None,
+            created_at_micros: Utc::now().timestamp_micros(),
+        };
+        let integrity = RealIntegrityProvider::from_space(&self.operator, space_id).await?;
+        let workspace = self.workspace_path(space_id);
+        let mut result = if let Some(parent_revision_id) = parent_revision_id {
+            let current = self.get_entry(space_id, &entry_id).await?;
+            let mut merged_fields = current
+                .get("fields")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for (name, value) in fields {
+                merged_fields.insert(name, value);
+            }
+            merged_fields.insert(
+                package_field_name.clone(),
+                Value::String(package.root_digest.to_string()),
+            );
+            let mut merged_extra_attributes = current
+                .get("extra_attributes")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for (name, value) in extra_attributes {
+                merged_extra_attributes.insert(name, value);
+            }
+            let tags = tags.unwrap_or_else(|| {
+                current
+                    .get("tags")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            });
+            let mut result =
+                entry::update_structured_entry_authorized_with_expected_form_and_change(
+                    &self.operator,
+                    &workspace,
+                    &entry_id,
+                    Some(form_name.clone()),
+                    Some(tags),
+                    merged_fields.into_iter().collect(),
+                    merged_extra_attributes.into_iter().collect(),
+                    Some(parent_revision_id),
+                    author,
+                    &integrity,
+                    None,
+                    Some(entry::ExpectedFormCoordinate {
+                        form_id,
+                        form_version,
+                    }),
+                    Some(change),
+                )
+                .await?;
+            result["change_id"] = json!(change_id);
+            result
+        } else {
+            let mut fields = fields;
+            fields.insert(
+                package_field_name,
+                Value::String(package.root_digest.to_string()),
+            );
+            let request = entry::EntryDraftRequest {
+                entry_id: entry_id.clone(),
+                draft: ugoite_core::entry::structured_fields_to_draft(
+                    Some(form_name),
+                    tags.unwrap_or_default(),
+                    fields,
+                    extra_attributes,
+                ),
+                expected_form: Some(entry::ExpectedFormCoordinate {
+                    form_id,
+                    form_version,
+                }),
+            };
+            let (_, receipts) = entry::create_draft_entries_with_scopes_and_change_with_receipts(
+                &self.operator,
+                &workspace,
+                vec![request],
+                author,
+                &integrity,
+                None,
+                Some(change),
+            )
+            .await?;
+            let mut result = entry::get_entry(&self.operator, &workspace, &entry_id).await?;
+            let receipt = receipts
+                .first()
+                .context("Tool Package Entry create returned no Change receipt")?;
+            result["change_id"] = json!(receipt.command_id);
+            result
+        };
+        self.schedule_asset_text_refresh(space_id);
+        self.record_committed_entry_revision(
+            space_id,
+            &entry_id,
+            if parent_revision_id.is_some() {
+                crate::mutation_audit::ENTRY_UPDATED_ACTION
+            } else {
+                crate::mutation_audit::ENTRY_CREATED_ACTION
+            },
+        )
+        .await;
+        if result.get("change_id").and_then(Value::as_str).is_none() {
+            result["change_id"] = json!(change_id);
+        }
+        Ok(result)
     }
 
     /// Open one exact Tool revision for the trusted operator-local host.
@@ -5008,7 +6569,11 @@ impl UgoiteService {
         let revision = self
             .entry_revision(space_id, tool_entry_id, tool_revision_id)
             .await?;
-        validate_tool_source_revision(&revision)?;
+        let root = validate_tool_package_revision(&revision)?;
+        self.tool_package_store(space_id)?
+            .get_package(&root)
+            .await
+            .context("Tool Package is incomplete or corrupt")?;
         let mut context = ToolRunContext {
             space_id: self.space_uid(space_id).await?.into(),
             tool_entry_id: tool_entry_id.to_owned(),
@@ -5020,6 +6585,144 @@ impl UgoiteService {
             context.access = context.access.read_only();
         }
         Ok(context)
+    }
+
+    fn tool_package_store(&self, space_id: &str) -> Result<ToolPackageStore> {
+        ToolPackageStore::new(
+            OpendalStorage::new(self.operator.clone()),
+            self.workspace_path(space_id),
+        )
+    }
+
+    /// Read the exact manifest selected by one authenticated Tool run.
+    pub async fn read_tool_package_manifest_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+    ) -> Result<Vec<u8>> {
+        self.local_tool_run_access(space_id, context, false).await?;
+        let revision = self
+            .entry_revision(
+                space_id,
+                &context.tool_entry_id,
+                &context.tool_revision_id.to_string(),
+            )
+            .await?;
+        let root = validate_tool_package_revision(&revision)?;
+        self.tool_package_store(space_id)?.get_manifest(&root).await
+    }
+
+    /// Read one blob only when it belongs to the exact Package selected by the
+    /// run's Entry revision. Knowing a digest never grants storage access.
+    pub async fn read_tool_package_blob_local(
+        &self,
+        space_id: &str,
+        context: &ToolRunContext,
+        digest: &ToolPackageDigest,
+    ) -> Result<Vec<u8>> {
+        self.local_tool_run_access(space_id, context, false).await?;
+        let revision = self
+            .entry_revision(
+                space_id,
+                &context.tool_entry_id,
+                &context.tool_revision_id.to_string(),
+            )
+            .await?;
+        let root = validate_tool_package_revision(&revision)?;
+        let store = self.tool_package_store(space_id)?;
+        let manifest = store.get_manifest(&root).await?;
+        let plan = inspect_tool_package_manifest_v1(&manifest)?;
+        let size = if plan.config_digest == *digest {
+            Some(plan.config_size)
+        } else {
+            plan.descriptors
+                .iter()
+                .find(|descriptor| descriptor.digest == *digest)
+                .map(|descriptor| descriptor.size)
+        }
+        .context("Tool Package blob is outside this revision")?;
+        store.get_blob(digest, size).await
+    }
+
+    /// Read a Package manifest through an exact Entry revision authorized for
+    /// the current caller. The root digest alone never grants CAS access.
+    pub async fn read_tool_package_manifest_authorized_for_principals(
+        &self,
+        space_id: &str,
+        entry_id: &str,
+        revision_id: &str,
+        principal_ids: &[Uuid],
+    ) -> Result<Vec<u8>> {
+        let revision = self
+            .entry_revision_authorized_for_principals(
+                space_id,
+                entry_id,
+                revision_id,
+                principal_ids,
+            )
+            .await?;
+        let root = validate_tool_package_revision(&revision)?;
+        self.tool_package_store(space_id)?.get_manifest(&root).await
+    }
+
+    /// Read one Package blob only when it belongs to the exact authorized
+    /// Entry revision's manifest closure.
+    pub async fn read_tool_package_blob_authorized_for_principals(
+        &self,
+        space_id: &str,
+        entry_id: &str,
+        revision_id: &str,
+        digest: &ToolPackageDigest,
+        principal_ids: &[Uuid],
+    ) -> Result<Vec<u8>> {
+        let revision = self
+            .entry_revision_authorized_for_principals(
+                space_id,
+                entry_id,
+                revision_id,
+                principal_ids,
+            )
+            .await?;
+        let root = validate_tool_package_revision(&revision)?;
+        let store = self.tool_package_store(space_id)?;
+        let manifest = store.get_manifest(&root).await?;
+        let plan = inspect_tool_package_manifest_v1(&manifest)?;
+        let size = if plan.config_digest == *digest {
+            Some(plan.config_size)
+        } else {
+            plan.descriptors
+                .iter()
+                .find(|descriptor| descriptor.digest == *digest)
+                .map(|descriptor| descriptor.size)
+        }
+        .context("Tool Package blob is outside this revision")?;
+        store.get_blob(digest, size).await
+    }
+
+    /// Validate the complete Package closure for one exact, authorized Tool
+    /// revision. Call this when a run opens; RPC reads then prove manifest
+    /// membership without repeating the full closure walk.
+    pub async fn validate_tool_package_revision_authorized_for_principals(
+        &self,
+        space_id: &str,
+        entry_id: &str,
+        revision_id: &str,
+        principal_ids: &[Uuid],
+    ) -> Result<()> {
+        let revision = self
+            .entry_revision_authorized_for_principals(
+                space_id,
+                entry_id,
+                revision_id,
+                principal_ids,
+            )
+            .await?;
+        let root = validate_tool_package_revision(&revision)?;
+        self.tool_package_store(space_id)?
+            .get_package(&root)
+            .await
+            .context("Tool Package is incomplete or corrupt")?;
+        Ok(())
     }
 
     /// List the Forms visible to a local Tool run's launch ceiling.
@@ -5838,63 +7541,81 @@ impl UgoiteService {
         let authorizer = Authorizer::new(self.operator.clone());
         authorizer
             .with_state_lock(space_id, |state| async move {
-                let scopes = self
-                    .authorized_form_entry_scopes_for_state(space_id, &state, principal_ids)
-                    .await?;
-                let mut visible = false;
-                for form_name in
-                    entry::list_form_names(&self.operator, &self.workspace_path(space_id)).await?
-                {
-                    let Some(scope) = scopes.get(&form_name.to_ascii_lowercase()) else {
-                        continue;
-                    };
-                    if entry::read_entry_row_authorized(
-                        &self.operator,
-                        &self.workspace_path(space_id),
-                        &form_name,
-                        entry_id,
-                        scope,
-                    )
-                    .await
-                    .is_ok()
-                    {
-                        visible = true;
-                        break;
-                    }
-                }
-                if !visible {
-                    return Err(AppError::not_found(
-                        ErrorCode::EntryNotFound,
-                        format!("Entry not found: {entry_id}"),
-                    )
-                    .into());
-                }
-                let mut revision = serde_json::to_value(
-                    entry::get_entry_revision_content(
-                        &self.operator,
-                        &self.workspace_path(space_id),
-                        entry_id,
-                        revision_id,
-                    )
-                    .await?,
-                )?;
-                revision["access_policy_history"] = serde_json::to_value(
-                    state
-                        .policy_history
-                        .get(
-                            &ResourceRef {
-                                kind: ResourceKind::Entry,
-                                id: entry_id.to_string(),
-                                parent: None,
-                            }
-                            .key(),
-                        )
-                        .cloned()
-                        .unwrap_or_default(),
-                )?;
-                Ok(revision)
+                self.entry_revision_authorized_in_state(
+                    space_id,
+                    entry_id,
+                    revision_id,
+                    principal_ids,
+                    &state,
+                )
+                .await
             })
             .await
+    }
+
+    async fn entry_revision_authorized_in_state(
+        &self,
+        space_id: &str,
+        entry_id: &str,
+        revision_id: &str,
+        principal_ids: &[Uuid],
+        state: &AuthorizationState,
+    ) -> Result<Value> {
+        let scopes = self
+            .authorized_form_entry_scopes_for_state(space_id, state, principal_ids)
+            .await?;
+        let mut visible = false;
+        for form_name in
+            entry::list_form_names(&self.operator, &self.workspace_path(space_id)).await?
+        {
+            let Some(scope) = scopes.get(&form_name.to_ascii_lowercase()) else {
+                continue;
+            };
+            if entry::read_entry_row_authorized(
+                &self.operator,
+                &self.workspace_path(space_id),
+                &form_name,
+                entry_id,
+                scope,
+            )
+            .await
+            .is_ok()
+            {
+                visible = true;
+                break;
+            }
+        }
+        if !visible {
+            return Err(AppError::not_found(
+                ErrorCode::EntryNotFound,
+                format!("Entry not found: {entry_id}"),
+            )
+            .into());
+        }
+        let mut revision = serde_json::to_value(
+            entry::get_entry_revision_content(
+                &self.operator,
+                &self.workspace_path(space_id),
+                entry_id,
+                revision_id,
+            )
+            .await?,
+        )?;
+        revision["access_policy_history"] = serde_json::to_value(
+            state
+                .policy_history
+                .get(
+                    &ResourceRef {
+                        kind: ResourceKind::Entry,
+                        id: entry_id.to_string(),
+                        parent: None,
+                    }
+                    .key(),
+                )
+                .cloned()
+                .unwrap_or_default(),
+        )?;
+        Ok(revision)
     }
 
     pub async fn entry_revision_at_pin(
@@ -8306,31 +10027,170 @@ fn tool_values_by_name(form: &Value, values: &[ToolFieldValue]) -> Result<BTreeM
     Ok(named_values)
 }
 
-fn validate_tool_source_revision(revision: &Value) -> Result<()> {
+fn tool_package_publish_receipt(value: &Value) -> Result<ToolPackagePublishReceipt> {
+    Ok(ToolPackagePublishReceipt {
+        entry_id: value
+            .get("id")
+            .and_then(Value::as_str)
+            .context("Tool Package publication Entry ID is missing")?
+            .to_owned(),
+        revision_id: value
+            .get("revision_id")
+            .and_then(Value::as_str)
+            .context("Tool Package publication Revision ID is missing")?
+            .to_owned(),
+        change_id: value
+            .get("change_id")
+            .and_then(Value::as_str)
+            .context("Tool Package publication Change ID is missing")?
+            .to_owned(),
+    })
+}
+
+fn tool_package_publish_error_is_definitive_no_commit(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause.downcast_ref::<AppError>().is_some_and(|app_error| {
+            matches!(
+                app_error.kind(),
+                AppErrorKind::InvalidInput
+                    | AppErrorKind::Forbidden
+                    | AppErrorKind::NotFound
+                    | AppErrorKind::Conflict
+                    | AppErrorKind::Expired
+                    | AppErrorKind::Unimplemented
+            )
+        })
+    })
+}
+
+fn clear_tool_package_publish_staging(attempt: &mut ToolPackagePublishAttempt) {
+    attempt.fields.clear();
+    attempt.tags.clear();
+    attempt.extra_attributes.clear();
+    attempt.manifest_bytes.clear();
+    attempt.declared_blobs.clear();
+    attempt.reuse_from.clear();
+    attempt.reusable_digests.clear();
+    attempt.uploaded_blobs.clear();
+    attempt.uploaded_bytes = 0;
+    attempt.plan.descriptors.clear();
+}
+
+fn tool_package_field_name(form: &Value) -> Result<Option<String>> {
+    if form.get("tool_package_profile").and_then(Value::as_u64)
+        != Some(TOOL_PACKAGE_PROFILE_V1 as u64)
+    {
+        return Ok(None);
+    }
+    let Some(fields) = form.get("fields").and_then(Value::as_object) else {
+        bail!("Form fields are invalid");
+    };
+    let package_fields = fields
+        .iter()
+        .filter(|(_, definition)| {
+            definition.get("semantic_role").and_then(Value::as_str)
+                == Some(TOOL_PACKAGE_SEMANTIC_ROLE)
+        })
+        .collect::<Vec<_>>();
+    if package_fields.is_empty() {
+        return Ok(None);
+    }
+    let [(field_name, definition)] = package_fields.as_slice() else {
+        bail!("Form must contain exactly one Tool Package field");
+    };
+    if definition.get("type").and_then(Value::as_str) != Some("string")
+        || definition.get("required").and_then(Value::as_bool) != Some(true)
+    {
+        bail!("Tool Package field must be a required string field");
+    }
+    Ok(Some((*field_name).clone()))
+}
+
+fn validate_tool_package_revision(revision: &Value) -> Result<ToolPackageDigest> {
+    if revision
+        .get("form_definition")
+        .and_then(|form| form.get("tool_package_profile"))
+        .and_then(Value::as_u64)
+        != Some(TOOL_PACKAGE_PROFILE_V1 as u64)
+    {
+        bail!("Tool revision has no Tool Package Profile v1");
+    }
     let definitions = revision
         .get("form_definition")
         .and_then(|form| form.get("fields"))
         .and_then(Value::as_object)
         .context("Tool Form definition is invalid")?;
-    let sources = definitions
+    let package_fields = definitions
         .iter()
         .filter(|(_, definition)| {
-            definition.get("semantic_role").and_then(Value::as_str) == Some(HTML_TOOL_SEMANTIC_ROLE)
+            definition.get("semantic_role").and_then(Value::as_str)
+                == Some(TOOL_PACKAGE_SEMANTIC_ROLE)
         })
         .collect::<Vec<_>>();
-    let [(field_name, definition)] = sources.as_slice() else {
-        bail!("Tool revision must contain exactly one HTML Tool source field");
+    let [(field_name, definition)] = package_fields.as_slice() else {
+        bail!("Tool revision must contain exactly one Tool Package field");
     };
     if definition.get("type").and_then(Value::as_str) != Some("string")
+        || definition.get("required").and_then(Value::as_bool) != Some(true)
         || revision
             .get("fields")
             .and_then(|fields| fields.get(*field_name))
             .and_then(Value::as_str)
             .is_none()
     {
-        bail!("Tool source field is invalid in this revision");
+        bail!("Tool Package field is invalid in this revision");
+    }
+    let root = revision
+        .get("fields")
+        .and_then(|fields| fields.get(*field_name))
+        .and_then(Value::as_str)
+        .context("Tool Package root is missing")?;
+    ToolPackageDigest::parse(root.to_string())
+}
+
+fn require_tool_package_publish_actor(
+    actor_principal_id: Uuid,
+    principal_ids: &[Uuid],
+) -> Result<()> {
+    require_nonempty_authorized_principals(principal_ids)?;
+    if !principal_ids.contains(&actor_principal_id) {
+        return Err(AppError::forbidden(
+            "authenticated actor is not in the authorized principal set",
+        )
+        .into());
     }
     Ok(())
+}
+
+fn validate_tool_package_attempt_owner(
+    attempt: &ToolPackagePublishAttempt,
+    space_id: &str,
+    actor_principal_id: Uuid,
+) -> Result<()> {
+    if attempt.space_id != space_id || attempt.actor_principal_id != actor_principal_id {
+        return Err(AppError::not_found(
+            ErrorCode::EntryNotFound,
+            "Tool Package publish attempt not found",
+        )
+        .into());
+    }
+    Ok(())
+}
+
+fn expired_tool_package_attempt() -> anyhow::Error {
+    AppError::expired(
+        ErrorCode::InvalidInput,
+        "Tool Package publish attempt is missing or expired; prepare again",
+    )
+    .into()
+}
+
+fn error_has_code(error: &anyhow::Error, code: ErrorCode) -> bool {
+    error.chain().any(|cause| {
+        cause
+            .downcast_ref::<AppError>()
+            .is_some_and(|app_error| app_error.code() == code)
+    })
 }
 
 fn tool_entry_content_response(entry_id: &str, content: &Value) -> Value {
@@ -11589,7 +13449,7 @@ mod tests {
         }
         // The read-only history verifier reconstructs the same checksum and
         // HMAC for every stored revision, including both inverses.
-        let (entry_count, revision_count, _) = crate::entry::verify_history_integrity(
+        let (entry_count, revision_count, _, _) = crate::entry::verify_history_integrity(
             &service.operator,
             &service.workspace_path(&space_id),
         )
@@ -12073,5 +13933,353 @@ mod tests {
                 .unwrap(),
             "a cursor is bound to its launch ceiling"
         );
+    }
+
+    #[tokio::test]
+    async fn tool_package_publish_is_one_authorized_change_and_status_is_exact() -> Result<()> {
+        let service =
+            UgoiteService::new(format!("memory://tool-package-publish-{}", Uuid::now_v7()))?;
+        let actor = Uuid::now_v7();
+        let space_id = service
+            .create_space_for_principal("tool-package-publish", actor, "Owner")
+            .await?
+            .to_string();
+        service
+            .upsert_form(
+                &space_id,
+                &json!({
+                    "name": "Tools",
+                    "tool_package_profile": TOOL_PACKAGE_PROFILE_V1,
+                    "fields": {
+                        "Name": {"type": "string", "required": true},
+                        "Package": {
+                            "type": "string",
+                            "required": true,
+                            "semantic_role": TOOL_PACKAGE_SEMANTIC_ROLE
+                        }
+                    },
+                    "allow_extra_attributes": "deny"
+                }),
+            )
+            .await?;
+        let form = service.get_form(&space_id, "Tools").await?;
+        let form_id = form_id_from_value(&form).context("Tools Form ID missing")?;
+        let form_version = form["version"]
+            .as_u64()
+            .and_then(|version| u32::try_from(version).ok())
+            .context("Tools Form version missing")?;
+        let package = ugoite_domain::tool_package::build_tool_package_v1(
+            vec![ugoite_domain::tool_package::ToolPackageInputFile {
+                path: "runtime/index.html".to_string(),
+                bytes:
+                    b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><title>Tool</title>"
+                        .to_vec(),
+            }],
+            "index.html",
+        )?;
+        let manifest = String::from_utf8(package.manifest_bytes.clone())?;
+        let prepared = service
+            .prepare_tool_package_publish_authorized_for_principals(
+                &space_id,
+                actor,
+                ToolPackagePublishPrepareRequest {
+                    form_id,
+                    form_version,
+                    entry_id: None,
+                    parent_revision_id: None,
+                    manifest,
+                    fields: BTreeMap::from([("Name".to_string(), json!("Example"))]),
+                    tags: vec!["tools".to_string()],
+                    extra_attributes: BTreeMap::new(),
+                    reuse_from: Vec::new(),
+                },
+                &[actor],
+            )
+            .await?;
+        assert_eq!(prepared.required_blobs.len(), package.blobs.len());
+        assert!(service
+            .upload_tool_package_publish_blob_authorized_for_principals(
+                &space_id,
+                actor,
+                prepared.attempt_id,
+                &package.root_digest,
+                &package.manifest_bytes,
+                &[actor],
+            )
+            .await
+            .is_err());
+        let first_required = prepared
+            .required_blobs
+            .first()
+            .context("Tool Package should declare its config blob")?;
+        assert!(service
+            .upload_tool_package_publish_blob_authorized_for_principals(
+                &space_id,
+                actor,
+                prepared.attempt_id,
+                &first_required.digest,
+                &[],
+                &[actor],
+            )
+            .await
+            .is_err());
+        for required in &prepared.required_blobs {
+            let bytes = package
+                .blobs
+                .get(&required.digest)
+                .context("required Tool Package blob missing from builder output")?;
+            service
+                .upload_tool_package_publish_blob_authorized_for_principals(
+                    &space_id,
+                    actor,
+                    prepared.attempt_id,
+                    &required.digest,
+                    bytes,
+                    &[actor],
+                )
+                .await?;
+        }
+        let committed = service
+            .finalize_tool_package_publish_authorized_for_principals(
+                &space_id,
+                actor,
+                prepared.attempt_id,
+                &[actor],
+            )
+            .await?;
+        assert_eq!(
+            committed["fields"]["Package"].as_str(),
+            Some(package.root_digest.as_str())
+        );
+        assert_eq!(committed["id"].as_str(), Some(prepared.entry_id.as_str()));
+        assert_eq!(
+            committed["change_id"].as_str(),
+            Some(prepared.change_id.as_str())
+        );
+        let revision_id = committed["revision_id"]
+            .as_str()
+            .context("committed Tool revision ID missing")?;
+        assert_eq!(
+            service
+                .read_tool_package_manifest_authorized_for_principals(
+                    &space_id,
+                    &prepared.entry_id,
+                    revision_id,
+                    &[actor],
+                )
+                .await?,
+            package.manifest_bytes
+        );
+        let first_file = package
+            .descriptors
+            .first()
+            .context("Tool Package file descriptor missing")?;
+        assert_eq!(
+            service
+                .read_tool_package_blob_authorized_for_principals(
+                    &space_id,
+                    &prepared.entry_id,
+                    revision_id,
+                    &first_file.digest,
+                    &[actor],
+                )
+                .await?,
+            package.blobs[&first_file.digest]
+        );
+        assert!(service
+            .read_tool_package_blob_authorized_for_principals(
+                &space_id,
+                &prepared.entry_id,
+                revision_id,
+                &package.root_digest,
+                &[actor],
+            )
+            .await
+            .is_err());
+        assert!(service
+            .read_tool_package_manifest_authorized_for_principals(
+                &space_id,
+                &prepared.entry_id,
+                revision_id,
+                &[Uuid::now_v7()],
+            )
+            .await
+            .is_err());
+        let status = service
+            .tool_package_publish_status_authorized_for_principals(
+                &space_id,
+                actor,
+                prepared.attempt_id,
+                &[actor],
+            )
+            .await?;
+        assert_eq!(status["state"], "committed");
+        assert_eq!(status["entry"]["revision_id"], committed["revision_id"]);
+        assert_eq!(status["entry"]["change_id"], prepared.change_id);
+
+        let expired = service
+            .prepare_tool_package_publish_authorized_for_principals(
+                &space_id,
+                actor,
+                ToolPackagePublishPrepareRequest {
+                    form_id,
+                    form_version,
+                    entry_id: Some(prepared.entry_id),
+                    parent_revision_id: committed["revision_id"].as_str().map(str::to_owned),
+                    manifest: String::from_utf8(package.manifest_bytes)?,
+                    fields: BTreeMap::from([("Name".to_string(), json!("Example"))]),
+                    tags: vec!["tools".to_string()],
+                    extra_attributes: BTreeMap::new(),
+                    reuse_from: Vec::new(),
+                },
+                &[actor],
+            )
+            .await?;
+        if let Some(attempt) = service
+            .tool_package_attempts
+            .lock()
+            .await
+            .get_mut(&expired.attempt_id)
+        {
+            attempt.expires_at = Instant::now() - Duration::from_secs(1);
+        }
+        assert!(service
+            .tool_package_publish_status_authorized_for_principals(
+                &space_id,
+                actor,
+                expired.attempt_id,
+                &[actor],
+            )
+            .await
+            .is_err());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn generic_entry_mutations_cannot_introduce_tool_package_roots() -> Result<()> {
+        let service = UgoiteService::new(format!(
+            "memory://tool-package-root-guard-{}",
+            Uuid::now_v7()
+        ))?;
+        let actor = Uuid::now_v7();
+        let space_id = service
+            .create_space_for_principal("tool-package-root-guard", actor, "Owner")
+            .await?
+            .to_string();
+        service
+            .upsert_form(
+                &space_id,
+                &json!({
+                    "name": "Tools",
+                    "tool_package_profile": TOOL_PACKAGE_PROFILE_V1,
+                    "fields": {
+                        "Name": {"type": "string", "required": true},
+                        "Package": {
+                            "type": "string",
+                            "required": true,
+                            "semantic_role": TOOL_PACKAGE_SEMANTIC_ROLE
+                        }
+                    },
+                    "allow_extra_attributes": "deny"
+                }),
+            )
+            .await?;
+        let form = service.get_form(&space_id, "Tools").await?;
+        let form_id = form_id_from_value(&form).context("Tools Form ID missing")?;
+        let form_version = form["version"]
+            .as_u64()
+            .and_then(|version| u32::try_from(version).ok())
+            .context("Tools Form version missing")?;
+        let base_package = ugoite_domain::tool_package::build_tool_package_v1(
+            vec![ugoite_domain::tool_package::ToolPackageInputFile {
+                path: "runtime/index.html".to_owned(),
+                bytes: b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><p>base</p>"
+                    .to_vec(),
+            }],
+            "index.html",
+        )?;
+        let unreferenced_package = ugoite_domain::tool_package::build_tool_package_v1(
+            vec![ugoite_domain::tool_package::ToolPackageInputFile {
+                path: "runtime/index.html".to_owned(),
+                bytes: b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><p>other</p>"
+                    .to_vec(),
+            }],
+            "index.html",
+        )?;
+        service
+            .tool_package_store(&space_id)?
+            .put_package(&unreferenced_package)
+            .await?;
+        let created = service
+            .publish_tool_package_local(
+                &space_id,
+                form_id,
+                form_version,
+                &base_package,
+                None,
+                None,
+                BTreeMap::from([("Name".to_owned(), json!("Base Tool"))]),
+                None,
+                BTreeMap::new(),
+                &actor.to_string(),
+            )
+            .await?;
+        let entry_id = created["id"].as_str().context("Tool Entry ID missing")?;
+        let revision_id = created["revision_id"]
+            .as_str()
+            .context("Tool revision ID missing")?;
+
+        let generic_create = service
+            .create_structured_entry_authorized_for_principals(
+                &space_id,
+                "generic-tool-create",
+                "Tools".to_owned(),
+                Vec::new(),
+                BTreeMap::from([
+                    ("Name".to_owned(), json!("Injected Tool")),
+                    (
+                        "Package".to_owned(),
+                        json!(unreferenced_package.root_digest.as_str()),
+                    ),
+                ]),
+                BTreeMap::new(),
+                &actor.to_string(),
+                &[actor],
+            )
+            .await;
+        assert!(
+            generic_create.is_err(),
+            "generic create must not publish a root"
+        );
+
+        let generic_update = service
+            .update_structured_entry_authorized_for_principals(
+                &space_id,
+                entry_id,
+                None,
+                None,
+                BTreeMap::from([
+                    ("Name".to_owned(), json!("Base Tool")),
+                    (
+                        "Package".to_owned(),
+                        json!(unreferenced_package.root_digest.as_str()),
+                    ),
+                ]),
+                BTreeMap::new(),
+                Some(revision_id),
+                &actor.to_string(),
+                &[actor],
+            )
+            .await;
+        assert!(
+            generic_update.is_err(),
+            "generic update must not replace a root"
+        );
+        assert_eq!(
+            service.get_entry(&space_id, entry_id).await?["fields"]["Package"],
+            base_package.root_digest.as_str(),
+            "the rejected update must leave the published root unchanged"
+        );
+        Ok(())
     }
 }

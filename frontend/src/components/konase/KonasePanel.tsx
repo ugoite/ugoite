@@ -1,6 +1,7 @@
 import {
   createEffect,
   createSignal,
+  createUniqueId,
   For,
   onCleanup,
   onMount,
@@ -20,6 +21,12 @@ import {
   type SelectedContextPreview,
   type WritePreview,
 } from "~/lib/konase/host";
+import {
+  type KonaseToolWork,
+  selectableToolWorkFiles,
+  toolWorkFilePath,
+  toolWorkFileUri,
+} from "~/lib/konase/tool-work";
 import { authorizeBrowserMcp } from "~/lib/konase/browser-mcp-auth";
 import { BrowserMcpHost } from "~/lib/konase/mcp";
 import { OpenAiModelHost } from "~/lib/konase/model";
@@ -33,20 +40,26 @@ import type { Form } from "~/lib/types";
 
 type KonasePanelProps = {
   spaceId: string;
+  toolWork?: KonaseToolWork;
 };
 
 type PanelLifetime = {
   generation: number;
   spaceId: string;
+  toolWork?: KonaseToolWork;
 };
 
 /** Small browser surface for the same disposable Work used by the CLI. */
 export function KonasePanel(props: KonasePanelProps) {
+  const componentId = createUniqueId();
+  const id = (name: string) => `konase-${name}-${componentId}`;
   const [configuredHost, setConfiguredHost] = createSignal<KonaseHost>();
   const [configuredSpaceId, setConfiguredSpaceId] = createSignal<string>();
   const [connectedSpaceName, setConnectedSpaceName] = createSignal<string>();
   const activeHost = () =>
-    configuredSpaceId() === props.spaceId ? configuredHost() : undefined;
+    configuredSpaceId() === props.spaceId && lifetime.toolWork === props.toolWork
+      ? configuredHost()
+      : undefined;
   const [modelApiKey, setModelApiKey] = createSignal("");
   const [approvalUrl, setApprovalUrl] = createSignal<string>();
   const [connecting, setConnecting] = createSignal(false);
@@ -94,7 +107,12 @@ export function KonasePanel(props: KonasePanelProps) {
   let contextPreviewSection: HTMLElement | undefined;
   let contextPreviewHeading: HTMLHeadingElement | undefined;
   let contextPreviewHadFocus = false;
-  let lifetime: PanelLifetime = { generation: 0, spaceId: props.spaceId };
+  let disposed = false;
+  let lifetime: PanelLifetime = {
+    generation: 0,
+    spaceId: props.spaceId,
+    toolWork: props.toolWork,
+  };
 
   const trackContextPreviewFocus = (event: FocusEvent) => {
     contextPreviewHadFocus = Boolean(
@@ -120,9 +138,10 @@ export function KonasePanel(props: KonasePanelProps) {
 
   const captureLifetime = (): PanelLifetime => ({ ...lifetime });
   const isCurrentLifetime = (candidate: PanelLifetime) =>
-    candidate.generation === lifetime.generation &&
+    !disposed && candidate.generation === lifetime.generation &&
     candidate.spaceId === lifetime.spaceId &&
-    candidate.spaceId === props.spaceId;
+    candidate.spaceId === props.spaceId &&
+    candidate.toolWork === props.toolWork;
 
   const rememberEntryCandidateLabels = (entries: EntryQueryResult[]) => {
     const selectedEntryUris = new Set(
@@ -232,7 +251,8 @@ export function KonasePanel(props: KonasePanelProps) {
 
   createEffect(() => {
     const currentSpaceId = props.spaceId;
-    if (lifetime.spaceId !== currentSpaceId) {
+    const toolWork = props.toolWork;
+    if (lifetime.spaceId !== currentSpaceId || lifetime.toolWork !== toolWork) {
       const restorePreviewFocus = contextPreviewHadFocus || Boolean(
         contextPreviewSection?.contains(document.activeElement),
       );
@@ -244,6 +264,7 @@ export function KonasePanel(props: KonasePanelProps) {
       lifetime = {
         generation: lifetime.generation + 1,
         spaceId: currentSpaceId,
+        toolWork,
       };
       if (pendingSpaceId && pendingSpaceId !== currentSpaceId) {
         pendingSpaceId = undefined;
@@ -307,6 +328,7 @@ export function KonasePanel(props: KonasePanelProps) {
     });
   };
   onCleanup(() => {
+    disposed = true;
     document.removeEventListener("focusin", trackContextPreviewFocus);
     configuredHost()?.cancelPending();
     configuredHost()?.dispose();
@@ -348,10 +370,20 @@ export function KonasePanel(props: KonasePanelProps) {
         },
       });
       if (!isCurrentLifetime(configureLifetime)) return;
+      const work = configureLifetime.toolWork;
       const host = new KonaseHost({
         model: new OpenAiModelHost({ apiKey: modelApiKey() }),
         mcp: new BrowserMcpHost(credential),
         spaceId: requestedSpaceId,
+        toolWork: work
+          ? {
+            spaceId: work.spaceId,
+            snapshot: () =>
+              isCurrentLifetime(configureLifetime) ? work.snapshot() : undefined,
+            replaceFiles: (version, files) =>
+              isCurrentLifetime(configureLifetime) && work.replaceFiles(version, files),
+          }
+          : undefined,
         onConfirmationRequired: (preview) => {
           if (!isCurrentLifetime(configureLifetime)) {
             host.resolveConfirmation(preview.requestId, false);
@@ -410,7 +442,7 @@ export function KonasePanel(props: KonasePanelProps) {
     setRunning(true);
     const submitLifetime = captureLifetime();
     try {
-      if (selectedUris().length > 0) {
+      if (props.toolWork || selectedUris().length > 0) {
         setContextPreview(undefined);
         const selectionSnapshot = [...selectedUris()];
         const preview = await host.previewSelectedContext(
@@ -559,10 +591,10 @@ export function KonasePanel(props: KonasePanelProps) {
   };
 
   const resourceLabel = (uri: string) =>
-    resourceLabels()[uri] ||
+    toolWorkFilePath(uri) ?? (resourceLabels()[uri] ||
     (uri.startsWith("ugoite://form/")
       ? t("konase.formCandidate")
-      : t("konase.entryCandidate"));
+      : t("konase.entryCandidate")));
 
   const writeApprovalEntryLabel = (preview: WritePreview) => {
     const entryId = preview.entryId;
@@ -638,6 +670,10 @@ export function KonasePanel(props: KonasePanelProps) {
         }
         setError(konaseErrorMessage(cause));
         setContextPreview(undefined);
+        if (confirmation()?.file) {
+          setConfirmation(undefined);
+          setConfirmationSubmitting(false);
+        }
       }
     } finally {
       if (isCurrentLifetime(previewLifetime)) setRunning(false);
@@ -693,10 +729,10 @@ export function KonasePanel(props: KonasePanelProps) {
   };
 
   return (
-    <section class="surface ui-stack" aria-labelledby="konase-panel-heading">
+    <section class="surface ui-stack" aria-labelledby={id("panel-heading")}>
       <div class="sectionHead">
         <h2
-          id="konase-panel-heading"
+          id={id("panel-heading")}
           ref={(element) => {
             panelHeading = element;
           }}
@@ -748,9 +784,9 @@ export function KonasePanel(props: KonasePanelProps) {
       >
         <section
           class="ui-stack-sm"
-          aria-labelledby="konase-resource-selection-title"
+          aria-labelledby={id("resource-selection-title")}
         >
-          <h3 id="konase-resource-selection-title">
+          <h3 id={id("resource-selection-title")}>
             {t("konase.resourceSelection")}
           </h3>
           <p class="ui-muted" role="status" aria-live="polite">
@@ -779,6 +815,31 @@ export function KonasePanel(props: KonasePanelProps) {
                 )}
               </For>
             </ul>
+          </Show>
+          <Show when={props.toolWork}>
+            {(work) => (
+              <fieldset class="ui-stack-sm" disabled={running()}>
+                <legend>{t("konase.workFiles")}</legend>
+                <For each={selectableToolWorkFiles(work())}>
+                  {(path) => {
+                    const uri = toolWorkFileUri(path);
+                    return (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={selectedUris().includes(uri)}
+                          disabled={selectedUris().length >= 4 &&
+                            !selectedUris().includes(uri)}
+                          onChange={(event) =>
+                            toggleResource(uri, event.currentTarget.checked)}
+                        />
+                        {path}
+                      </label>
+                    );
+                  }}
+                </For>
+              </fieldset>
+            )}
           </Show>
           <fieldset class="ui-stack-sm" disabled={running()}>
             <legend>{t("konase.formCandidates")}</legend>
@@ -899,11 +960,11 @@ export function KonasePanel(props: KonasePanelProps) {
           </div>
         </section>
         <form class="ui-stack-sm" onSubmit={submit}>
-          <label class="ui-sr-only" for="konase-prompt">
+          <label class="ui-sr-only" for={id("prompt")}>
             {t("konase.title")}
           </label>
           <textarea
-            id="konase-prompt"
+            id={id("prompt")}
             rows="3"
             value={prompt()}
             placeholder={t("konase.promptPlaceholder")}
@@ -923,7 +984,7 @@ export function KonasePanel(props: KonasePanelProps) {
             <Show when={running()}>
               <ButtonSpinner />
             </Show>
-            {selectedUris().length > 0
+            {props.toolWork || selectedUris().length > 0
               ? t("konase.previewContext")
               : t("konase.submit")}
           </button>
@@ -935,20 +996,20 @@ export function KonasePanel(props: KonasePanelProps) {
                 contextPreviewSection = element;
               }}
               class="ui-card ui-stack-sm"
-              aria-labelledby="konase-context-preview-title"
+              aria-labelledby={id("context-preview-title")}
             >
               <h3
-                id="konase-context-preview-title"
+                id={id("context-preview-title")}
                 ref={(element) => {
                   contextPreviewHeading = element;
                 }}
                 tabIndex={-1}
-                aria-describedby="konase-context-preview-description"
+                aria-describedby={id("context-preview-description")}
               >
                 {t("konase.contextPreviewTitle")}
               </h3>
               <p
-                id="konase-context-preview-description"
+                id={id("context-preview-description")}
                 class="ui-muted"
                 role="status"
                 aria-live="polite"
@@ -1016,77 +1077,111 @@ export function KonasePanel(props: KonasePanelProps) {
         {(preview) => (
           <section
             class="ui-card ui-stack-sm"
-            aria-labelledby="konase-write-confirmation-title"
-            aria-describedby="konase-write-confirmation-summary"
+            aria-labelledby={id("write-confirmation-title")}
+            aria-describedby={id("write-confirmation-summary")}
             role="alertdialog"
             aria-modal="true"
           >
-            <h3 id="konase-write-confirmation-title">
-              {t("konase.writeApprovalTitle")}
+            <h3 id={id("write-confirmation-title")}>
+              {preview().file
+                ? t("konase.fileApprovalTitle")
+                : t("konase.writeApprovalTitle")}
             </h3>
-            <p>
-              {preview().action === "undo"
-                ? t("konase.undo")
-                : t(`konase.${preview().action}`)}
-            </p>
-            <dl class="ui-stack-sm">
-              <div>
-                <dt>{t("konase.approvalTarget")}</dt>
-                <dd>
-                  {connectedSpaceName() || t("konase.currentSpace")}
-                  {preview().form ? ` / ${preview().form}` : ""}
-                  {preview().action === "update"
-                    ? ` / ${
-                      writeApprovalEntryLabel(preview()) ||
-                      t("konase.existingEntry")
-                    }`
-                    : ""}
-                </dd>
-              </div>
-              <div>
-                <dt>{t("konase.approvalDetails")}</dt>
-                <dd id="konase-write-confirmation-summary">
-                  {preview().summary}
-                </dd>
-              </div>
-            </dl>
-            <details class="ui-stack-sm">
-              <summary>{t("konase.technicalDetails")}</summary>
-              <dl class="ui-stack-sm">
-                <div>
-                  <dt>{t("konase.spaceId")}</dt>
-                  <dd>
-                    <code>{preview().spaceId}</code>
-                  </dd>
-                </div>
-                <Show when={preview().action === "undo"}>
-                  <div>
-                    <dt>{t("konase.workId")}</dt>
-                    <dd>
-                      <code>{preview().workId}</code>
-                    </dd>
-                  </div>
-                </Show>
-                <Show when={preview().entryId}>
-                  {(entryId) => (
+            <Show
+              when={preview().file}
+              fallback={
+                <>
+                  <p>
+                    {preview().action === "undo"
+                      ? t("konase.undo")
+                      : preview().action === "create"
+                      ? t("konase.create")
+                      : t("konase.update")}
+                  </p>
+                  <dl class="ui-stack-sm">
                     <div>
-                      <dt>{t("konase.entryId")}</dt>
+                      <dt>{t("konase.approvalTarget")}</dt>
                       <dd>
-                        <code>{preview().entryIdLabel ?? entryId()}</code>
+                        {connectedSpaceName() || t("konase.currentSpace")}
+                        {preview().form ? ` / ${preview().form}` : ""}
+                        {preview().action === "update"
+                          ? ` / ${
+                            writeApprovalEntryLabel(preview()) ||
+                            t("konase.existingEntry")
+                          }`
+                          : ""}
                       </dd>
                     </div>
-                  )}
-                </Show>
-              </dl>
-            </details>
-            <Show when={confirmationSubmitting()}>
+                    <div>
+                      <dt>{t("konase.approvalDetails")}</dt>
+                      <dd id={id("write-confirmation-summary")}>
+                        {preview().summary}
+                      </dd>
+                    </div>
+                  </dl>
+                  <details class="ui-stack-sm">
+                    <summary>{t("konase.technicalDetails")}</summary>
+                    <dl class="ui-stack-sm">
+                      <div>
+                        <dt>{t("konase.spaceId")}</dt>
+                        <dd>
+                          <code>{preview().spaceId}</code>
+                        </dd>
+                      </div>
+                      <Show when={preview().action === "undo"}>
+                        <div>
+                          <dt>{t("konase.workId")}</dt>
+                          <dd>
+                            <code>{preview().workId}</code>
+                          </dd>
+                        </div>
+                      </Show>
+                      <Show when={preview().entryId}>
+                        {(entryId) => (
+                          <div>
+                            <dt>{t("konase.entryId")}</dt>
+                            <dd>
+                              <code>{preview().entryIdLabel ?? entryId()}</code>
+                            </dd>
+                          </div>
+                        )}
+                      </Show>
+                    </dl>
+                  </details>
+                </>
+              }
+            >
+              {(file) => (
+                <>
+                  <p id={id("write-confirmation-summary")}>
+                    {t(`konase.file.${file().action}`)}{" "}
+                    <code>{file().path}</code>
+                    <Show when={file().destination}>
+                      {(destination) => <> → <code>{destination()}</code></>}
+                    </Show>
+                  </p>
+                  <Show when={file().before !== undefined}>
+                    <div>
+                      <span>{t("konase.fileBefore")}</span>
+                      <pre class="ui-scroll-x">{file().before}</pre>
+                    </div>
+                  </Show>
+                  <Show when={file().after !== undefined}>
+                    <div>
+                      <span>{t("konase.fileAfter")}</span>
+                      <pre class="ui-scroll-x">{file().after}</pre>
+                    </div>
+                  </Show>
+                </>
+              )}
+            </Show>
+            <Show when={confirmationSubmitting() && !preview().file}>
               <p role="status">{t("konase.saving")}</p>
             </Show>
             <div class="ui-inline-actions">
               <button
                 class="btn primary"
                 type="button"
-                aria-label={t("konase.approveWrite")}
                 disabled={confirmationSubmitting()}
                 aria-busy={confirmationSubmitting() || undefined}
                 onClick={approve}
@@ -1094,16 +1189,17 @@ export function KonasePanel(props: KonasePanelProps) {
                 <Show when={confirmationSubmitting()}>
                   <ButtonSpinner />
                 </Show>
-                {t("konase.approveWrite")}
+                {preview().file
+                  ? t("konase.applyFileChange")
+                  : t("konase.approveWrite")}
               </button>
               <button
                 class="btn"
                 type="button"
-                aria-label={t("konase.denyWrite")}
                 disabled={confirmationSubmitting()}
                 onClick={deny}
               >
-                {t("konase.denyWrite")}
+                {preview().file ? t("common.cancel") : t("konase.denyWrite")}
               </button>
             </div>
           </section>

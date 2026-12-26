@@ -3,15 +3,20 @@ import { render } from "solid-js/web";
 import "./src/app.css";
 import { ToolDialog } from "./src/components/ToolDialog";
 import { initializeLocale, t } from "./src/lib/i18n";
-import type { HtmlToolSource } from "./src/lib/tool-source";
+import type { ToolPackageReference } from "./src/lib/tool-package";
 
 type ToolLaunch = {
   spaceId: string;
   entryId: string;
   revisionId: string;
-  source: HtmlToolSource;
+  packageReference: ToolPackageReference;
   readOnly: boolean;
+  draftPreview: boolean;
 };
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ROOT_DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -23,44 +28,42 @@ const requiredId = (value: unknown, name: string): string => {
   return value;
 };
 
-const readSource = (value: unknown): HtmlToolSource => {
-  if (typeof value === "string") {
-    if (new TextEncoder().encode(value).byteLength > 1_000_000) {
-      throw new TypeError("Tool source is invalid");
-    }
-    return {
-      sourceFieldName: "",
-      source: value,
-      formId: "",
-      formVersion: 0,
-    };
-  }
+const readPackageReference = (value: unknown): ToolPackageReference => {
   if (
-    isRecord(value) && typeof value.source === "string" &&
-    new TextEncoder().encode(value.source).byteLength <= 1_000_000 &&
-    typeof value.sourceFieldName === "string" &&
-    typeof value.formId === "string" && Number.isInteger(value.formVersion)
-  ) {
-    return {
-      sourceFieldName: value.sourceFieldName,
-      source: value.source,
-      formId: value.formId,
-      formVersion: value.formVersion as number,
-    };
-  }
-  throw new TypeError("Tool source is invalid");
+    !isRecord(value) ||
+    typeof value.package_field_name !== "string" ||
+    value.package_field_name.length === 0 ||
+    typeof value.root_digest !== "string" ||
+    !ROOT_DIGEST.test(value.root_digest) ||
+    typeof value.form_id !== "string" || !UUID.test(value.form_id) ||
+    !Number.isSafeInteger(value.form_version) ||
+    Number(value.form_version) < 1
+  ) throw new TypeError("Tool Package reference is invalid");
+  return {
+    packageFieldName: value.package_field_name,
+    rootDigest: value.root_digest,
+    formId: value.form_id,
+    formVersion: Number(value.form_version),
+  };
 };
 
 const readLaunch = (value: unknown): ToolLaunch => {
-  if (!isRecord(value) || typeof value.read_only !== "boolean") {
+  if (
+    !isRecord(value) || typeof value.read_only !== "boolean" ||
+    typeof value.draft_preview !== "boolean"
+  ) {
     throw new TypeError("Tool launch is invalid");
+  }
+  if (value.draft_preview && !value.read_only) {
+    throw new TypeError("Draft Tool preview must be read-only");
   }
   return {
     spaceId: requiredId(value.space_id, "Space ID"),
     entryId: requiredId(value.entry_id, "Entry ID"),
     revisionId: requiredId(value.revision_id, "Revision ID"),
-    source: readSource(value.source),
+    packageReference: readPackageReference(value.package_reference),
     readOnly: value.read_only,
+    draftPreview: value.draft_preview,
   };
 };
 
@@ -125,8 +128,9 @@ render(() => (
         spaceId={current().spaceId}
         entryId={current().entryId}
         revisionId={current().revisionId}
-        source={current().source}
+        packageReference={current().packageReference}
         readOnly={current().readOnly}
+        draftPreview={current().draftPreview}
         onClose={close}
       />
     )}

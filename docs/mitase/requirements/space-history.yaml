@@ -37,7 +37,7 @@ requirements:
         governed_by:
         - POL-UI-005#rule.default
         implements: frontend/src/routes/spaces/[space_id]/history.tsx#symbol=SpaceHistoryRoute
-      tool-source:
+      tool-revision:
         statement: A Change detail resolves persisted Tool provenance through a fresh caller-authorized read of the
           exact source revision. It links only when the returned revision matches and classifies as a Tool, shows
           localized loading and unavailable states, and keeps provenance identifiers out of rendered and accessible

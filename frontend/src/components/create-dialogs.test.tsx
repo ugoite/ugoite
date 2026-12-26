@@ -33,7 +33,7 @@ beforeEach(() => {
 describe("CreateFormDialog", () => {
   const columnTypes = ["string", "double", "boolean"];
 
-  it("stores an HTML Tool as a string field with its semantic role", async () => {
+  it("stores a Tool Package as a string field with its semantic role", async () => {
     const onSubmit = vi.fn();
     render(() => (
       <CreateFormDialog
@@ -52,7 +52,7 @@ describe("CreateFormDialog", () => {
       target: { value: "Source" },
     });
     fireEvent.change(screen.getByRole("combobox", { name: "Field type" }), {
-      target: { value: "__ugoite_html_tool__" },
+      target: { value: "__ugoite_tool_package__" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
 
@@ -63,13 +63,111 @@ describe("CreateFormDialog", () => {
           Source: {
             type: "string",
             required: false,
-            semantic_role: "ugoite.tool.html",
+            semantic_role: "ugoite.tool.package",
             target_form: undefined,
             items: undefined,
           },
         },
       }))
     );
+  });
+
+  it("fills editable Tool preset columns without creating the Form", async () => {
+    const onSubmit = vi.fn();
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "Tool preset" }));
+
+    expect(screen.queryByRole("button", { name: "Tool preset" }))
+      .not.toBeInTheDocument();
+    expect(
+      (screen.getAllByPlaceholderText("Column Name") as HTMLInputElement[])
+        .map((input) => input.value),
+    ).toEqual(["Name", "Description", "Tool"]);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+      target: { value: "Tools" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+        fields: {
+          Name: {
+            type: "string",
+            required: true,
+            semantic_role: undefined,
+            target_form: undefined,
+            items: undefined,
+          },
+          Description: {
+            type: "string",
+            required: false,
+            semantic_role: undefined,
+            target_form: undefined,
+            items: undefined,
+          },
+          Tool: {
+            type: "string",
+            required: true,
+            semantic_role: "ugoite.tool.package",
+            target_form: undefined,
+            items: undefined,
+          },
+        },
+      }))
+    );
+  });
+
+  it("hides the Tool preset after a column is added", () => {
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    ));
+
+    expect(screen.getByRole("button", { name: "Tool preset" }))
+      .toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Column" }));
+    expect(screen.queryByRole("button", { name: "Tool preset" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("limits a Form draft to one Tool Package field", () => {
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Column" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Column" }));
+    const fieldTypes = screen.getAllByRole("combobox", { name: "Field type" });
+    fireEvent.change(fieldTypes[0], {
+      target: { value: "__ugoite_tool_package__" },
+    });
+
+    const packageOption = within(fieldTypes[1]).getByRole("option", {
+      name: "Tool",
+    });
+    expect(packageOption).toBeDisabled();
   });
 
   it("#2876: renders the no-columns empty state as plain FieldStack-adjacent text without card chrome", () => {
@@ -1756,15 +1854,38 @@ describe("EditFormDialog", () => {
     allow_extra_attributes: "deny" as const,
   };
 
-  it("preserves an existing HTML Tool semantic role while editing the Form", async () => {
+  it("does not offer a Tool Package preset while editing an existing Form", () => {
+    render(() => (
+      <EditFormDialog
+        open={true}
+        entryForm={{
+          name: "Empty",
+          version: 1,
+          template: "# Empty\n\n",
+          fields: {},
+          allow_extra_attributes: "deny",
+        }}
+        columnTypes={columnTypes}
+        formNames={["Empty"]}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    ));
+
+    expect(screen.queryByRole("button", { name: "Tool preset" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("preserves an existing Tool Package semantic role while editing the Form", async () => {
     const onSubmit = vi.fn();
     const toolForm: Form = {
       ...mockForm,
+      tool_package_profile: 1,
       fields: {
         Source: {
           type: "string",
           required: false,
-          semantic_role: "ugoite.tool.html",
+          semantic_role: "ugoite.tool.package",
         },
       },
     };
@@ -1789,10 +1910,54 @@ describe("EditFormDialog", () => {
         fields: expect.objectContaining({
           Source: expect.objectContaining({
             type: "string",
-            semantic_role: "ugoite.tool.html",
+            semantic_role: "ugoite.tool.package",
+          }),
+        }),
+        tool_package_profile: 1,
+      }))
+    );
+  });
+
+  it("preserves a matching generic semantic role without activating Tool semantics", async () => {
+    const onSubmit = vi.fn();
+    const genericForm: Form = {
+      ...mockForm,
+      fields: {
+        Payload: {
+          type: "string",
+          required: false,
+          semantic_role: "ugoite.tool.package",
+        },
+      },
+    };
+    render(() => (
+      <EditFormDialog
+        open={true}
+        entryForm={genericForm}
+        columnTypes={columnTypes}
+        formNames={["ExistingForm"]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Column" }));
+    fireEvent.input(screen.getAllByPlaceholderText("Column Name")[1], {
+      target: { value: "Notes" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+        fields: expect.objectContaining({
+          Payload: expect.objectContaining({
+            semantic_role: "ugoite.tool.package",
           }),
         }),
       }))
+    );
+    expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty(
+      "tool_package_profile",
     );
   });
 
