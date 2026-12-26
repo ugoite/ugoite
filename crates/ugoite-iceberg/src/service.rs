@@ -4646,8 +4646,13 @@ impl UgoiteService {
         let prelude = self
             .entry_authorized_write_prelude(space_id, entry_id, Action::Create, None, principal_ids)
             .await?;
-        self.reject_generic_tool_package_create(space_id, &form_name, &prelude.scopes)
-            .await?;
+        self.reject_generic_tool_package_create(
+            space_id,
+            &form_name,
+            &prelude.authorization_state,
+            principal_ids,
+        )
+        .await?;
         let (_, receipt) = crate::authorization::with_authorization_write_fence(
             prelude.authorization_fence.clone(),
             entry::create_structured_entry_with_scopes_and_change_with_receipt(
@@ -4704,8 +4709,13 @@ impl UgoiteService {
                 principal_ids,
             )
             .await?;
-        self.reject_generic_tool_package_create(space_id, &form_name, &prelude.scopes)
-            .await?;
+        self.reject_generic_tool_package_create(
+            space_id,
+            &form_name,
+            &prelude.authorization_state,
+            principal_ids,
+        )
+        .await?;
         let request = entry::EntryDraftRequest {
             entry_id: entry_id.clone(),
             draft: ugoite_core::entry::structured_fields_to_draft(
@@ -4992,7 +5002,8 @@ impl UgoiteService {
                 .unwrap_or_default(),
             &fields,
             current.get("fields"),
-            &prelude.scopes,
+            &prelude.authorization_state,
+            principal_ids,
         )
         .await?;
         let result = crate::authorization::with_authorization_write_fence(
@@ -5060,7 +5071,8 @@ impl UgoiteService {
                 .unwrap_or_default(),
             &fields,
             current.get("fields"),
-            &prelude.scopes,
+            &prelude.authorization_state,
+            principal_ids,
         )
         .await?;
         let result = crate::authorization::with_authorization_write_fence(
@@ -5104,14 +5116,26 @@ impl UgoiteService {
         &self,
         space_id: &str,
         form_name: &str,
-        readable_form_scopes: &BTreeMap<String, EntryScope>,
+        state: &AuthorizationState,
+        principal_ids: &[Uuid],
     ) -> Result<()> {
-        if !readable_form_scopes.contains_key(&form_name.to_ascii_lowercase()) {
-            return Err(AppError::not_found(
-                ErrorCode::FormNotFound,
-                format!("Form not found: {form_name}"),
-            )
-            .into());
+        for principal_id in principal_ids {
+            let actions = effective_actions_for_state(
+                state,
+                *principal_id,
+                Some(&ResourceRef {
+                    kind: ResourceKind::Form,
+                    id: form_name.to_string(),
+                    parent: None,
+                }),
+            )?;
+            if !actions.contains(&Action::Read) {
+                return Err(AppError::not_found(
+                    ErrorCode::FormNotFound,
+                    format!("Form not found: {form_name}"),
+                )
+                .into());
+            }
         }
         let form =
             form::get_form(&self.operator, &self.workspace_path(space_id), form_name).await?;
@@ -5135,14 +5159,26 @@ impl UgoiteService {
         form_name: &str,
         fields: &BTreeMap<String, Value>,
         current_fields: Option<&Value>,
-        readable_form_scopes: &BTreeMap<String, EntryScope>,
+        state: &AuthorizationState,
+        principal_ids: &[Uuid],
     ) -> Result<()> {
-        if !readable_form_scopes.contains_key(&form_name.to_ascii_lowercase()) {
-            return Err(AppError::not_found(
-                ErrorCode::FormNotFound,
-                format!("Form not found: {form_name}"),
-            )
-            .into());
+        for principal_id in principal_ids {
+            let actions = effective_actions_for_state(
+                state,
+                *principal_id,
+                Some(&ResourceRef {
+                    kind: ResourceKind::Form,
+                    id: form_name.to_string(),
+                    parent: None,
+                }),
+            )?;
+            if !actions.contains(&Action::Read) {
+                return Err(AppError::not_found(
+                    ErrorCode::FormNotFound,
+                    format!("Form not found: {form_name}"),
+                )
+                .into());
+            }
         }
         let form =
             form::get_form(&self.operator, &self.workspace_path(space_id), form_name).await?;
