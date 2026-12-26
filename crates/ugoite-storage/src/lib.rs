@@ -136,6 +136,55 @@ impl Drop for PublicationProbeCleanup {
     }
 }
 
+async fn remove_publication_probe(
+    operator: &Operator,
+    path: &str,
+) -> std::result::Result<(), opendal::Error> {
+    const RETRY_DELAYS: [Duration; 3] = [
+        Duration::from_millis(50),
+        Duration::from_millis(150),
+        Duration::from_millis(450),
+    ];
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+
+    for delay in RETRY_DELAYS
+        .iter()
+        .copied()
+        .map(Some)
+        .chain(std::iter::once(None))
+    {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Err(opendal::Error::new(
+                ErrorKind::Unexpected,
+                "remove publication probe timed out",
+            ));
+        }
+        match tokio::time::timeout(remaining, operator.delete(path)).await {
+            Ok(Ok(())) => return Ok(()),
+            Ok(Err(error)) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            Ok(Err(error)) if error.is_temporary() => {
+                let Some(delay) = delay else {
+                    return Err(error);
+                };
+                if tokio::time::Instant::now() + delay >= deadline {
+                    return Err(error);
+                }
+                tokio::time::sleep(delay).await;
+            }
+            Ok(Err(error)) => return Err(error),
+            Err(_) => {
+                return Err(opendal::Error::new(
+                    ErrorKind::Unexpected,
+                    "remove publication probe timed out",
+                ));
+            }
+        }
+    }
+
+    unreachable!("publication probe retry loop always returns")
+}
+
 /// The minimal authoritative publication contract shared by all backends.
 /// Immutable object writes and listing remain ordinary OpenDAL operations;
 /// this trait is only for the single mutable visibility coordinate of a
@@ -409,16 +458,7 @@ impl OpendalPublicationStore {
             ))),
         };
 
-        let cleanup =
-            match tokio::time::timeout(Duration::from_secs(5), self.operator.delete(&probe_path))
-                .await
-            {
-                Ok(result) => result,
-                Err(_) => Err(opendal::Error::new(
-                    ErrorKind::Unexpected,
-                    "remove publication probe timed out",
-                )),
-            };
+        let cleanup = remove_publication_probe(&self.operator, &probe_path).await;
         if cleanup.is_ok()
             || cleanup
                 .as_ref()
