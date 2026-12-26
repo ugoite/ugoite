@@ -84,8 +84,19 @@ function safePath(path: string): boolean {
   );
 }
 
+function hasDisallowedControlCharacter(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (
+      code <= 0x08 || code === 0x0b || code === 0x0c ||
+      (code >= 0x0e && code <= 0x1f) || code === 0x7f
+    ) return true;
+  }
+  return false;
+}
+
 function safeText(text: string): boolean {
-  return !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text) &&
+  return !hasDisallowedControlCharacter(text) &&
     !/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text);
 }
 

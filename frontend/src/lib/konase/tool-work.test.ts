@@ -13,7 +13,8 @@ function fixture() {
   let version = 0;
   let files: ReadonlyMap<string, Uint8Array> = new Map([
     ["runtime/index.html", encoder.encode("<p>Original</p>")],
-    ["source/notes.md", encoder.encode("Unselected")],
+    ["source/notes.md", encoder.encode("Unselected\t\n")],
+    ["source/controls.txt", Uint8Array.of(0x00, 0x08, 0x0b, 0x0c, 0x0e, 0x1f, 0x7f)],
     ["source/secrets.json", encoder.encode('{"credential":"hidden"}')],
     ["source/blob.txt", new Uint8Array([255])],
     ["runtime/build.js", new Uint8Array(2049)],
@@ -78,7 +79,7 @@ describe("Konase Tool Work file capability", () => {
     expect(files().has("runtime/app.mjs")).toBe(false);
     expect(files().has("runtime/app.js")).toBe(false);
     expect(decoder.decode(files().get("runtime/index.html"))).toBe("<p>Updated</p>");
-    expect(decoder.decode(files().get("source/notes.md"))).toBe("Unselected");
+    expect(decoder.decode(files().get("source/notes.md"))).toBe("Unselected\t\n");
   });
 
   it("rejects unsafe paths, unselected writes, oversized files and collisions", () => {
