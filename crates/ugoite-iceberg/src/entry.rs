@@ -2969,6 +2969,7 @@ mod input_conversion_tests {
             name: "StoredValues".into(),
             description: None,
             fields: vec![field(field_type, list_item)],
+            tool_package_profile: None,
             allow_extra_attributes: false,
             extension_metadata: BTreeMap::new(),
         };
@@ -3050,6 +3051,7 @@ mod input_conversion_tests {
             name: "AttributionTest".into(),
             description: None,
             fields: Vec::new(),
+            tool_package_profile: None,
             allow_extra_attributes: false,
             extension_metadata: BTreeMap::new(),
         };
@@ -3094,6 +3096,7 @@ mod input_conversion_tests {
                 name: "RenameTest".into(),
                 description: None,
                 fields: vec![value],
+                tool_package_profile: None,
                 allow_extra_attributes: false,
                 extension_metadata: BTreeMap::new(),
             }

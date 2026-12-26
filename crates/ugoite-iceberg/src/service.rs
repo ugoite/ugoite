@@ -4646,7 +4646,7 @@ impl UgoiteService {
         let prelude = self
             .entry_authorized_write_prelude(space_id, entry_id, Action::Create, None, principal_ids)
             .await?;
-        self.reject_generic_tool_package_create(space_id, &form_name, principal_ids)
+        self.reject_generic_tool_package_create(space_id, &form_name, &prelude.scopes)
             .await?;
         let (_, receipt) = crate::authorization::with_authorization_write_fence(
             prelude.authorization_fence.clone(),
@@ -4704,7 +4704,7 @@ impl UgoiteService {
                 principal_ids,
             )
             .await?;
-        self.reject_generic_tool_package_create(space_id, &form_name, principal_ids)
+        self.reject_generic_tool_package_create(space_id, &form_name, &prelude.scopes)
             .await?;
         let request = entry::EntryDraftRequest {
             entry_id: entry_id.clone(),
@@ -4992,7 +4992,7 @@ impl UgoiteService {
                 .unwrap_or_default(),
             &fields,
             current.get("fields"),
-            principal_ids,
+            &prelude.scopes,
         )
         .await?;
         let result = crate::authorization::with_authorization_write_fence(
@@ -5060,7 +5060,7 @@ impl UgoiteService {
                 .unwrap_or_default(),
             &fields,
             current.get("fields"),
-            principal_ids,
+            &prelude.scopes,
         )
         .await?;
         let result = crate::authorization::with_authorization_write_fence(
@@ -5104,11 +5104,17 @@ impl UgoiteService {
         &self,
         space_id: &str,
         form_name: &str,
-        principal_ids: &[Uuid],
+        readable_form_scopes: &BTreeMap<String, EntryScope>,
     ) -> Result<()> {
-        let form = self
-            .get_form_authorized_for_principals(space_id, form_name, principal_ids)
-            .await?;
+        if !readable_form_scopes.contains_key(&form_name.to_ascii_lowercase()) {
+            return Err(AppError::not_found(
+                ErrorCode::FormNotFound,
+                format!("Form not found: {form_name}"),
+            )
+            .into());
+        }
+        let form =
+            form::get_form(&self.operator, &self.workspace_path(space_id), form_name).await?;
         let Some(field_name) = tool_package_field_name(&form)? else {
             return Ok(());
         };
@@ -5129,11 +5135,17 @@ impl UgoiteService {
         form_name: &str,
         fields: &BTreeMap<String, Value>,
         current_fields: Option<&Value>,
-        principal_ids: &[Uuid],
+        readable_form_scopes: &BTreeMap<String, EntryScope>,
     ) -> Result<()> {
-        let form = self
-            .get_form_authorized_for_principals(space_id, form_name, principal_ids)
-            .await?;
+        if !readable_form_scopes.contains_key(&form_name.to_ascii_lowercase()) {
+            return Err(AppError::not_found(
+                ErrorCode::FormNotFound,
+                format!("Form not found: {form_name}"),
+            )
+            .into());
+        }
+        let form =
+            form::get_form(&self.operator, &self.workspace_path(space_id), form_name).await?;
         let Some(field_name) = tool_package_field_name(&form)? else {
             return Ok(());
         };
