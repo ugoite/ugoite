@@ -1,6 +1,10 @@
 use anyhow::{bail, Result};
 use std::env;
-use ugoite_storage::{operator_from_uri_with_endpoint, OpendalPublicationStore};
+use ugoite_domain::tool_package::{build_tool_package_v1, ToolPackageInputFile};
+use ugoite_storage::{
+    operator_from_uri_with_endpoint, ConditionalWriteOutcome, OpendalPublicationStore,
+    OpendalStorage, StorageBackend, ToolPackageStore,
+};
 use uuid::Uuid;
 
 /// Verify the publication contract against an explicitly configured S3
@@ -18,6 +22,55 @@ async fn s3_backend_satisfies_publication_contract() -> Result<()> {
         .verify_contract()
         .await
         .map_err(|error| anyhow::anyhow!(error))?;
+    Ok(())
+}
+
+/// Verify immutable Tool Package create/reuse/readback against the configured
+/// deployment backend, using a fresh Space prefix for each run.
+#[tokio::test]
+async fn s3_backend_satisfies_tool_package_blob_contract() -> Result<()> {
+    let Some((endpoint, bucket)) = s3_test_config()? else {
+        return Ok(());
+    };
+    opendal::install_default();
+    let uri = format!(
+        "s3://{bucket}/ugoite/tool-package-contract/{}",
+        Uuid::now_v7()
+    );
+    let operator = operator_from_uri_with_endpoint(&uri, Some(&endpoint))?;
+    let storage = OpendalStorage::new(operator);
+    let store = ToolPackageStore::new(storage.clone(), "spaces/test")?;
+    let package = build_tool_package_v1(
+        vec![ToolPackageInputFile {
+            path: "runtime/index.html".to_string(),
+            bytes: b"<!doctype html><meta name=\"ugoite-api\" content=\"1\">".to_vec(),
+        }],
+        "index.html",
+    )?;
+
+    store.put_package(&package).await?;
+    store.put_package(&package).await?;
+    assert_eq!(
+        store.get_manifest(&package.root_digest).await?,
+        package.manifest_bytes
+    );
+    let probe_path = "spaces/test/tool-packages/probes/conditional-create";
+    storage
+        .create_dir("spaces/test/tool-packages/probes/")
+        .await?;
+    assert_eq!(
+        storage
+            .write_if_absent_outcome(probe_path, b"first value".to_vec())
+            .await?,
+        ConditionalWriteOutcome::Created
+    );
+    assert_eq!(
+        storage
+            .write_if_absent_outcome(probe_path, b"different bytes".to_vec())
+            .await?,
+        ConditionalWriteOutcome::AlreadyExists
+    );
+    assert_eq!(storage.read_limited(probe_path, 11).await?, b"first value");
     Ok(())
 }
 

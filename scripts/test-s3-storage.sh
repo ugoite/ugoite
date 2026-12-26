@@ -11,7 +11,10 @@ if [[ -z "${UGOITE_S3_TEST_ENDPOINT:-}" || -z "${UGOITE_S3_TEST_BUCKET:-}" ]]; t
 fi
 
 export UGOITE_S3_TEST_REQUIRED=1
-cargo test -p ugoite-storage --test s3_contract --locked
+# Keep contract probes serial against the one ephemeral S3 service. Each
+# async test owns a Tokio runtime, so overlapping their HTTP cleanup and
+# connection lifetimes can turn a transient disconnect into a false failure.
+cargo test -p ugoite-storage --test s3_contract --locked -- --test-threads=1
 # Run the two-process acceptance serially. The tests share one process-global
 # Space-creation serializer and authorization write lock by design, and each
 # race holds its setup state across 60s-bounded gate waits; parallel libtest
