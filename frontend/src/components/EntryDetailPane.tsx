@@ -13,7 +13,12 @@ import { AssetField } from "~/components/AssetField";
 import { ActionIconBar } from "~/components/ActionIconBar";
 import { BackLink } from "~/components/BackLink";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
-import { ToolDialog } from "~/components/ToolDialog";
+import {
+  ToolDialog,
+  type ToolPackageRuntimeInput,
+} from "~/components/ToolDialog";
+import { ToolPackageField } from "~/components/ToolPackageField";
+import { useSpaceShellContext } from "~/components/space-shell-context";
 import {
   createEntryFieldInputId,
   type EntryFieldDescriptor,
@@ -28,6 +33,7 @@ import {
 } from "~/lib/asset-field-state";
 import { t } from "~/lib/i18n";
 import { createResource } from "~/lib/recoverable-resource";
+import { authApi } from "~/lib/auth-api";
 import { spaceFormEntriesPath, spaceFormsPath } from "~/lib/space-path";
 import {
   draftValueToDisplayString,
@@ -47,7 +53,26 @@ import type {
 } from "~/lib/types";
 import { isAssetReferenceListField } from "~/lib/asset-reference";
 import { formatUserFacingError } from "~/lib/user-facing-error";
-import { htmlToolSource } from "~/lib/tool-source";
+import type { KonaseToolWork } from "~/lib/konase/tool-work";
+import { parseToolPackageDocument } from "~/lib/tool-runtime/markup";
+import {
+  type AuthorizedToolPackage,
+  buildToolPackageWork,
+  type BuiltToolPackageWork,
+  clearToolPackagePublishJournal,
+  findToolPackagePublishJournal,
+  loadAuthorizedToolPackage,
+  publishToolPackage,
+  reconcileToolPackagePublish,
+  saveToolPackagePublishJournal,
+  TOOL_PACKAGE_SEMANTIC_ROLE,
+  toolPackageField,
+  toolPackagePathForEntrypoint,
+  type ToolPackagePublishJournal,
+  ToolPackagePublishPendingError,
+  ToolPackagePublishRejectedError,
+  toolPackageReference,
+} from "~/lib/tool-package";
 import {
   clearCreateEntryDraftSession,
   createEntryDraftSessionKey,
@@ -139,6 +164,7 @@ async function fetchWithTimeout<T>(
 }
 
 export function EntryDetailPane(props: EntryDetailPaneProps) {
+  const spaceShell = useSpaceShellContext();
   // Structured draft is the only mutation authority in this pane.
   const [draftFields, setDraftFields] = createSignal<StructuredEntryFields>({});
   const [draftTags, setDraftTags] = createSignal<string[]>([]);
@@ -216,6 +242,13 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     } | null
   >(null);
   const [draftSessionFinished, setDraftSessionFinished] = createSignal(false);
+  const [pendingToolPublish, setPendingToolPublish] = createSignal<
+    ToolPackagePublishJournal | undefined
+  >();
+  const [pendingToolWorkGeneration, setPendingToolWorkGeneration] =
+    createSignal<
+      number | undefined
+    >();
 
   const draftSessionKey = createMemo(() =>
     createEntryDraftSessionKey(props.spaceId())
@@ -263,13 +296,13 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   );
   const [toolRevision] = createResource(
     () => {
-      const savedEntry = remoteEntry();
-      const entryId = props.entryId?.() ?? "";
-      return savedEntry && entryId
+      const entryId = createdEntry()?.id ?? props.entryId?.() ?? "";
+      const savedEntry = createdEntry() ?? remoteEntry();
+      return savedEntry && entryId && savedEntry.id === entryId
         ? {
           spaceId: props.spaceId(),
           entryId,
-          revisionId: savedEntry.revision_id,
+          revisionId: currentRevisionId() || savedEntry.revision_id,
         }
         : null;
     },
@@ -280,9 +313,85 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         coordinates.revisionId,
       ),
   );
-  const savedToolSource = createMemo(() =>
-    toolRevision() ? htmlToolSource(toolRevision()!) : null
+  const savedToolPackage = createMemo(() =>
+    toolRevision() ? toolPackageReference(toolRevision()!) : null
   );
+  const [toolPackageFiles, setToolPackageFiles] = createSignal<
+    Map<string, Uint8Array>
+  >(new Map());
+  const [toolPackageEntrypoint, setToolPackageEntrypoint] = createSignal("");
+  const [toolPackageLoadedRevision, setToolPackageLoadedRevision] =
+    createSignal<string | null>(null);
+  const [toolPackageLoadError, setToolPackageLoadError] = createSignal(false);
+  const [toolPackageGeneration, setToolPackageGeneration] = createSignal(0);
+  const [toolPackageWorkDirty, setToolPackageWorkDirty] = createSignal(false);
+  const [savedPackageSnapshot, setSavedPackageSnapshot] = createSignal<
+    AuthorizedToolPackage | undefined
+  >();
+  const [workPreviewInput, setWorkPreviewInput] = createSignal<
+    ToolPackageRuntimeInput | undefined
+  >();
+  const [workPreviewOpen, setWorkPreviewOpen] = createSignal(false);
+  const toolPackageDrafts = new Map<
+    string,
+    { files: Map<string, Uint8Array>; entrypoint: string; dirty: boolean }
+  >();
+  const [activeToolPackageDraftKey, setActiveToolPackageDraftKey] =
+    createSignal<string | undefined>();
+  let activeToolWorkBinding: KonaseToolWork | undefined;
+  let activeToolWorkIdentity: string | undefined;
+  createEffect(() => {
+    const revision = toolRevision();
+    const reference = savedToolPackage();
+    const spaceId = props.spaceId();
+    const entryId = props.entryId?.() ?? "";
+    if (!revision || !reference || !entryId) return;
+    const revisionId = revision.revision_id;
+    if (toolPackageLoadedRevision() === revisionId) return;
+    let cancelled = false;
+    setToolPackageLoadError(false);
+    void loadAuthorizedToolPackage(
+      spaceId,
+      entryId,
+      revisionId,
+      reference,
+      { includeSource: true },
+    )
+      .then((work) => {
+        const activeDraftKey = activeToolPackageDraftKey();
+        if (cancelled || !activeDraftKey) return;
+        const activeCoordinates = JSON.parse(
+          activeDraftKey,
+        ) as unknown[];
+        if (
+          activeCoordinates[0] !== spaceId || activeCoordinates[1] !== entryId
+        ) return;
+        setSavedPackageSnapshot(work);
+        if (!toolPackageWorkDirty()) {
+          setToolPackageFiles(work.files);
+          setToolPackageEntrypoint(`runtime/${work.config.entrypoint}`);
+        }
+        if (activeDraftKey) {
+          toolPackageDrafts.set(activeDraftKey, {
+            files: new Map(
+              toolPackageWorkDirty() ? toolPackageFiles() : work.files,
+            ),
+            entrypoint: toolPackageWorkDirty()
+              ? toolPackageEntrypoint()
+              : `runtime/${work.config.entrypoint}`,
+            dirty: toolPackageWorkDirty(),
+          });
+        }
+        setToolPackageLoadedRevision(revisionId);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setToolPackageLoadError(true);
+          setToolPackageLoadedRevision(revisionId);
+        }
+      });
+    onCleanup(() => cancelled = true);
+  });
   const [toolDialogOpen, setToolDialogOpen] = createSignal(false);
 
   const isCreateMode = createMemo(() =>
@@ -290,7 +399,8 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   );
   // Save is strong only when there is dirty work and nothing blocks it;
   // a clean editor shows a weak disabled tool instead of a saved chip.
-  const saveReady = () => isDirty() && !isSaving();
+  const saveReady = () =>
+    (isDirty() || Boolean(pendingToolPublish())) && !isSaving();
   const isAuthoringSession = createMemo(() =>
     !draftSessionFinished() &&
     (Boolean(props.createForm?.()) || Boolean(createdEntry()))
@@ -332,6 +442,218 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     return (
       availableForms.find((candidate) => candidate.name === formName) ?? null
     );
+  });
+
+  createEffect(() => {
+    const spaceId = props.spaceId();
+    const form = currentForm() ?? props.createForm?.();
+    const originEntryId = props.entryId?.() ?? null;
+    if (!spaceId || !form?.id) return;
+    let cancelled = false;
+    void authApi.getSession().then((session) => {
+      if (cancelled || !session.account?.account_id) return;
+      const journal = findToolPackagePublishJournal(
+        session.account.account_id,
+        spaceId,
+        originEntryId,
+      );
+      if (cancelled || !journal) return;
+      setPendingToolPublish(journal);
+    }).catch(() => undefined);
+    onCleanup(() => cancelled = true);
+  });
+
+  const currentPackageDraftKey = createMemo(() => {
+    const form = currentForm() ?? props.createForm?.();
+    if (
+      !form ||
+      !toolPackageField(form)
+    ) return undefined;
+    return JSON.stringify([
+      props.spaceId(),
+      createdEntry()?.id ?? props.entryId?.() ?? "__new__",
+      form.id ?? form.name,
+      form.version,
+    ]);
+  });
+
+  createEffect(() => {
+    const nextKey = currentPackageDraftKey();
+    const previousKey = activeToolPackageDraftKey();
+    if (!nextKey) {
+      if (previousKey) {
+        toolPackageDrafts.set(previousKey, {
+          files: new Map(toolPackageFiles()),
+          entrypoint: toolPackageEntrypoint(),
+          dirty: toolPackageWorkDirty(),
+        });
+        setActiveToolPackageDraftKey(undefined);
+        setToolPackageGeneration((version) => version + 1);
+      }
+      return;
+    }
+    if (nextKey === previousKey) return;
+    if (previousKey) {
+      toolPackageDrafts.set(previousKey, {
+        files: new Map(toolPackageFiles()),
+        entrypoint: toolPackageEntrypoint(),
+        dirty: toolPackageWorkDirty(),
+      });
+    }
+    setActiveToolPackageDraftKey(nextKey);
+    let existing = toolPackageDrafts.get(nextKey);
+    if (!existing && previousKey) {
+      const previous = JSON.parse(previousKey) as unknown[];
+      const next = JSON.parse(nextKey) as unknown[];
+      if (
+        previous[0] === next[0] && previous[1] === "__new__" &&
+        previous[2] === next[2] && previous[3] === next[3] &&
+        typeof next[1] === "string" && next[1] !== "__new__"
+      ) {
+        existing = toolPackageDrafts.get(previousKey);
+        if (existing) toolPackageDrafts.set(nextKey, existing);
+      }
+    }
+    if (existing) {
+      setToolPackageFiles(new Map(existing.files));
+      setToolPackageEntrypoint(existing.entrypoint);
+      setToolPackageWorkDirty(existing.dirty);
+    } else if (isCreateMode()) {
+      const files = new Map([
+        [
+          "runtime/index.html",
+          new TextEncoder().encode('<meta name="ugoite-api" content="1">'),
+        ],
+      ]);
+      setToolPackageFiles(files);
+      setToolPackageEntrypoint("runtime/index.html");
+      setToolPackageWorkDirty(false);
+      toolPackageDrafts.set(nextKey, {
+        files,
+        entrypoint: "runtime/index.html",
+        dirty: false,
+      });
+    } else {
+      setToolPackageFiles(new Map());
+      setToolPackageEntrypoint("");
+      setToolPackageWorkDirty(false);
+    }
+    setToolPackageGeneration((version) => version + 1);
+  });
+
+  const saveToolPackageDraftState = (
+    files: ReadonlyMap<string, Uint8Array>,
+    entrypoint: string,
+    dirty = toolPackageWorkDirty(),
+  ) => {
+    const activeDraftKey = activeToolPackageDraftKey();
+    if (!activeDraftKey) return;
+    toolPackageDrafts.set(activeDraftKey, {
+      files: new Map(files),
+      entrypoint,
+      dirty,
+    });
+  };
+
+  const toolWorkBindingKey = createMemo(() => {
+    const form = currentForm() ?? props.createForm?.();
+    if (!spaceShell || !form) return undefined;
+    const packageDraftKey = currentPackageDraftKey();
+    if (!packageDraftKey || activeToolPackageDraftKey() !== packageDraftKey) {
+      return undefined;
+    }
+    const packageField = toolPackageField(form);
+    if (!packageField) return undefined;
+    const baseRevisionId = currentRevisionId() || remoteEntry()?.revision_id ||
+      "";
+    if (
+      !isCreateMode() &&
+      (!baseRevisionId || !remoteEntry() ||
+        remoteEntry()!.id !== (props.entryId?.() ?? "") ||
+        lastLoadedEntryId() !== (props.entryId?.() ?? "") ||
+        lastLoadedResourceRevisionId() !== remoteEntry()!.revision_id ||
+        toolRevision()?.revision_id !== baseRevisionId ||
+        (!toolPackageWorkDirty() &&
+          (toolPackageLoadedRevision() !== baseRevisionId ||
+            toolPackageLoadError())))
+    ) return undefined;
+    return JSON.stringify({
+      spaceId: props.spaceId(),
+      entryId: createdEntry()?.id ?? props.entryId?.() ?? "__new__",
+      baseRevisionId,
+      formId: form.id ?? form.name,
+      formVersion: form.version,
+      packageFieldName: packageField[0],
+    });
+  });
+
+  createEffect(() => {
+    const identity = toolWorkBindingKey();
+    if (!identity || !spaceShell) return;
+    const coordinates = JSON.parse(identity) as {
+      spaceId: string;
+      entryId: string;
+      baseRevisionId: string;
+      formId: string;
+      formVersion: number;
+      packageFieldName: string;
+    };
+    let attached = true;
+    const binding: KonaseToolWork = {
+      spaceId: coordinates.spaceId,
+      snapshot: () => {
+        if (
+          !attached || activeToolWorkBinding !== binding ||
+          activeToolWorkIdentity !== identity ||
+          toolWorkBindingKey() !== identity
+        ) return undefined;
+        return {
+          version: toolPackageGeneration(),
+          files: new Map(toolPackageFiles()),
+        };
+      },
+      replaceFiles: (expectedVersion, files) => {
+        if (
+          !attached || activeToolWorkBinding !== binding ||
+          activeToolWorkIdentity !== identity ||
+          toolWorkBindingKey() !== identity ||
+          toolPackageGeneration() !== expectedVersion || isSaving()
+        ) return false;
+        const nextFiles = new Map(files);
+        setToolPackageFiles(nextFiles);
+        setToolPackageWorkDirty(true);
+        const currentEntrypoint = toolPackageEntrypoint();
+        const nextEntrypoint = nextFiles.has(currentEntrypoint)
+          ? currentEntrypoint
+          : nextFiles.has("runtime/index.html")
+          ? "runtime/index.html"
+          : [...nextFiles.keys()].filter((path) =>
+            path.startsWith("runtime/") && path.toLowerCase().endsWith(".html")
+          ).sort()[0] ?? "";
+        setToolPackageEntrypoint(nextEntrypoint);
+        saveToolPackageDraftState(nextFiles, nextEntrypoint, true);
+        setToolPackageGeneration((version) => version + 1);
+        setHasUserEdited(true);
+        setIsDirty(true);
+        setConflictMessage(null);
+        setValidationError(null);
+        setInvalidFields([]);
+        clearSaveNotice();
+        persistCreateDraft();
+        return true;
+      },
+    };
+    activeToolWorkBinding = binding;
+    activeToolWorkIdentity = identity;
+    const detach = spaceShell.bindToolWork(binding);
+    onCleanup(() => {
+      attached = false;
+      if (activeToolWorkBinding === binding) {
+        activeToolWorkBinding = undefined;
+        activeToolWorkIdentity = undefined;
+      }
+      detach();
+    });
   });
 
   createEffect(() => {
@@ -587,6 +909,22 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   };
 
   const handleSaveError = (error: unknown) => {
+    if (error instanceof ToolPackagePublishPendingError) {
+      setPendingToolPublish(error.journal);
+      setConflictMessage(t("toolPackage.publishPending"));
+      return;
+    }
+    if (error instanceof ToolPackagePublishRejectedError) {
+      try {
+        clearToolPackagePublishJournal(error.journal);
+      } catch {
+        // A stale journal still points to a terminal rejected attempt.
+      }
+      setPendingToolPublish(undefined);
+      setPendingToolWorkGeneration(undefined);
+      setConflictMessage(t("toolPackage.publishRejected"));
+      return;
+    }
     const parsed = parseEntryValidationError(error);
     if (parsed) {
       showRustValidationFailure(parsed.title, parsed.items, parsed.fields);
@@ -623,12 +961,191 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     }
     /* v8 ignore stop */
 
-    // Saveability is decided by the shared Rust boundary. TypeScript hints
-    // such as required-field indicators never block a save.
-    // Lock before async validation so rapid saves still yield one revision.
+    // Freeze the request before validation/WASM/hash awaits. Tool files are
+    // copied too, so later edits cannot mutate the bytes being published.
+    const formDef = currentForm() ?? props.createForm?.();
+    const formName = formDef?.name;
+    const requestDraftFields = structuredClone(draftFields());
+    const requestTags = [...draftTags()];
+    const requestToolFiles = new Map(
+      [...toolPackageFiles()].map(([path, bytes]) => [path, bytes.slice()]),
+    );
+    const requestToolEntrypoint = toolPackageEntrypoint();
+    const requestToolWorkGeneration = toolPackageGeneration();
+    const requestToolWorkDirty = toolPackageWorkDirty();
+    const requestSavedPackage = savedPackageSnapshot();
+    const requestSavedToolRoot = savedToolPackage()?.rootDigest;
+    const pendingWorkGeneration = pendingToolWorkGeneration();
+    const requestExtraAttributes = {
+      ...(toolRevision()?.extra_attributes ?? remoteEntry()?.extra_attributes ??
+        {}),
+    };
+    const routeIdentity = () =>
+      JSON.stringify([
+        props.spaceId(),
+        props.entryId?.() ?? null,
+        createdEntry()?.id ?? null,
+      ]);
+    const saveIdentity = () =>
+      JSON.stringify([
+        ...JSON.parse(routeIdentity()),
+        (currentForm() ?? props.createForm?.())?.id ?? null,
+        (currentForm() ?? props.createForm?.())?.version ?? null,
+      ]);
+    const capturedRouteIdentity = routeIdentity();
+    const capturedSaveIdentity = saveIdentity();
+
+    // Lock before asynchronous reconciliation so repeated clicks cannot start
+    // a second Change while the earlier exact receipt is still unresolved.
     setIsSaving(true);
     clearSaveNotice();
+    const packageFields = formDef?.tool_package_profile === 1
+      ? Object.entries(formDef.fields).filter(([, field]) =>
+        field.semantic_role === TOOL_PACKAGE_SEMANTIC_ROLE
+      )
+      : [];
+    let accountId: string | undefined;
+    let publishJournal = pendingToolPublish();
+    if (publishJournal || packageFields.length > 0) {
+      try {
+        const session = await authApi.getSession();
+        accountId = session.account?.account_id;
+        if (!accountId) throw new Error(t("toolPackage.publishSessionMissing"));
+        if (publishJournal?.accountId !== accountId) publishJournal = undefined;
+        publishJournal ??= findToolPackagePublishJournal(
+          accountId,
+          context.wsId,
+          props.entryId?.() ?? null,
+        );
+        if (publishJournal) {
+          setPendingToolPublish(publishJournal);
+          try {
+            const result = await reconcileToolPackagePublish(publishJournal);
+            if (routeIdentity() !== capturedRouteIdentity) {
+              setIsSaving(false);
+              return;
+            }
+            const liveForm = currentForm() ?? props.createForm?.();
+            const field = liveForm?.fields[publishJournal.packageFieldName];
+            const samePackageForm = liveForm?.tool_package_profile === 1 &&
+              liveForm.id === publishJournal.formId &&
+              liveForm.version === publishJournal.formVersion &&
+              field?.semantic_role === TOOL_PACKAGE_SEMANTIC_ROLE;
+            const noEditsDuringReconcile = JSON.stringify(draftFields()) ===
+                JSON.stringify(requestDraftFields) &&
+              JSON.stringify(draftTags()) === JSON.stringify(requestTags) &&
+              toolPackageGeneration() === requestToolWorkGeneration;
+            const recoveredCleanDraft = samePackageForm &&
+              noEditsDuringReconcile && pendingWorkGeneration === undefined &&
+              !hasUserEdited() && !toolPackageWorkDirty();
+            if (recoveredCleanDraft) {
+              setDraftFields(result.fields ?? requestDraftFields);
+              setDraftTags(result.tags ?? requestTags);
+              setHasUserEdited(false);
+            } else if (
+              samePackageForm && pendingWorkGeneration !== undefined &&
+              toolPackageGeneration() === pendingWorkGeneration
+            ) {
+              setDraftFields((current) => ({
+                ...current,
+                [publishJournal!.packageFieldName]: publishJournal!.rootDigest,
+              }));
+            }
+            if (context.create) setCreatedEntry(result);
+            setCurrentRevisionId(result.revision_id);
+            setServerRevisionId(null);
+            setLatestEntry(null);
+            setShowLatest(false);
+            const packageWorkUnchanged = samePackageForm &&
+              (recoveredCleanDraft || (
+                pendingWorkGeneration !== undefined &&
+                toolPackageGeneration() === pendingWorkGeneration
+              ));
+            if (packageWorkUnchanged) {
+              setToolPackageWorkDirty(false);
+              saveToolPackageDraftState(
+                toolPackageFiles(),
+                toolPackageEntrypoint(),
+                false,
+              );
+            }
+            const liveFields = liveForm
+              ? toTransportFields(liveForm, draftFields())
+              : draftFields();
+            const unchanged = samePackageForm &&
+              JSON.stringify(liveFields) ===
+                JSON.stringify(result.fields ?? {}) &&
+              JSON.stringify(draftTags()) ===
+                JSON.stringify(result.tags ?? requestTags) &&
+              packageWorkUnchanged;
+            setIsDirty(!unchanged);
+            clearToolPackagePublishJournal(publishJournal);
+            if (pendingToolPublish()?.attemptId === publishJournal.attemptId) {
+              setPendingToolPublish(undefined);
+              setPendingToolWorkGeneration(undefined);
+            }
+            if (context.create && !unchanged) {
+              setHasUserEdited(true);
+              persistCreateDraft();
+            }
+            if (unchanged) {
+              flashSaveNotice(t("entryDetail.saved"));
+              if (context.create) {
+                setDraftSessionFinished(true);
+                clearCreateDraft();
+                props.onCreated?.(result);
+              }
+            }
+            props.onAfterSave?.();
+          } catch (error) {
+            if (
+              routeIdentity() === capturedRouteIdentity &&
+              saveIdentity() === capturedSaveIdentity
+            ) {
+              handleSaveError(error);
+            }
+          }
+          setIsSaving(false);
+          return;
+        } else if (pendingToolPublish()) {
+          setPendingToolPublish(undefined);
+          setPendingToolWorkGeneration(undefined);
+        }
+      } catch (error) {
+        if (publishJournal || pendingToolPublish()) {
+          if (
+            routeIdentity() === capturedRouteIdentity &&
+            saveIdentity() === capturedSaveIdentity
+          ) {
+            handleSaveError(error);
+          }
+          setIsSaving(false);
+          return;
+        }
+        if (packageFields.length > 0) {
+          if (
+            routeIdentity() === capturedRouteIdentity &&
+            saveIdentity() === capturedSaveIdentity
+          ) {
+            setConflictMessage(formatUserFacingError(
+              error,
+              "entryDetail.saveFailed",
+              "tool.packages.publish.status",
+            ));
+          }
+          setIsSaving(false);
+          return;
+        }
+      }
+    }
     const assetIssues = await validateAssetFields();
+    if (
+      routeIdentity() !== capturedRouteIdentity ||
+      saveIdentity() !== capturedSaveIdentity
+    ) {
+      setIsSaving(false);
+      return;
+    }
     if (assetIssues.length > 0) {
       setIsSaving(false);
       showRustValidationFailure(
@@ -638,42 +1155,109 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       );
       return;
     }
-
-    // Structured wire authority: Entry mutations always carry the Form and
-    // field map. Markdown Form fields remain ordinary field values.
-    const formDef = currentForm() ?? props.createForm?.();
-    const formName = formDef?.name;
     if (!formDef || !formName) {
       setIsSaving(false);
       setConflictMessage(t("entryDetail.savePrerequisite"));
       return;
     }
+    if (saveIdentity() !== capturedSaveIdentity) {
+      setIsSaving(false);
+      return;
+    }
     const fields: Record<string, unknown> = toTransportFields(
       formDef,
-      draftFields(),
+      requestDraftFields,
     );
+
+    let packageWork: BuiltToolPackageWork | undefined;
+    let packageFieldName: string | undefined;
+    if (packageFields.length > 0) {
+      if (packageFields.length !== 1 || !formDef.id) {
+        setIsSaving(false);
+        setConflictMessage(t("entryDetail.savePrerequisite"));
+        return;
+      }
+      if (
+        !isCreateMode() && requestSavedToolRoot && !requestToolWorkDirty &&
+        (toolPackageLoadError() ||
+          toolPackageLoadedRevision() !== toolRevision()?.revision_id)
+      ) {
+        setIsSaving(false);
+        setConflictMessage(t("entryDetail.loadFailed"));
+        return;
+      }
+      packageFieldName = packageFields[0][0];
+      if (!publishJournal) {
+        try {
+          const exactSavedWork = requestSavedPackage?.packageWork;
+          packageWork = !requestToolWorkDirty && exactSavedWork &&
+              exactSavedWork.rootDigest === requestSavedToolRoot
+            ? exactSavedWork
+            : await buildToolPackageWork(
+              requestToolFiles,
+              requestToolEntrypoint.replace(/^runtime\//, ""),
+            );
+          fields[packageFieldName] = packageWork.rootDigest;
+        } catch (error) {
+          setIsSaving(false);
+          if (
+            routeIdentity() === capturedRouteIdentity &&
+            saveIdentity() === capturedSaveIdentity
+          ) {
+            setConflictMessage(formatUserFacingError(
+              error,
+              "entryDetail.saveFailed",
+              "entry.update",
+            ));
+          }
+          return;
+        }
+      }
+    }
+
+    if (saveIdentity() !== capturedSaveIdentity) {
+      setIsSaving(false);
+      return;
+    }
+    if (packageWork && toolPackageGeneration() !== requestToolWorkGeneration) {
+      setIsSaving(false);
+      setConflictMessage(t("toolPackage.previewStale"));
+      return;
+    }
 
     // Pre-save Rust validation: same classification as the server mutation.
     // On conflict the Rust result wins over any TypeScript hint. Bridge
     // failures must never leave the save lock stuck.
-    if (formDef && formName) {
+    if (!publishJournal && formDef && formName) {
       let precheck;
       try {
         precheck = await validateEntryDraftViaWasm(formDef, {
-          tags: draftTags(),
+          tags: requestTags,
           fields,
         }, props.forms?.() ?? []);
       } catch (error) {
         setIsSaving(false);
-        showRustValidationFailure(
-          t("entryDetail.saveFailed"),
-          [formatUserFacingError(
-            error,
-            "entryDetail.saveFailed",
-            "entry.create",
-          )],
-          [],
-        );
+        if (
+          routeIdentity() === capturedRouteIdentity &&
+          saveIdentity() === capturedSaveIdentity
+        ) {
+          showRustValidationFailure(
+            t("entryDetail.saveFailed"),
+            [formatUserFacingError(
+              error,
+              "entryDetail.saveFailed",
+              "entry.create",
+            )],
+            [],
+          );
+        }
+        return;
+      }
+      if (
+        routeIdentity() !== capturedRouteIdentity ||
+        saveIdentity() !== capturedSaveIdentity
+      ) {
+        setIsSaving(false);
         return;
       }
       if (!precheck.ok) {
@@ -692,6 +1276,11 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       }
     }
 
+    if (saveIdentity() !== capturedSaveIdentity) {
+      setIsSaving(false);
+      return;
+    }
+
     setConflictMessage(null);
     setValidationError(null);
     setInvalidFields([]);
@@ -699,7 +1288,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     // remain Work and must not trigger a route transition on create.
     const requestSnapshot = {
       fields: JSON.stringify(fields),
-      tags: JSON.stringify(draftTags()),
+      tags: JSON.stringify(requestTags),
     };
     const currentSnapshot = () => ({
       fields: JSON.stringify(
@@ -707,28 +1296,124 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       ),
       tags: JSON.stringify(draftTags()),
     });
+    const reconcilingExistingAttempt = Boolean(publishJournal);
+    let newlyPreparedJournal: ToolPackagePublishJournal | undefined;
     let mutationConfirmed = false;
     try {
-      const result = context.create
+      const result = publishJournal
+        ? await reconcileToolPackagePublish(publishJournal)
+        : packageWork && packageFieldName
+        ? await publishToolPackage({
+          spaceId: context.wsId,
+          formId: formDef.id!,
+          formVersion: formDef.version,
+          packageFieldName,
+          ...(context.create ? {} : {
+            entryId: context.entryId!,
+            parentRevisionId: context.revisionId!,
+            reuseFrom: [{
+              entryId: context.entryId!,
+              revisionId: context.revisionId!,
+            }],
+          }),
+          fields,
+          tags: requestTags,
+          extraAttributes: requestExtraAttributes,
+          packageWork,
+        }, {
+          accountId: accountId!,
+          originEntryId: props.entryId?.() ?? null,
+          beforeFinalize: (journal) => {
+            saveToolPackagePublishJournal(journal);
+            newlyPreparedJournal = journal;
+            setPendingToolPublish(journal);
+            setPendingToolWorkGeneration(requestToolWorkGeneration);
+          },
+        })
+        : context.create
         ? await entryApi.create(context.wsId, {
           form: formName,
-          tags: draftTags(),
+          tags: requestTags,
           fields,
         })
         : await entryApi.update(context.wsId, context.entryId!, {
           form: formName,
-          tags: draftTags(),
+          tags: requestTags,
           fields,
           parent_revision_id: context.revisionId!,
         });
       mutationConfirmed = true;
+      if (
+        routeIdentity() !== capturedRouteIdentity ||
+        saveIdentity() !== capturedSaveIdentity
+      ) return;
+      const committedFields = fields;
+      const committedTags = requestTags;
+      const committedJournal = newlyPreparedJournal;
+      const recoveredAfterReload = reconcilingExistingAttempt &&
+        pendingWorkGeneration === undefined && !hasUserEdited() &&
+        !toolPackageWorkDirty();
+      if (recoveredAfterReload) {
+        setDraftFields(committedFields);
+        setDraftTags(committedTags);
+        setHasUserEdited(false);
+      }
+      const committedPackageRoot = packageFieldName &&
+          typeof committedFields[packageFieldName] === "string"
+        ? committedFields[packageFieldName] as string
+        : committedJournal?.rootDigest ?? packageWork?.rootDigest;
+      const packageWorkUnchanged = !packageFieldName ||
+        (packageWork
+          ? toolPackageGeneration() === requestToolWorkGeneration
+          : recoveredAfterReload || (
+            pendingWorkGeneration !== undefined &&
+            toolPackageGeneration() === pendingWorkGeneration
+          ));
+      if (committedPackageRoot && packageFieldName) {
+        if (committedPackageRoot !== savedToolPackage()?.rootDigest) {
+          setSavedPackageSnapshot(undefined);
+        }
+        setDraftFields((current) => ({
+          ...current,
+          [packageFieldName]: committedPackageRoot,
+        }));
+        if (packageWorkUnchanged) {
+          setToolPackageWorkDirty(false);
+          saveToolPackageDraftState(
+            toolPackageFiles(),
+            toolPackageEntrypoint(),
+            false,
+          );
+        }
+      }
       setCurrentRevisionId(result.revision_id);
       setServerRevisionId(null);
       setLatestEntry(null);
       setShowLatest(false);
-      const unchanged = JSON.stringify(currentSnapshot()) ===
-        JSON.stringify(requestSnapshot);
+      const committedSnapshot = {
+        fields: JSON.stringify(committedFields),
+        tags: JSON.stringify(committedTags),
+      };
+      const unchanged = reconcilingExistingAttempt
+        ? recoveredAfterReload || (
+          JSON.stringify(currentSnapshot()) ===
+            JSON.stringify(committedSnapshot) &&
+          packageWorkUnchanged
+        )
+        : JSON.stringify(currentSnapshot()) ===
+            JSON.stringify(requestSnapshot) &&
+          packageWorkUnchanged;
       setIsDirty(!unchanged);
+      if (committedJournal) {
+        try {
+          clearToolPackagePublishJournal(committedJournal);
+        } catch {
+          // Keeping the receipt journal is safe; the next editor can reconcile
+          // the exact Change again without creating another Entry.
+        }
+        setPendingToolPublish(undefined);
+        setPendingToolWorkGeneration(undefined);
+      }
       if (!context.create && unchanged) {
         // Transient confirmation only: neither view keeps a permanent
         // saved chip. The create flow announces through the same toast.
@@ -762,6 +1447,45 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       }
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const previewToolWork = async () => {
+    const generation = toolPackageGeneration();
+    const files = new Map(toolPackageFiles());
+    try {
+      const packageWork = await buildToolPackageWork(
+        files,
+        toolPackageEntrypoint().replace(/^runtime\//, ""),
+      );
+      if (generation !== toolPackageGeneration()) {
+        throw new Error(t("toolPackage.previewStale"));
+      }
+      const entrypointPath = toolPackagePathForEntrypoint(packageWork.config);
+      const entrypointBytes = files.get(entrypointPath);
+      if (!entrypointBytes) throw new TypeError("Tool entrypoint is missing");
+      const runtimeFiles = new Map(
+        [...files].filter(([path]) => path.startsWith("runtime/")),
+      );
+      const preview: ToolPackageRuntimeInput = {
+        entrypointPath,
+        entrypointHtml: new TextDecoder("utf-8", { fatal: true }).decode(
+          entrypointBytes,
+        ),
+        runtimeFiles,
+      };
+      parseToolPackageDocument(
+        preview.entrypointPath,
+        preview.entrypointHtml,
+        preview.runtimeFiles,
+      );
+      setWorkPreviewInput(preview);
+      setWorkPreviewOpen(true);
+    } catch (error) {
+      setConflictMessage(formatUserFacingError(
+        error,
+        "toolPackage.previewFailed",
+      ));
     }
   };
 
@@ -877,6 +1601,44 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     invalid: () => boolean,
     describedBy: () => string | undefined,
   ) => {
+    if (
+      currentForm()?.tool_package_profile === 1 &&
+      fieldDef.semantic_role === TOOL_PACKAGE_SEMANTIC_ROLE
+    ) {
+      const revisionId = toolRevision()?.revision_id;
+      const packageReady = isCreateMode() || toolPackageWorkDirty() ||
+        !revisionId ||
+        (toolPackageLoadedRevision() === revisionId && !toolPackageLoadError());
+      return (
+        <Show
+          when={packageReady}
+          fallback={
+            <p class="ui-alert ui-alert-error" role="alert">
+              {t("entryDetail.loadFailed")}
+            </p>
+          }
+        >
+          <ToolPackageField
+            label={fieldDef.label || fieldName}
+            files={toolPackageFiles()}
+            entrypoint={toolPackageEntrypoint()}
+            disabled={isSaving()}
+            onPreview={() => void previewToolWork()}
+            onKonase={spaceShell ? () => spaceShell.openKonase() : undefined}
+            onChange={(files, entrypoint) => {
+              setToolPackageFiles(files);
+              setToolPackageEntrypoint(entrypoint);
+              setToolPackageWorkDirty(true);
+              saveToolPackageDraftState(files, entrypoint, true);
+              setToolPackageGeneration((generation) => generation + 1);
+              setHasUserEdited(true);
+              setIsDirty(true);
+              clearSaveNotice();
+            }}
+          />
+        </Show>
+      );
+    }
     if (
       fieldDef.type === "asset_reference" || isAssetReferenceListField(fieldDef)
     ) {
@@ -1107,7 +1869,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     class: "ui-entry-tool ui-entry-tool-danger",
                     onClick: openDeleteConfirm,
                   },
-                  ...(savedToolSource()
+                  ...(savedToolPackage()
                     ? [{
                       key: "tool",
                       label: t("entryDetail.action.toolShort"),
@@ -1375,14 +2137,28 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         onConfirm={confirmLeave}
         onClose={cancelLeave}
       />
-      <Show when={toolDialogOpen() && savedToolSource() && toolRevision()}>
+      <Show when={toolDialogOpen() && savedToolPackage() && toolRevision()}>
         <ToolDialog
           open={toolDialogOpen()}
           spaceId={props.spaceId()}
           entryId={props.entryId?.() ?? ""}
           revisionId={toolRevision()!.revision_id}
-          source={savedToolSource()!}
+          packageReference={savedToolPackage()!}
           onClose={() => setToolDialogOpen(false)}
+        />
+      </Show>
+      <Show when={workPreviewOpen() && workPreviewInput()}>
+        <ToolDialog
+          open={workPreviewOpen()}
+          spaceId={props.spaceId()}
+          entryId={createdEntry()?.id ?? props.entryId?.() ?? "draft-entry"}
+          revisionId={currentRevisionId() ?? "draft-revision"}
+          workPreview={workPreviewInput()!}
+          readOnly
+          onClose={() => {
+            setWorkPreviewOpen(false);
+            setWorkPreviewInput(undefined);
+          }}
         />
       </Show>
     </div>

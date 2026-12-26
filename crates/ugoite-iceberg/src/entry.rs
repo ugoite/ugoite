@@ -591,7 +591,7 @@ fn revision_row_to_domain(
 pub(crate) async fn verify_history_integrity(
     op: &Operator,
     ws_path: &str,
-) -> Result<(usize, usize, Vec<Value>)> {
+) -> Result<(usize, usize, Vec<Value>, Vec<(String, String, String)>)> {
     let forms = crate::form::list_forms_read_only(op, ws_path).await?;
     let provider = {
         let space_id = ws_path
@@ -605,6 +605,7 @@ pub(crate) async fn verify_history_integrity(
     let mut entry_count = 0usize;
     let mut revision_count = 0usize;
     let mut asset_references = Vec::new();
+    let mut tool_package_references = Vec::new();
     for form_value in forms {
         let current_form = crate::form::to_domain_form(&form_value)?;
         let is_saved_sql = current_form.name == crate::saved_sql::SQL_FORM_NAME_FOR_AUDIT;
@@ -660,12 +661,44 @@ pub(crate) async fn verify_history_integrity(
                     "extra_attributes": revision.extra_attributes,
                 }),
             ]));
+            if !revision.entry.deleted
+                && form.tool_package_profile
+                    == Some(ugoite_domain::tool_package::TOOL_PACKAGE_PROFILE_V1)
+            {
+                for field in &form.fields {
+                    if field.semantic_role.as_deref()
+                        != Some(ugoite_domain::tool_package::TOOL_PACKAGE_SEMANTIC_ROLE)
+                    {
+                        continue;
+                    }
+                    let Some(ugoite_domain::entry::FieldValue::String(root)) =
+                        revision.values.get(&field.id)
+                    else {
+                        anyhow::bail!(
+                            "Entry {} revision {} has no Tool Package root in field {}",
+                            row.entry_id,
+                            row.revision_id,
+                            field.name
+                        );
+                    };
+                    tool_package_references.push((
+                        row.entry_id.clone(),
+                        row.revision_id.clone(),
+                        root.clone(),
+                    ));
+                }
+            }
             previous.insert(row.entry_id.clone(), revision);
             revision_count = revision_count.saturating_add(1);
         }
         entry_count = entry_count.saturating_add(previous.len());
     }
-    Ok((entry_count, revision_count, asset_references))
+    Ok((
+        entry_count,
+        revision_count,
+        asset_references,
+        tool_package_references,
+    ))
 }
 
 fn restore_revision_payload(
@@ -2936,6 +2969,7 @@ mod input_conversion_tests {
             name: "StoredValues".into(),
             description: None,
             fields: vec![field(field_type, list_item)],
+            tool_package_profile: None,
             allow_extra_attributes: false,
             extension_metadata: BTreeMap::new(),
         };
@@ -3017,6 +3051,7 @@ mod input_conversion_tests {
             name: "AttributionTest".into(),
             description: None,
             fields: Vec::new(),
+            tool_package_profile: None,
             allow_extra_attributes: false,
             extension_metadata: BTreeMap::new(),
         };
@@ -3061,6 +3096,7 @@ mod input_conversion_tests {
                 name: "RenameTest".into(),
                 description: None,
                 fields: vec![value],
+                tool_package_profile: None,
                 allow_extra_attributes: false,
                 extension_metadata: BTreeMap::new(),
             }

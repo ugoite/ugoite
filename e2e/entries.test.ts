@@ -633,12 +633,14 @@ test.describe("Entries CRUD", () => {
 				{ timeout: 15_000 },
 			);
 			await page.getByRole("button", { name: "Save" }).click();
-			expect((await createResponse).status()).toBe(201);
+			const createdMediaEntry = await createResponse;
+			expect(createdMediaEntry.status()).toBe(201);
+			const createdMediaEntryBody = await createdMediaEntry.json() as {
+				id: string;
+			};
+			const mediaEntryId = createdMediaEntryBody.id;
 			await expect(page).toHaveURL(
-				new RegExp(`/spaces/${spaceId}/entries/[^/]+$`),
-			);
-			const mediaEntryId = decodeURIComponent(
-				new URL(page.url()).pathname.split("/").pop() ?? "",
+				new RegExp(`/spaces/${spaceId}/entries/${mediaEntryId}$`),
 			);
 			entryIds.push(mediaEntryId);
 
@@ -819,12 +821,14 @@ test.describe("Entries CRUD", () => {
 				{ timeout: 15_000 },
 			);
 			await page.getByRole("button", { name: "Save" }).click();
-			expect((await secondCreateResponse).status()).toBe(201);
+			const createdContractsEntry = await secondCreateResponse;
+			expect(createdContractsEntry.status()).toBe(201);
+			const createdContractsEntryBody = await createdContractsEntry.json() as {
+				id: string;
+			};
+			const contractsEntryId = createdContractsEntryBody.id;
 			await expect(page).toHaveURL(
-				new RegExp(`/spaces/${spaceId}/entries/[^/]+$`),
-			);
-			const contractsEntryId = decodeURIComponent(
-				new URL(page.url()).pathname.split("/").pop() ?? "",
+				new RegExp(`/spaces/${spaceId}/entries/${contractsEntryId}$`),
 			);
 			entryIds.push(contractsEntryId);
 			const contractsEntryUrl = getBackendUrl(

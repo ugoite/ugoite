@@ -11,11 +11,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use ugoite_core::entry_query::{EntryPageRequest, EntryProjection, EntryQuery, EntryQueryScope};
 use ugoite_core::error::{AppError, ErrorCode};
 use ugoite_core::sql_query::{SavedSqlRevisionRef, SqlQueryCountRequest, SqlQueryRequest};
-use ugoite_domain::id::{RevisionId, SpaceId};
+use ugoite_domain::id::{FormId, RevisionId, SpaceId};
 use ugoite_domain::identity::{
     AccessPolicy, PrincipalKind, PrincipalState, SpacePrincipal, SpaceRole,
 };
 use ugoite_domain::tool::{ToolAccessScope, ToolRunCapabilityClaims, ToolRunContext};
+use ugoite_domain::tool_package::{
+    build_tool_package_v1, ToolPackageInputFile, TOOL_PACKAGE_PROFILE_V1,
+    TOOL_PACKAGE_SEMANTIC_ROLE,
+};
 use ugoite_iceberg::authorization::{Authorizer, ResourceKind, ResourceRef};
 use ugoite_iceberg::saved_sql::{SqlKind, SqlPayload};
 use ugoite_iceberg::service::UgoiteService;
@@ -75,29 +79,51 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
             &space_id,
             &json!({
                 "name": "Tool",
+                "tool_package_profile": TOOL_PACKAGE_PROFILE_V1,
                 "fields": {
-                    "Source": {
+                    "Package": {
                         "type": "string",
-                        "semantic_role": "ugoite.tool.html"
+                        "required": true,
+                        "semantic_role": TOOL_PACKAGE_SEMANTIC_ROLE
                     }
                 }
             }),
         )
         .await?;
-    let (tool, _) = service
-        .create_structured_entry_with_receipt(
+    let tool_form = service.get_form(&space_id, "Tool").await?;
+    let tool_form_id: FormId = serde_json::from_value(tool_form["id"].clone())?;
+    let tool_form_version = tool_form["version"]
+        .as_u64()
+        .and_then(|version| u32::try_from(version).ok())
+        .expect("Tool Form version");
+    let package = build_tool_package_v1(
+        vec![ToolPackageInputFile {
+            path: "runtime/index.html".to_owned(),
+            bytes: b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><html><body><main>Tool package v1</main></body></html>"
+                .to_vec(),
+        }],
+        "index.html",
+    )?;
+    let tool = service
+        .publish_tool_package_local(
             &space_id,
-            "local-tool",
-            "Tool".to_owned(),
-            Vec::new(),
-            BTreeMap::from([(
-                "Source".to_owned(),
-                json!("<meta name=\"ugoite-api\" content=\"1\">"),
-            )]),
+            tool_form_id,
+            tool_form_version,
+            &package,
+            None,
+            None,
+            BTreeMap::new(),
+            None,
             BTreeMap::new(),
             "cli",
         )
         .await?;
+    let tool_entry_id = tool["id"].as_str().expect("Tool Entry ID").to_owned();
+    assert_eq!(
+        tool["fields"]["Package"],
+        package.root_digest.to_string(),
+        "the Entry stores the package root, not HTML source"
+    );
     let tool_revision_id = tool["revision_id"]
         .as_str()
         .expect("Tool revision ID")
@@ -105,11 +131,17 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     let context = service
         .open_tool_run_local(
             &space_id,
-            "local-tool",
+            &tool_entry_id,
             &tool_revision_id,
             ToolAccessScope::Caller,
         )
         .await?;
+    assert_eq!(
+        service
+            .read_tool_package_manifest_local(&space_id, &context)
+            .await?,
+        package.manifest_bytes
+    );
 
     service
         .upsert_form(
@@ -184,7 +216,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     let restricted_context = service
         .open_tool_run_local(
             &space_id,
-            "local-tool",
+            &tool_entry_id,
             &tool_revision_id,
             ToolAccessScope::Restricted {
                 forms: BTreeMap::from([(
@@ -266,18 +298,29 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
             .expect("Tool Change was published");
         assert_eq!(change["change"]["actor_principal_id"], "cli");
         assert_eq!(change["change"]["source"]["kind"], "tool");
-        assert_eq!(change["change"]["source"]["entry_id"], "local-tool");
+        assert_eq!(change["change"]["source"]["entry_id"], tool_entry_id);
         assert_eq!(change["change"]["source"]["revision_id"], tool_revision_id);
     }
 
+    let newer_package = build_tool_package_v1(
+        vec![ToolPackageInputFile {
+            path: "runtime/index.html".to_owned(),
+            bytes: b"<!doctype html><meta name=\"ugoite-api\" content=\"1\"><html><body><main>Tool package v2</main></body></html>"
+                .to_vec(),
+        }],
+        "index.html",
+    )?;
     let newer_tool = service
-        .update_structured_entry(
+        .publish_tool_package_local(
             &space_id,
-            "local-tool",
-            Some("Tool".to_owned()),
-            BTreeMap::from([("Source".to_owned(), json!("newer source"))]),
-            BTreeMap::new(),
+            tool_form_id,
+            tool_form_version,
+            &newer_package,
+            Some(&tool_entry_id),
             Some(&tool_revision_id),
+            BTreeMap::new(),
+            None,
+            BTreeMap::new(),
             "cli",
         )
         .await?;
@@ -285,7 +328,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     let historical = service
         .open_tool_run_local(
             &space_id,
-            "local-tool",
+            &tool_entry_id,
             &tool_revision_id,
             ToolAccessScope::Caller,
         )

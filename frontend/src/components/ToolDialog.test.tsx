@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   sendUiEvent: vi.fn(),
   listForms: vi.fn(),
   queryEntries: vi.fn(),
+  loadAuthorizedToolPackage: vi.fn(),
 }));
 
 vi.mock("~/lib/tool-api", () => ({
@@ -48,18 +49,28 @@ vi.mock("~/lib/tool-runtime/bridge", () => ({
   startToolRuntime: mocks.startToolRuntime,
 }));
 
+vi.mock("~/lib/tool-package", () => ({
+  loadAuthorizedToolPackage: mocks.loadAuthorizedToolPackage,
+}));
+
 vi.mock("~/lib/ugoite-client", () => ({
   entryApi: { query: mocks.queryEntries },
   formApi: { list: mocks.listForms },
 }));
 
 describe("ToolDialog", () => {
-  const source = {
-    sourceFieldName: "Source",
-    source:
+  const packageReference = {
+    packageFieldName: "bundle",
+    rootDigest: `sha256:${"a".repeat(64)}`,
+    formId: "form-1",
+    formVersion: 1,
+  };
+  const packageInput = {
+    reference: packageReference,
+    entrypointPath: "runtime/index.html",
+    entrypointHtml:
       '<meta name="ugoite-api" content="1"><script>tool.ui.on("click", "run", () => {})</script>',
-    formId: "11111111-1111-4111-8111-111111111111",
-    formVersion: 2,
+    runtimeFiles: new Map<string, Uint8Array>(),
   };
 
   beforeEach(() => {
@@ -69,6 +80,7 @@ describe("ToolDialog", () => {
       spaceId: "space-1",
       capability: "opaque-capability",
     });
+    mocks.loadAuthorizedToolPackage.mockResolvedValue(packageInput);
     mocks.listForms.mockResolvedValue([{
       id: "11111111-1111-4111-8111-111111111111",
       name: "Orders",
@@ -91,7 +103,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-2"
-        source={source}
+        packageReference={packageReference}
         onClose={vi.fn()}
       />
     ));
@@ -106,7 +118,13 @@ describe("ToolDialog", () => {
       "revision-2",
       { kind: "caller" },
     );
-    expect(mocks.startToolRuntime.mock.calls[0][1]).toContain("tool.ui.on");
+    expect(mocks.startToolRuntime.mock.calls[0][1]).toMatchObject({
+      entrypointPath: "runtime/index.html",
+      scripts: [{
+        kind: "inline",
+        source: expect.stringContaining("tool.ui.on"),
+      }],
+    });
 
     const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
       onApiCall: (
@@ -121,6 +139,76 @@ describe("ToolDialog", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(mocks.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a CLI draft preview from loopback Package bytes without run access", async () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="draft-space"
+        entryId="draft-entry"
+        revisionId="draft-revision"
+        packageReference={packageReference}
+        readOnly
+        draftPreview
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    expect(within(dialog).queryByRole("radio")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    expect(mocks.loadAuthorizedToolPackage).toHaveBeenCalledWith(
+      "draft-space",
+      "draft-entry",
+      "draft-revision",
+      packageReference,
+    );
+    expect(mocks.openToolRun).not.toHaveBeenCalled();
+    const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
+      onApiCall: (
+        call: { operation: string; arguments: Record<string, unknown> },
+      ) => Promise<unknown>;
+    };
+    await expect(callbacks.onApiCall({
+      operation: "tool.forms.list",
+      arguments: {},
+    })).rejects.toThrow("Tool preview cannot call the Knowledge API");
+  });
+
+  it("previews unsaved Tool Work without a Package read or Knowledge API access", async () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="draft-entry"
+        revisionId="draft-revision"
+        workPreview={{
+          entrypointPath: packageInput.entrypointPath,
+          entrypointHtml: packageInput.entrypointHtml,
+          runtimeFiles: packageInput.runtimeFiles,
+        }}
+        readOnly
+        onClose={vi.fn()}
+      />
+    ));
+    const dialog = screen.getByRole("dialog", { name: "Tool" });
+    expect(within(dialog).queryByRole("radio")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open Tool" }));
+
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    expect(mocks.loadAuthorizedToolPackage).not.toHaveBeenCalled();
+    expect(mocks.openToolRun).not.toHaveBeenCalled();
+    const callbacks = mocks.startToolRuntime.mock.calls[0][2] as {
+      onApiCall: (
+        call: { operation: string; arguments: Record<string, unknown> },
+      ) => Promise<unknown>;
+    };
+    await expect(callbacks.onApiCall({
+      operation: "tool.forms.list",
+      arguments: {},
+    })).rejects.toThrow("Tool preview cannot call the Knowledge API");
   });
 
   it("does not start a runtime when the launch is closed while opening", async () => {
@@ -141,7 +229,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-2"
-        source={source}
+        packageReference={packageReference}
         onClose={onClose}
       />
     ));
@@ -163,7 +251,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-2"
-        source={source}
+        packageReference={packageReference}
         onClose={vi.fn()}
       />
     ));
@@ -208,7 +296,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-1"
-        source={source}
+        packageReference={packageReference}
         readOnly={true}
         onClose={vi.fn()}
       />
@@ -229,9 +317,12 @@ describe("ToolDialog", () => {
     const proposal = {
       operation: "tool.entries.create",
       changeId: "change-1",
-      formId: source.formId,
-      formVersion: source.formVersion,
-      args: { form_id: source.formId, form_version: source.formVersion },
+      formId: packageReference.formId,
+      formVersion: packageReference.formVersion,
+      args: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
       review: {
         operation: "tool.entries.create",
         formName: "Expenses",
@@ -260,7 +351,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-2"
-        source={source}
+        packageReference={packageReference}
         onClose={vi.fn()}
       />
     ));
@@ -275,7 +366,10 @@ describe("ToolDialog", () => {
     };
     const pending = callbacks.onApiCall({
       operation: "tool.entries.create",
-      arguments: { form_id: source.formId, form_version: source.formVersion },
+      arguments: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
     });
 
     const review = await screen.findByRole("region", {
@@ -311,9 +405,12 @@ describe("ToolDialog", () => {
     mocks.prepareToolWriteProposal.mockResolvedValue({
       operation: "tool.entries.create",
       changeId: "change-1",
-      formId: source.formId,
-      formVersion: source.formVersion,
-      args: { form_id: source.formId, form_version: source.formVersion },
+      formId: packageReference.formId,
+      formVersion: packageReference.formVersion,
+      args: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
       review: {
         operation: "tool.entries.create",
         formName: "Expenses",
@@ -326,7 +423,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-2"
-        source={source}
+        packageReference={packageReference}
         onClose={vi.fn()}
       />
     ));
@@ -341,7 +438,10 @@ describe("ToolDialog", () => {
     };
     const pending = callbacks.onApiCall({
       operation: "tool.entries.create",
-      arguments: { form_id: source.formId, form_version: source.formVersion },
+      arguments: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
     });
     const review = await screen.findByRole("region", {
       name: "Review Tool changes",
@@ -360,9 +460,12 @@ describe("ToolDialog", () => {
     const proposal = {
       operation: "tool.entries.create",
       changeId: "change-1",
-      formId: source.formId,
-      formVersion: source.formVersion,
-      args: { form_id: source.formId, form_version: source.formVersion },
+      formId: packageReference.formId,
+      formVersion: packageReference.formVersion,
+      args: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
       review: {
         operation: "tool.entries.create",
         formName: "Expenses",
@@ -385,7 +488,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-2"
-        source={source}
+        packageReference={packageReference}
         onClose={vi.fn()}
       />
     ));
@@ -401,7 +504,10 @@ describe("ToolDialog", () => {
     };
     const pending = callbacks.onApiCall({
       operation: "tool.entries.create",
-      arguments: { form_id: source.formId, form_version: source.formVersion },
+      arguments: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
     });
     const review = await screen.findByRole("region", {
       name: "Review Tool changes",
@@ -436,9 +542,12 @@ describe("ToolDialog", () => {
     const proposal = {
       operation: "tool.entries.create",
       changeId: "change-1",
-      formId: source.formId,
-      formVersion: source.formVersion,
-      args: { form_id: source.formId, form_version: source.formVersion },
+      formId: packageReference.formId,
+      formVersion: packageReference.formVersion,
+      args: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
       review: {
         operation: "tool.entries.create",
         formName: "Expenses",
@@ -458,7 +567,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-2"
-        source={source}
+        packageReference={packageReference}
         onClose={vi.fn()}
       />
     ));
@@ -473,7 +582,10 @@ describe("ToolDialog", () => {
     };
     const pending = callbacks.onApiCall({
       operation: "tool.entries.create",
-      arguments: { form_id: source.formId, form_version: source.formVersion },
+      arguments: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
     });
     const review = await screen.findByRole("region", {
       name: "Review Tool changes",
@@ -496,7 +608,7 @@ describe("ToolDialog", () => {
         spaceId="space-1"
         entryId="tool-1"
         revisionId="revision-1"
-        source={source}
+        packageReference={packageReference}
         readOnly={true}
         onClose={vi.fn()}
       />
@@ -513,7 +625,10 @@ describe("ToolDialog", () => {
 
     await expect(callbacks.onApiCall({
       operation: "tool.entries.create",
-      arguments: { form_id: source.formId, form_version: source.formVersion },
+      arguments: {
+        form_id: packageReference.formId,
+        form_version: packageReference.formVersion,
+      },
     })).rejects.toThrow("read-only");
     expect(mocks.prepareToolWriteProposal).not.toHaveBeenCalled();
     expect(mocks.commitToolWrite).not.toHaveBeenCalled();

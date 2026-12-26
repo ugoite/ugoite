@@ -128,7 +128,7 @@ requirements:
         implements: spec:FEAT-FE-003#target.shared-field-input
 
   REQ-FE-073:
-    statement: Create and edit Form dialogs represent an HTML Tool source as a string field with semantic_role `ugoite.tool.html`, and editing a Form preserves that role.
+    statement: Create and edit Form dialogs represent a Tool Package as a string field with semantic_role `ugoite.tool.package`, preserve that role on edits, and offer an unsaved preset that fills ordinary Name, optional Description, and required Tool fields only when the Form draft has no columns.
     governed_by:
     - POL-006#rule.default
     - POL-007#rule.default

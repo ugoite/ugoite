@@ -23,7 +23,8 @@ use ugoite_domain::pin::PinEntry;
 use ugoite_domain::publication_ref::PublicationRef;
 use ugoite_domain::space_key::{SpaceKey, SpaceUri};
 use ugoite_storage::{
-    CatalogMutationPermit, CatalogWriteMode, ExactCatalogHead, SpaceCatalogStore,
+    CatalogMutationPermit, CatalogWriteMode, ExactCatalogHead, OpendalStorage, SpaceCatalogStore,
+    ToolPackageStore,
 };
 use uuid::Uuid;
 
@@ -320,6 +321,13 @@ impl SpaceCatalog {
             )
             .into()
         })
+    }
+
+    pub(crate) fn tool_package_store(&self) -> anyhow::Result<ToolPackageStore> {
+        ToolPackageStore::new(
+            OpendalStorage::new(self.store.operator().clone()),
+            self.store.space_root(),
+        )
     }
 
     fn mutation_permit(&self) -> anyhow::Result<CatalogMutationPermit> {

@@ -274,6 +274,13 @@ schemas:
         recovery_fences: {type: object}
         human_approvals: {type: object}
         human_approval_audit_outbox: {type: object}
+  tool_package_blob:
+    description: Immutable, Space-scoped OCI Tool Package manifest, config, or file bytes addressed by their exact SHA-256 digest.
+    path: spaces/{id}/tool-packages/blobs/sha256/{digest-hex}
+    schema:
+      type: string
+      contentEncoding: binary
+      description: Raw uncompressed bytes; manifest root digest is stored in the exact Tool Entry revision.
   iceberg_catalog_publication:
     description: Immutable Head-publication evidence linked from the current Catalog Head.
     path: spaces/{id}/_ugoite/catalog/publications/{generation}-{encoded_command_id}.json

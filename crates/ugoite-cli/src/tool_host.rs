@@ -1,4 +1,4 @@
-//! Short-lived, operator-local host for the existing HTML Tool dialog.
+//! Short-lived, operator-local host for the fixed Tool Package runner.
 //!
 //! The browser only talks to this exact loopback origin. This module keeps
 //! CLI credentials and remote Tool capabilities on the native side and maps a
@@ -27,6 +27,10 @@ use ugoite_core::entry_query::{EntryPage, EntryPageRequest};
 use ugoite_domain::{
     id::FormId,
     tool::{ToolAccessScope, ToolFieldValue, ToolRunContext},
+    tool_package::{
+        BuiltToolPackageV1, ToolPackageDigest, TOOL_PACKAGE_MAX_MANIFEST_BYTES,
+        TOOL_PACKAGE_MAX_TOTAL_BYTES,
+    },
 };
 use ugoite_iceberg::service::UgoiteService;
 use uuid::Uuid;
@@ -34,7 +38,6 @@ use uuid::Uuid;
 use crate::{cli_config::SpaceTarget, http};
 
 const MAX_REQUEST_BYTES: usize = 1_100_000;
-const MAX_TOOL_SOURCE_BYTES: usize = 1_000_000;
 const MAX_ACTIVE_RUNS: usize = 16;
 const MAX_TRACKED_CHANGES_PER_RUN: usize = 4_096;
 const HOST_IDLE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -46,8 +49,20 @@ pub struct LaunchTool {
     pub space_id: String,
     pub entry_id: String,
     pub revision_id: String,
-    pub source: String,
+    pub package_reference: PackageReference,
     pub read_only: bool,
+    pub draft_preview: bool,
+    pub draft_package: Option<Arc<BuiltToolPackageV1>>,
+    pub local_read_context: Option<ToolRunContext>,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PackageReference {
+    pub package_field_name: String,
+    pub root_digest: String,
+    pub form_id: String,
+    pub form_version: u32,
 }
 
 #[derive(Clone)]
@@ -84,6 +99,8 @@ enum RunCapability {
 enum AllowedApi {
     SessionExchange,
     SessionClose,
+    RevisionPackageManifest,
+    RevisionPackageBlob,
     FormList,
     EntryQuery,
     RunOpen,
@@ -97,8 +114,12 @@ enum AllowedApi {
 }
 
 pub async fn serve(target: SpaceTarget, launch: LaunchTool) -> Result<()> {
-    if launch.source.len() > MAX_TOOL_SOURCE_BYTES {
-        anyhow::bail!("Tool source exceeds the 1 MB limit");
+    ToolPackageDigest::parse(launch.package_reference.root_digest.clone())
+        .context("Tool Package root digest is invalid")?;
+    if launch.draft_preview != launch.draft_package.is_some()
+        || (launch.draft_preview && (!launch.read_only || launch.local_read_context.is_some()))
+    {
+        anyhow::bail!("Draft Tool preview launch state is invalid");
     }
     let launch_token = random_token()?;
     let session_token = random_token()?;
@@ -232,6 +253,32 @@ async fn api_handler(
     {
         return error_response(StatusCode::BAD_REQUEST, "Unexpected Tool API query");
     }
+    if matches!(
+        allowed,
+        AllowedApi::RevisionPackageManifest | AllowedApi::RevisionPackageBlob
+    ) {
+        let response = match dispatch_revision_package_bytes(
+            &state,
+            allowed,
+            &segments,
+            request_bytes,
+        )
+        .await
+        {
+            Ok(bytes) => package_bytes_response(StatusCode::OK, bytes),
+            Err(error) => tool_api_error_response(error),
+        };
+        return refresh_session_cookie(&state, response);
+    }
+    if state.launch.draft_preview {
+        return refresh_session_cookie(
+            &state,
+            error_response(
+                StatusCode::FORBIDDEN,
+                "Draft Tool preview has no Knowledge API capability",
+            ),
+        );
+    }
     let result = dispatch_api(&state, allowed, &segments, query.as_deref(), request_bytes).await;
     let response = match result {
         Ok(value) => json_response(StatusCode::OK, value),
@@ -244,6 +291,12 @@ fn allowed_api(method: &Method, segments: &[&str]) -> Option<AllowedApi> {
     match (method, segments) {
         (&Method::POST, ["session", "exchange"]) => Some(AllowedApi::SessionExchange),
         (&Method::POST, ["session", "close"]) => Some(AllowedApi::SessionClose),
+        (&Method::POST, ["spaces", _, "tools", "packages", "revision", "manifest"]) => {
+            Some(AllowedApi::RevisionPackageManifest)
+        }
+        (&Method::POST, ["spaces", _, "tools", "packages", "revision", "blob"]) => {
+            Some(AllowedApi::RevisionPackageBlob)
+        }
         (&Method::GET, ["spaces", _, "forms"]) => Some(AllowedApi::FormList),
         (&Method::POST, ["spaces", _, "entries", "query"]) => Some(AllowedApi::EntryQuery),
         (&Method::POST, ["spaces", _, "tools", "runs", "open"]) => Some(AllowedApi::RunOpen),
@@ -293,8 +346,9 @@ async fn exchange_session(state: &HostState, bytes: &Bytes) -> Response {
             "space_id": state.launch.space_id,
             "entry_id": state.launch.entry_id,
             "revision_id": state.launch.revision_id,
-            "source": state.launch.source,
+            "package_reference": state.launch.package_reference,
             "read_only": state.launch.read_only,
+            "draft_preview": state.launch.draft_preview,
         }),
     );
     with_headers(
@@ -306,6 +360,120 @@ async fn exchange_session(state: &HostState, bytes: &Bytes) -> Response {
             ),
         )],
     )
+}
+
+async fn dispatch_revision_package_bytes(
+    state: &HostState,
+    api: AllowedApi,
+    segments: &[&str],
+    bytes: Bytes,
+) -> Result<Vec<u8>, HostApiError> {
+    let (space_id, target_space_id) = match &state.target {
+        SpaceTarget::Core { space_id, .. } => (space_id.as_str(), space_id.as_str()),
+        SpaceTarget::Remote { space_uid, .. } => (space_uid.as_str(), space_uid.as_str()),
+    };
+    if segments.get(1).copied() != Some(target_space_id) {
+        return Err(HostApiError::new(StatusCode::NOT_FOUND, "Space not found"));
+    }
+    let body: Value = parse_json(bytes)?;
+    let expected_keys = if api == AllowedApi::RevisionPackageBlob {
+        &["entry_id", "revision_id", "digest"][..]
+    } else {
+        &["entry_id", "revision_id"][..]
+    };
+    exact_keys(&body, expected_keys, expected_keys)?;
+    let entry_id = required_string(&body, "entry_id")?;
+    let revision_id = required_string(&body, "revision_id")?;
+    if entry_id != state.launch.entry_id || revision_id != state.launch.revision_id {
+        return Err(HostApiError::new(
+            StatusCode::FORBIDDEN,
+            "Tool Package revision is fixed to this launch",
+        ));
+    }
+    let digest = if api == AllowedApi::RevisionPackageBlob {
+        Some(
+            ToolPackageDigest::parse(required_string(&body, "digest")?.to_owned())
+                .map_err(|error| HostApiError::new(StatusCode::BAD_REQUEST, error.to_string()))?,
+        )
+    } else {
+        None
+    };
+    let result = if let Some(package) = state.launch.draft_package.as_ref() {
+        match digest.as_ref() {
+            Some(digest) => package.blobs.get(digest).cloned().ok_or_else(|| {
+                HostApiError::new(
+                    StatusCode::NOT_FOUND,
+                    "Tool Package blob is not in this draft",
+                )
+            })?,
+            None => package.manifest_bytes.clone(),
+        }
+    } else {
+        match (&state.target, state.launch.local_read_context.as_ref()) {
+            (SpaceTarget::Core { root, .. }, Some(context)) => {
+                let service = UgoiteService::new_without_background_refresh(root)?;
+                match digest.as_ref() {
+                    Some(digest) => {
+                        service
+                            .read_tool_package_blob_local(space_id, context, digest)
+                            .await?
+                    }
+                    None => {
+                        service
+                            .read_tool_package_manifest_local(space_id, context)
+                            .await?
+                    }
+                }
+            }
+            (SpaceTarget::Core { .. }, None) => {
+                return Err(HostApiError::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Local Package read context is unavailable",
+                ));
+            }
+            (SpaceTarget::Remote { .. }, None) => {
+                let operation = if digest.is_some() {
+                    "tool.packages.revision.blob"
+                } else {
+                    "tool.packages.revision.manifest"
+                };
+                http::execute_bytes_for_target_with_json_body(
+                    &state.target,
+                    operation,
+                    json!({ "space_id": space_id }),
+                    body,
+                )
+                .await?
+            }
+            (SpaceTarget::Remote { .. }, Some(_)) => {
+                return Err(HostApiError::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Remote Package read context is invalid",
+                ));
+            }
+        }
+    };
+    let size_limit = if digest.is_some() {
+        TOOL_PACKAGE_MAX_TOTAL_BYTES
+    } else {
+        TOOL_PACKAGE_MAX_MANIFEST_BYTES
+    };
+    if result.len() > size_limit {
+        return Err(HostApiError::new(
+            StatusCode::BAD_GATEWAY,
+            "Tool Package response exceeds its size limit",
+        ));
+    }
+    if digest.is_none()
+        && ToolPackageDigest::from_bytes(&result).as_str()
+            != state.launch.package_reference.root_digest
+    {
+        return Err(HostApiError::new(
+            StatusCode::BAD_GATEWAY,
+            "Tool Package manifest does not match the exact Entry Revision",
+        ));
+    }
+    Ok(result)
 }
 
 async fn dispatch_api(
@@ -325,7 +493,10 @@ async fn dispatch_api(
         }
     }
     match api {
-        AllowedApi::SessionExchange | AllowedApi::SessionClose => unreachable!(),
+        AllowedApi::SessionExchange
+        | AllowedApi::SessionClose
+        | AllowedApi::RevisionPackageManifest
+        | AllowedApi::RevisionPackageBlob => unreachable!(),
         AllowedApi::FormList => {
             let value = remote_or_local(
                 &state.target,
@@ -722,7 +893,7 @@ async fn local_tool_operation(
                     return Err(HostApiError::new(
                         StatusCode::BAD_REQUEST,
                         "Tool tags are invalid",
-                    ))
+                    ));
                 }
             };
             let fields: Vec<ToolFieldValue> =
@@ -984,14 +1155,29 @@ fn static_response(path: &str, method: &Method) -> Response {
             "Static Tool assets are read-only",
         );
     }
-    let (bytes, content_type, extra_headers): (&'static [u8], &'static str, &[(&'static str, &'static str)]) = match path {
+    let (bytes, content_type, extra_headers): (
+        &'static [u8],
+        &'static str,
+        &[(&'static str, &'static str)],
+    ) = match path {
         "/" | "/tool-host.html" => (
             include_bytes!("../assets/tool-host/tool-host.html"),
             "text/html; charset=utf-8",
-            &[("content-security-policy", "default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; frame-src 'self'; worker-src blob:; img-src 'self' data:; font-src 'self'; form-action 'none'; frame-ancestors 'none'")],
+            &[(
+                "content-security-policy",
+                "default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; frame-src 'self'; worker-src blob:; img-src 'self' data:; font-src 'self'; form-action 'none'; frame-ancestors 'none'",
+            )],
         ),
-        "/tool-host.js" => (include_bytes!("../assets/tool-host/tool-host.js"), "text/javascript; charset=utf-8", &[]),
-        "/tool-host.css" => (include_bytes!("../assets/tool-host/tool-host.css"), "text/css; charset=utf-8", &[]),
+        "/tool-host.js" => (
+            include_bytes!("../assets/tool-host/tool-host.js"),
+            "text/javascript; charset=utf-8",
+            &[],
+        ),
+        "/tool-host.css" => (
+            include_bytes!("../assets/tool-host/tool-host.css"),
+            "text/css; charset=utf-8",
+            &[],
+        ),
         "/tool-host.wasm" => (
             include_bytes!("../assets/tool-host/tool-host.wasm.gz"),
             "application/wasm",
@@ -1000,7 +1186,13 @@ fn static_response(path: &str, method: &Method) -> Response {
         "/_ugoite/tool-runner" => (
             include_bytes!("../assets/tool-host/tool-runner.html"),
             "text/html; charset=utf-8",
-            &[("content-security-policy", include_str!("../assets/tool-host/tool-runner-csp.txt")), ("x-frame-options", "SAMEORIGIN")],
+            &[
+                (
+                    "content-security-policy",
+                    include_str!("../assets/tool-host/tool-runner-csp.txt"),
+                ),
+                ("x-frame-options", "SAMEORIGIN"),
+            ],
         ),
         _ => return error_response(StatusCode::NOT_FOUND, "Tool asset not found"),
     };
@@ -1032,6 +1224,16 @@ fn json_response(status: StatusCode, value: Value) -> Response {
     response.headers_mut().insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/json; charset=utf-8"),
+    );
+    add_common_headers(response)
+}
+
+fn package_bytes_response(status: StatusCode, bytes: Vec<u8>) -> Response {
+    let mut response = Response::new(Body::from(bytes));
+    *response.status_mut() = status;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/octet-stream"),
     );
     add_common_headers(response)
 }
@@ -1075,6 +1277,7 @@ fn add_common_headers(mut response: Response) -> Response {
     response
 }
 
+#[derive(Debug)]
 struct HostApiError {
     status: StatusCode,
     code: String,
@@ -1167,8 +1370,16 @@ mod tests {
                 space_id: "space".into(),
                 entry_id: "tool-entry".into(),
                 revision_id: "revision".into(),
-                source: "<form></form>".into(),
+                package_reference: PackageReference {
+                    package_field_name: "package".into(),
+                    root_digest: format!("sha256:{}", "a".repeat(64)),
+                    form_id: "00000000-0000-0000-0000-000000000123".into(),
+                    form_version: 1,
+                },
                 read_only: false,
+                draft_preview: false,
+                draft_package: None,
+                local_read_context: None,
             },
             origin: "http://127.0.0.1:43123".into(),
             token_state: Arc::new(Mutex::new(TokenState {
@@ -1193,6 +1404,20 @@ mod tests {
             Some(AllowedApi::ToolEntryPatch)
         );
         assert_eq!(
+            allowed_api(
+                &Method::POST,
+                &["spaces", "s", "tools", "packages", "revision", "manifest"]
+            ),
+            Some(AllowedApi::RevisionPackageManifest)
+        );
+        assert_eq!(
+            allowed_api(
+                &Method::POST,
+                &["spaces", "s", "tools", "packages", "revision", "blob"]
+            ),
+            Some(AllowedApi::RevisionPackageBlob)
+        );
+        assert_eq!(
             allowed_api(&Method::POST, &["spaces", "s", "entries", "delete"]),
             None
         );
@@ -1204,6 +1429,96 @@ mod tests {
             allowed_api(&Method::POST, &["spaces", "s", "assets", "asset-id"]),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn loopback_package_reads_are_fixed_to_the_launch_revision() {
+        let state = test_state();
+        let request = Bytes::from(
+            json!({
+                "entry_id": "another-entry",
+                "revision_id": "revision"
+            })
+            .to_string(),
+        );
+        let error = dispatch_revision_package_bytes(
+            &state,
+            AllowedApi::RevisionPackageManifest,
+            &[
+                "spaces", "space", "tools", "packages", "revision", "manifest",
+            ],
+            request,
+        )
+        .await
+        .expect_err("Package reads cannot select another Entry");
+        assert_eq!(error.status, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn draft_package_routes_serve_only_the_bounded_in_memory_closure() {
+        let mut state = test_state();
+        let package = ugoite_domain::tool_package::build_tool_package_v1(
+            vec![ugoite_domain::tool_package::ToolPackageInputFile {
+                path: "runtime/index.html".into(),
+                bytes: b"<meta name=\"ugoite-api\" content=\"1\"><form></form>".to_vec(),
+            }],
+            "index.html",
+        )
+        .expect("draft Package is valid");
+        state.launch.package_reference.root_digest = package.root_digest.to_string();
+        state.launch.read_only = true;
+        state.launch.draft_preview = true;
+        state.launch.draft_package = Some(Arc::new(package.clone()));
+
+        let manifest = dispatch_revision_package_bytes(
+            &state,
+            AllowedApi::RevisionPackageManifest,
+            &[
+                "spaces", "space", "tools", "packages", "revision", "manifest",
+            ],
+            Bytes::from(json!({ "entry_id": "tool-entry", "revision_id": "revision" }).to_string()),
+        )
+        .await
+        .expect("draft manifest is served");
+        assert_eq!(manifest, package.manifest_bytes);
+
+        let descriptor = package.descriptors.first().expect("draft file descriptor");
+        let bytes = dispatch_revision_package_bytes(
+            &state,
+            AllowedApi::RevisionPackageBlob,
+            &["spaces", "space", "tools", "packages", "revision", "blob"],
+            Bytes::from(
+                json!({
+                    "entry_id": "tool-entry",
+                    "revision_id": "revision",
+                    "digest": descriptor.digest,
+                })
+                .to_string(),
+            ),
+        )
+        .await
+        .expect("declared draft blob is served");
+        assert_eq!(
+            bytes,
+            b"<meta name=\"ugoite-api\" content=\"1\"><form></form>"
+        );
+
+        let missing = dispatch_revision_package_bytes(
+            &state,
+            AllowedApi::RevisionPackageBlob,
+            &["spaces", "space", "tools", "packages", "revision", "blob"],
+            Bytes::from(
+                json!({
+                    "entry_id": "tool-entry",
+                    "revision_id": "revision",
+                    "digest": format!("sha256:{}", "b".repeat(64)),
+                })
+                .to_string(),
+            ),
+        )
+        .await
+        .expect_err("unknown digest is outside the draft closure");
+        assert_eq!(missing.status, StatusCode::NOT_FOUND);
     }
 
     #[test]
@@ -1236,6 +1551,12 @@ mod tests {
         assert!(cookie.contains("HttpOnly"));
         assert!(cookie.contains("SameSite=Strict"));
         assert!(cookie.contains("Path=/api"));
+        let body = to_bytes(response.into_body(), MAX_REQUEST_BYTES)
+            .await
+            .expect("session exchange response is bounded");
+        let launch: Value = serde_json::from_slice(&body).expect("launch response is JSON");
+        assert_eq!(launch["package_reference"]["package_field_name"], "package");
+        assert!(launch.get("source").is_none());
 
         let mut headers = HeaderMap::new();
         headers.insert(

@@ -1,14 +1,25 @@
 //! Immutable, Space-scoped storage for Tool Package OCI blobs.
 
 use anyhow::{bail, ensure, Context, Result};
+use std::collections::BTreeMap;
 use ugoite_domain::tool_package::{
-    validate_tool_package_v1, verify_tool_package_blob, BuiltToolPackageV1, ToolPackageDigest,
-    ValidatedToolPackageV1, TOOL_PACKAGE_MAX_MANIFEST_BYTES, TOOL_PACKAGE_MAX_TOTAL_BYTES,
+    inspect_tool_package_manifest_v1, validate_tool_package_v1, verify_tool_package_blob,
+    BuiltToolPackageV1, ToolPackageDigest, ValidatedToolPackageV1, TOOL_PACKAGE_MAX_MANIFEST_BYTES,
+    TOOL_PACKAGE_MAX_TOTAL_BYTES,
 };
+use ugoite_domain::tool_runtime_profile::validate_tool_package_runtime_v1;
 
 use crate::{ConditionalWriteOutcome, OpendalStorage, StorageBackend};
 
 const TOOL_PACKAGE_BLOB_DIRECTORY: &str = "tool-packages/blobs/sha256";
+
+/// Exact bytes and metadata for one verified package closure.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StoredToolPackageV1 {
+    pub manifest_bytes: Vec<u8>,
+    pub validated: ValidatedToolPackageV1,
+    pub blobs: BTreeMap<ToolPackageDigest, Vec<u8>>,
+}
 
 /// Storage adapter for one Space's immutable Tool Package blobs.
 ///
@@ -42,6 +53,8 @@ impl ToolPackageStore {
             validated.root_digest == package.root_digest,
             "Tool Package root does not match its manifest bytes"
         );
+        validate_tool_package_runtime_v1(&validated, &package.blobs)
+            .context("validate Tool Package Runtime Profile before storage")?;
 
         for (digest, bytes) in &package.blobs {
             self.put_blob(digest, bytes).await?;
@@ -70,6 +83,32 @@ impl ToolPackageStore {
         Ok(bytes)
     }
 
+    /// Read and verify every blob reachable from an immutable Package root.
+    pub async fn get_package(&self, root: &ToolPackageDigest) -> Result<StoredToolPackageV1> {
+        let manifest_bytes = self.get_manifest(root).await?;
+        let plan = inspect_tool_package_manifest_v1(&manifest_bytes)?;
+        ensure!(
+            &plan.root_digest == root,
+            "Tool Package root does not match the requested digest"
+        );
+        let mut descriptors = plan
+            .descriptors
+            .iter()
+            .map(|descriptor| (descriptor.digest.clone(), descriptor.size))
+            .collect::<BTreeMap<_, _>>();
+        descriptors.insert(plan.config_digest, plan.config_size);
+        let mut blobs = BTreeMap::new();
+        for (digest, size) in descriptors {
+            blobs.insert(digest.clone(), self.get_blob(&digest, size).await?);
+        }
+        let validated = validate_tool_package_v1(&manifest_bytes, &blobs)?;
+        Ok(StoredToolPackageV1 {
+            manifest_bytes,
+            validated,
+            blobs,
+        })
+    }
+
     /// Read a config or file blob and verify it against the supplied descriptor size.
     pub async fn get_blob(
         &self,
@@ -88,6 +127,23 @@ impl ToolPackageStore {
         verify_tool_package_blob(digest, expected_size, &bytes)
             .context("stored Tool Package blob failed integrity verification")?;
         Ok(bytes)
+    }
+
+    /// Store one declared blob after verifying both its size and digest.
+    /// Callers must check that the digest belongs to the frozen manifest plan.
+    pub async fn put_declared_blob(
+        &self,
+        digest: &ToolPackageDigest,
+        expected_size: u64,
+        bytes: &[u8],
+    ) -> Result<()> {
+        ensure!(
+            expected_size <= TOOL_PACKAGE_MAX_TOTAL_BYTES as u64,
+            "Tool Package blob exceeds the package size limit"
+        );
+        verify_tool_package_blob(digest, expected_size, bytes)
+            .context("uploaded Tool Package blob failed descriptor verification")?;
+        self.put_blob(digest, bytes).await
     }
 
     async fn put_blob(&self, digest: &ToolPackageDigest, bytes: &[u8]) -> Result<()> {
@@ -190,6 +246,10 @@ mod tests {
             store.get_manifest(&package.root_digest).await?,
             package.manifest_bytes
         );
+        let stored = store.get_package(&package.root_digest).await?;
+        assert_eq!(stored.validated.root_digest, package.root_digest);
+        assert_eq!(stored.manifest_bytes, package.manifest_bytes);
+        assert_eq!(stored.blobs, package.blobs);
 
         for descriptor in &package.descriptors {
             assert_eq!(

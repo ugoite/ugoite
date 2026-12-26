@@ -10,6 +10,7 @@ import {
 } from "./host";
 import type { McpHost, McpRequest, McpResult } from "./mcp";
 import type { ModelHost, ModelRequest, ModelResult } from "./model";
+import { type KonaseToolWork, toolWorkFileUri } from "./tool-work";
 
 const invokeKonaseOriginal = protocol.invokeKonase;
 
@@ -209,6 +210,168 @@ class FailAfterSaveMcp extends ScriptedMcp {
     return await super.callMcp(request, workId);
   }
 }
+
+const toolWorkFixture = () => {
+  const path = "runtime/index.html";
+  const encoder = new TextEncoder();
+  let snapshot = {
+    version: 0,
+    files: new Map([
+      [path, encoder.encode("<p>Selected</p>")],
+      ["source/other.md", encoder.encode("Unselected Work file")],
+    ]) as ReadonlyMap<string, Uint8Array>,
+  };
+  const work: KonaseToolWork = {
+    spaceId: "space-a",
+    snapshot: () => snapshot,
+    replaceFiles(version, files) {
+      if (version !== snapshot.version) return false;
+      snapshot = { version: version + 1, files };
+      return true;
+    },
+  };
+  return { path, work, encoder };
+};
+
+describe("Konase Tool authoring host", () => {
+  it("requires Context send and one local file approval while keeping Knowledge unchanged", async () => {
+    const { path, work } = toolWorkFixture();
+    const model = new ScriptedModel([
+      {
+        request_id: "",
+        tool_calls: [{ id: "read", name: "tool_work_read", arguments: { path } }],
+      },
+      {
+        request_id: "",
+        tool_calls: [{
+          id: "edit",
+          name: "tool_work_update",
+          arguments: { path, content: "<p>Edited</p>" },
+        }],
+      },
+      { request_id: "", text: "Work updated", tool_calls: [] },
+    ]);
+    const mcp = new ScriptedMcp();
+    let resolvePreview!: (value: WritePreview) => void;
+    const approval = new Promise<WritePreview>((resolve) => {
+      resolvePreview = resolve;
+    });
+    const host = new KonaseHost({
+      model, mcp, spaceId: "space-a", toolWork: work,
+      onConfirmationRequired: resolvePreview,
+    });
+    await expect(host.submit("Edit")).rejects.toThrow(/review/i);
+    const preview = await host.previewSelectedContext("Edit", [toolWorkFileUri(path)]);
+    expect(preview.resources).toEqual([{ uri: toolWorkFileUri(path), content: "<p>Selected</p>" }]);
+    expect(model.requests).toEqual([]);
+    const pending = host.sendSelectedContext(preview.id);
+    const proposal = await approval;
+    expect(proposal.file).toEqual({
+      action: "update", path, before: "<p>Selected</p>", after: "<p>Edited</p>",
+    });
+    expect(work.snapshot()?.version).toBe(0);
+    expect(model.requests[0].tools.map(({ name }) => name).sort()).toEqual([
+      "tool_work_create", "tool_work_delete", "tool_work_list", "tool_work_move",
+      "tool_work_read", "tool_work_snapshot", "tool_work_update",
+    ]);
+    expect(JSON.stringify(model.requests[1])).toContain("<p>Selected</p>");
+    expect(JSON.stringify(model.requests)).not.toContain("Unselected Work file");
+    expect(host.resolveConfirmation(proposal.requestId, true)).toBe(true);
+    expect(await pending).toMatchObject({ knowledge: "unchanged", undoAvailable: false });
+    expect(work.snapshot()?.version).toBe(1);
+    expect(mcp.calls).toEqual([]);
+    expect(host.resolveConfirmation(proposal.requestId, true)).toBe(false);
+  });
+
+  it.each(["move", "delete"] as const)(
+    "holds a proposed %s until approved and preserves the file when denied",
+    async (action) => {
+      const { path, work } = toolWorkFixture();
+      const destination = "runtime/renamed.html";
+      const mcp = new ScriptedMcp();
+      let reviewed: {
+        proposal: WritePreview;
+        pathPresent: boolean;
+        destinationPresent: boolean;
+      } | undefined;
+      const host = new KonaseHost({
+        model: new ScriptedModel([{
+          request_id: "",
+          tool_calls: [{
+            id: action,
+            name: `tool_work_${action}`,
+            arguments: action === "move" ? { path, destination } : { path },
+          }],
+        }, { request_id: "", text: "Work updated", tool_calls: [] }]),
+        mcp,
+        spaceId: "space-a",
+        toolWork: work,
+        onConfirmationRequired(proposal) {
+          reviewed = {
+            proposal,
+            pathPresent: work.snapshot()?.files.has(path) === true,
+            destinationPresent: work.snapshot()?.files.has(destination) === true,
+          };
+          host.resolveConfirmation(proposal.requestId, action === "move");
+        },
+      });
+      const preview = await host.previewSelectedContext("Edit", [toolWorkFileUri(path)]);
+      if (action === "move") {
+        await expect(host.sendSelectedContext(preview.id)).resolves.toMatchObject({
+          knowledge: "unchanged",
+        });
+        expect(work.snapshot()?.files.has(path)).toBe(false);
+        expect(work.snapshot()?.files.has(destination)).toBe(true);
+      } else {
+        await expect(host.sendSelectedContext(preview.id)).rejects.toThrow(/not approved/i);
+        expect(work.snapshot()?.files.has(path)).toBe(true);
+      }
+      expect(reviewed).toMatchObject({
+        proposal: { file: { action, path } },
+        pathPresent: true,
+        destinationPresent: false,
+      });
+      expect(mcp.requests).toEqual([]);
+    },
+  );
+
+  it("rejects changed Work before sending and rejects a stale proposal after approval", async () => {
+    const { path, work, encoder } = toolWorkFixture();
+    const model = new ScriptedModel([{
+      request_id: "",
+      tool_calls: [{
+        id: "edit",
+        name: "tool_work_update",
+        arguments: { path, content: "<p>AI</p>" },
+      }],
+    }]);
+    let resolvePreview!: (value: WritePreview) => void;
+    const approval = new Promise<WritePreview>((resolve) => {
+      resolvePreview = resolve;
+    });
+    const host = new KonaseHost({
+      model, mcp: new ScriptedMcp(), spaceId: "space-a", toolWork: work,
+      onConfirmationRequired: resolvePreview,
+    });
+    const edit = (value: string) => {
+      const snapshot = work.snapshot()!;
+      const next = new Map(snapshot.files);
+      next.set(path, encoder.encode(value));
+      expect(work.replaceFiles(snapshot.version, next)).toBe(true);
+    };
+    const stale = await host.previewSelectedContext("Edit", [toolWorkFileUri(path)]);
+    edit("<p>Human 1</p>");
+    await expect(host.sendSelectedContext(stale.id)).rejects.toThrow(/work changed/i);
+    expect(model.requests).toEqual([]);
+    const fresh = await host.previewSelectedContext("Edit", [toolWorkFileUri(path)]);
+    const pending = host.sendSelectedContext(fresh.id);
+    const proposal = await approval;
+    edit("<p>Human 2</p>");
+    expect(host.resolveConfirmation(proposal.requestId, true)).toBe(true);
+    await expect(pending).rejects.toThrow(/work changed/i);
+    expect(new TextDecoder().decode(work.snapshot()?.files.get(path))).toBe("<p>Human 2</p>");
+  });
+});
 
 describe("Konase browser host", () => {
   it("previews only selected portable Context and starts the model only after confirmation", async () => {

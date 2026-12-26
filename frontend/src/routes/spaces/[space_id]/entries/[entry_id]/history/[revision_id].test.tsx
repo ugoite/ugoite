@@ -162,20 +162,20 @@ describe("entry revision review route", () => {
         name: "Tool",
         version: 2,
         template: "",
+        tool_package_profile: 1,
         allow_extra_attributes: "deny",
         fields: {
           Source: {
             type: "string",
             required: true,
-            semantic_role: "ugoite.tool.html",
+            semantic_role: "ugoite.tool.package",
           },
         },
       },
       operation: "upsert",
       markdown: "",
       fields: {
-        Source:
-          '<meta name="ugoite-api" content="1"><script>tool.ui.on("click", "run", () => {})</script>',
+        Source: `sha256:${"a".repeat(64)}`,
       },
     });
     render(() => <SpaceEntryRevisionRoute />);

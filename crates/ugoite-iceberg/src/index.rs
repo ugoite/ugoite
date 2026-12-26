@@ -3943,6 +3943,7 @@ mod tests {
                 field(101, "status", FieldType::String),
                 field(102, "score", FieldType::Integer),
             ],
+            tool_package_profile: None,
             allow_extra_attributes: false,
             extension_metadata: BTreeMap::new(),
         }

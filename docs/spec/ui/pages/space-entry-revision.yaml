@@ -38,7 +38,7 @@ components:
         copy: exact-value
       restore: confirmed append-only action
       open_tool:
-        visible_when: exact-revision-is-html-tool
+        visible_when: exact-revision-has-valid-tool-package-reference
         source: selected revision and its historical Form definition
         mode: read-only
         restores_revision: false
