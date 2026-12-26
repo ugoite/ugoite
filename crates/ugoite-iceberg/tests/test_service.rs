@@ -118,6 +118,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
             "cli",
         )
         .await?;
+    let tool_entry_id = tool["id"].as_str().expect("Tool Entry ID").to_owned();
     assert_eq!(
         tool["fields"]["Package"],
         package.root_digest.to_string(),
@@ -130,7 +131,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     let context = service
         .open_tool_run_local(
             &space_id,
-            "local-tool",
+            &tool_entry_id,
             &tool_revision_id,
             ToolAccessScope::Caller,
         )
@@ -215,7 +216,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     let restricted_context = service
         .open_tool_run_local(
             &space_id,
-            "local-tool",
+            &tool_entry_id,
             &tool_revision_id,
             ToolAccessScope::Restricted {
                 forms: BTreeMap::from([(
@@ -297,7 +298,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
             .expect("Tool Change was published");
         assert_eq!(change["change"]["actor_principal_id"], "cli");
         assert_eq!(change["change"]["source"]["kind"], "tool");
-        assert_eq!(change["change"]["source"]["entry_id"], "local-tool");
+        assert_eq!(change["change"]["source"]["entry_id"], tool_entry_id);
         assert_eq!(change["change"]["source"]["revision_id"], tool_revision_id);
     }
 
@@ -315,7 +316,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
             tool_form_id,
             tool_form_version,
             &newer_package,
-            Some("local-tool"),
+            Some(&tool_entry_id),
             Some(&tool_revision_id),
             BTreeMap::new(),
             None,
@@ -327,7 +328,7 @@ async fn local_tool_run_scopes_operations_and_keeps_change_source_provenance() -
     let historical = service
         .open_tool_run_local(
             &space_id,
-            "local-tool",
+            &tool_entry_id,
             &tool_revision_id,
             ToolAccessScope::Caller,
         )
