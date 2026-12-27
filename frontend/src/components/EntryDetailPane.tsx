@@ -1934,7 +1934,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                   role="alert"
                   tabindex="-1"
                 >
-                  <p class="font-semibold">{error().title}</p>
+                  <p class="font-medium">{error().title}</p>
                   <ul class="mt-2 list-disc pl-5 space-y-1">
                     <For each={error().items}>{(item) => <li>{item}</li>}</For>
                   </ul>
@@ -1950,7 +1950,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                 <Show when={serverRevisionId()} fallback={conflictMessage()}>
                   {(_revision) => (
                     <div class="ui-stack-sm">
-                      <p class="font-semibold">
+                      <p class="font-medium">
                         {t("entryDetail.conflictHeading")}
                       </p>
                       <p>{t("entryDetail.conflictBody")}</p>
@@ -1989,7 +1989,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                                 "entryDetail.conflictLocalHeading",
                               )}
                             >
-                              <h3 class="text-sm font-semibold">
+                              <h3 class="text-sm font-medium">
                                 {t("entryDetail.conflictLocalHeading")}
                               </h3>
                               <Show
@@ -2024,7 +2024,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                                 "entryDetail.conflictLatestHeading",
                               )}
                             >
-                              <h3 class="text-sm font-semibold">
+                              <h3 class="text-sm font-medium">
                                 {t("entryDetail.conflictLatestHeading")}
                               </h3>
                               <FieldValuesView

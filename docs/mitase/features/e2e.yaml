@@ -20,8 +20,8 @@ features:
           server-delivery: spec:FEAT-E2E-001#target.pwa-worker-scope-header
         kind: custom
   FEAT-E2E-002:
-    description: Connect the fixed v5 surface palette, operating system color mode, Starlight docsite shell, repository
-      documentation sources, and exact browser/unit evidence.
+    description: Connect Material Design 3 semantic color roles, operating system color mode, Starlight docsite shell,
+      repository documentation sources, and exact browser/unit evidence.
     targets:
       docsite-config: docsite/astro.config.mjs
       fixed-palette: frontend/src/themes/registry.test.ts

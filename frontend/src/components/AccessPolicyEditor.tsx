@@ -137,7 +137,7 @@ export function AccessPolicyEditor(props: {
 
   return (
     <section class="ui-card ui-stack-sm">
-      <h2 class="text-lg font-semibold">{t("accessPolicy.heading")}</h2>
+      <h2 class="text-lg font-medium">{t("accessPolicy.heading")}</h2>
       <Show when={policy.error}>
         <div class="ui-alert ui-alert-error" role="alert">
           <p>

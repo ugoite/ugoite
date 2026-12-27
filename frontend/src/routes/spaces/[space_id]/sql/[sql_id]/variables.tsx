@@ -102,7 +102,7 @@ export default function SpaceQueryVariablesRoute() {
       </Show>
       <Show when={entry()}>
         <div class="settingsMain surface">
-          <h2 class="text-lg font-semibold">{t("sqlPage.variables")}</h2>
+          <h2 class="text-lg font-medium">{t("sqlPage.variables")}</h2>
           <div class="ui-stack-sm">
             <For each={variables()}>
               {(variable, index) => {

@@ -1,16 +1,14 @@
 policies:
   POL-UI-002:
-    description: 'Each piece of information has one visible owner on a surface.
+    description: 'Each piece of information has one visible owner and surfaces avoid helper copy.
 
 
       A surface gives each piece of information one visible owner. Context already established by shell navigation,
       a heading, selected object, or field label is not restated through another heading, eyebrow, explanation,
-      placeholder, action label, or shortcut. A second presentation is appropriate only when it communicates a distinct
-      operation, state, or subject.'
-    statement: Each piece of information on a surface has one visible owner. Context established by shell navigation,
-      a heading, a selected object, or a field label is not restated by another heading, eyebrow, explanation, placeholder,
-      action label, or shortcut; a second presentation is permitted only when it communicates a distinct operation,
-      state, or subject.
+      placeholder, action label, or shortcut. Default surfaces do not add supplemental or instructional copy when
+      the control, icon, or layout communicates the same information. A second presentation is appropriate only when
+      it communicates a distinct operation, required choice, validation error, or operation outcome.'
+    statement: Each piece of information on a surface has one visible owner. Default surfaces avoid supplemental copy when the control or layout already communicates the information; labels, required choices, validation errors, and operation outcomes remain visible when needed.
     level: must
     governed_by:
     - PHIL-INTERACTION-001#principle.structure-before-explanation
@@ -90,13 +88,14 @@ policies:
     - PHIL-INTERACTION-001#principle.structure-before-explanation
     - PHIL-INTERACTION-001#principle.no-decoration
   POL-UI-012:
-    description: 'Surfaces use the fixed surface palette tokens and avoid inline or ad hoc color styling.
+    description: 'Surfaces use Material Design 3 semantic color and state roles.
 
 
-      Surface styling uses the approved fixed palette tokens so light and dark system appearance stays consistent;
-      inline color styles and ad hoc color utilities are not added in surface-aware components.'
-    statement: Surface-aware components use the fixed surface palette tokens and do not add inline color styles
-      or ad hoc color utilities.
+      Surface styling uses the approved Material Design 3 semantic roles for foreground, surface, primary, error,
+      success, warning, outline, and their paired on-colors. State layers, focus treatment, shape, and elevation use
+      shared tokens. Light and dark appearance changes through the role palette; surface-aware components do not add
+      inline color styles, raw color utilities, or feature-owned palette values.'
+    statement: Surface-aware components use shared Material Design 3 semantic color, state, shape, and elevation tokens, with no inline color styles, raw color utilities, or feature-owned palette values.
     level: must
     governed_by:
     - PHIL-INTERACTION-001#principle.no-decoration

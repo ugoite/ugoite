@@ -92,7 +92,7 @@ export default function SpaceAssetsIndexRoute() {
           fallback={
             <Show when={!items.loading}>
               <div class="assetEmpty ui-stack-sm">
-                <h2 class="text-base font-semibold">{t("assetsPage.empty")}</h2>
+                <h2 class="text-base font-medium">{t("assetsPage.empty")}</h2>
                 <p class="text-sm ui-muted">
                   {t("assetsPage.emptyDescription")}
                 </p>

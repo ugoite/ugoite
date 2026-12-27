@@ -237,7 +237,7 @@ export default function SpacesIndexRoute() {
           class="settingsMain surface"
           aria-busy={spaces.loading || undefined}
         >
-          <h2 class="text-lg font-semibold mb-3">
+          <h2 class="text-lg font-medium mb-3">
             {t("spacesPage.availableShort")}
           </h2>
           <Show when={showCreateForm()}>

@@ -8,7 +8,7 @@ describe("markdown preview", () => {
     );
 
     expect(preview).toContain(
-      '<h1 class="text-2xl font-bold mb-2">Preview</h1>',
+      '<h1 class="text-2xl font-medium mb-2">Preview</h1>',
     );
     expect(preview).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
     expect(preview).not.toContain("<img");

@@ -18,12 +18,6 @@ export {
   type RowReferenceSelectProps,
 } from "~/components/fields/RowReferenceSelect";
 export {
-  type SearchableOption,
-  SearchableSelect,
-  type SearchableSelectLabels,
-  type SearchableSelectProps,
-} from "~/components/fields/SearchableSelect";
-export {
   hasRowReferencePicker,
   normalizeRowReferenceTargetForm,
   rowReferenceSuggestionLimit,

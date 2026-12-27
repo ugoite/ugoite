@@ -9,6 +9,11 @@ under `frontend/src/routes`; it does not imply browser-local persistence. The
 global account Security surface is specified in
 `components/account-security.yaml`.
 
+Shared browser color, state, shape, and typography rules are governed by
+Mitase `POL-UI-012` and `POL-UI-013`. Route and component contracts describe
+information ownership and interaction behavior; they do not add feature-owned
+palette or typography variants.
+
 The global `/spaces` list and create surface, including the boundary between
 user-chosen slugs and internal Space UIDs, is specified in
 `components/space-selection.yaml`.

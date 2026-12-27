@@ -2,12 +2,15 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  createUniqueId,
   For,
   Index,
   onCleanup,
   onMount,
   Show,
 } from "solid-js";
+import { ButtonSpinner } from "~/components/ButtonSpinner";
+import { handleDialogKeyDown, useDialogFocus } from "~/components/dialog-focus";
 import { isActiveRequiredField } from "~/lib/entry-validation";
 import { type EntryInputMode } from "~/lib/entry-input";
 import { FieldStack, FieldStackRow } from "~/components/FieldStack";
@@ -20,10 +23,7 @@ import type {
   FormCreatePayload,
   StructuredEntryFields,
 } from "~/lib/types";
-import {
-  isReservedMetadataColumn,
-  RESERVED_METADATA_COLUMNS,
-} from "~/lib/metadata-columns";
+import { isReservedMetadataColumn } from "~/lib/metadata-columns";
 import {
   filterCreatableEntryForms,
   type FormNameValidationIssue,
@@ -34,38 +34,6 @@ import {
 import { TOOL_PACKAGE_SEMANTIC_ROLE } from "~/lib/tool-package";
 
 const TOOL_PACKAGE_FIELD_OPTION = "__ugoite_tool_package__";
-
-const fieldTypeDescriptionKey = (type: string) => {
-  if (type === "string") return "createDialog.form.fieldType.string";
-  if (type === "sql") return "createDialog.form.fieldType.sql";
-  if (type === "markdown") return "createDialog.form.fieldType.markdown";
-  if (type === "double") return "createDialog.form.fieldType.double";
-  if (type === "float") return "createDialog.form.fieldType.float";
-  if (type === "integer") return "createDialog.form.fieldType.integer";
-  if (type === "long") return "createDialog.form.fieldType.long";
-  if (type === "boolean") return "createDialog.form.fieldType.boolean";
-  if (type === "date") return "createDialog.form.fieldType.date";
-  if (type === "time") return "createDialog.form.fieldType.time";
-  if (type === "timestamp") return "createDialog.form.fieldType.timestamp";
-  if (type === "timestamp_tz") return "createDialog.form.fieldType.timestampTz";
-  if (type === "timestamp_ns") return "createDialog.form.fieldType.timestampNs";
-  if (type === "timestamp_tz_ns") {
-    return "createDialog.form.fieldType.timestampTzNs";
-  }
-  if (type === "uuid") return "createDialog.form.fieldType.uuid";
-  if (type === "asset_reference") {
-    return "createDialog.form.fieldType.assetReference";
-  }
-  if (type === "row_reference") {
-    return "createDialog.form.fieldType.rowReference";
-  }
-  if (type === "binary") return "createDialog.form.fieldType.binary";
-  if (type === "list") return "createDialog.form.fieldType.list";
-  if (type === "object_list") return "createDialog.form.fieldType.objectList";
-  return "createDialog.form.fieldType.unknown";
-};
-
-const fieldTypeDescription = (type: string) => t(fieldTypeDescriptionKey(type));
 
 const formatDatetimeLocal = (date: Date) => {
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -208,12 +176,6 @@ const buildFieldIssues = (
   });
   return issues;
 };
-
-const hasReservedMetadataFieldName = (fields: FieldIssueSource[]) =>
-  fields.some((field) => {
-    const trimmed = field.name.trim();
-    return trimmed ? isReservedMetadataColumn(trimmed) : false;
-  });
 
 const formNameValidationMessage = (issue: FormNameValidationIssue) => {
   switch (issue) {
@@ -618,7 +580,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <h2 class="text-lg font-semibold mb-4">
+          <h2 class="text-lg font-medium mb-4">
             {t("createDialog.entry.heading")}
           </h2>
 
@@ -657,7 +619,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                 <Show when={selectedFormDef()}>
                   {(entryForm) => (
                     <div class="ui-card mt-3">
-                      <p class="text-xs font-semibold ui-muted uppercase tracking-wide">
+                      <p class="text-xs font-medium ui-muted uppercase tracking-wide">
                         {t("createDialog.entry.fieldsTitle")}
                       </p>
                       <div class="mt-2 flex flex-wrap gap-2">
@@ -733,7 +695,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
               when={inputMode() === "webform" && webFormFields().length > 0}
             >
               <div class="ui-card">
-                <p class="text-sm font-semibold">
+                <p class="text-sm font-medium">
                   {t("createDialog.entry.formFieldsTitle")}
                 </p>
                 <div class="ui-stack-sm mt-3">
@@ -768,7 +730,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
 
             <Show when={inputMode() === "chat" && chatFields().length > 0}>
               <div class="ui-card">
-                <p class="text-sm font-semibold">
+                <p class="text-sm font-medium">
                   {t("createDialog.entry.chatTitle")}
                 </p>
                 <p class="text-xs ui-muted mt-1">
@@ -919,6 +881,7 @@ export interface CreateFormDialogProps {
  * Dialog for creating a new form.
  */
 export function CreateFormDialog(props: CreateFormDialogProps) {
+  const headingId = `create-form-heading-${createUniqueId()}`;
   const [name, setName] = createSignal("");
   const [fields, setFields] = createSignal<
     Array<
@@ -934,6 +897,7 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
     >
   >([]);
   const [submitError, setSubmitError] = createSignal<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = createSignal(false);
   let inputRef: HTMLInputElement | undefined;
   let dialogRef: HTMLDialogElement | undefined;
   const listItemTypes = createMemo(() =>
@@ -958,48 +922,35 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
     return issue ? formNameValidationMessage(issue) : "";
   });
 
-  const showReservedNameGuidance = createMemo(
-    () =>
-      hasReservedMetadataFieldName(fields()) ||
-      nameValidationIssue() === "reserved",
-  );
-
   const hasFieldIssues = createMemo(() => fieldIssues().size > 0);
+
+  const close = () => {
+    if (!isSubmitting()) props.onClose();
+  };
+
+  useDialogFocus(() => props.open, {
+    dialog: () => dialogRef,
+    initialFocus: () => inputRef,
+    inert: false,
+    onClose: close,
+  });
 
   createEffect(() => {
     if (!props.open) return;
     setSubmitError(null);
   });
 
-  // Handle escape key
   /* v8 ignore start */
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && props.open) {
-      props.onClose();
-    }
-  };
-
-  onMount(() => {
-    if (typeof document !== "undefined") {
-      document.addEventListener("keydown", handleKeyDown);
-    }
-  });
-
-  onCleanup(() => {
-    if (typeof document !== "undefined") {
-      document.removeEventListener("keydown", handleKeyDown);
-    }
-  });
-
   const handleDialogClick = (e: MouseEvent) => {
-    if (e.target === dialogRef) {
-      props.onClose();
+    if (e.target === dialogRef && !isSubmitting()) {
+      close();
     }
   };
   /* v8 ignore stop */
 
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
+    if (isSubmitting()) return;
     const formName = name().trim();
     /* v8 ignore start */
     if (!formName || hasFieldIssues()) return;
@@ -1009,6 +960,7 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
     }
     /* v8 ignore stop */
     setSubmitError(null);
+    setIsSubmitting(true);
 
     const fieldRecord: Record<
       string,
@@ -1068,6 +1020,8 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
           "dashboard.error.failedCreateForm",
         ),
       );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1123,278 +1077,268 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
       <dialog
         ref={dialogRef}
         open
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        tabIndex={-1}
         class="fixed inset-0 z-[70] flex items-center justify-center ui-backdrop w-full h-full"
         onClick={handleDialogClick}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") props.onClose();
-        }}
+        onKeyDown={(event) => handleDialogKeyDown(event, dialogRef, close)}
       >
         <div
           class="ui-dialog ui-dialog-form flex flex-col"
           role="document"
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
         >
-          <h2 class="text-lg font-semibold mb-4">
+          <h2 id={headingId} class="ui-dialog-title mb-4">
             {t("createDialog.form.heading")}
           </h2>
 
           <form
             onSubmit={handleSubmit}
             class="ui-dialog-form-content"
+            aria-busy={isSubmitting() || undefined}
           >
-            <div class="ui-field">
-              <label class="ui-label" for="form-name">
-                {t("createDialog.form.nameLabel")}
-              </label>
-              <input
-                ref={inputRef}
-                id="form-name"
-                type="text"
-                value={name()}
-                onInput={(e) => {
-                  setSubmitError(null);
-                  setName(e.currentTarget.value);
-                }}
-                placeholder={t("createDialog.form.namePlaceholder")}
-                class="ui-input"
-                classList={{ "ui-input-error": Boolean(nameIssue()) }}
-                aria-invalid={Boolean(nameIssue()) || undefined}
-                aria-describedby={nameIssue()
-                  ? "form-name-help form-name-error"
-                  : "form-name-help"}
-                autofocus
-              />
-              <p id="form-name-help" class="text-xs ui-muted">
-                {t("createDialog.form.nameHelp")}
-              </p>
-              <Show when={nameIssue()}>
-                <span id="form-name-error" class="text-xs ui-text-danger">
-                  {nameIssue()}
-                </span>
-              </Show>
-            </div>
-
-            <div class="ui-stack-sm">
-              <div class="flex justify-between items-center gap-2">
-                <span class="text-sm font-semibold">
-                  {t("createDialog.form.columnsTitle")}
-                </span>
-                <div class="flex flex-wrap justify-end gap-2">
-                  <Show when={fields().length === 0}>
-                    <button
-                      type="button"
-                      onClick={applyToolPreset}
-                      class="ui-button ui-button-secondary ui-button-sm text-xs"
-                    >
-                      {t("createDialog.form.toolPreset")}
-                    </button>
-                  </Show>
-                  <button
-                    type="button"
-                    onClick={addField}
-                    class="ui-button ui-button-secondary ui-button-sm text-xs"
+            <fieldset
+              class="ui-form-editor-fieldset"
+              disabled={isSubmitting()}
+              aria-labelledby={headingId}
+            >
+              <div class="ui-field">
+                <label class="ui-label" for="form-name">
+                  {t("createDialog.form.nameLabel")}
+                </label>
+                <input
+                  ref={inputRef}
+                  id="form-name"
+                  type="text"
+                  value={name()}
+                  onInput={(e) => {
+                    setSubmitError(null);
+                    setName(e.currentTarget.value);
+                  }}
+                  class="ui-input"
+                  classList={{ "ui-input-error": Boolean(nameIssue()) }}
+                  aria-invalid={Boolean(nameIssue()) || undefined}
+                  aria-describedby={nameIssue() ? "form-name-error" : undefined}
+                  autofocus
+                />
+                <Show when={nameIssue()}>
+                  <span
+                    id="form-name-error"
+                    class="ui-text-danger"
+                    role="alert"
                   >
-                    {t("createDialog.form.addColumn")}
-                  </button>
-                </div>
+                    {nameIssue()}
+                  </span>
+                </Show>
               </div>
 
-              <FieldStack label={t("createDialog.form.columnsTitle")}>
-                <Index each={fields()}>
-                  {(field, i) => (
-                    <FieldStackRow class="flex flex-col gap-1">
-                      <div class={columnEditorRowClass}>
-                        <input
-                          type="text"
-                          placeholder={t(
-                            "createDialog.form.columnNamePlaceholder",
-                          )}
-                          value={field().name}
-                          onInput={(e) =>
-                            updateField(i, "name", e.currentTarget.value)}
-                          class={columnNameInputClass}
-                          classList={{ "ui-input-error": fieldIssues().has(i) }}
-                          aria-invalid={fieldIssues().has(i) || undefined}
-                        />
-                        <div class={columnEditorControlsClass}>
-                          <select
-                            aria-label={t("createDialog.form.fieldTypeLabel")}
-                            value={field().toolPackage
-                              ? TOOL_PACKAGE_FIELD_OPTION
-                              : field().type}
-                            onChange={(e) => {
-                              const nextType = e.currentTarget.value;
-                              if (nextType === TOOL_PACKAGE_FIELD_OPTION) {
-                                if (
-                                  fields().some((item, index) =>
-                                    index !== i && item.toolPackage
-                                  )
-                                ) return;
-                                updateField(i, "type", "string");
-                                updateField(i, "toolPackage", true);
-                              } else {
-                                updateField(i, "type", nextType);
-                                updateField(i, "toolPackage", false);
-                              }
+              <div class="ui-stack-sm">
+                <div class="flex justify-between items-center gap-2">
+                  <span class="text-sm font-medium">
+                    {t("createDialog.form.columnsTitle")}
+                  </span>
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <Show when={fields().length === 0}>
+                      <button
+                        type="button"
+                        onClick={applyToolPreset}
+                        class="ui-button ui-button-secondary ui-button-sm"
+                      >
+                        {t("createDialog.form.toolPreset")}
+                      </button>
+                    </Show>
+                    <button
+                      type="button"
+                      onClick={addField}
+                      class="ui-button ui-button-secondary ui-button-sm"
+                    >
+                      {t("createDialog.form.addColumn")}
+                    </button>
+                  </div>
+                </div>
+
+                <FieldStack label={t("createDialog.form.columnsTitle")}>
+                  <Index each={fields()}>
+                    {(field, i) => (
+                      <FieldStackRow class="flex flex-col gap-1">
+                        <div class={columnEditorRowClass}>
+                          <input
+                            id={`create-form-column-name-${i}`}
+                            type="text"
+                            aria-label={t(
+                              "createDialog.form.columnNamePlaceholder",
+                            )}
+                            placeholder={t(
+                              "createDialog.form.columnNamePlaceholder",
+                            )}
+                            value={field().name}
+                            onInput={(e) =>
+                              updateField(i, "name", e.currentTarget.value)}
+                            class={columnNameInputClass}
+                            classList={{
+                              "ui-input-error": fieldIssues().has(i),
                             }}
-                            class={columnTypeSelectClass}
-                            aria-describedby={field().toolPackage
-                              ? undefined
-                              : `create-form-field-type-${i}-description`}
-                          >
-                            <For each={props.columnTypes}>
-                              {(type) => <option value={type}>{type}</option>}
-                            </For>
-                            <option
-                              value={TOOL_PACKAGE_FIELD_OPTION}
-                              disabled={fields().some((item, index) =>
-                                index !== i && item.toolPackage
+                            aria-invalid={fieldIssues().has(i) || undefined}
+                            aria-describedby={fieldIssues().has(i)
+                              ? `create-form-column-name-${i}-error`
+                              : undefined}
+                          />
+                          <div class={columnEditorControlsClass}>
+                            <select
+                              aria-label={t("createDialog.form.fieldTypeLabel")}
+                              value={field().toolPackage
+                                ? TOOL_PACKAGE_FIELD_OPTION
+                                : field().type}
+                              onChange={(e) => {
+                                const nextType = e.currentTarget.value;
+                                if (nextType === TOOL_PACKAGE_FIELD_OPTION) {
+                                  if (
+                                    fields().some((item, index) =>
+                                      index !== i && item.toolPackage
+                                    )
+                                  ) return;
+                                  updateField(i, "type", "string");
+                                  updateField(i, "toolPackage", true);
+                                } else {
+                                  updateField(i, "type", nextType);
+                                  updateField(i, "toolPackage", false);
+                                }
+                              }}
+                              class={columnTypeSelectClass}
+                            >
+                              <For each={props.columnTypes}>
+                                {(type) => <option value={type}>{type}</option>}
+                              </For>
+                              <option
+                                value={TOOL_PACKAGE_FIELD_OPTION}
+                                disabled={fields().some((item, index) =>
+                                  index !== i && item.toolPackage
+                                )}
+                              >
+                                {t("createDialog.form.fieldType.toolPackage")}
+                              </option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => removeField(i)}
+                              class="ui-button ui-button-secondary ui-button-sm"
+                              aria-label={t(
+                                "createDialog.form.removeColumnAria",
                               )}
                             >
-                              {t("createDialog.form.fieldType.toolPackage")}
-                            </option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => removeField(i)}
-                            class="ui-button ui-button-secondary ui-button-sm"
-                            aria-label={t("createDialog.form.removeColumnAria")}
-                          >
-                            ×
-                          </button>
+                              ×
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                      <Show when={!field().toolPackage}>
-                        <p
-                          id={`create-form-field-type-${i}-description`}
-                          class="ml-1 text-xs ui-muted"
-                        >
-                          {fieldTypeDescription(field().type)}
-                        </p>
-                      </Show>
-                      <label class="ml-1 inline-flex items-center gap-2 text-xs ui-muted">
-                        <input
-                          type="checkbox"
-                          checked={field().required}
-                          onChange={(event) =>
-                            updateField(
-                              i,
-                              "required",
-                              event.currentTarget.checked,
-                            )}
-                        />
-                        {t("createDialog.form.requiredLabel")}
-                      </label>
-                      <Show when={field().type === "row_reference"}>
-                        <div class={columnAuxRowClass}>
-                          <span class="text-xs ui-muted">
-                            {t("createDialog.form.targetFormLabel")}
-                          </span>
-                          <FormTargetSelect
-                            label={t("createDialog.form.targetFormLabel")}
-                            value={field().targetForm || ""}
-                            options={props.formNames}
-                            placeholder={t(
-                              "createDialog.form.targetFormPlaceholder",
-                            )}
-                            inputClass={columnAuxInputClass}
-                            onChange={(value) =>
-                              updateField(i, "targetForm", value)}
-                          />
-                        </div>
-                      </Show>
-                      <Show when={field().type === "list"}>
-                        <div class={columnAuxRowClass}>
-                          <span class="text-xs ui-muted">
-                            {t("createDialog.form.listItemTypeLabel")}
-                          </span>
-                          <select
-                            class={columnAuxInputClass}
-                            aria-label={t(
-                              "createDialog.form.listItemTypeLabel",
-                            )}
-                            value={field().itemsType || ""}
+                        <label class="ml-1 inline-flex items-center gap-2 text-sm ui-muted">
+                          <input
+                            type="checkbox"
+                            checked={field().required}
                             onChange={(event) =>
                               updateField(
                                 i,
-                                "itemsType",
-                                event.currentTarget.value,
+                                "required",
+                                event.currentTarget.checked,
                               )}
-                          >
-                            <option value="">
-                              {t("createDialog.form.listItemTypeText")}
-                            </option>
-                            <For each={listItemTypes()}>
-                              {(type) => (
-                                <option value={type}>
-                                  {type === "asset_reference"
-                                    ? t("createDialog.form.listItemTypeAsset")
-                                    : type}
-                                </option>
-                              )}
-                            </For>
-                          </select>
-                        </div>
-                        <Show when={field().itemsType === "row_reference"}>
+                          />
+                          {t("createDialog.form.requiredLabel")}
+                        </label>
+                        <Show when={field().type === "row_reference"}>
                           <div class={columnAuxRowClass}>
-                            <span class="text-xs ui-muted">
+                            <span class="text-sm ui-muted">
                               {t("createDialog.form.targetFormLabel")}
                             </span>
                             <FormTargetSelect
                               label={t("createDialog.form.targetFormLabel")}
-                              value={field().itemsTargetForm || ""}
+                              value={field().targetForm || ""}
                               options={props.formNames}
                               placeholder={t(
                                 "createDialog.form.targetFormPlaceholder",
                               )}
                               inputClass={columnAuxInputClass}
                               onChange={(value) =>
-                                updateField(i, "itemsTargetForm", value)}
+                                updateField(i, "targetForm", value)}
                             />
                           </div>
                         </Show>
-                      </Show>
-                      <Show when={fieldIssues().has(i)}>
-                        <span class="text-xs ui-text-danger">
-                          {fieldIssues().get(i)}
-                        </span>
-                      </Show>
-                    </FieldStackRow>
-                  )}
-                </Index>
-              </FieldStack>
-              <Show when={fields().length === 0}>
-                <p class="text-sm ui-muted">
-                  {t("createDialog.form.noColumnsDefined")}
-                </p>
-              </Show>
-              <Show when={showReservedNameGuidance()}>
-                <div class="ui-alert ui-alert-warning text-xs space-y-1">
-                  <p>
-                    {t("createDialog.form.warning.reservedColumns", {
-                      columns: RESERVED_METADATA_COLUMNS.join(", "),
-                    })}
-                  </p>
-                  <p>
-                    {t("createDialog.form.warning.reservedForms", {
-                      forms: RESERVED_METADATA_CLASSES.join(", "),
-                    })}
-                  </p>
-                  <p>{t("createDialog.form.warning.listFields")}</p>
-                  <p>{t("createDialog.form.warning.booleanFields")}</p>
+                        <Show when={field().type === "list"}>
+                          <div class={columnAuxRowClass}>
+                            <span class="text-sm ui-muted">
+                              {t("createDialog.form.listItemTypeLabel")}
+                            </span>
+                            <select
+                              class={columnAuxInputClass}
+                              aria-label={t(
+                                "createDialog.form.listItemTypeLabel",
+                              )}
+                              value={field().itemsType || ""}
+                              onChange={(event) =>
+                                updateField(
+                                  i,
+                                  "itemsType",
+                                  event.currentTarget.value,
+                                )}
+                            >
+                              <option value="">
+                                {t("createDialog.form.listItemTypeText")}
+                              </option>
+                              <For each={listItemTypes()}>
+                                {(type) => (
+                                  <option value={type}>
+                                    {type === "asset_reference"
+                                      ? t("createDialog.form.listItemTypeAsset")
+                                      : type}
+                                  </option>
+                                )}
+                              </For>
+                            </select>
+                          </div>
+                          <Show when={field().itemsType === "row_reference"}>
+                            <div class={columnAuxRowClass}>
+                              <span class="text-sm ui-muted">
+                                {t("createDialog.form.targetFormLabel")}
+                              </span>
+                              <FormTargetSelect
+                                label={t("createDialog.form.targetFormLabel")}
+                                value={field().itemsTargetForm || ""}
+                                options={props.formNames}
+                                placeholder={t(
+                                  "createDialog.form.targetFormPlaceholder",
+                                )}
+                                inputClass={columnAuxInputClass}
+                                onChange={(value) =>
+                                  updateField(i, "itemsTargetForm", value)}
+                              />
+                            </div>
+                          </Show>
+                        </Show>
+                        <Show when={fieldIssues().has(i)}>
+                          <span
+                            id={`create-form-column-name-${i}-error`}
+                            class="text-sm ui-text-danger"
+                            role="alert"
+                          >
+                            {fieldIssues().get(i)}
+                          </span>
+                        </Show>
+                      </FieldStackRow>
+                    )}
+                  </Index>
+                </FieldStack>
+              </div>
+              <Show when={submitError()}>
+                <div class="ui-alert ui-alert-error text-sm" role="alert">
+                  {submitError()}
                 </div>
               </Show>
-            </div>
-            <Show when={submitError()}>
-              <div class="ui-alert ui-alert-error text-sm" role="alert">
-                {submitError()}
-              </div>
-            </Show>
+            </fieldset>
 
             <div class="ui-dialog-actions pt-4">
               <button
                 type="button"
+                disabled={isSubmitting()}
                 onClick={props.onClose}
                 class="ui-button ui-button-secondary text-sm"
               >
@@ -1402,9 +1346,13 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
               </button>
               <button
                 type="submit"
-                disabled={!name().trim() || hasFieldIssues()}
+                disabled={isSubmitting() || !name().trim() || hasFieldIssues()}
+                aria-busy={isSubmitting() || undefined}
                 class="ui-button ui-button-primary text-sm"
               >
+                <Show when={isSubmitting()}>
+                  <ButtonSpinner />
+                </Show>
                 {t("createDialog.form.create")}
               </button>
             </div>
@@ -1519,6 +1467,7 @@ export interface EditFormDialogProps {
 }
 
 export function EditFormDialog(props: EditFormDialogProps) {
+  const headingId = `edit-form-heading-${createUniqueId()}`;
   const [fields, setFields] = createSignal<
     Array<{
       name: string;
@@ -1534,6 +1483,7 @@ export function EditFormDialog(props: EditFormDialogProps) {
     }>
   >([]);
   const [submitError, setSubmitError] = createSignal<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = createSignal(false);
   let dialogRef: HTMLDialogElement | undefined;
   const listItemTypes = createMemo(() =>
     props.columnTypes.filter((type) =>
@@ -1560,30 +1510,17 @@ export function EditFormDialog(props: EditFormDialogProps) {
       props.entryForm ? isReservedMetadataForm(props.entryForm.name) : false,
     /* v8 ignore stop */
   );
-  const showReservedNameGuidance = createMemo(
-    () => hasReservedMetadataFieldName(fields()) || nameIssue(),
-  );
-
-  /* v8 ignore start */
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && props.open) {
-      props.onClose();
-    }
+  const close = () => {
+    if (!isSubmitting()) props.onClose();
   };
 
-  onMount(() => {
-    if (typeof document !== "undefined") {
-      document.addEventListener("keydown", handleKeyDown);
-    }
+  useDialogFocus(() => props.open, {
+    dialog: () => dialogRef,
+    inert: false,
+    onClose: close,
   });
 
-  onCleanup(() => {
-    if (typeof document !== "undefined") {
-      document.removeEventListener("keydown", handleKeyDown);
-    }
-  });
-  /* v8 ignore stop */
-
+  /* v8 ignore start */
   createEffect(() => {
     /* v8 ignore next */
     if (props.open && props.entryForm) {
@@ -1609,18 +1546,20 @@ export function EditFormDialog(props: EditFormDialogProps) {
 
   /* v8 ignore start */
   const handleDialogClick = (e: MouseEvent) => {
-    if (e.target === dialogRef) {
-      props.onClose();
+    if (e.target === dialogRef && !isSubmitting()) {
+      close();
     }
   };
   /* v8 ignore stop */
 
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
+    if (isSubmitting()) return;
     /* v8 ignore start */
     if (hasFieldIssues() || nameIssue()) return;
     /* v8 ignore stop */
     setSubmitError(null);
+    setIsSubmitting(true);
 
     const fieldRecord = processFields(fields());
 
@@ -1648,6 +1587,8 @@ export function EditFormDialog(props: EditFormDialogProps) {
           "dashboard.error.failedUpdateForm",
         ),
       );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1690,266 +1631,256 @@ export function EditFormDialog(props: EditFormDialogProps) {
       <dialog
         ref={dialogRef}
         open
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        tabIndex={-1}
         class="fixed inset-0 z-[70] flex items-center justify-center ui-backdrop w-full h-full"
         onClick={handleDialogClick}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") props.onClose();
-        }}
+        onKeyDown={(event) => handleDialogKeyDown(event, dialogRef, close)}
       >
         <div
           class="ui-dialog ui-dialog-form flex flex-col"
           role="document"
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
         >
-          <h2 class="text-lg font-semibold mb-4">
+          <h2 id={headingId} class="ui-dialog-title mb-4">
             {t("createDialog.form.editHeading", {
               name: props.entryForm?.name ?? "",
             })}
           </h2>
-          <div class="ui-alert ui-alert-warning text-sm">
-            <p>
-              <strong>{t("createDialog.form.editWarningLabel")}</strong>{" "}
-              {t("createDialog.form.editWarningBody")}
+          <Show when={nameIssue()}>
+            <p class="ui-alert ui-alert-error" role="alert">
+              {t("createDialog.form.warning.reservedFormsEdit", {
+                forms: RESERVED_METADATA_CLASSES.join(", "),
+              })}
             </p>
-          </div>
+          </Show>
 
           <form
             onSubmit={handleSubmit}
             class="ui-dialog-form-content"
+            aria-busy={isSubmitting() || undefined}
           >
-            <div class="ui-stack-sm">
-              <div class="flex justify-between items-center gap-2">
-                <span class="text-sm font-semibold">
-                  {t("createDialog.form.columnsTitle")}
-                </span>
-                <div class="flex flex-wrap justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={addField}
-                    class="ui-button ui-button-secondary ui-button-sm text-xs"
-                  >
-                    {t("createDialog.form.addColumn")}
-                  </button>
+            <fieldset
+              class="ui-form-editor-fieldset"
+              disabled={isSubmitting()}
+              aria-labelledby={headingId}
+            >
+              <div class="ui-stack-sm">
+                <div class="flex justify-between items-center gap-2">
+                  <span class="text-sm font-medium">
+                    {t("createDialog.form.columnsTitle")}
+                  </span>
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={addField}
+                      class="ui-button ui-button-secondary ui-button-sm"
+                    >
+                      {t("createDialog.form.addColumn")}
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <FieldStack label={t("createDialog.form.columnsTitle")}>
-                <Index each={fields()}>
-                  {(field, i) => (
-                    <FieldStackRow class="flex flex-col gap-1 border-b pb-2 mb-2 last:border-0">
-                      <div class={columnEditorRowClass}>
-                        <input
-                          type="text"
-                          placeholder={t(
-                            "createDialog.form.columnNamePlaceholder",
-                          )}
-                          disabled={!field().isNew &&
-                            !!props.entryForm.fields[field().name]}
-                          value={field().name}
-                          onInput={(e) =>
-                            updateField(i, "name", e.currentTarget.value)}
-                          class={columnNameInputClass}
-                          classList={{
-                            "ui-input-error": fieldIssues().has(i) &&
-                              field().isNew,
-                          }}
-                          aria-invalid={fieldIssues().has(i) || undefined}
-                          title={!field().isNew
-                            ? t("createDialog.form.renameHint")
-                            : ""}
-                        />
-                        <div class={columnEditorControlsClass}>
-                          <select
-                            aria-label={t("createDialog.form.fieldTypeLabel")}
-                            value={field().toolPackage
-                              ? TOOL_PACKAGE_FIELD_OPTION
-                              : field().type}
-                            onChange={(e) => {
-                              const nextType = e.currentTarget.value;
-                              if (nextType === TOOL_PACKAGE_FIELD_OPTION) {
-                                if (
-                                  fields().some((item, index) =>
-                                    index !== i && item.toolPackage
-                                  )
-                                ) return;
-                                updateField(i, "type", "string");
-                                updateField(i, "toolPackage", true);
-                              } else {
-                                updateField(i, "type", nextType);
-                                updateField(i, "toolPackage", false);
-                              }
-                            }}
-                            disabled={!field().isNew}
-                            class={columnTypeSelectClass}
-                            aria-describedby={field().toolPackage
-                              ? undefined
-                              : `edit-form-field-type-${i}-description`}
-                          >
-                            <For each={props.columnTypes}>
-                              {(type) => <option value={type}>{type}</option>}
-                            </For>
-                            <option
-                              value={TOOL_PACKAGE_FIELD_OPTION}
-                              disabled={!field().toolPackage}
-                            >
-                              {t("createDialog.form.fieldType.toolPackage")}
-                            </option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => removeField(i)}
-                            disabled={!field().isNew}
-                            class="ui-button ui-button-secondary ui-button-sm"
-                            aria-label={t("createDialog.form.removeColumnAria")}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </div>
-                      <Show when={!field().toolPackage}>
-                        <p
-                          id={`edit-form-field-type-${i}-description`}
-                          class="ml-1 text-xs ui-muted"
-                        >
-                          {fieldTypeDescription(field().type)}
-                        </p>
-                      </Show>
-                      <label class="ml-1 inline-flex items-center gap-2 text-xs ui-muted">
-                        <input
-                          type="checkbox"
-                          checked={field().required}
-                          onChange={(event) =>
-                            updateField(
-                              i,
-                              "required",
-                              event.currentTarget.checked,
-                            )}
-                        />
-                        {t("createDialog.form.requiredLabel")}
-                      </label>
-                      <Show when={field().type === "row_reference"}>
-                        <div class={columnAuxRowClass}>
-                          <span class="text-xs ui-muted">
-                            {t("createDialog.form.targetFormLabel")}
-                          </span>
-                          <FormTargetSelect
-                            label={t("createDialog.form.targetFormLabel")}
-                            value={field().targetForm || ""}
-                            options={props.formNames}
-                            placeholder={t(
-                              "createDialog.form.targetFormPlaceholder",
-                            )}
-                            inputClass={columnAuxInputClass}
-                            onChange={(value) =>
-                              updateField(i, "targetForm", value)}
-                          />
-                        </div>
-                      </Show>
-                      <Show when={field().type === "list"}>
-                        <div class={columnAuxRowClass}>
-                          <span class="text-xs ui-muted">
-                            {t("createDialog.form.listItemTypeLabel")}
-                          </span>
-                          <select
-                            class={columnAuxInputClass}
+                <FieldStack label={t("createDialog.form.columnsTitle")}>
+                  <Index each={fields()}>
+                    {(field, i) => (
+                      <FieldStackRow class="flex flex-col gap-1 border-b pb-2 mb-2 last:border-0">
+                        <div class={columnEditorRowClass}>
+                          <input
+                            id={`edit-form-column-name-${i}`}
+                            type="text"
                             aria-label={t(
-                              "createDialog.form.listItemTypeLabel",
+                              "createDialog.form.columnNamePlaceholder",
                             )}
-                            value={field().itemsType || ""}
-                            disabled={!field().isNew}
+                            placeholder={t(
+                              "createDialog.form.columnNamePlaceholder",
+                            )}
+                            disabled={!field().isNew &&
+                              !!props.entryForm.fields[field().name]}
+                            value={field().name}
+                            onInput={(e) =>
+                              updateField(i, "name", e.currentTarget.value)}
+                            class={columnNameInputClass}
+                            classList={{
+                              "ui-input-error": fieldIssues().has(i) &&
+                                field().isNew,
+                            }}
+                            aria-invalid={fieldIssues().has(i) || undefined}
+                            aria-describedby={fieldIssues().has(i) &&
+                                field().isNew
+                              ? `edit-form-column-name-${i}-error`
+                              : undefined}
+                            title={!field().isNew
+                              ? t("createDialog.form.renameHint")
+                              : ""}
+                          />
+                          <div class={columnEditorControlsClass}>
+                            <select
+                              aria-label={t("createDialog.form.fieldTypeLabel")}
+                              value={field().toolPackage
+                                ? TOOL_PACKAGE_FIELD_OPTION
+                                : field().type}
+                              onChange={(e) => {
+                                const nextType = e.currentTarget.value;
+                                if (nextType === TOOL_PACKAGE_FIELD_OPTION) {
+                                  if (
+                                    fields().some((item, index) =>
+                                      index !== i && item.toolPackage
+                                    )
+                                  ) return;
+                                  updateField(i, "type", "string");
+                                  updateField(i, "toolPackage", true);
+                                } else {
+                                  updateField(i, "type", nextType);
+                                  updateField(i, "toolPackage", false);
+                                }
+                              }}
+                              disabled={!field().isNew}
+                              class={columnTypeSelectClass}
+                            >
+                              <For each={props.columnTypes}>
+                                {(type) => <option value={type}>{type}</option>}
+                              </For>
+                              <option
+                                value={TOOL_PACKAGE_FIELD_OPTION}
+                                disabled={!field().toolPackage}
+                              >
+                                {t("createDialog.form.fieldType.toolPackage")}
+                              </option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => removeField(i)}
+                              disabled={!field().isNew}
+                              class="ui-button ui-button-secondary ui-button-sm"
+                              aria-label={t(
+                                "createDialog.form.removeColumnAria",
+                              )}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                        <label class="ml-1 inline-flex items-center gap-2 text-sm ui-muted">
+                          <input
+                            type="checkbox"
+                            checked={field().required}
                             onChange={(event) =>
                               updateField(
                                 i,
-                                "itemsType",
-                                event.currentTarget.value,
+                                "required",
+                                event.currentTarget.checked,
                               )}
-                          >
-                            <option value="">
-                              {t("createDialog.form.listItemTypeText")}
-                            </option>
-                            <For each={listItemTypes()}>
-                              {(type) => (
-                                <option value={type}>
-                                  {type === "asset_reference"
-                                    ? t("createDialog.form.listItemTypeAsset")
-                                    : type}
-                                </option>
-                              )}
-                            </For>
-                          </select>
-                        </div>
-                        <Show when={field().itemsType === "row_reference"}>
+                          />
+                          {t("createDialog.form.requiredLabel")}
+                        </label>
+                        <Show when={field().type === "row_reference"}>
                           <div class={columnAuxRowClass}>
-                            <span class="text-xs ui-muted">
+                            <span class="text-sm ui-muted">
                               {t("createDialog.form.targetFormLabel")}
                             </span>
                             <FormTargetSelect
                               label={t("createDialog.form.targetFormLabel")}
-                              value={field().itemsTargetForm || ""}
+                              value={field().targetForm || ""}
                               options={props.formNames}
                               placeholder={t(
                                 "createDialog.form.targetFormPlaceholder",
                               )}
                               inputClass={columnAuxInputClass}
                               onChange={(value) =>
-                                updateField(i, "itemsTargetForm", value)}
+                                updateField(i, "targetForm", value)}
                             />
                           </div>
                         </Show>
-                      </Show>
-                      <Show when={fieldIssues().has(i) && field().isNew}>
-                        <span class="text-xs ui-text-danger">
-                          {fieldIssues().get(i)}
-                        </span>
-                      </Show>
-                    </FieldStackRow>
-                  )}
-                </Index>
-              </FieldStack>
-              <Show when={fields().length === 0}>
-                <p class="text-sm ui-muted">
-                  {t("createDialog.form.noColumnsDefined")}
-                </p>
-              </Show>
-              <Show when={showReservedNameGuidance()}>
-                <div class="ui-alert ui-alert-warning text-xs space-y-1">
-                  <p>
-                    {t("createDialog.form.warning.reservedColumns", {
-                      columns: RESERVED_METADATA_COLUMNS.join(", "),
-                    })}
-                  </p>
-                  <Show when={nameIssue()}>
-                    <p>
-                      {t("createDialog.form.warning.reservedFormsEdit", {
-                        forms: RESERVED_METADATA_CLASSES.join(", "),
-                      })}
-                    </p>
-                  </Show>
-                  <p>{t("createDialog.form.warning.listFields")}</p>
-                  <p>{t("createDialog.form.warning.booleanFields")}</p>
-                </div>
-              </Show>
-              <Show when={unsupportedEditChanges().length > 0}>
-                <div class="ui-alert ui-alert-error text-xs" role="alert">
-                  <p>{t("createDialog.form.editIssue.heading")}</p>
-                  <ul class="mt-1 list-disc pl-5">
-                    <For each={unsupportedEditChanges()}>
-                      {(issue) => <li>{issue}</li>}
-                    </For>
-                  </ul>
-                </div>
-              </Show>
-            </div>
-            <Show when={submitError()}>
-              <div class="ui-alert ui-alert-error text-sm" role="alert">
-                {submitError()}
+                        <Show when={field().type === "list"}>
+                          <div class={columnAuxRowClass}>
+                            <span class="text-sm ui-muted">
+                              {t("createDialog.form.listItemTypeLabel")}
+                            </span>
+                            <select
+                              class={columnAuxInputClass}
+                              aria-label={t(
+                                "createDialog.form.listItemTypeLabel",
+                              )}
+                              value={field().itemsType || ""}
+                              disabled={!field().isNew}
+                              onChange={(event) =>
+                                updateField(
+                                  i,
+                                  "itemsType",
+                                  event.currentTarget.value,
+                                )}
+                            >
+                              <option value="">
+                                {t("createDialog.form.listItemTypeText")}
+                              </option>
+                              <For each={listItemTypes()}>
+                                {(type) => (
+                                  <option value={type}>
+                                    {type === "asset_reference"
+                                      ? t("createDialog.form.listItemTypeAsset")
+                                      : type}
+                                  </option>
+                                )}
+                              </For>
+                            </select>
+                          </div>
+                          <Show when={field().itemsType === "row_reference"}>
+                            <div class={columnAuxRowClass}>
+                              <span class="text-sm ui-muted">
+                                {t("createDialog.form.targetFormLabel")}
+                              </span>
+                              <FormTargetSelect
+                                label={t("createDialog.form.targetFormLabel")}
+                                value={field().itemsTargetForm || ""}
+                                options={props.formNames}
+                                placeholder={t(
+                                  "createDialog.form.targetFormPlaceholder",
+                                )}
+                                inputClass={columnAuxInputClass}
+                                onChange={(value) =>
+                                  updateField(i, "itemsTargetForm", value)}
+                              />
+                            </div>
+                          </Show>
+                        </Show>
+                        <Show when={fieldIssues().has(i) && field().isNew}>
+                          <span
+                            id={`edit-form-column-name-${i}-error`}
+                            class="text-sm ui-text-danger"
+                            role="alert"
+                          >
+                            {fieldIssues().get(i)}
+                          </span>
+                        </Show>
+                      </FieldStackRow>
+                    )}
+                  </Index>
+                </FieldStack>
+                <Show when={unsupportedEditChanges().length > 0}>
+                  <div class="ui-alert ui-alert-error text-sm" role="alert">
+                    <p>{t("createDialog.form.editIssue.heading")}</p>
+                    <ul class="mt-1 list-disc pl-5">
+                      <For each={unsupportedEditChanges()}>
+                        {(issue) => <li>{issue}</li>}
+                      </For>
+                    </ul>
+                  </div>
+                </Show>
               </div>
-            </Show>
+              <Show when={submitError()}>
+                <div class="ui-alert ui-alert-error text-sm" role="alert">
+                  {submitError()}
+                </div>
+              </Show>
+            </fieldset>
 
             <div class="ui-dialog-actions pt-4">
               <button
                 type="button"
+                disabled={isSubmitting()}
                 onClick={props.onClose}
                 class="ui-button ui-button-secondary text-sm"
               >
@@ -1957,9 +1888,14 @@ export function EditFormDialog(props: EditFormDialogProps) {
               </button>
               <button
                 type="submit"
-                disabled={hasFieldIssues() || Boolean(nameIssue())}
+                disabled={isSubmitting() || hasFieldIssues() ||
+                  Boolean(nameIssue())}
+                aria-busy={isSubmitting() || undefined}
                 class="ui-button ui-button-primary text-sm"
               >
+                <Show when={isSubmitting()}>
+                  <ButtonSpinner />
+                </Show>
                 {t("createDialog.form.saveChanges")}
               </button>
             </div>
