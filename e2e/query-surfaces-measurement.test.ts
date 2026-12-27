@@ -652,7 +652,7 @@ test("records real two-Space query surface measurements", async ({ page, request
           switchingRequest,
           searchRouteGates.get("inspection")!.reached,
         ]);
-        await page.getByLabel("Space", { exact: true }).selectOption(
+        await page.locator('select[aria-label="Space"]:visible').selectOption(
           secondSpace.space_uid,
         );
         await expect(page).toHaveURL(
@@ -798,7 +798,7 @@ test("records real two-Space query surface measurements", async ({ page, request
         );
         await trigger();
         await pendingRequest;
-        await page.getByLabel("Space", { exact: true }).selectOption(
+        await page.locator('select[aria-label="Space"]:visible').selectOption(
           secondSpace.space_uid,
         );
         await expect(page).toHaveURL(

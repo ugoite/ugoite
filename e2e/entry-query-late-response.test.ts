@@ -527,7 +527,7 @@ test(
         internalSignalForwarded: false,
       });
 
-      await page.getByLabel("Space", { exact: true }).selectOption(
+      await page.locator('select[aria-label="Space"]:visible').selectOption(
         secondSpaceId,
       );
       await expect(page).toHaveURL(new RegExp(`/spaces/${secondSpaceId}/`));
