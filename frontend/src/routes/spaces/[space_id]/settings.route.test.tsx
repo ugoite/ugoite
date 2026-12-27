@@ -202,11 +202,17 @@ describe("SpaceSettingsRoute", () => {
       }])
     );
     render(() => <SpaceSettingsRoute />);
-    expect(await screen.findByText("Member space-1")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("row", { name: /Member space-1/ }),
+    ).toBeInTheDocument();
 
     routeState.setSpaceId!("space-2");
-    expect(await screen.findByText("Member space-2")).toBeInTheDocument();
-    expect(screen.queryByText("Member space-1")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("row", { name: /Member space-2/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("row", { name: /Member space-1/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("binds a storage probe to the Space that rendered the storage form", async () => {
@@ -502,8 +508,7 @@ describe("SpaceSettingsRoute", () => {
       state: "revoked",
     });
     render(() => <SpaceSettingsRoute />);
-    await screen.findAllByText("Bob");
-    const row = screen.getAllByText("Bob")[0].closest("tr")!;
+    const row = await screen.findByRole("row", { name: /Bob/ });
 
     fireEvent.change(row.querySelector("select")!, {
       target: { value: "viewer" },
@@ -516,7 +521,8 @@ describe("SpaceSettingsRoute", () => {
       );
     });
 
-    fireEvent.click(row.querySelector("button")!);
+    const currentRow = await screen.findByRole("row", { name: /Bob/ });
+    fireEvent.click(currentRow.querySelector("button")!);
     const dialog = await screen.findByRole("dialog", {
       name: "Revoke access for Bob?",
     });
@@ -549,9 +555,8 @@ describe("SpaceSettingsRoute", () => {
       role: "editor",
     });
     render(() => <SpaceSettingsRoute />);
-    await screen.findByText("Bob");
+    const row = await screen.findByRole("row", { name: /Bob/ });
 
-    const row = screen.getAllByText("Bob")[0].closest("tr")!;
     const select = row.querySelector("select")!;
     fireEvent.change(select, { target: { value: "editor" } });
 
@@ -606,7 +611,7 @@ describe("SpaceSettingsRoute", () => {
     expect(screen.queryByText("https://ugoite.test/invite-a"))
       .not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Invite" }));
-    expect(await screen.findByText("Failed to invite member."))
+    expect(await screen.findByText(/Failed to invite member/))
       .toBeInTheDocument();
     expect(screen.queryByText("https://ugoite.test/invite-a"))
       .not.toBeInTheDocument();
@@ -662,18 +667,17 @@ describe("SpaceSettingsRoute", () => {
       new Error("offline"),
     );
     render(() => <SpaceSettingsRoute />);
-    await screen.findByText("Bob");
+    await screen.findByRole("row", { name: /Bob/ });
 
-    const row = screen.getAllByText("Bob")[0].closest("tr")!;
+    const row = screen.getByRole("row", { name: /Bob/ });
     const select = row.querySelector("select")!;
     fireEvent.change(select, { target: { value: "viewer" } });
 
     expect(await screen.findByText("Failed to update role."))
       .toBeInTheDocument();
     await waitFor(() =>
-      expect(
-        screen.getAllByText("Bob")[0].closest("tr")!.querySelector("select"),
-      ).toHaveValue("editor")
+      expect(screen.getByRole("row", { name: /Bob/ }).querySelector("select"))
+        .toHaveValue("editor")
     );
   });
 
