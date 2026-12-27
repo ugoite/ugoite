@@ -72,6 +72,20 @@
       "rangeStrategy": "bump"
     },
     {
+      "description": "Skip current-value pin operations that collide with grouped Deno version updates",
+      "matchManagers": [
+        "deno"
+      ],
+      "matchPackageNames": [
+        "@playwright/test",
+        "@solidjs/start"
+      ],
+      "matchUpdateTypes": [
+        "pin"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Pin Deno candidates whose caret ranges would resolve the shared lockfile to held versions",
       "matchManagers": [
         "deno"
