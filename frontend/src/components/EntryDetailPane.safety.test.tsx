@@ -601,4 +601,127 @@ describe("EntryDetailPane safety/recovery", () => {
     expect(dispatchResult).toBe(false);
     expect(event.defaultPrevented).toBe(true);
   });
+
+  it("blocks SPA navigation while an existing Entry save is in flight", async () => {
+    (entryApi.get as ReturnType<typeof vi.fn>).mockResolvedValue(
+      storedEntry(),
+    );
+    const updateMock = entryApi.update as ReturnType<typeof vi.fn>;
+    let resolveSave!: (result: { id: string; revision_id: string }) => void;
+    updateMock.mockImplementationOnce(() =>
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      })
+    );
+
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        entryId={() => "entry-1"}
+        forms={() => [notesForm]}
+        onDeleted={vi.fn()}
+      />
+    ));
+
+    const notes = await screen.findByLabelText("Notes");
+    fireEvent.input(notes, { target: { value: "save is pending" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+
+    let prevented = false;
+    let retryCount = 0;
+    capturedBeforeLeave!({
+      defaultPrevented: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+      retry: () => retryCount++,
+    });
+
+    expect(prevented).toBe(true);
+    expect(retryCount).toBe(0);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    resolveSave({ id: "entry-1", revision_id: "rev-2" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    );
+    expect(notes).toHaveValue("save is pending");
+  });
+
+  it("offers the normal leave choice after an in-flight Entry save fails", async () => {
+    (entryApi.get as ReturnType<typeof vi.fn>).mockResolvedValue(
+      storedEntry(),
+    );
+    const updateMock = entryApi.update as ReturnType<typeof vi.fn>;
+    let rejectSave!: (error: Error) => void;
+    updateMock.mockImplementationOnce(() =>
+      new Promise((_, reject) => {
+        rejectSave = reject;
+      })
+    );
+
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        entryId={() => "entry-1"}
+        forms={() => [notesForm]}
+        onDeleted={vi.fn()}
+      />
+    ));
+
+    const notes = await screen.findByLabelText("Notes");
+    fireEvent.input(notes, { target: { value: "save did not finish" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+
+    let prevented = false;
+    capturedBeforeLeave!({
+      defaultPrevented: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+      retry: vi.fn(),
+    });
+    expect(prevented).toBe(true);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    rejectSave(new Error("request failed"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+    );
+    capturedBeforeLeave!({
+      defaultPrevented: false,
+      preventDefault: vi.fn(),
+      retry: vi.fn(),
+    });
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(notes).toHaveValue("save did not finish");
+  });
+
+  it("does not treat an untouched new Entry as unsaved work", async () => {
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        forms={() => [notesForm]}
+        createForm={() => notesForm}
+        onDeleted={vi.fn()}
+      />
+    ));
+
+    await screen.findByLabelText("Notes");
+    let prevented = false;
+    capturedBeforeLeave!({
+      defaultPrevented: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+      retry: vi.fn(),
+    });
+    const event = new Event("beforeunload", { cancelable: true });
+
+    expect(prevented).toBe(false);
+    expect(window.dispatchEvent(event)).toBe(true);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

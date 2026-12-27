@@ -408,8 +408,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   const shouldProtectUnsavedWork = () =>
     isAuthoringSession() || Boolean(props.entryId?.());
   const hasUnsavedEditorWork = () =>
-    isDirty() || Boolean(pendingToolPublish()) ||
-    (isAuthoringSession() && draftSession.hasDirtyWork());
+    isAuthoringSession()
+      ? draftSession.hasDirtyWork()
+      : Boolean(props.entryId?.()) &&
+        (isDirty() || Boolean(pendingToolPublish()));
   const draftEntry = createMemo<Entry | null>(() => {
     const created = createdEntry();
     if (created) {
@@ -705,6 +707,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     if (!shouldProtectUnsavedWork() || !hasUnsavedEditorWork()) return;
     if (event.defaultPrevented) return;
     event.preventDefault();
+    if (isSaving()) return;
     if (leaveConfirmOpen()) return;
     pendingLeaveRetry = () => event.retry(true);
     setLeaveConfirmOpen(true);

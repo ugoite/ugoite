@@ -75,6 +75,7 @@ requirements:
   REQ-FE-010A:
     statement: Leaving an Entry editor with unsaved edits requires an explicit choice; staying preserves the draft,
       discarding proceeds with navigation, and closing or reloading the browser warns while the edits remain unsaved.
+      SPA navigation is blocked while a save request is in flight.
     governed_by:
     - POL-006#rule.default
     - POL-009#rule.default

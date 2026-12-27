@@ -25,6 +25,7 @@ page:
       cancel: preserve-current-draft
       confirm: discard-and-leave
       document_leave: beforeunload-warning
+      save_in_progress: block-spa-navigation
 components:
   shared:
     - id: space-shell
