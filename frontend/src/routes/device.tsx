@@ -41,9 +41,14 @@ const actionLabel = (action: DeviceAction): string => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const initialUserCode = (value?: string | string[]): string =>
+  typeof value === "string" ? value : value?.[0] ?? "";
+
 export default function DeviceApprovalRoute() {
   const [params] = useSearchParams();
-  const [codeInput, setCodeInput] = createSignal(params.user_code ?? "");
+  const [codeInput, setCodeInput] = createSignal(
+    initialUserCode(params.user_code),
+  );
   const [userCode, setUserCode] = createSignal("");
   const [spaceUidValue, setSpaceUidValue] = createSignal("");
   const [spaces, setSpaces] = createSignal<Space[]>([]);
@@ -171,7 +176,7 @@ export default function DeviceApprovalRoute() {
   };
 
   onMount(() => {
-    const initialCode = params.user_code ?? "";
+    const initialCode = initialUserCode(params.user_code);
     if (initialCode.trim()) void loadPending(initialCode);
   });
 
