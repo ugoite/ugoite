@@ -76,9 +76,9 @@ test.describe("Saved SQL route", () => {
       const response = await queryResponse;
       expect(response.ok(), await response.text()).toBe(true);
 
-      const resultViewport = page.getByRole("region", {
-        name: "SQL results",
-      });
+      const resultViewport = page.locator(
+        ".sql-workspace__results .result-table-viewport",
+      );
       await expect(resultViewport).toBeVisible();
       const layout = await page.evaluate(() => {
         const viewport = document.documentElement.clientWidth;
