@@ -117,6 +117,14 @@ impl TryFrom<&str> for SpaceKey {
     }
 }
 
+impl std::str::FromStr for SpaceKey {
+    type Err = SpaceKeyError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value)
+    }
+}
+
 impl TryFrom<String> for SpaceKey {
     type Error = SpaceKeyError;
 
@@ -246,6 +254,13 @@ mod tests {
         ] {
             assert!(SpaceKey::parse(key).is_err(), "accepted {key:?}");
         }
+    }
+
+    #[test]
+    fn parses_space_keys_through_from_str_and_keeps_try_from() {
+        assert_eq!("meta.json".parse::<SpaceKey>().unwrap(), SpaceKey::meta());
+        assert_eq!(SpaceKey::try_from("meta.json").unwrap(), SpaceKey::meta());
+        assert!("../meta.json".parse::<SpaceKey>().is_err());
     }
 
     #[test]
