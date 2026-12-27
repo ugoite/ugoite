@@ -19,6 +19,13 @@ requirements:
         - POL-013#rule.default
         - POL-014#rule.default
         implements: frontend/src/components/SpaceSettings.tsx#symbol=SpaceSettings
+      edited-connection-result-current:
+        statement: A connection-test result applies only to the URI and endpoint tested; editing either value clears the result and discards a late response for the previous values, and the dedicated test route keeps inputs unavailable until its Space has loaded.
+        governed_by:
+        - POL-UI-009#rule.default
+        implements:
+        - frontend/src/components/SpaceSettings.tsx#symbol=SpaceSettings
+        - frontend/src/routes/spaces/[space_id]/test-connection.tsx#symbol=SpaceTestConnectionRoute
       metadata-edit-guidance:
         statement: Storage settings explain that saved configuration metadata does not move existing data or change
           the backend's current storage root.

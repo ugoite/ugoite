@@ -94,6 +94,44 @@ describe("v5 SpaceSettings", () => {
       })
     );
     expect(screen.getByText("Connection successful (ok)")).toBeInTheDocument();
+
+    fireEvent.input(screen.getByDisplayValue("https://s3-edited.example.com"), {
+      target: { value: "https://s3-final.example.com" },
+    });
+    expect(screen.queryByText("Connection successful (ok)"))
+      .not.toBeInTheDocument();
+  });
+
+  it("discards a connection result when its tested values change in flight", async () => {
+    let finishTest: (result: { status: string }) => void;
+    const test = vi.fn(() =>
+      new Promise<{ status: string }>((resolve) => {
+        finishTest = resolve;
+      })
+    );
+    render(() => (
+      <SpaceSettings
+        space={space}
+        section="storage"
+        onSave={vi.fn()}
+        onTestConnection={test}
+      />
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "Test Connection" }));
+    expect(screen.getByRole("button", { name: "Test Connection" }))
+      .toHaveAttribute("aria-busy", "true");
+    fireEvent.input(screen.getByDisplayValue("s3://bucket/demo"), {
+      target: { value: "s3://bucket/edited" },
+    });
+    finishTest!({ status: "ok" });
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Test Connection" }))
+        .not.toBeDisabled()
+    );
+    expect(screen.queryByText("Connection successful (ok)"))
+      .not.toBeInTheDocument();
   });
   it("clears an S3 endpoint when changing to local storage metadata", async () => {
     const save = vi.fn().mockResolvedValue(undefined);

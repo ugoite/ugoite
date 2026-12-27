@@ -64,6 +64,13 @@ describe("ConfirmDestructiveAction", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it("supports a primary confirmation for a non-destructive action", () => {
+    renderDialog({ confirmTone: "primary" });
+    const confirm = screen.getByRole("button", { name: "Delete entry" });
+    expect(confirm).toHaveClass("ui-button-primary");
+    expect(confirm).not.toHaveClass("ui-button-danger");
+  });
+
   it("dismisses through Escape, Cancel, and the backdrop", async () => {
     const { onClose, setOpen } = renderDialog();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });

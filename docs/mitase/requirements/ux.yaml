@@ -113,6 +113,25 @@ requirements:
         governed_by:
         - POL-UI-007#rule.default
         implements: frontend/src/routes/spaces/[space_id]/settings.tsx
+      member-invitation-result-current:
+        statement: Members shows an invitation URL only with the submitted label and role, clears it when either input changes or another issue begins, and resets the next invite role to Viewer after success.
+        governed_by:
+        - POL-UI-007#rule.default
+        - POL-UI-009#rule.default
+        implements: frontend/src/routes/spaces/[space_id]/settings.tsx
+      member-access-change-confirmation:
+        statement: Owner invitations, role increases, and member revocation require an explicit confirmation naming the affected member and change; editor-to-viewer changes remain immediate and a failed change restores the current role.
+        governed_by:
+        - POL-UI-007#rule.default
+        - POL-UI-009#rule.default
+        implements: frontend/src/routes/spaces/[space_id]/settings.tsx
+      settings-route-space-state-current:
+        statement: Settings only shows data for the route-selected Space, remounts Space-specific form state when the selected Space changes, and binds each save or connection probe to the Space that rendered the form.
+        governed_by:
+        - POL-UI-009#rule.default
+        implements:
+        - frontend/src/routes/spaces/[space_id]/settings.tsx
+        - frontend/src/components/SpaceSettings.tsx#symbol=SpaceSettings
   REQ-UX-ENTRY-001:
     criteria:
       no-decorative-cards:
