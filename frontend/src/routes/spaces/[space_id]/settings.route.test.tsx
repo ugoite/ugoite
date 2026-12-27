@@ -46,6 +46,7 @@ vi.mock("@solidjs/router", async () => {
         return spaceId();
       },
     }),
+    useNavigate: () => () => {},
     useSearchParams: () => [searchParams, setSearchParams],
   };
 });
