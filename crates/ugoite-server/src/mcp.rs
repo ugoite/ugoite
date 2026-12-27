@@ -446,16 +446,14 @@ async fn authenticate(
     let identity = RequestIdentityContext {
         request_identity: RequestIdentity {
             subject: mcp_subject_for_claims(&claims, account_id),
-            actor: claims.actor_principal_id.map_or_else(
-                || {
-                    if is_agent {
-                        Actor::Agent {
-                            agent_id: claims.sub,
-                        }
-                    } else {
-                        Actor::CliDevice {
-                            credential_id: claims.credential_id,
-                        }
+            actor: claims.actor_principal_id.map_or(
+                if is_agent {
+                    Actor::Agent {
+                        agent_id: claims.sub,
+                    }
+                } else {
+                    Actor::CliDevice {
+                        credential_id: claims.credential_id,
                     }
                 },
                 |agent_id| Actor::Agent { agent_id },
