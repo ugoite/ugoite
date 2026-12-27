@@ -245,7 +245,7 @@ export default function SpaceAssetDetailRoute() {
               </p>
             </details>
             <section aria-labelledby="asset-references-title">
-              <h2 id="asset-references-title" class="text-base font-semibold">
+              <h2 id="asset-references-title" class="text-base font-medium">
                 {t("assetDetail.references")}
               </h2>
               <Show

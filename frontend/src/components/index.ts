@@ -7,7 +7,6 @@ export { IconLink } from "./IconLink";
 export { UiIcon } from "./UiIcon";
 export { EntryBrowser } from "./EntryBrowser";
 export { LocalBusyIndicator } from "./LocalBusyIndicator";
-export { CanvasPlaceholder } from "./CanvasPlaceholder";
 export { SpaceSelector } from "./SpaceSelector";
 export { SearchBar } from "./SearchBar";
 export { SpaceSettings } from "./SpaceSettings";

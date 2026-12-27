@@ -1,7 +1,0 @@
-requirements:
-  REQ-UX-SEARCHABLE-001:
-    statement: Candidate and selected Searchable Select values render the option title as visible content and accessible
-      name; the stable option ID is retained in the option and selection callback but is never rendered.
-    governed_by:
-    - POL-UI-005#rule.default
-    implements: frontend/src/components/fields/SearchableSelect.tsx

@@ -26,7 +26,7 @@ requirements:
   REQ-E2E-003:
     criteria:
       dashboard-system-color-mode:
-        statement: The dashboard remains usable with the single approved v5 surface palette under both light and dark
+        statement: The dashboard remains usable with shared Material Design 3 semantic color roles under light and dark
           operating-system preferences; product-specific theme variants are not part of the v0.1 UI contract.
         governed_by:
         - POL-004#rule.default

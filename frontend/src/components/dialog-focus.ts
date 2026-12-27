@@ -15,7 +15,9 @@ export const DIALOG_FOCUSABLE_SELECTOR =
 export function focusableDialogItems(root: HTMLElement): HTMLElement[] {
   return Array.from(
     root.querySelectorAll<HTMLElement>(DIALOG_FOCUSABLE_SELECTOR),
-  ).filter((item) => !item.closest("[hidden], [inert]"));
+  ).filter((item) =>
+    !item.matches(":disabled") && !item.closest("[hidden], [inert]")
+  );
 }
 
 /**

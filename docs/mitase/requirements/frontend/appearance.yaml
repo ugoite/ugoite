@@ -46,12 +46,13 @@ requirements:
   REQ-FE-041:
     criteria:
       fixed-palette:
-        statement: The frontend stylesheet defines the approved v5 concept palette.
+        statement: The frontend stylesheet defines shared Material Design 3 semantic color roles for light and dark modes.
         governed_by:
         - POL-006#rule.default
         - POL-009#rule.default
         - POL-013#rule.default
         - POL-014#rule.default
+        - POL-UI-012#rule.default
         implements: spec:FEAT-E2E-002#target.fixed-palette
       shell-dimensions:
         statement: The frontend stylesheet uses the approved shell dimensions and responsive breakpoint.
@@ -62,7 +63,7 @@ requirements:
         - POL-014#rule.default
         implements: spec:FEAT-E2E-002#target.fixed-palette
       retired-theme-imports:
-        statement: The v5 theme registry does not import retired theme stylesheets.
+        statement: The shared theme stylesheet does not import retired theme stylesheets.
         governed_by:
         - POL-006#rule.default
         - POL-009#rule.default
@@ -70,13 +71,13 @@ requirements:
         - POL-014#rule.default
         implements: spec:FEAT-E2E-002#target.fixed-palette
       system-appearance:
-        statement: Dark mode swaps the approved surfaces and foregrounds while retaining the fixed palette and omitting
-          product-specific theme or accent variants.
+        statement: Dark mode swaps the shared Material Design 3 semantic roles without product-specific theme or accent variants.
         governed_by:
         - POL-006#rule.default
         - POL-009#rule.default
         - POL-013#rule.default
         - POL-014#rule.default
+        - POL-UI-012#rule.default
         implements: spec:FEAT-E2E-002#target.fixed-palette
   REQ-FE-042:
     criteria:

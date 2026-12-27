@@ -273,10 +273,10 @@ describe("SQLWorkspace", () => {
   it("REQ-FE-081: uses 16px inputs and 44px action targets", () => {
     const stylesheet = readFileSync(join(__dirname, "..", "app.css"), "utf8");
     expect(stylesheet).toMatch(
-      /\.sql-workspace \.ui-sql-editor,[\s\S]*?font-size:\s*16px/,
+      /\.sql-workspace \.ui-sql-editor,[\s\S]*?font-size:\s*var\(--ui-type-content\)/,
     );
     expect(stylesheet).toMatch(
-      /\.sql-workspace__variable \.ui-input\s*\{[^}]*font-size:\s*16px/s,
+      /\.sql-workspace__variable \.ui-input\s*\{[^}]*font-size:\s*var\(--ui-type-content\)/s,
     );
     expect(stylesheet).not.toMatch(
       /\.sql-workspace__editor\s*\{[^}]*overflow:\s*hidden/s,

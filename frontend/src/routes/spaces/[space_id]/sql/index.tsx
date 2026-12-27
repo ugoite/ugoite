@@ -154,7 +154,7 @@ export default function SpaceSqlIndexRoute() {
         <section class="sqlHistoryGroup" aria-labelledby="sql-history-title">
           <div class="sqlHistoryHeading">
             <div>
-              <h2 id="sql-history-title" class="text-lg font-semibold">
+              <h2 id="sql-history-title" class="text-lg font-medium">
                 {t("searchPage.searchHistory")}
               </h2>
             </div>

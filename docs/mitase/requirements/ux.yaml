@@ -303,7 +303,7 @@ requirements:
         - POL-UI-007#rule.default
         implements: spec:FEAT-UX-011#target.shared-pagination
   REQ-UX-TYPE-001:
-    statement: Shared page and dialog titles, section headings, action controls, and field labels use the fixed typography scale and weight tokens with normal letter spacing.
+    statement: Shared page and dialog titles, section headings, action controls, and field labels use Material Design 3 type roles, regular or medium weights, and normal letter spacing.
     governed_by:
     - POL-UI-013#rule.default
     implements:

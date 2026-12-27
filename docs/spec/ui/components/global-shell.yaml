@@ -4,6 +4,21 @@ component_group:
   id: global-shell
   title: Global Shell
 components:
+  - id: global-not-found
+    type: route-fallback
+    implementation: frontend/src/routes/[...404].tsx
+    tests: frontend/src/routes/[...404].test.tsx
+    shell: GlobalShell
+    identity: page.notFound
+    recovery_actions:
+      - label: nav.home
+        destination: /
+        style: filled-primary
+      - label: account.docs
+        destination: docs-get-started
+        style: text-primary
+    locale: current-ui-locale
+    supplementary_copy: none
   - id: global-page-error
     type: recoverable-page-error
     implementation: frontend/src/components/AppErrorBoundary.tsx

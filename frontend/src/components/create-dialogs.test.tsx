@@ -44,7 +44,7 @@ describe("CreateFormDialog", () => {
         onSubmit={onSubmit}
       />
     ));
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "ExpenseTool" },
     });
     fireEvent.click(screen.getByText("+ Add Column"));
@@ -72,6 +72,69 @@ describe("CreateFormDialog", () => {
     );
   });
 
+  it("blocks duplicate submissions while the create request is pending", async () => {
+    let resolveSubmit: (() => void) | undefined;
+    const onSubmit = vi.fn(() =>
+      new Promise<void>((resolve) => {
+        resolveSubmit = resolve;
+      })
+    );
+    const { container } = render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "Work" },
+    });
+
+    const submit = screen.getByRole("button", { name: "Create Form" });
+    const dialog = screen.getByRole("dialog");
+    submit.focus();
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByLabelText("Name", { exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "+ Add Column" }))
+      .toBeDisabled();
+    await waitFor(() => expect(dialog).toHaveFocus());
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(dialog).toHaveFocus();
+    fireEvent.submit(container.querySelector("form")!);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    resolveSubmit?.();
+    await waitFor(() => expect(submit).not.toHaveAttribute("aria-busy"));
+  });
+
+  it("returns focus to the submit action when a create request fails", async () => {
+    const onSubmit = vi.fn().mockRejectedValue(new Error("Request failed"));
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "Work" },
+    });
+
+    const submit = screen.getByRole("button", { name: "Create Form" });
+    fireEvent.click(submit);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(submit).toHaveFocus();
+    });
+  });
+
   it("fills editable Tool preset columns without creating the Form", async () => {
     const onSubmit = vi.fn();
     render(() => (
@@ -94,7 +157,7 @@ describe("CreateFormDialog", () => {
     ).toEqual(["Name", "Description", "Tool"]);
     expect(onSubmit).not.toHaveBeenCalled();
 
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "Tools" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
@@ -170,7 +233,7 @@ describe("CreateFormDialog", () => {
     expect(packageOption).toBeDisabled();
   });
 
-  it("#2876: renders the no-columns empty state as plain FieldStack-adjacent text without card chrome", () => {
+  it("keeps the empty Form editor action-first without empty-state copy or card chrome", () => {
     const { container } = render(() => (
       <CreateFormDialog
         open={true}
@@ -181,9 +244,9 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    const empty = screen.getByText("No columns defined");
-    expect(empty.tagName).toBe("P");
-    expect(empty).toHaveClass("ui-muted");
+    expect(screen.queryByText("No columns defined")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Add Column" }))
+      .toBeInTheDocument();
     expect(container.querySelector(".ui-card")).toBeNull();
   });
 
@@ -217,7 +280,7 @@ describe("CreateFormDialog", () => {
     ));
 
     // Enter entryForm name
-    const nameInput = screen.getByPlaceholderText("e.g. Meeting, Task");
+    const nameInput = screen.getByLabelText("Name", { exact: true });
     fireEvent.input(nameInput, { target: { value: "TestForm" } });
 
     // Add a column
@@ -243,7 +306,7 @@ describe("CreateFormDialog", () => {
     expect(document.activeElement).toBe(columnInput);
   });
 
-  it("explains selected field types and connects the guidance to the control", async () => {
+  it("keeps field type selection clear without helper copy", async () => {
     render(() => (
       <CreateFormDialog
         open={true}
@@ -261,33 +324,53 @@ describe("CreateFormDialog", () => {
     ));
 
     fireEvent.click(screen.getByText("+ Add Column"));
-    const type = screen.getByRole("combobox", { name: "Field type" });
-    expect(type).toHaveAttribute(
-      "aria-describedby",
-      "create-form-field-type-0-description",
-    );
-    expect(screen.getByText("Short text such as a name or status."))
+    expect(screen.getByRole("textbox", { name: "Column Name" }))
       .toBeInTheDocument();
+    const type = screen.getByRole("combobox", { name: "Field type" });
+    expect(type).not.toHaveAttribute("aria-describedby");
+    expect(type).toHaveValue("string");
 
     fireEvent.change(type, { target: { value: "markdown" } });
-    expect(screen.getByText("Long-form text with Markdown formatting."))
-      .toBeInTheDocument();
+    expect(type).toHaveValue("markdown");
 
     fireEvent.change(type, { target: { value: "row_reference" } });
-    expect(screen.getByText("An entry ID from the selected target Form."))
-      .toBeInTheDocument();
+    expect(type).toHaveValue("row_reference");
     expect(screen.getByPlaceholderText("e.g. Project")).toBeInTheDocument();
 
     fireEvent.change(type, { target: { value: "date" } });
-    expect(screen.getByText("A calendar date without a time."))
-      .toBeInTheDocument();
+    expect(type).toHaveValue("date");
 
     fireEvent.change(type, { target: { value: "timestamp_tz" } });
-    expect(screen.getByText("A date and time with timezone information."))
-      .toBeInTheDocument();
+    expect(type).toHaveValue("timestamp_tz");
   });
 
-  it("explains the accepted formats for complex field types", async () => {
+  it("names the dialog and traps keyboard focus until it closes", async () => {
+    const onClose = vi.fn();
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={onClose}
+        onSubmit={vi.fn()}
+      />
+    ));
+
+    const dialog = screen.getByRole("dialog", { name: "Create New Form" });
+    const nameInput = screen.getByLabelText("Name", { exact: true });
+    fireEvent.input(nameInput, { target: { value: "Work" } });
+    const submit = screen.getByRole("button", { name: "Create Form" });
+    await waitFor(() => expect(document.activeElement).toBe(nameInput));
+
+    submit.focus();
+    fireEvent.keyDown(submit, { key: "Tab" });
+    expect(document.activeElement).toBe(nameInput);
+    fireEvent.keyDown(nameInput, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+  });
+
+  it("keeps complex field type selection free of repeated helper copy", async () => {
     render(() => (
       <CreateFormDialog
         open={true}
@@ -301,16 +384,10 @@ describe("CreateFormDialog", () => {
     fireEvent.click(screen.getByText("+ Add Column"));
     const type = screen.getByRole("combobox", { name: "Field type" });
     fireEvent.change(type, { target: { value: "binary" } });
-    expect(
-      screen.getByText("Binary data entered as base64 or hexadecimal text."),
-    ).toBeInTheDocument();
+    expect(type).toHaveValue("binary");
 
     fireEvent.change(type, { target: { value: "object_list" } });
-    expect(
-      screen.getByText(
-        "A JSON list of objects with type, name, and description.",
-      ),
-    ).toBeInTheDocument();
+    expect(type).toHaveValue("object_list");
   });
 
   it("configures scalar and typed-list Asset fields without a target Form", () => {
@@ -326,7 +403,7 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "Samples" },
     });
     fireEvent.click(screen.getByText("+ Add Column"));
@@ -375,7 +452,7 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "TestForm" },
     });
     fireEvent.click(screen.getByText("+ Add Column"));
@@ -403,7 +480,7 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "TestForm" },
     });
     fireEvent.click(screen.getByText("+ Add Column"));
@@ -418,11 +495,9 @@ describe("CreateFormDialog", () => {
     ).not.toBeInTheDocument();
 
     fireEvent.input(columnInput, { target: { value: "id" } });
-    expect(
-      screen.getByText(
-        /Reserved metadata columns are system-owned and cannot be used/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Reserved metadata column name"))
+      .toBeInTheDocument();
+    expect(columnInput).toHaveAttribute("aria-describedby");
 
     fireEvent.input(columnInput, { target: { value: "summary" } });
     expect(
@@ -432,11 +507,8 @@ describe("CreateFormDialog", () => {
     ).not.toBeInTheDocument();
 
     fireEvent.input(columnInput, { target: { value: "id" } });
-    expect(
-      screen.getByText(
-        /Reserved metadata columns are system-owned and cannot be used/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Reserved metadata column name"))
+      .toBeInTheDocument();
   });
 
   it("REQ-FE-055: keeps create-form column inputs readable on narrow layouts", async () => {
@@ -500,7 +572,7 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "NewForm" },
     });
     fireEvent.click(screen.getByText("+ Add Column"));
@@ -531,7 +603,7 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    const nameInput = screen.getByPlaceholderText("e.g. Meeting, Task");
+    const nameInput = screen.getByLabelText("Name", { exact: true });
     fireEvent.input(nameInput, { target: { value: "Audit Notes" } });
 
     expect(screen.getByText(
@@ -561,7 +633,7 @@ describe("CreateFormDialog", () => {
         />
       ));
 
-      fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+      fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
         target: { value: reservedName },
       });
 
@@ -584,7 +656,7 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "ExistingForm" },
     });
 
@@ -610,7 +682,7 @@ describe("CreateFormDialog", () => {
       />
     ));
 
-    fireEvent.input(screen.getByPlaceholderText("e.g. Meeting, Task"), {
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
       target: { value: "NewForm" },
     });
     fireEvent.click(screen.getByText("+ Add Column"));
@@ -1876,6 +1948,37 @@ describe("EditFormDialog", () => {
       .not.toBeInTheDocument();
   });
 
+  it("keeps focus in the edit dialog while a save request is pending", async () => {
+    let resolveSubmit: (() => void) | undefined;
+    const onSubmit = vi.fn(() =>
+      new Promise<void>((resolve) => {
+        resolveSubmit = resolve;
+      })
+    );
+    render(() => (
+      <EditFormDialog
+        open={true}
+        entryForm={mockForm}
+        columnTypes={columnTypes}
+        formNames={[mockForm.name]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+
+    const submit = screen.getByRole("button", { name: "Save Changes" });
+    const dialog = screen.getByRole("dialog");
+    submit.focus();
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(dialog).toHaveFocus());
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(dialog).toHaveFocus();
+
+    resolveSubmit?.();
+    await waitFor(() => expect(submit).not.toHaveAttribute("aria-busy"));
+  });
+
   it("preserves an existing Tool Package semantic role while editing the Form", async () => {
     const onSubmit = vi.fn();
     const toolForm: Form = {
@@ -2237,11 +2340,9 @@ describe("EditFormDialog", () => {
     ).not.toBeInTheDocument();
 
     fireEvent.input(newInput, { target: { value: "id" } });
-    expect(
-      screen.getByText(
-        /Reserved metadata columns are system-owned and cannot be used/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Reserved metadata column name"))
+      .toBeInTheDocument();
+    expect(newInput).toHaveAttribute("aria-describedby");
 
     fireEvent.input(newInput, { target: { value: "summary" } });
     expect(
@@ -2434,5 +2535,9 @@ describe("EditFormDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "フォームの更新に失敗しました",
     );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "変更を保存" }))
+        .toHaveFocus();
+    });
   });
 });

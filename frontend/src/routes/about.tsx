@@ -16,7 +16,7 @@ export default function AboutRedirectRoute() {
 
   return (
     <main class="ui-page text-center mx-auto">
-      <h1 class="max-w-6xl text-4xl sm:text-6xl font-thin uppercase my-10 sm:my-16">
+      <h1 class="max-w-6xl text-4xl sm:text-6xl font-normal uppercase my-10 sm:my-16">
         Ugoite
       </h1>
       <p class="text-base sm:text-xl mb-6 sm:mb-8 ui-muted">

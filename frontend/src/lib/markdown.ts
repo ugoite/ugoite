@@ -13,10 +13,10 @@ export function renderMarkdownPreview(
 ): string {
   const safeContent = escapeHtml(markdown ?? "");
   return safeContent
-    .replace(/^# (.+)$/gm, '<h1 class="text-2xl font-bold mb-2">$1</h1>')
+    .replace(/^# (.+)$/gm, '<h1 class="text-2xl font-medium mb-2">$1</h1>')
     .replace(
       /^## (.+)$/gm,
-      '<h2 class="text-xl font-semibold mb-2 mt-4">$1</h2>',
+      '<h2 class="text-xl font-medium mb-2 mt-4">$1</h2>',
     )
     .replace(
       /^### (.+)$/gm,

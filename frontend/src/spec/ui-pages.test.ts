@@ -80,6 +80,7 @@ const allowedSharedComponentTypes = new Set([
   "query-pagination",
   "read-only-audit-event-table",
   "recoverable-page-error",
+  "route-fallback",
   "resource-access-policy-editor",
   "searchable-entry-picker",
   "select",
@@ -444,7 +445,6 @@ describe("UI spec YAML registry", () => {
       ),
     )
       .toBe(resultTablePath);
-
   });
 
   it("resolves Search results to the shared EntryBrowser component", () => {

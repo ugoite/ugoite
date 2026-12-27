@@ -99,7 +99,7 @@ export function CredentialSettings() {
         aria-labelledby="account-recovery-heading"
       >
         <div>
-          <h2 id="account-recovery-heading" class="text-lg font-semibold">
+          <h2 id="account-recovery-heading" class="text-lg font-medium">
             {t("securityPage.accountRecovery")}
           </h2>
           <p class="ui-muted">{t("securityPage.accountRecoveryDescription")}</p>
@@ -181,7 +181,7 @@ export function CredentialSettings() {
             class="ui-card ui-stack-sm"
             aria-labelledby="external-sign-ins"
           >
-            <h2 id="external-sign-ins" class="text-lg font-semibold">
+            <h2 id="external-sign-ins" class="text-lg font-medium">
               {t("securityPage.externalSignIns")}
             </h2>
             <p class="ui-muted">
@@ -240,7 +240,7 @@ export function CredentialSettings() {
             class="ui-card ui-stack-sm"
             aria-labelledby="bootstrap-passkey"
           >
-            <h2 id="bootstrap-passkey" class="text-lg font-semibold">
+            <h2 id="bootstrap-passkey" class="text-lg font-medium">
               {t("securityPage.bootstrapTitle")}
             </h2>
             <p class="ui-muted">

@@ -39,7 +39,7 @@ features:
     targets:
       form-table: frontend/src/components/FormTable.tsx#symbol=FormTable
   FEAT-FE-011:
-    description: Connect the fixed v5 surface palette, shared surface-token enforcement, and operating-system color
-      mode to exact frontend implementation and verification evidence.
+    description: Connect Material Design 3 semantic color roles, shared surface-token enforcement, and operating-system
+      color mode to exact frontend implementation and verification evidence.
     targets:
       surface-usage-contract: frontend/src/themes/usage.test.ts

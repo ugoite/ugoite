@@ -549,19 +549,19 @@ export default function SpaceSqlDetailRoute() {
                 </Show>
                 <dl class="grid gap-4 text-sm sm:grid-cols-3">
                   <div class="ui-stack-sm">
-                    <dt class="font-semibold">{t("sqlPage.updated")}</dt>
+                    <dt class="font-medium">{t("sqlPage.updated")}</dt>
                     <dd class="ui-muted">
                       {formatDateLabel(data().updated_at)}
                     </dd>
                   </div>
                   <div class="ui-stack-sm">
-                    <dt class="font-semibold">{t("sqlPage.created")}</dt>
+                    <dt class="font-medium">{t("sqlPage.created")}</dt>
                     <dd class="ui-muted">
                       {formatDateLabel(data().created_at)}
                     </dd>
                   </div>
                   <div class="ui-stack-sm">
-                    <dt class="font-semibold">{t("sqlPage.variables")}</dt>
+                    <dt class="font-medium">{t("sqlPage.variables")}</dt>
                     <dd class="ui-muted">
                       {variableCount() === 0 ? t("sqlPage.noVariables") : t(
                         variableCount() === 1
@@ -595,7 +595,7 @@ export default function SpaceSqlDetailRoute() {
                     class="ui-stack-sm"
                     aria-label={t("sqlPage.formBindings")}
                   >
-                    <h2 class="text-sm font-semibold">
+                    <h2 class="text-sm font-medium">
                       {t("sqlPage.formBindings")}
                     </h2>
                     <ul class="list-disc space-y-1 pl-5 text-sm ui-muted">
