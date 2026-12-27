@@ -521,8 +521,14 @@ describe("SpaceSettingsRoute", () => {
       );
     });
 
-    const currentRow = await screen.findByRole("row", { name: /Bob/ });
-    fireEvent.click(currentRow.querySelector("button")!);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("row", { name: /Bob/ }).querySelector("button"),
+      ).toBeEnabled()
+    );
+    fireEvent.click(
+      screen.getByRole("row", { name: /Bob/ }).querySelector("button")!,
+    );
     const dialog = await screen.findByRole("dialog", {
       name: "Revoke access for Bob?",
     });
@@ -673,7 +679,7 @@ describe("SpaceSettingsRoute", () => {
     const select = row.querySelector("select")!;
     fireEvent.change(select, { target: { value: "viewer" } });
 
-    expect(await screen.findByText("Failed to update role."))
+    expect(await screen.findByText(/Failed to update role/))
       .toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole("row", { name: /Bob/ }).querySelector("select"))
