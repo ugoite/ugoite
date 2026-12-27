@@ -192,6 +192,30 @@ requirements:
         governed_by:
         - POL-UI-007#rule.default
         implements: frontend/src/routes/device.tsx
+      device-code-lookup:
+        statement: Device approval accepts a one-time code from the link or a labeled input, presents a localized retryable error after a failed lookup, and blocks approval when the pending response cannot be verified.
+        governed_by:
+        - POL-UI-007#rule.default
+        - POL-UI-009#rule.default
+        - POL-I18N-001#rule.default
+        implements:
+        - frontend/src/routes/device.tsx
+        - docs/spec/ui/components/device-approval.yaml
+      device-space-binding:
+        statement: A device request bound to a Space can only be approved for that accessible Space; when it is unavailable, no alternate Space is substituted and approval remains unavailable.
+        governed_by:
+        - POL-UI-009#rule.default
+        implements:
+        - frontend/src/routes/device.tsx
+        - docs/spec/ui/components/device-approval.yaml
+      device-approval-localization-and-consent:
+        statement: Device request and consent labels resolve in English and Japanese, and granting access uses the primary confirmation tone.
+        governed_by:
+        - POL-I18N-001#rule.default
+        - POL-UI-012#rule.default
+        implements:
+        - frontend/src/routes/device.tsx
+        - docs/spec/ui/components/device-approval.yaml
       login-task-error:
         statement: Login presents one sign-in task and one inline error with recovery actions.
         governed_by:
