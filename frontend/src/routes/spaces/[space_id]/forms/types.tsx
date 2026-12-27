@@ -1,6 +1,7 @@
 import { useParams } from "@solidjs/router";
 import { For, Show } from "solid-js";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { formApi } from "~/lib/ugoite-client";
 import { createResource } from "~/lib/recoverable-resource";
 import { t } from "~/lib/i18n";
@@ -18,11 +19,7 @@ export default function SpaceFormTypesRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenTitle">
-          <h1>{t("formTypesPage.heading")}</h1>
-        </div>
-      </div>
+      <PageHeader title={<h1>{t("formTypesPage.heading")}</h1>} />
 
       {/* Panel-local spinner: loaded types stay mounted on refetch. */}
       <Show when={types.loading}>

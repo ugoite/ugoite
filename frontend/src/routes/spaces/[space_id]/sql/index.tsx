@@ -2,6 +2,7 @@ import { A, useNavigate, useParams } from "@solidjs/router";
 import { createSignal, For, Show } from "solid-js";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import {
   RowList,
   RowListButton,
@@ -60,18 +61,18 @@ export default function SpaceSqlIndexRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenTitle">
-          <h1 id="saved-sql-title">{t("sqlPage.savedSql")}</h1>
-        </div>
-        <A
-          class="btn primary"
-          href={`/spaces/${encodeURIComponent(spaceId())}/sql/new`}
-        >
-          <span aria-hidden="true">+</span>
-          <span class="ui-sr-only">{t("sqlPage.createQuery")}</span>
-        </A>
-      </div>
+      <PageHeader
+        title={<h1 id="saved-sql-title">{t("sqlPage.savedSql")}</h1>}
+        actions={
+          <A
+            class="btn primary"
+            href={`/spaces/${encodeURIComponent(spaceId())}/sql/new`}
+          >
+            <span aria-hidden="true">+</span>
+            <span class="ui-sr-only">{t("sqlPage.createQuery")}</span>
+          </A>
+        }
+      />
       {/* Panel-local spinner: saved rows stay mounted during refetch. */}
       <Show when={queries.loading}>
         <LocalBusyIndicator label={t("sqlPage.loadingSavedSql")} />

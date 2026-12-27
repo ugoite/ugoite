@@ -8,6 +8,7 @@ import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction"
 import { FieldValuesView } from "~/components/fields/FieldValue";
 import { formatDateTimeLabel } from "~/lib/date-format";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import {
   actorDisplayNameLookup,
   resolveActorDisplayName,
@@ -146,13 +147,15 @@ export default function SpaceEntryRevisionRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink
             href={`${entryPath()}/history`}
             label={t("entryRevision.backToHistory")}
           />
-          <div class="screenTitle">
+        }
+        title={
+          <>
             <h1>{t("entryRevision.title")}</h1>
             <Show when={revision()}>
               {(selected) => (
@@ -161,9 +164,9 @@ export default function SpaceEntryRevisionRoute() {
                 </p>
               )}
             </Show>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Panel-local spinner: rendered content stays mounted on refetch. */}
       <Show when={revision.loading}>

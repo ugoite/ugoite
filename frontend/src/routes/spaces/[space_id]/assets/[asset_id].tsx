@@ -3,6 +3,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { ActionIconBar } from "~/components/ActionIconBar";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { formatAssetSize } from "~/lib/asset-reference";
 import { intlLocale, t } from "~/lib/i18n";
@@ -106,16 +107,16 @@ export default function SpaceAssetDetailRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenTitle">
+      <PageHeader
+        title={
           <Show
             when={head()}
             fallback={<h1>{t("assetDetail.heading")}</h1>}
           >
             {(asset) => <h1>{asset().name}</h1>}
           </Show>
-        </div>
-      </div>
+        }
+      />
 
       <Show when={items.loading && !head()}>
         <LocalBusyIndicator label={t("assetDetail.loading")} />

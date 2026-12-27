@@ -3,6 +3,7 @@ import { createEffect, createSignal, Show } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { t } from "~/lib/i18n";
 import { spaceApi } from "~/lib/ugoite-client";
 import type { Space, StorageConnectionConfig } from "~/lib/types";
@@ -144,19 +145,17 @@ export default function SpaceTestConnectionRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink
             href={`/spaces/${
               encodeURIComponent(spaceId())
             }/settings?section=storage`}
             label={t("spaceSettings.backToStorage")}
           />
-          <div class="screenTitle">
-            <h1>{t("spaceSettings.testConnection")}</h1>
-          </div>
-        </div>
-      </div>
+        }
+        title={<h1>{t("spaceSettings.testConnection")}</h1>}
+      />
 
       {/* Panel-local spinner: the form stays mounted during load. */}
       <Show when={space.loading}>

@@ -2,6 +2,7 @@ import { useParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { formatDateTimeLabel } from "~/lib/date-format";
 import {
@@ -107,17 +108,15 @@ export default function SpaceEntryHistoryRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink
             href={entryHref()}
             label={t("entryHistory.backToEntry")}
           />
-          <div class="screenTitle">
-            <h1 id="entry-history-title">{t("entryHistory.title")}</h1>
-          </div>
-        </div>
-      </div>
+        }
+        title={<h1 id="entry-history-title">{t("entryHistory.title")}</h1>}
+      />
       {
         /* Panel-local spinner only: existing rows stay mounted during refetch,
           no visible loading text. */

@@ -53,8 +53,9 @@ describe("/spaces/join", () => {
     expect(screen.getByRole("heading", { name: "Join" })).toBeInTheDocument();
     await waitFor(() =>
       expect(
-        screen.getByRole("heading", { name: "Join" }).parentElement
-          ?.parentElement?.parentElement,
+        screen.getByRole("heading", { name: "Join" }).closest(
+          "[data-authenticated]",
+        ),
       ).toHaveAttribute("data-authenticated", "false")
     );
   });

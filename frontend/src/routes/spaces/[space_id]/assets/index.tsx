@@ -1,6 +1,7 @@
 import { A, useParams } from "@solidjs/router";
 import { For, Show } from "solid-js";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { formatAssetSize } from "~/lib/asset-reference";
 import { intlLocale, t } from "~/lib/i18n";
@@ -49,17 +50,21 @@ export default function SpaceAssetsIndexRoute() {
 
   return (
     <div class="assetInventory" aria-busy={items.loading || undefined}>
-      <h1 class="ui-sr-only" id="assets-files-title">
-        {t("assetsPage.filesHeading")}
-      </h1>
-      <div class="screenHead">
-        <A
-          class="btn primary"
-          href={`/spaces/${encodeURIComponent(spaceId())}/forms`}
-        >
-          {t("assetsPage.upload")}
-        </A>
-      </div>
+      <PageHeader
+        title={
+          <h1 class="ui-sr-only" id="assets-files-title">
+            {t("assetsPage.filesHeading")}
+          </h1>
+        }
+        actions={
+          <A
+            class="btn primary"
+            href={`/spaces/${encodeURIComponent(spaceId())}/forms`}
+          >
+            {t("assetsPage.upload")}
+          </A>
+        }
+      />
 
       {/* Panel-local spinner alongside the list: rows stay mounted. */}
       <Show when={items.loading}>
