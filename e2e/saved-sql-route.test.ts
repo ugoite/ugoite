@@ -47,6 +47,89 @@ test.describe("Saved SQL route", () => {
     expect(output.columns).toEqual(["empty"]);
     expect(output.rows).toEqual([{ empty: [] }]);
   });
+
+  test("REQ-FE-068: SQL editor and results stay within narrow viewports", async ({ page }) => {
+    const sql = Array.from(
+      { length: 12 },
+      (_, index) =>
+        `1 AS mobile_result_column_${String(index + 1).padStart(2, "0")}`,
+    ).join(", ");
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
+        waitUntil: "domcontentloaded",
+      });
+
+      const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+      await editor.fill(`SELECT ${sql}`);
+      await expect(
+        page.getByRole("button", { name: "Run Query", exact: true }),
+      ).toBeEnabled();
+
+      const queryResponse = page.waitForResponse((response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname ===
+          `/api/spaces/${spaceId}/sql/query`
+      );
+      await page.getByRole("button", { name: "Run Query", exact: true })
+        .click();
+      const response = await queryResponse;
+      expect(response.ok(), await response.text()).toBe(true);
+
+      const resultViewport = page.getByRole("region", {
+        name: "SQL results",
+      });
+      await expect(resultViewport).toBeVisible();
+      const layout = await page.evaluate(() => {
+        const viewport = document.documentElement.clientWidth;
+        const surface = document.querySelector<HTMLElement>(".settingsMain");
+        const editor = document.querySelector<HTMLElement>(".ui-sql-editor");
+        const editorScroller = document.querySelector<HTMLElement>(
+          ".ui-sql-editor .cm-scroller",
+        );
+        const results = document.querySelector<HTMLElement>(
+          ".sql-workspace__results .result-table-viewport",
+        );
+        const run = document.querySelector<HTMLElement>(
+          ".sql-workspace__preview-action .btn.primary",
+        );
+        const formAction = document.querySelector<HTMLElement>(
+          ".sql-workspace__actions .icononly",
+        );
+        return {
+          viewport,
+          document: document.documentElement.scrollWidth,
+          surfaceRight: surface?.getBoundingClientRect().right ?? Infinity,
+          editorRight: editor?.getBoundingClientRect().right ?? Infinity,
+          editorClientWidth: editorScroller?.clientWidth ?? 0,
+          editorScrollWidth: editorScroller?.scrollWidth ?? 0,
+          resultRight: results?.getBoundingClientRect().right ?? Infinity,
+          resultClientWidth: results?.clientWidth ?? 0,
+          resultScrollWidth: results?.scrollWidth ?? 0,
+          runRight: run?.getBoundingClientRect().right ?? Infinity,
+          formActionRight: formAction?.getBoundingClientRect().right ??
+            Infinity,
+          formActionWidth: formAction?.getBoundingClientRect().width ?? 0,
+          formActionHeight: formAction?.getBoundingClientRect().height ?? 0,
+        };
+      });
+      expect(layout.document).toBeLessThanOrEqual(layout.viewport + 1);
+      expect(layout.surfaceRight).toBeLessThanOrEqual(layout.viewport + 1);
+      expect(layout.editorRight).toBeLessThanOrEqual(layout.viewport + 1);
+      expect(layout.editorScrollWidth).toBeGreaterThan(
+        layout.editorClientWidth,
+      );
+      expect(layout.resultRight).toBeLessThanOrEqual(layout.viewport + 1);
+      expect(layout.runRight).toBeLessThanOrEqual(layout.viewport + 1);
+      expect(layout.formActionRight).toBeLessThanOrEqual(layout.viewport + 1);
+      expect(layout.formActionWidth).toBeGreaterThanOrEqual(44);
+      expect(layout.formActionHeight).toBeGreaterThanOrEqual(44);
+      expect(layout.resultScrollWidth).toBeGreaterThan(
+        layout.resultClientWidth,
+      );
+    }
+  });
+
   test("REQ-FE-061: saved SQL route shows its empty state and keeps current navigation", async ({ page }) => {
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql`), {
       waitUntil: "domcontentloaded",
