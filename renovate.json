@@ -72,6 +72,17 @@
       "rangeStrategy": "bump"
     },
     {
+      "description": "Pin Deno candidates whose caret ranges would resolve the shared lockfile to held versions",
+      "matchManagers": [
+        "deno"
+      ],
+      "matchPackageNames": [
+        "@playwright/test",
+        "@solidjs/start"
+      ],
+      "rangeStrategy": "pin"
+    },
+    {
       "description": "One daily update group for the GitHub Actions ecosystem",
       "matchManagers": [
         "github-actions"
@@ -152,7 +163,7 @@
       "matchPackageNames": [
         "@astrojs/starlight"
       ],
-      "allowedVersions": "!/^(?:0\\.42\\.(?:[0-9]|1[01])|0\\.43\\.[014])$/"
+      "allowedVersions": "!/^(?:0\\.42\\.(?:[0-9]|1[01])|0\\.43\\.[0134])$/"
     },
     {
       "description": "Exclude observed Playwright versions breaking module loading",
