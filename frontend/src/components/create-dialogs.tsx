@@ -5,8 +5,6 @@ import {
   createUniqueId,
   For,
   Index,
-  onCleanup,
-  onMount,
   Show,
 } from "solid-js";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
@@ -313,26 +311,6 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
     }
     /* v8 ignore stop */
   };
-
-  /* v8 ignore start */
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && props.open) {
-      props.onClose();
-    }
-  };
-
-  onMount(() => {
-    if (typeof document !== "undefined") {
-      document.addEventListener("keydown", handleKeyDown);
-    }
-  });
-
-  onCleanup(() => {
-    if (typeof document !== "undefined") {
-      document.removeEventListener("keydown", handleKeyDown);
-    }
-  });
-  /* v8 ignore stop */
 
   // Reset form and focus when dialog opens
   /* v8 ignore start */
