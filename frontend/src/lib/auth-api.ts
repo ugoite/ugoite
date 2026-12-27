@@ -30,6 +30,21 @@ export type OidcLink = {
   last_used_at?: string | null;
 };
 
+export type PasskeySummary = {
+  credential_id: string;
+  created_at?: string | null;
+  last_used_at?: string | null;
+  rp_id?: string;
+};
+
+export type BrowserSessionSummary = {
+  session_id: string;
+  credential_id?: string | null;
+  created_at?: string | null;
+  last_seen_at?: string | null;
+  revoked_at?: string | null;
+};
+
 export const oidcIssuerLabel = (issuer: string): string => {
   try {
     const url = new URL(issuer);
@@ -319,8 +334,10 @@ export const authApi = {
       { invitation_token: invitationToken },
     );
   },
-  async listPasskeys(): Promise<Array<Record<string, unknown>>> {
-    return await request("/auth/passkeys", { method: "GET" });
+  async listPasskeys(): Promise<PasskeySummary[]> {
+    return await request<PasskeySummary[]>("/auth/passkeys", {
+      method: "GET",
+    });
   },
   async addPasskey(): Promise<void> {
     const challenge = await request<ChallengeEnvelope>("/auth/passkeys/start", {
@@ -355,8 +372,8 @@ export const authApi = {
       method: "DELETE",
     });
   },
-  async listSessions(): Promise<Array<Record<string, unknown>>> {
-    return await protocolFetch("auth.list_sessions");
+  async listSessions(): Promise<BrowserSessionSummary[]> {
+    return await protocolFetch<BrowserSessionSummary[]>("auth.list_sessions");
   },
   async revokeSession(sessionId: string): Promise<void> {
     await protocolFetch("auth.revoke_session", { session_id: sessionId });
