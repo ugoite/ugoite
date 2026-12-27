@@ -302,3 +302,10 @@ requirements:
         governed_by:
         - POL-UI-007#rule.default
         implements: spec:FEAT-UX-011#target.shared-pagination
+  REQ-UX-TYPE-001:
+    statement: Shared page and dialog titles, section headings, action controls, and field labels use the fixed typography scale and weight tokens with normal letter spacing.
+    governed_by:
+    - POL-UI-013#rule.default
+    implements:
+    - frontend/src/app.css
+    verifies: tools/frontend_typography_test.ts#test=REQ-UX-TYPE-001%3A%20shared%20typography%20uses%20restrained%20tokens
