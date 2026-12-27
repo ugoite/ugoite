@@ -45,7 +45,9 @@ function renderRoute(
   formsList: Form[] = [],
   spaceId = "default",
   loadingForms = false,
+  formsError?: unknown,
 ) {
+  const refetchForms = vi.fn();
   render(() => {
     const [forms] = createSignal(formsList);
     return (
@@ -55,7 +57,8 @@ function renderRoute(
           forms: createMemo(forms),
           loadingForms: () => loadingForms,
           columnTypes: () => [],
-          refetchForms: vi.fn(),
+          refetchForms,
+          formsError: () => formsError,
           entryStore: {} as ReturnType<typeof createEntryStore>,
           spaceStore: {} as ReturnType<typeof createSpaceStore>,
         }}
@@ -64,6 +67,7 @@ function renderRoute(
       </EntriesRouteContext.Provider>
     );
   });
+  return refetchForms;
 }
 
 const CREATED_MICROS = 1_772_960_000_000_000;
@@ -174,9 +178,34 @@ describe("/spaces/:space_id/forms/:form_ref/entries", () => {
 
     expect(screen.getByRole("heading", { name: "Missing" }))
       .toBeInTheDocument();
+    const back = screen.getByRole("link", { name: "Back to Forms" });
+    expect(back).toHaveAttribute("href", "/spaces/default/forms");
     expect(screen.getByText(/No such form “Missing”/)).toBeInTheDocument();
     expect(screen.queryByRole("toolbar", { name: "Entry browser" }))
       .not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New Entry" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("shows loading before labeling a Form as unknown", () => {
+    renderRoute([], "default", true, new Error("offline"));
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" }))
+      .not.toBeInTheDocument();
+    expect(screen.queryByText(/No such form/)).not.toBeInTheDocument();
+  });
+
+  it("offers a retry when Form metadata fails to load", () => {
+    const refetchForms = renderRoute(
+      [],
+      "default",
+      false,
+      new Error("offline"),
+    );
+    expect(screen.getByText("Failed to load Forms.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetchForms).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/No such form/)).not.toBeInTheDocument();
   });
 
   it("opens creation with the current Form selected", () => {
@@ -230,5 +259,4 @@ describe("/spaces/:space_id/forms/:form_ref/entries", () => {
       ).length,
     ).toBeGreaterThan(0);
   });
-
 });

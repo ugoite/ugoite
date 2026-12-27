@@ -1,6 +1,8 @@
 import { useNavigate, useParams } from "@solidjs/router";
 import { createEffect, createMemo, Show } from "solid-js";
 import { EntryBrowser } from "~/components/EntryBrowser";
+import { BackLink } from "~/components/BackLink";
+import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import {
   createEntryQueryController,
   type EntryProjection,
@@ -18,6 +20,7 @@ import {
   decodeSpaceSegment,
   spaceEntriesPath,
   spaceEntryPath,
+  spaceFormsPath,
 } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
 
@@ -50,9 +53,11 @@ export default function SpaceFormEntriesPane() {
   const creatableForms = createMemo(() =>
     filterCreatableEntryForms(ctx.forms())
   );
-  const hasCreatableForms = createMemo(() => creatableForms().length > 0);
   const selectedForm = createMemo(() =>
     ctx.forms().find((form) => form.name === formRef())
+  );
+  const selectedCreatableForm = createMemo(() =>
+    creatableForms().find((form) => form.name === formRef())
   );
   const isReservedForm = createMemo(() =>
     formRef() !== "" && isReservedMetadataForm(formRef())
@@ -109,26 +114,48 @@ export default function SpaceFormEntriesPane() {
   return (
     <div class="mx-auto max-w-6xl entriesPage">
       <div class="flex flex-wrap items-center justify-between gap-3 entriesHeader">
+        <BackLink
+          href={spaceFormsPath(spaceId())}
+          label={t("entryPage.backToForms")}
+        />
         <h1 class="ui-page-title">{formRef()}</h1>
       </div>
 
       <div class="mt-6 entriesBody">
-        <Show when={isUnknownForm()}>
+        <Show when={ctx.loadingForms() && !selectedForm()}>
+          <LocalBusyIndicator label={t("entryPage.loadingForm")} />
+        </Show>
+        <Show
+          when={!ctx.loadingForms() && ctx.formsError?.() && !selectedForm()}
+        >
+          <p class="ui-alert ui-alert-error">{t("formsPage.failedLoad")}</p>
+          <button
+            type="button"
+            class="ui-button ui-button-secondary"
+            onClick={() => ctx.refetchForms()}
+          >
+            {t("formsPage.retry")}
+          </button>
+        </Show>
+        <Show
+          when={!ctx.loadingForms() && !ctx.formsError?.() && isUnknownForm()}
+        >
           <p class="text-sm ui-muted">
             {t("entriesPage.unknownFormHint", { form: formRef() })}
           </p>
         </Show>
-        <Show when={!isReservedForm()}>
+        <Show when={!!selectedCreatableForm()?.id}>
           <div class="entriesCreateRow">
             <button
               type="button"
               class="ui-button ui-button-primary text-sm"
-              disabled={!hasCreatableForms()}
               onClick={() =>
                 navigate(
                   spaceEntriesPath(
                     spaceId(),
-                    `/new?form=${encodeURIComponent(formRef())}`,
+                    `/new?form=${
+                      encodeURIComponent(selectedCreatableForm()!.name)
+                    }`,
                   ),
                 )}
               aria-label={t("entryPage.new")}

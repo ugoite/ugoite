@@ -1,17 +1,20 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createStore, reconcile } from "solid-js/store";
 import type { Form, Space } from "~/lib/types";
 import { formApi, spaceApi } from "~/lib/ugoite-client";
 import NewEntryRoute from "./new";
 
-const searchParams: Record<string, string> = {};
+const [searchParams, setSearchParams] = createStore<
+  Partial<Record<string, string>>
+>({});
 const navigate = vi.fn();
 
 vi.mock("@solidjs/router", () => ({
   useNavigate: () => navigate,
   useParams: () => ({ space_id: "default" }),
-  useSearchParams: () => [searchParams, vi.fn()],
+  useSearchParams: () => [searchParams, setSearchParams],
 }));
 vi.mock("~/components/SpaceShell", () => ({
   SpaceShell: (props: { children: unknown }) => <div>{props.children}</div>,
@@ -51,8 +54,20 @@ vi.mock("~/lib/ugoite-client", () => ({
 }));
 
 const forms: Form[] = [
-  { name: "Notes", version: 1, template: "", fields: {}, allow_extra_attributes: "deny" as const },
-  { name: "Meeting", version: 1, template: "", fields: {}, allow_extra_attributes: "deny" as const },
+  {
+    name: "Notes",
+    version: 1,
+    template: "",
+    fields: {},
+    allow_extra_attributes: "deny" as const,
+  },
+  {
+    name: "Meeting",
+    version: 1,
+    template: "",
+    fields: {},
+    allow_extra_attributes: "deny" as const,
+  },
   {
     name: "Typed",
     version: 1,
@@ -76,13 +91,13 @@ const space: Space = {
 describe("NewEntryRoute", () => {
   beforeEach(() => {
     navigate.mockReset();
-    for (const key of Object.keys(searchParams)) delete searchParams[key];
+    setSearchParams(reconcile({}));
     vi.mocked(formApi.list).mockResolvedValue(forms);
     vi.mocked(spaceApi.get).mockResolvedValue(space);
   });
 
   it("reuses the shared editor and prefers the Form requested by the route", async () => {
-    searchParams.form = "Meeting";
+    setSearchParams("form", "Meeting");
     render(() => <NewEntryRoute />);
     await waitFor(() =>
       expect(screen.getByText("Shared entry editor: Meeting"))
@@ -90,16 +105,65 @@ describe("NewEntryRoute", () => {
     );
   });
 
-  it("ignores the legacy configured default and falls back to the first available Form", async () => {
-    searchParams.form = "Missing";
+  it("does not open a different Form when the requested Form is missing", async () => {
+    setSearchParams("form", "Missing");
+    render(() => <NewEntryRoute />);
+    expect(await screen.findByText(/No such form “Missing”/))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/Shared entry editor:/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to Forms" }))
+      .toBeInTheDocument();
+  });
+
+  it("uses the first available Form only when the route has no Form target", async () => {
     render(() => <NewEntryRoute />);
     await waitFor(() =>
-      expect(screen.getByText("Shared entry editor: Notes")).toBeInTheDocument()
+      expect(screen.getByText("Shared entry editor: Notes"))
+        .toBeInTheDocument()
     );
   });
 
+  it("does not use the unscoped fallback for an empty form target", async () => {
+    setSearchParams("form", "");
+    render(() => <NewEntryRoute />);
+    expect(await screen.findByText("The requested Form is unavailable."))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/Shared entry editor:/)).not.toBeInTheDocument();
+  });
+
+  it("shows a distinct unavailable state for an existing noncreatable Form", async () => {
+    setSearchParams("form", "SQL");
+    vi.mocked(formApi.list).mockResolvedValue([{
+      name: "SQL",
+      version: 1,
+      template: "",
+      fields: {},
+      allow_extra_attributes: "deny" as const,
+    }, ...forms]);
+    render(() => <NewEntryRoute />);
+
+    expect(await screen.findByText(/cannot be used for new Entries/))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/Shared entry editor:/)).not.toBeInTheDocument();
+  });
+
+  it("follows a changed route target instead of keeping its prior selection", async () => {
+    render(() => <NewEntryRoute />);
+    expect(await screen.findByText("Shared entry editor: Notes"))
+      .toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Select Meeting" }));
+    expect(screen.getByText("Shared entry editor: Meeting"))
+      .toBeInTheDocument();
+
+    setSearchParams("form", "Missing");
+
+    expect(await screen.findByText(/No such form “Missing”/))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/Shared entry editor:/)).not.toBeInTheDocument();
+  });
+
   it("preserves required typed fields when opening the shared editor", async () => {
-    searchParams.form = "Typed";
+    setSearchParams("form", "Typed");
     render(() => <NewEntryRoute />);
 
     await waitFor(() =>
@@ -148,8 +212,8 @@ describe("NewEntryRoute", () => {
   });
 
   it("returns to the selected Form grid after Add Row creation", async () => {
-    searchParams.form = "Meeting";
-    searchParams.returnTo = "forms";
+    setSearchParams("form", "Meeting");
+    setSearchParams("returnTo", "forms");
     render(() => <NewEntryRoute />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Save entry" }));
