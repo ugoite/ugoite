@@ -48,7 +48,7 @@ test.describe("Saved SQL route", () => {
     expect(output.rows).toEqual([{ empty: [] }]);
   });
 
-  test("REQ-FE-068: SQL editor and results stay within narrow viewports", async ({ page }) => {
+  test("REQ-FE-068 @smoke: SQL editor and results stay within narrow viewports", async ({ page }) => {
     const sql = Array.from(
       { length: 12 },
       (_, index) =>
