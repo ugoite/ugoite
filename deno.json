@@ -86,7 +86,7 @@
       "zod": "npm:zod@4.6.7"
     },
     "./frontend/": {
-      "@solidjs/start": "npm:@solidjs/start@^1.5.1",
+      "@solidjs/start": "npm:@solidjs/start@1.5.1",
       "@testing-library/jest-dom": "npm:@testing-library/jest-dom@^8.0.0",
       "@vinxi/server-components": "npm:@vinxi/server-components@^0.5.1",
       "msw": "npm:msw@^3.0.7",

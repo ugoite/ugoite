@@ -22,9 +22,9 @@
     "npm:@mswjs/interceptors@~0.45.12": "0.45.12",
     "npm:@open-draft/deferred-promise@3": "3.0.0",
     "npm:@oslojs/encoding@1.1.0": "1.1.0",
-    "npm:@playwright/test@^1.60.0": "1.60.0",
+    "npm:@playwright/test@1.60.0": "1.60.0",
     "npm:@solidjs/router@~0.16.1": "0.16.1_solid-js@1.9.13",
-    "npm:@solidjs/start@^1.5.1": "1.5.1_vinxi@0.5.11_@testing-library+dom@10.4.2_@testing-library+jest-dom@8.0.0_solid-js@1.9.13_vite@8.3.8",
+    "npm:@solidjs/start@1.5.1": "1.5.1_vinxi@0.5.11_@testing-library+dom@10.4.2_@testing-library+jest-dom@8.0.0_solid-js@1.9.13_vite@8.3.8",
     "npm:@solidjs/testing-library@0.8.10": "0.8.10_@solidjs+router@0.16.1_solid-js@1.9.13",
     "npm:@solidjs/testing-library@~0.8.10": "0.8.10_@solidjs+router@0.16.1_solid-js@1.9.13",
     "npm:@tailwindcss/node@4.3.5": "4.3.5",
@@ -9741,7 +9741,7 @@
     "dependencies": [
       "jsr:@std/assert@1.0.19",
       "npm:@astrojs/starlight@0.41.11",
-      "npm:@solidjs/start@^1.5.1",
+      "npm:@solidjs/start@1.5.1",
       "npm:@tailwindcss/node@4.3.5",
       "npm:@testing-library/jest-dom@8",
       "npm:@vinxi/server-components@~0.5.1",
@@ -9786,7 +9786,7 @@
       },
       "e2e": {
         "dependencies": [
-          "npm:@playwright/test@^1.60.0",
+          "npm:@playwright/test@1.60.0",
           "npm:yaml@^2.9.1"
         ]
       },
