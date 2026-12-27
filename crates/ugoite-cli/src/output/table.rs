@@ -2,6 +2,7 @@
 
 use super::style::{stdout_style, Role, StylePolicy};
 use std::borrow::Cow;
+use unicode_width::UnicodeWidthStr;
 
 /// Print a list of string IDs as a single-column table.
 pub fn print_list_table(header: &str, items: &[impl std::fmt::Display]) {
@@ -25,12 +26,15 @@ fn render_list_table(
     lines.join("\n")
 }
 
-fn render_json_table(
+pub fn render_json_table(
     rows: &[serde_json::Value],
     columns: &[(&str, &str)],
     style: &StylePolicy,
 ) -> String {
-    let mut widths: Vec<usize> = columns.iter().map(|(header, _)| header.len()).collect();
+    let mut widths: Vec<usize> = columns
+        .iter()
+        .map(|(header, _)| UnicodeWidthStr::width(*header))
+        .collect();
     let cell_matrix: Vec<Vec<Cow<'_, str>>> = rows
         .iter()
         .map(|row| {
@@ -43,7 +47,7 @@ fn render_json_table(
                         serde_json::Value::Null => Cow::Borrowed(""),
                         other => Cow::Owned(other.to_string()),
                     };
-                    widths[index] = widths[index].max(cell.len());
+                    widths[index] = widths[index].max(UnicodeWidthStr::width(cell.as_ref()));
                     cell
                 })
                 .collect()
@@ -79,7 +83,10 @@ fn pad_cell(value: &str, width: usize, last: bool) -> String {
     if last {
         value.to_string()
     } else {
-        format!("{value:<width$}")
+        format!(
+            "{value}{}",
+            " ".repeat(width.saturating_sub(UnicodeWidthStr::width(value)))
+        )
     }
 }
 
@@ -155,7 +162,21 @@ mod tests {
 
         assert_eq!(
             render_json_table(&rows, &columns, &StylePolicy::new(false)),
-            "TEXT    NULL  NUMBER  OBJECT       MISSING\n東京            12      {\"ok\":true}  "
+            "TEXT  NULL  NUMBER  OBJECT       MISSING\n東京        12      {\"ok\":true}  "
+        );
+    }
+
+    #[test]
+    fn json_table_columns_align_by_terminal_width() {
+        let rows = [
+            serde_json::json!({"title": "東京", "status": "open"}),
+            serde_json::json!({"title": "a", "status": "done"}),
+        ];
+        let columns = [("タイトル", "title"), ("状態", "status")];
+
+        assert_eq!(
+            render_json_table(&rows, &columns, &StylePolicy::new(false)),
+            "タイトル  状態\n東京      open\na         done"
         );
     }
 

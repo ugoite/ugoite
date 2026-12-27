@@ -1,6 +1,6 @@
 use crate::cli_config::SpaceTarget;
 use crate::http;
-use crate::output::{print_json_table, Format, UsageError};
+use crate::output::{emit_success, render_json_table, stdout_style, Format, UsageError};
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -91,10 +91,8 @@ pub async fn list(target: &SpaceTarget, fmt: &Format, options: EntryListOptions)
 
     let mut emitted = 0usize;
     let mut after = None;
-    let mut json_first = true;
-    if *fmt == Format::Json {
-        print!("[");
-    }
+    let mut rows = Vec::new();
+    let mut has_more;
     loop {
         let request = EntryPageRequest {
             query: query.clone(),
@@ -105,28 +103,9 @@ pub async fn list(target: &SpaceTarget, fmt: &Format, options: EntryListOptions)
             tool_access: None,
         };
         let page = query_page(target, space_id, request).await?;
-        if *fmt == Format::Json {
-            for row in &page.rows {
-                if !json_first {
-                    print!(",");
-                }
-                print!("{}", serde_json::to_string(row)?);
-                json_first = false;
-            }
-        } else if !page.rows.is_empty() {
-            let display_rows = page
-                .rows
-                .iter()
-                .map(|row| display_row(row, &projection))
-                .collect::<Vec<_>>();
-            let columns = projection
-                .columns
-                .iter()
-                .map(|column| (column.header.as_str(), column.key.as_str()))
-                .collect::<Vec<_>>();
-            print_json_table(&display_rows, &columns);
-        }
-        emitted += page.rows.len();
+        has_more = page.has_more;
+        rows.extend(page.rows);
+        emitted = rows.len();
         if emitted >= target_rows || !page.has_more {
             break;
         }
@@ -135,8 +114,27 @@ pub async fn list(target: &SpaceTarget, fmt: &Format, options: EntryListOptions)
                 .context("Entry query reported more rows without a continuation")?,
         );
     }
-    if *fmt == Format::Json {
-        println!("]");
+    if fmt.is_machine() {
+        emit_success(&rows, fmt, None);
+    } else if rows.is_empty() {
+        println!("No entries.");
+    } else {
+        let display_rows = rows
+            .iter()
+            .map(|row| display_row(row, &projection))
+            .collect::<Vec<_>>();
+        let columns = projection
+            .columns
+            .iter()
+            .map(|column| (column.header.as_str(), column.key.as_str()))
+            .collect::<Vec<_>>();
+        println!(
+            "{}",
+            render_json_table(&display_rows, &columns, &stdout_style())
+        );
+    }
+    if has_more {
+        eprintln!("more entries available; increase --limit or narrow the query");
     }
     Ok(())
 }

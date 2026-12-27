@@ -40,7 +40,6 @@ restore that appends rather than rewrites history.
 
 ```bash
 ugoite config init
-ugoite config connection add local --type core --root /path/to/workspace
 ugoite space create demo
 ugoite space get
 ```
@@ -125,13 +124,14 @@ need a human-readable name for the Knowledge.
 Edit through the normal mutation path, then inspect history:
 
 ```bash
-ugoite entry update "$ENTRY_ID" --field Notes=Updated
+ugoite entry patch "$ENTRY_ID" --field Notes=Updated
 ugoite entry history "$ENTRY_ID"
 ```
 
-Updates accept `--parent-revision-id` for optimistic conflict checks. A stale
-parent conflicts instead of overwriting. Run `ugoite entry update --help` and
-`ugoite entry history --help` for exact flags.
+`entry update` replaces the complete Form field map; `entry patch` changes only
+the named fields. Updates accept `--parent-revision-id` for optimistic conflict
+checks. A stale parent conflicts instead of overwriting. Run
+`ugoite entry update --help` and `ugoite entry history --help` for exact flags.
 
 </TabItem>
 </Tabs>

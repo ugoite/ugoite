@@ -1,8 +1,8 @@
 use crate::cli_config::{resolve_command_target, SpaceTarget};
 use crate::http;
 use crate::output::{
-    effective_format, emit_mutation, emit_success, print_json, print_json_table, Format,
-    MutationReceipt, UsageError,
+    effective_format, emit_mutation, emit_success, print_json_table, Format, MutationReceipt,
+    UsageError,
 };
 use crate::step_up;
 use anyhow::Result;
@@ -137,11 +137,11 @@ pub async fn run(
                     None,
                 )
                 .await?;
-                if fmt != Format::Json {
+                if fmt.is_human() {
                     print_json_table(&pin_rows_table(&result), &[("NAME", "name")]);
                     return Ok(());
                 }
-                print_json(&result);
+                emit_success(&result, &fmt, None);
                 return Ok(());
             }
             let SpaceTarget::Core { root, space_id } = &target else {
@@ -149,11 +149,11 @@ pub async fn run(
             };
             let service = UgoiteService::new_without_background_refresh(root)?;
             let pins = service.list_pins(space_id).await?;
-            if fmt != Format::Json {
+            if fmt.is_human() {
                 print_json_table(&pin_rows_table(&pins), &[("NAME", "name")]);
                 return Ok(());
             }
-            print_json(&pins);
+            emit_success(&pins, &fmt, None);
         }
         PinSubCmd::Read { name } => {
             let target = resolve_command_target(explicit_config, context_override, "pin read")?;

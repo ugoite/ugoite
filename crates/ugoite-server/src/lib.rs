@@ -75,8 +75,8 @@ use ugoite_iceberg::{
     },
     form, saved_sql,
     service::{
-        ApplyOperation, SpaceOnboardingState, SpacePermission, ToolPackagePublishAttemptRequest,
-        ToolPackagePublishPrepareRequest, UgoiteService, MEMBERSHIP_MANAGED_SPACE_SETTING_KEYS,
+        sanitize_space_response, ApplyOperation, SpaceOnboardingState, SpacePermission,
+        ToolPackagePublishAttemptRequest, ToolPackagePublishPrepareRequest, UgoiteService,
     },
     space,
 };
@@ -10352,58 +10352,6 @@ fn storage_connection_error(error: anyhow::Error) -> ApiError {
         return ApiError::from_core(error);
     }
     ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, error.to_string())
-}
-
-fn sanitize_space_response(mut value: Value) -> Value {
-    if let Some(object) = value.as_object_mut() {
-        // `id` remains in persisted Space 0.1 metadata, but REST consumers
-        // use the immutable remote identity explicitly named `space_uid`.
-        object.remove("id");
-        for key in ["hmac_key", "hmac_key_id", "last_rotation"] {
-            object.remove(key);
-        }
-        if let Some(storage_config) = object.get_mut("storage_config") {
-            redact_sensitive_storage_config(storage_config);
-        }
-        if let Some(settings) = object.get_mut("settings").and_then(Value::as_object_mut) {
-            for key in MEMBERSHIP_MANAGED_SPACE_SETTING_KEYS {
-                settings.remove(*key);
-            }
-        }
-    }
-    value
-}
-
-fn redact_sensitive_storage_config(value: &mut Value) {
-    const REDACTED_KEYS: &[&str] = &[
-        "access_key",
-        "client_secret",
-        "credential",
-        "credentials",
-        "password",
-        "secret",
-        "secret_access_key",
-        "secret_key",
-        "session_token",
-        "token",
-    ];
-
-    match value {
-        Value::Object(object) => {
-            for key in REDACTED_KEYS {
-                object.remove(*key);
-            }
-            for nested in object.values_mut() {
-                redact_sensitive_storage_config(nested);
-            }
-        }
-        Value::Array(items) => {
-            for item in items {
-                redact_sensitive_storage_config(item);
-            }
-        }
-        _ => {}
-    }
 }
 
 #[derive(Deserialize)]

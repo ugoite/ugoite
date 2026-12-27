@@ -180,7 +180,7 @@ pub async fn run(
                     None,
                 )
                 .await?;
-                if fmt != Format::Json {
+                if fmt.is_human() {
                     if let Some(rows) = result.as_array() {
                         let table = change_rows_table(rows);
                         print_json_table(
@@ -203,7 +203,7 @@ pub async fn run(
             };
             let service = UgoiteService::new_without_background_refresh(root)?;
             let changes = service.list_changes(space_id).await?;
-            if fmt != Format::Json {
+            if fmt.is_human() {
                 if let Some(rows) = changes.as_array() {
                     let table = change_rows_table(rows);
                     print_json_table(
@@ -251,7 +251,8 @@ pub async fn run(
             } else {
                 anyhow::bail!("operation change.inspect does not use the remote transport")
             };
-            let human = (fmt != Format::Json && fmt != Format::Ndjson)
+            let human = fmt
+                .is_human()
                 .then(|| render_change_inspection(&inspection));
             emit_success(&inspection, &fmt, human);
         }
@@ -281,8 +282,7 @@ pub async fn run(
             } else {
                 anyhow::bail!("operation change.affected.get does not use the remote transport")
             };
-            let human = (fmt != Format::Json && fmt != Format::Ndjson)
-                .then(|| render_change_target(&evidence));
+            let human = fmt.is_human().then(|| render_change_target(&evidence));
             emit_success(&evidence, &fmt, human);
         }
         ChangeSubCmd::Revert {

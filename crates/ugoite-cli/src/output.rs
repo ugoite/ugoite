@@ -20,6 +20,7 @@
 //!     "recovery_action": "reload_and_retry"}}}
 //! ```
 
+use std::collections::BTreeSet;
 use std::io::IsTerminal;
 
 use anyhow::Error;
@@ -33,7 +34,7 @@ pub mod style;
 pub mod table;
 
 pub use style::{stderr_style, stdout_style, Role, StylePolicy};
-pub use table::{print_json_table, print_list_table};
+pub use table::{print_json_table, print_list_table, render_json_table};
 
 /// Output format for CLI commands.
 #[derive(ValueEnum, Clone, Debug, Default, PartialEq)]
@@ -47,6 +48,16 @@ pub enum Format {
     Ndjson,
     /// Key: value lines for single objects
     Plain,
+}
+
+impl Format {
+    pub const fn is_machine(&self) -> bool {
+        matches!(self, Self::Json | Self::Ndjson)
+    }
+
+    pub const fn is_human(&self) -> bool {
+        matches!(self, Self::Table | Self::Plain)
+    }
 }
 
 /// Return the effective format: use explicit override, or auto-detect TTY.
@@ -78,18 +89,83 @@ pub fn is_machine_stderr() -> bool {
 
 /// Emit success data to `stdout` only.
 ///
-/// Machine mode prints pretty JSON. Human mode prints the human rendering
-/// when one is supplied, otherwise falls back to JSON so no data is lost.
+/// JSON is pretty printed; NDJSON emits compact values one per line. Human
+/// formats use an explicit rendering when supplied, then a compact generic
+/// rendering for lists and objects.
 pub fn emit_success<T: Serialize>(data: &T, format: &Format, human: Option<String>) {
     match format {
-        Format::Json | Format::Ndjson => print_json(data),
+        Format::Json => print_json(data),
+        Format::Ndjson => print_ndjson(data),
         Format::Table | Format::Plain => {
             if let Some(rendered) = human {
                 println!("{rendered}");
             } else {
-                print_json(data);
+                emit_generic_human(data);
             }
         }
+    }
+}
+
+fn print_ndjson<T: Serialize>(data: &T) {
+    let Ok(value) = serde_json::to_value(data) else {
+        return;
+    };
+    if let Some(rows) = value.as_array() {
+        for row in rows {
+            if let Ok(line) = serde_json::to_string(row) {
+                println!("{line}");
+            }
+        }
+    } else if let Ok(line) = serde_json::to_string(&value) {
+        println!("{line}");
+    }
+}
+
+fn emit_generic_human<T: Serialize>(data: &T) {
+    let Ok(value) = serde_json::to_value(data) else {
+        return;
+    };
+    if let Some(rows) = value.as_array() {
+        let Some(first) = rows.first() else {
+            println!("No results.");
+            return;
+        };
+        if first.is_object() {
+            let column_names = generic_table_columns(rows);
+            let columns = column_names
+                .iter()
+                .map(|key| (key.as_str(), key.as_str()))
+                .collect::<Vec<_>>();
+            print_json_table(rows, &columns);
+        } else {
+            for row in rows {
+                println!("{}", human_value(row));
+            }
+        }
+        return;
+    }
+    if let Some(object) = value.as_object() {
+        for (key, value) in object {
+            println!("{key}: {}", human_value(value));
+        }
+    } else {
+        println!("{}", human_value(&value));
+    }
+}
+
+fn generic_table_columns(rows: &[Value]) -> Vec<String> {
+    rows.iter()
+        .filter_map(Value::as_object)
+        .flat_map(|object| object.keys().cloned())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+fn human_value(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
     }
 }
 
@@ -380,7 +456,7 @@ pub fn project_error(error: &Error) -> CliError {
             message: outcome_error.message.clone(),
             detail: Some(serde_json::json!({
                 "outcome": outcome,
-                "recovery_action": "inspect_history_before_retry",
+                "recovery_action": mutation_recovery_action(outcome, None),
             })),
             exit: ExitCode::Internal,
         };
@@ -456,6 +532,12 @@ pub fn project_mutation_error(error: &Error) -> CliError {
     };
     let original_code = std::mem::replace(&mut projected.code, code.to_string());
     let original_detail = projected.detail.take();
+    let recovery_action = original_detail
+        .as_ref()
+        .and_then(|detail| detail.get("recovery_action"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_else(|| mutation_recovery_action(outcome, Some(&original_code)));
     let outcome_message = match outcome {
         MutationOutcome::Confirmed => unreachable!("confirmed errors are not projected"),
         MutationOutcome::Rejected => projected.message.clone(),
@@ -473,12 +555,25 @@ pub fn project_mutation_error(error: &Error) -> CliError {
         "original_message": error.to_string(),
         "original_detail": original_detail,
         "outcome": outcome,
-        "recovery_action": "inspect_history_before_retry",
+        "recovery_action": recovery_action,
     }));
     if outcome == MutationOutcome::ReceiptInvalid {
         projected.exit = ExitCode::Internal;
     }
     projected
+}
+
+fn mutation_recovery_action(outcome: MutationOutcome, original_code: Option<&str>) -> String {
+    match outcome {
+        MutationOutcome::Rejected if original_code == Some("REVISION_CONFLICT") => {
+            "reload_and_retry".to_string()
+        }
+        MutationOutcome::Rejected => "correct_input_and_retry".to_string(),
+        MutationOutcome::Confirmed => "none".to_string(),
+        MutationOutcome::Unknown | MutationOutcome::ReceiptInvalid => {
+            "inspect_history_before_retry".to_string()
+        }
+    }
 }
 
 fn classify_mutation_error(error: &Error) -> MutationOutcome {
@@ -1055,6 +1150,10 @@ mod tests {
             rejected.detail.as_ref().unwrap()["original_code"],
             "REVISION_CONFLICT"
         );
+        assert_eq!(
+            rejected.detail.as_ref().unwrap()["recovery_action"],
+            "reload_and_retry"
+        );
 
         let unknown = ApiProtocolError {
             kind: "internal".to_string(),
@@ -1094,6 +1193,34 @@ mod tests {
         };
         let preflight_failure = project_mutation_error(&anyhow::Error::from(preflight_failure));
         assert_eq!(preflight_failure.code, "MUTATION_REJECTED");
+    }
+
+    #[test]
+    fn local_preflight_rejection_does_not_recommend_history_inspection() {
+        let error = anyhow::Error::new(MutationOutcomeError::new(
+            MutationOutcome::Rejected,
+            "cannot read form file",
+        ));
+        let projected = project_mutation_error(&error);
+
+        assert_eq!(projected.code, "MUTATION_REJECTED");
+        assert_eq!(
+            projected.detail.as_ref().unwrap()["recovery_action"],
+            "correct_input_and_retry"
+        );
+    }
+
+    #[test]
+    fn generic_table_columns_include_fields_from_later_rows() {
+        let rows = vec![
+            serde_json::json!({"name": "Meeting"}),
+            serde_json::json!({"name": "Package", "tool_package_profile": "v1"}),
+        ];
+
+        assert_eq!(
+            generic_table_columns(&rows),
+            vec!["name".to_string(), "tool_package_profile".to_string()]
+        );
     }
 
     #[test]

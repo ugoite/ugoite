@@ -7635,6 +7635,7 @@ dependencies = [
  "ugoite-konase-rig",
  "ugoite-server",
  "ugoite-storage",
+ "unicode-width",
  "url",
  "uuid",
 ]
