@@ -724,4 +724,51 @@ describe("EntryDetailPane safety/recovery", () => {
     expect(window.dispatchEvent(event)).toBe(true);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("blocks navigation and browser leave while an empty new Entry is being saved", async () => {
+    let resolveCreate!: (result: { id: string; revision_id: string }) => void;
+    const createMock = entryApi.create as ReturnType<typeof vi.fn>;
+    createMock.mockImplementationOnce(() =>
+      new Promise((resolve) => {
+        resolveCreate = resolve;
+      })
+    );
+    const onCreated = vi.fn();
+
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        forms={() => [notesForm]}
+        createForm={() => notesForm}
+        onCreated={onCreated}
+        onDeleted={vi.fn()}
+      />
+    ));
+
+    const save = await screen.findByRole("button", { name: "Save" });
+    fireEvent.click(save);
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+
+    let prevented = false;
+    capturedBeforeLeave!({
+      defaultPrevented: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+      retry: vi.fn(),
+    });
+    const event = new Event("beforeunload", { cancelable: true });
+
+    expect(prevented).toBe(true);
+    expect(window.dispatchEvent(event)).toBe(false);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    resolveCreate({ id: "entry-1", revision_id: "rev-1" });
+    await waitFor(() =>
+      expect(onCreated).toHaveBeenCalledWith({
+        id: "entry-1",
+        revision_id: "rev-1",
+      })
+    );
+  });
 });

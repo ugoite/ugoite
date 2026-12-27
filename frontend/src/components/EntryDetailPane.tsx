@@ -704,10 +704,14 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   // reload, and navigation to a non-SPA destination.
   useBeforeLeave?.((event) => {
     persistCreateDraft();
-    if (!shouldProtectUnsavedWork() || !hasUnsavedEditorWork()) return;
+    if (!shouldProtectUnsavedWork()) return;
     if (event.defaultPrevented) return;
+    if (isSaving()) {
+      event.preventDefault();
+      return;
+    }
+    if (!hasUnsavedEditorWork()) return;
     event.preventDefault();
-    if (isSaving()) return;
     if (leaveConfirmOpen()) return;
     pendingLeaveRetry = () => event.retry(true);
     setLeaveConfirmOpen(true);
@@ -730,7 +734,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     if (typeof window === "undefined" || !shouldProtectUnsavedWork()) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       persistCreateDraft();
-      if (!hasUnsavedEditorWork()) return;
+      if (!hasUnsavedEditorWork() && !isSaving()) return;
       event.preventDefault();
       event.returnValue = "";
     };
