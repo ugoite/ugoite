@@ -44,6 +44,21 @@
   --ui-shadow-lg: var(--shadow);
   --ui-shadow-xl: var(--shadow);
   --ui-border-width: 1px;
+  /* A small type scale keeps Japanese and Latin text calm across surfaces. */
+  --ui-font-family: Inter, "Noto Sans JP", ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ui-type-caption: 12px;
+  --ui-type-body: 14px;
+  --ui-type-content: 16px;
+  --ui-type-section: 16px;
+  --ui-type-title: 22px;
+  --ui-type-display: 30px;
+  --ui-line-body: 1.5;
+  --ui-line-title: 1.28;
+  --ui-font-weight-regular: 400;
+  --ui-font-weight-medium: 500;
+  --ui-font-weight-strong: 600;
+  --ui-letter-spacing-normal: 0;
   --ui-spacing-xs: 4px;
   --ui-spacing-sm: 8px;
   --ui-spacing-md: 12px;
@@ -89,15 +104,9 @@ body {
   background: var(--bg);
   color: var(--ink);
   overflow-x: clip;
-  font:
-    14px/1.45 Inter,
-    "Noto Sans JP",
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--ui-font-family);
+  font-size: var(--ui-type-body);
+  line-height: var(--ui-line-body);
   -webkit-font-smoothing: antialiased;
 }
 button, input, select, textarea {
@@ -258,9 +267,10 @@ code {
   margin-bottom: 18px;
   padding: 0 8px;
   color: var(--ink);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-size: 17px;
+  font-weight: var(--ui-font-weight-medium);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  font-size: var(--ui-type-content);
+  line-height: 24px;
 }
 .brandMark {
   width: 28px;
@@ -288,7 +298,7 @@ code {
   color: var(--ink);
   padding: 0 28px;
   font: inherit;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 .sidebarSpaceSelect select:focus-visible {
   outline: 2px solid var(--brand);
@@ -329,13 +339,13 @@ code {
   align-items: center;
   gap: 11px;
   text-align: left;
-  font-weight: 630;
+  font-weight: var(--ui-font-weight-medium);
 }
 .navItem svg {
   color: currentColor;
 }
 .navItem span {
-  font-weight: 560;
+  font-weight: var(--ui-font-weight-medium);
 }
 .navItem:hover {
   background: var(--bg);
@@ -456,7 +466,7 @@ code {
   border-radius: 50%;
   background: #111;
   color: #fff;
-  font-weight: 800;
+  font-weight: var(--ui-font-weight-strong);
   display: grid;
   place-items: center;
 }
@@ -550,27 +560,28 @@ code {
 }
 .screenTitle h1, .ui-page-title {
   margin: 0;
-  font-size: 21px;
-  font-weight: 730;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
+  font-size: var(--ui-type-title);
+  font-weight: var(--ui-font-weight-medium);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: var(--ui-line-title);
 }
 .ui-page-subtitle {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--ui-type-body);
+  line-height: 20px;
 }
 .eyebrow {
   color: var(--faint);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: var(--ui-type-caption);
+  font-weight: var(--ui-font-weight-strong);
+  letter-spacing: var(--ui-letter-spacing-normal);
 }
 .actionLead,
 .pageTag {
   color: var(--faint);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: var(--ui-type-caption);
+  font-weight: var(--ui-font-weight-strong);
+  letter-spacing: var(--ui-letter-spacing-normal);
 }
 .actions {
   display: flex;
@@ -590,9 +601,10 @@ code {
 }
 .sectionHead h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--ui-type-section);
+  font-weight: var(--ui-font-weight-medium);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: 24px;
 }
 .grid3 {
   display: grid;
@@ -663,7 +675,8 @@ code {
   gap: 8px;
   justify-content: center;
   color: #344256;
-  font-weight: 670;
+  font-size: var(--ui-type-body);
+  font-weight: var(--ui-font-weight-medium);
 }
 .btn.iconBtn, .ui-icon-button {
   width: 38px;
@@ -727,7 +740,7 @@ code {
   display: grid;
   place-items: center;
   color: var(--brand-ink);
-  font-weight: 820;
+  font-weight: var(--ui-font-weight-strong);
 }
 .glyph.active {
   background: linear-gradient(135deg, var(--brand-soft), #fff);
@@ -741,7 +754,8 @@ code {
   gap: 7px;
 }
 .ui-label {
-  font-weight: 650;
+  font-size: var(--ui-type-body);
+  font-weight: var(--ui-font-weight-medium);
 }
 .ui-input,
 .ui-select,
@@ -1098,7 +1112,7 @@ textarea:focus,
   font-size: 13px;
 }
 .dataTable.entry-history-table td:first-child {
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 /* Spaces stays narrow-readable; scroll is confined to .tablewrap. */
 .dataTable.spacesTable {
@@ -1140,7 +1154,7 @@ textarea:focus,
   gap: 5px;
   border: 0;
   background: transparent;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 .ui-table-cell-input, .ui-table-filter {
   border: 1px solid var(--line);
@@ -1192,14 +1206,14 @@ textarea {
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 .auditViewer .filterStrip input,
 .auditViewer .filterStrip select {
   min-width: 150px;
   color: var(--ink);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--ui-font-weight-regular);
 }
 .auditPagination {
   display: flex;
@@ -1232,7 +1246,7 @@ textarea {
   white-space: pre-wrap;
 }
 .auditOutcome {
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 .auditOutcome-success {
   color: var(--success);
@@ -1259,7 +1273,7 @@ textarea {
 }
 .membersTable .membersPrimary {
   display: block;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   overflow-wrap: anywhere;
 }
 .membersTable .membersSecondary {
@@ -1312,7 +1326,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 690;
+  font-weight: var(--ui-font-weight-strong);
 }
 .fieldCard textarea {
   min-height: 120px;
@@ -1362,7 +1376,7 @@ textarea {
   display: grid;
   place-items: center;
   font-size: 11px;
-  font-weight: 850;
+  font-weight: var(--ui-font-weight-strong);
 }
 
 /* Search and settings */
@@ -1404,7 +1418,7 @@ textarea {
   color: var(--muted);
   padding: 8px 11px;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   white-space: nowrap;
 }
 .searchModeNav button:hover,
@@ -1523,7 +1537,7 @@ textarea {
 .settingsMain label {
   display: grid;
   gap: 7px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 
 /* Menus, dialogs and public routes */
@@ -1551,9 +1565,9 @@ textarea {
 .ui-menu-title {
   color: var(--muted);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ui-letter-spacing-normal);
 }
 .ui-menu-options {
   display: grid;
@@ -1565,7 +1579,7 @@ textarea {
   gap: 8px;
 }
 .ui-menu-link, .ui-link {
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1638,7 +1652,7 @@ textarea {
   margin: 0;
 }
 .history-tool-revision dt {
-  font-weight: 600;
+  font-weight: var(--ui-font-weight-strong);
 }
 .history-tool-revision dd {
   margin: 0;
@@ -1685,7 +1699,7 @@ textarea {
   margin: 0;
 }
 .history-entry-diff dt, .history-technical-info dt {
-  font-weight: 600;
+  font-weight: var(--ui-font-weight-strong);
   margin-top: 10px;
 }
 .history-entry-diff dd, .history-technical-info dd {
@@ -1784,7 +1798,7 @@ textarea {
 .tool-scope-mode legend {
   width: 100%;
   margin-bottom: 2px;
-  font-weight: 600;
+  font-weight: var(--ui-font-weight-strong);
 }
 .tool-scope-radio,
 .tool-scope-checkbox,
@@ -1950,8 +1964,10 @@ textarea {
 }
 .ui-dialog-title {
   margin: 0;
-  font-size: 20px;
-  letter-spacing: -0.03em;
+  font-size: var(--ui-type-content);
+  font-weight: var(--ui-font-weight-medium);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: 24px;
 }
 .ui-dialog-actions {
   display: flex;
@@ -2080,14 +2096,16 @@ textarea {
 }
 .publicCard h1 {
   margin: 0 0 16px;
-  font-size: 30px;
-  letter-spacing: -0.045em;
+  font-size: var(--ui-type-display);
+  font-weight: var(--ui-font-weight-medium);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: 1.27;
 }
 .publicCard label {
   display: grid;
   gap: 7px;
   margin-top: 12px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 .publicCard input, .publicCard select {
   border: 1px solid var(--line);
@@ -2139,7 +2157,7 @@ textarea {
     margin-bottom: 14px;
   }
   .screenTitle h1, .ui-page-title {
-    font-size: 24px;
+    font-size: var(--ui-type-title);
   }
   .grid3, .grid4 {
     grid-template-columns: 1fr;
@@ -2244,7 +2262,7 @@ textarea {
     gap: 10px;
     color: var(--muted);
     font-size: 12px;
-    font-weight: 650;
+    font-weight: var(--ui-font-weight-medium);
   }
   .ui-table-mobile-list {
     display: grid;
@@ -2271,7 +2289,7 @@ textarea {
     background: transparent;
     color: var(--ink);
     font-size: 16px;
-    font-weight: 700;
+    font-weight: var(--ui-font-weight-strong);
     line-height: 1.3;
     text-align: left;
     overflow-wrap: anywhere;
@@ -2292,9 +2310,9 @@ textarea {
   .ui-table-mobile-field dt {
     color: var(--muted);
     font-size: 11px;
-    font-weight: 700;
+    font-weight: var(--ui-font-weight-strong);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--ui-letter-spacing-normal);
   }
   .ui-table-mobile-field dd {
     min-width: 0;
@@ -2322,7 +2340,7 @@ textarea {
     color: var(--muted);
     cursor: pointer;
     font-size: 12px;
-    font-weight: 650;
+    font-weight: var(--ui-font-weight-medium);
   }
   .ui-table-mobile-extra-fields {
     margin-top: 12px;
@@ -2354,7 +2372,7 @@ textarea {
   }
   .bottomNav a.active {
     color: #111;
-    font-weight: 720;
+    font-weight: var(--ui-font-weight-strong);
   }
   .mobileDrawer {
     display: block;
@@ -2556,7 +2574,7 @@ textarea {
   color: var(--ink);
   font: inherit;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   text-decoration: none;
   cursor: pointer;
 }
@@ -2669,7 +2687,7 @@ textarea {
   border-bottom: 2px solid transparent;
   color: var(--ui-foreground-muted);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 .ui-entry-mode-tab-active {
   background: transparent;
@@ -2690,7 +2708,7 @@ textarea {
 }
 .ui-entry-title-input {
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
 }
 .ui-entry-field-error {
   background: color-mix(in oklch, var(--ui-danger) 4%, var(--ui-surface-2) 96%);
@@ -2708,7 +2726,7 @@ textarea {
   );
   color: var(--ui-danger);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
 }
 .ui-entry-no-fields {
   padding: 42px 20px;
@@ -2827,7 +2845,7 @@ textarea {
 }
 .ui-asset-pdf-name {
   margin: 0;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   overflow-wrap: anywhere;
 }
 .ui-asset-text-preview {
@@ -2876,7 +2894,7 @@ textarea {
   position: sticky;
   top: 0;
   background: var(--ui-surface-3);
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
 }
 .ui-entry-preview-asset-field {
   padding-top: 16px;
@@ -2893,7 +2911,7 @@ textarea {
 .ui-entry-preview-title {
   margin: 0;
   font-size: 1.4rem;
-  font-weight: 750;
+  font-weight: var(--ui-font-weight-strong);
 }
 .ui-entry-preview-field-list {
   display: grid;
@@ -2907,8 +2925,8 @@ textarea {
   margin: 0 0 8px;
   color: var(--ui-foreground-muted);
   font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.04em;
+  font-weight: var(--ui-font-weight-strong);
+  letter-spacing: var(--ui-letter-spacing-normal);
   text-transform: uppercase;
 }
 .ui-entry-preview-field-value {
@@ -2924,7 +2942,7 @@ textarea {
   cursor: pointer;
   color: var(--ui-foreground-muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
 }
 .ui-entry-sidebar {
   position: sticky;
@@ -2946,7 +2964,7 @@ textarea {
   gap: 4px 16px;
   color: var(--ui-foreground-muted);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--ui-font-weight-medium);
 }
 .ui-entry-history-review {
   display: grid;
@@ -2982,7 +3000,7 @@ textarea {
 }
 .ui-entry-side-heading {
   font-size: 13px;
-  font-weight: 750;
+  font-weight: var(--ui-font-weight-strong);
 }
 .ui-entry-detail-list {
   display: grid;
@@ -2996,7 +3014,7 @@ textarea {
 .ui-entry-detail-list dt {
   color: var(--ui-foreground-muted);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
   text-transform: uppercase;
 }
 .ui-entry-detail-list dd {
@@ -3237,7 +3255,7 @@ button.assistantPill[aria-expanded="true"] {
 }
 
 .assistantPill > span:nth-child(2) {
-  font-weight: 680;
+  font-weight: var(--ui-font-weight-strong);
 }
 
 .assistantState {
@@ -3316,7 +3334,7 @@ a.pill.iconpill {
   color: var(--ink);
   font: inherit;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
@@ -3418,7 +3436,7 @@ a.tool {
 }
 .spacesTable thead th {
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -3430,7 +3448,7 @@ a.tool {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 .spacesActions {
   display: flex;
@@ -3467,7 +3485,7 @@ a.tool {
   color: var(--brand-ink);
   padding: 0 10px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
 }
 
 .workInline {
@@ -3575,7 +3593,7 @@ a.tool {
   background: transparent;
   color: var(--brand-ink);
   font-size: 13px;
-  font-weight: 670;
+  font-weight: var(--ui-font-weight-medium);
   white-space: nowrap;
 }
 .sqlRowAction:hover {
@@ -3970,7 +3988,7 @@ a.tool {
 
 .entry-browser-table th {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
   color: var(--muted);
 }
 
@@ -4005,7 +4023,7 @@ a.tool {
 .result-table th {
   color: var(--ink);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
   background: var(--soft2);
 }
 
@@ -4224,7 +4242,7 @@ a.tool {
 
 .entry-browser-header-cell {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
   color: var(--muted);
 }
 
@@ -4318,7 +4336,7 @@ a.tool {
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4392,7 +4410,7 @@ a.tool {
   align-items: center;
   gap: 10px;
   overflow: hidden;
-  font-weight: 700;
+  font-weight: var(--ui-font-weight-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4785,8 +4803,8 @@ a.tool {
   min-height: 38px;
   margin: 0 0 36px;
   font-size: 17px;
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-weight: var(--ui-font-weight-regular);
+  letter-spacing: var(--ui-letter-spacing-normal);
 }
 
 .loginStatus {
@@ -4855,7 +4873,7 @@ a.tool {
   margin-top: 10px;
   color: var(--brand-ink);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
 }
 
 :root[data-color-mode="dark"] .sidebar,
@@ -5007,7 +5025,7 @@ a.tool {
   background: var(--soft2);
   color: #67625c;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   white-space: nowrap;
 }
 .table tbody tr:last-child td {
@@ -5017,7 +5035,7 @@ a.tool {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-weight: 650;
+  font-weight: var(--ui-font-weight-medium);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
