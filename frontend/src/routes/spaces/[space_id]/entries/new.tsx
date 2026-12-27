@@ -31,29 +31,53 @@ export default function NewEntryRoute() {
   const available = createMemo(() => filterCreatableEntryForms(forms() ?? []));
   const requestedForm = () =>
     typeof searchParams.form === "string" ? searchParams.form : "";
+  const hasRequestedForm = () => searchParams.form !== undefined;
+  const routeSelectionKey = () =>
+    JSON.stringify([spaceId(), searchParams.form]);
   // Entry creation never consults a configured Space default Form. The only
   // explicit preselection is the requested `?form=` parameter; otherwise the
   // editor offers the available Forms without a hidden preference.
   const preselectedForm = createMemo(() => {
-    return available().find((form) => form.name === requestedForm())?.name ??
-      available()[0]?.name;
+    if (hasRequestedForm()) {
+      if (!requestedForm()) return undefined;
+      return available().find((form) => form.name === requestedForm())?.name;
+    }
+    return available()[0]?.name;
   });
-  const [selectedFormName, setSelectedFormName] = createSignal<
-    string | undefined
-  >();
+  const requestedFormExists = createMemo(() =>
+    typeof searchParams.form === "string" &&
+    forms()?.some((form) => form.name === searchParams.form) === true
+  );
+  const [selection, setSelection] = createSignal<{
+    routeKey: string;
+    formName?: string;
+  }>();
+  const selectedFormName = createMemo(() => {
+    const current = selection();
+    return current?.routeKey === routeSelectionKey()
+      ? current.formName
+      : preselectedForm();
+  });
   createEffect(() => {
+    const routeKey = routeSelectionKey();
     const fallback = preselectedForm();
-    if (!fallback) {
-      setSelectedFormName(undefined);
+    const current = selection();
+    if (current?.routeKey !== routeKey) {
+      setSelection({ routeKey, formName: fallback });
       return;
     }
-    if (!available().some((form) => form.name === selectedFormName())) {
-      setSelectedFormName(fallback);
+    if (
+      current.formName &&
+      !available().some((form) => form.name === current.formName)
+    ) {
+      setSelection({ routeKey, formName: fallback });
     }
   });
   const selectedForm = createMemo(() =>
-    available().find((form) => form.name === selectedFormName()) ??
-      available().find((form) => form.name === preselectedForm())
+    hasRequestedForm() && !preselectedForm()
+      ? undefined
+      : available().find((form) => form.name === selectedFormName()) ??
+        available().find((form) => form.name === preselectedForm())
   );
   const returnToForms = () => searchParams.returnTo === "forms";
   const formsHref = () => {
@@ -96,7 +120,19 @@ export default function NewEntryRoute() {
             when={selectedForm()}
             fallback={
               <section class="surface emptyState" role="alert">
-                <p>{t("entryPage.noForms")}</p>
+                <p>
+                  {requestedForm() && requestedFormExists()
+                    ? t("entryPage.unavailableFormTarget", {
+                      form: requestedForm(),
+                    })
+                    : requestedForm()
+                    ? t("entriesPage.unknownFormHint", {
+                      form: requestedForm(),
+                    })
+                    : hasRequestedForm()
+                    ? t("entryPage.invalidFormTarget")
+                    : t("entryPage.noForms")}
+                </p>
                 <button
                   class="btn"
                   type="button"
@@ -112,7 +148,11 @@ export default function NewEntryRoute() {
                 spaceId={spaceId}
                 forms={available}
                 createForm={() => form()}
-                onCreateFormChange={setSelectedFormName}
+                onCreateFormChange={(name) =>
+                  setSelection({
+                    routeKey: routeSelectionKey(),
+                    formName: name,
+                  })}
                 onDeleted={() =>
                   navigate(
                     returnToForms() ? formsHref() : spaceFormsPath(spaceId()),

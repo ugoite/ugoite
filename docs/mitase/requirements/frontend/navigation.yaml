@@ -72,6 +72,14 @@ requirements:
         - POL-013#rule.default
         - POL-014#rule.default
         implements: spec:FEAT-FE-002#target.form-entries-route
+      new-entry-requested-form:
+        statement: A Form-scoped new-entry route opens the requested creatable Form only when that exact Form exists; a missing or unavailable requested Form is surfaced and never silently selects another Form.
+        governed_by:
+        - POL-UI-009#rule.default
+        implements:
+        - frontend/src/routes/spaces/[space_id]/forms/[form_ref]/entries.tsx#symbol=SpaceFormEntriesPane
+        - frontend/src/routes/spaces/[space_id]/entries/new.tsx#symbol=NewEntryRoute
+        - frontend/src/routes/spaces/[space_id]/entries/new.test.tsx
       table-selection-open-action:
         statement: In the Form-scoped Entry table, clicking a data row selects it without opening the Entry and a
           dedicated trailing native button opens it; at narrow viewports the table scrolls locally and keeps that
