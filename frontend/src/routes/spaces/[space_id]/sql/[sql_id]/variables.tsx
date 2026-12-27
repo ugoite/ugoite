@@ -101,54 +101,52 @@ export default function SpaceQueryVariablesRoute() {
         </p>
       </Show>
       <Show when={entry()}>
-        {() => (
-          <div class="settingsMain surface">
-            <h2 class="text-lg font-semibold">{t("sqlPage.variables")}</h2>
-            <div class="ui-stack-sm">
-              <For each={variables()}>
-                {(variable, index) => {
-                  const inputId = `query-var-${variable.name}-${index()}`;
-                  return (
-                    <div>
-                      <label class="ui-label" for={inputId}>
-                        {variable.name}
-                        <span class="ml-2 text-xs ui-muted">
-                          {variable.type}
-                        </span>
-                      </label>
-                      <input
-                        id={inputId}
-                        class="ui-input"
-                        placeholder={variable.description || t(
-                          "sqlPage.variableDescription",
-                          { name: variable.name },
+        <div class="settingsMain surface">
+          <h2 class="text-lg font-semibold">{t("sqlPage.variables")}</h2>
+          <div class="ui-stack-sm">
+            <For each={variables()}>
+              {(variable, index) => {
+                const inputId = `query-var-${variable.name}-${index()}`;
+                return (
+                  <div>
+                    <label class="ui-label" for={inputId}>
+                      {variable.name}
+                      <span class="ml-2 text-xs ui-muted">
+                        {variable.type}
+                      </span>
+                    </label>
+                    <input
+                      id={inputId}
+                      class="ui-input"
+                      placeholder={variable.description || t(
+                        "sqlPage.variableDescription",
+                        { name: variable.name },
+                      )}
+                      value={Object.hasOwn(values(), variable.name)
+                        ? values()[variable.name]
+                        : sqlVariableDefaultInputValue(variable.default)}
+                      onInput={(e) =>
+                        handleInputChange(
+                          variable.name,
+                          e.currentTarget.value,
                         )}
-                        value={Object.hasOwn(values(), variable.name)
-                          ? values()[variable.name]
-                          : sqlVariableDefaultInputValue(variable.default)}
-                        onInput={(e) =>
-                          handleInputChange(
-                            variable.name,
-                            e.currentTarget.value,
-                          )}
-                      />
-                    </div>
-                  );
-                }}
-              </For>
-            </div>
-            <Show when={error()}>
-              <p class="text-sm ui-text-danger">{error()}</p>
-            </Show>
-            <button
-              type="button"
-              class="btn primary"
-              onClick={handleRun}
-            >
-              {t("sqlPage.run")}
-            </button>
+                    />
+                  </div>
+                );
+              }}
+            </For>
           </div>
-        )}
+          <Show when={error()}>
+            <p class="text-sm ui-text-danger">{error()}</p>
+          </Show>
+          <button
+            type="button"
+            class="btn primary"
+            onClick={handleRun}
+          >
+            {t("sqlPage.run")}
+          </button>
+        </div>
       </Show>
     </>
   );
