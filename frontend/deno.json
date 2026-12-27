@@ -47,7 +47,7 @@
     "h3": "npm:h3@^2.0.8",
     "iron-webcrypto": "npm:iron-webcrypto@^2.0.0",
     "is-node-process": "npm:is-node-process@^1.2.0",
-    "jsdom": "npm:jsdom@^31.0.1",
+    "jsdom": "npm:jsdom@31.0.1",
     "merge-anything": "npm:merge-anything@^6.0.9",
     "module": "node:module",
     "outvariant": "npm:outvariant@^1.4.3",
