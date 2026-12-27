@@ -987,6 +987,69 @@ fn test_cli_entry_list_canonical_query_options() {
             && row.get("id").and_then(|id| id.as_str()).is_some()
     }));
 
+    let ndjson = run_cli(
+        &space.config_path,
+        &[
+            "entry",
+            "--format",
+            "ndjson",
+            "list",
+            "--form",
+            space.form_name,
+            "--limit",
+            "2",
+        ],
+    );
+    assert!(ndjson.status.success());
+    let ndjson_stdout = String::from_utf8_lossy(&ndjson.stdout);
+    assert_eq!(ndjson_stdout.lines().count(), 2, "{ndjson_stdout}");
+    assert!(ndjson_stdout.lines().all(|line| {
+        serde_json::from_str::<serde_json::Value>(line).is_ok_and(|value| value.get("id").is_some())
+    }));
+
+    let capped = run_cli(
+        &space.config_path,
+        &[
+            "entry",
+            "--format",
+            "json",
+            "list",
+            "--form",
+            space.form_name,
+            "--limit",
+            "1",
+        ],
+    );
+    assert!(capped.status.success());
+    let capped_rows: serde_json::Value =
+        serde_json::from_slice(&capped.stdout).expect("valid JSON after page cap");
+    assert_eq!(capped_rows.as_array().unwrap().len(), 1);
+    assert!(
+        String::from_utf8_lossy(&capped.stderr).contains("more entries available"),
+        "{}",
+        String::from_utf8_lossy(&capped.stderr)
+    );
+
+    let invalid = run_cli(
+        &space.config_path,
+        &[
+            "entry",
+            "--format",
+            "json",
+            "list",
+            "--form",
+            space.form_name,
+            "--filter",
+            "Missing:eq=value",
+        ],
+    );
+    assert!(!invalid.status.success());
+    assert!(
+        invalid.stdout.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&invalid.stdout)
+    );
+
     let listed_id = rows[0]["id"].as_str().expect("stable entry id");
     let fetched = stdout_json(
         &run_cli(&space.config_path, &["entry", "get", listed_id]),

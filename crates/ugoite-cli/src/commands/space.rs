@@ -1,5 +1,5 @@
 use crate::http;
-use crate::output::{effective_format, print_json, print_json_table, print_list_table, Format};
+use crate::output::{effective_format, emit_success, print_json_table, print_list_table, Format};
 use crate::step_up;
 use anyhow::{bail, Result};
 use clap::{Args, Subcommand};
@@ -352,9 +352,9 @@ fn emit_create_output(
     // is a non-secret immutable identifier, and the value boundary keeps
     // every UID display on the single established output path.
     let uid_view = serde_json::json!({ "space_uid": space_uid });
-    if fmt == Format::Json {
-        match registered {
-            Some((context_name, target)) => print_json(&serde_json::json!({
+    if fmt.is_machine() {
+        let result = match registered {
+            Some((context_name, target)) => serde_json::json!({
                 "space": { "space_uid": uid_view["space_uid"].clone(), "slug": slug },
                 "connection": connection_name,
                 "context": {
@@ -363,13 +363,14 @@ fn emit_create_output(
                     "current": true,
                     "config_path": target.to_string_lossy(),
                 },
-            })),
-            None => print_json(&serde_json::json!({
+            }),
+            None => serde_json::json!({
                 "space": { "space_uid": uid_view["space_uid"].clone(), "slug": slug },
                 "connection": connection_name,
                 "context": { "created": false, "reason": "disabled" },
-            })),
-        }
+            }),
+        };
+        emit_success(&result, &fmt, None);
         return;
     }
     println!("Created Space {slug:?}");
@@ -448,19 +449,19 @@ pub async fn run(
                         None,
                     )
                     .await?;
-                    if fmt != Format::Json {
+                    if fmt.is_human() {
                         if let Some(arr) = result.as_array() {
                             print_json_table(arr, &[("SPACE_UID", "space_uid"), ("NAME", "name")]);
                             return Ok(());
                         }
                     }
-                    print_json(&result);
+                    emit_success(&result, &fmt, None);
                     return Ok(());
                 }
             };
             let service = UgoiteService::new_without_background_refresh(&root_path)?;
             let spaces = service.list_space_ids().await?;
-            if fmt != Format::Json {
+            if fmt.is_human() {
                 let paths = spaces
                     .iter()
                     .map(|space_id| {
@@ -472,7 +473,7 @@ pub async fn run(
                     .collect::<Vec<_>>();
                 print_list_table("LOCAL_SPACE_PATH", &paths);
             } else {
-                print_json(&spaces);
+                emit_success(&spaces, &fmt, None);
             }
         }
         SpaceSubCmd::Get => {
@@ -490,12 +491,14 @@ pub async fn run(
                         None,
                     )
                     .await?;
-                    print_json(&result);
+                    emit_success(&result, &fmt, None);
                 }
                 crate::cli_config::SpaceTarget::Core { root, space_id } => {
                     let service = UgoiteService::new_without_background_refresh(root)?;
-                    let space = service.get_space(space_id).await?;
-                    print_json(&space);
+                    let space = ugoite_iceberg::service::sanitize_space_response(
+                        service.get_space(space_id).await?,
+                    );
+                    emit_success(&space, &fmt, None);
                 }
             }
         }
@@ -532,20 +535,20 @@ pub async fn run(
                         Some(space_uid.as_str()),
                     )
                     .await?;
-                    print_json(&result);
+                    emit_success(&result, &fmt, None);
                 }
                 crate::cli_config::SpaceTarget::Core { root, space_id } => {
                     let service = UgoiteService::new_without_background_refresh(&root)?;
                     let result = service
                         .patch_space(&space_id, &serde_json::Value::Object(patch))
                         .await?;
-                    print_json(&result);
+                    emit_success(&result, &fmt, None);
                 }
             }
         }
         SpaceSubCmd::SampleScenarios => {
             let scenarios = ugoite_iceberg::sample_data::list_sample_scenarios();
-            print_json(&scenarios);
+            emit_success(&scenarios, &fmt, None);
         }
         SpaceSubCmd::TestConnection {
             storage_config_json,
@@ -555,7 +558,7 @@ pub async fn run(
                 &ugoite_iceberg::space::StorageConnectionTestConfig::from_payload(&payload)?,
             )
             .await?;
-            print_json(&result);
+            emit_success(&result, &fmt, None);
         }
         SpaceSubCmd::Members => {
             let target = crate::cli_config::resolve_command_target(
@@ -573,7 +576,7 @@ pub async fn run(
                 None,
             )
             .await?;
-            print_json(&result);
+            emit_success(&result, &fmt, None);
         }
         SpaceSubCmd::AuditEvents { offset, limit } => {
             let target = crate::cli_config::resolve_command_target(
@@ -589,7 +592,7 @@ pub async fn run(
                     None,
                 )
                 .await?;
-                if fmt != Format::Json {
+                if fmt.is_human() {
                     if let Some(rows) = result.get("items").and_then(|value| value.as_array()) {
                         let table = audit_rows_table(rows);
                         print_json_table(
@@ -605,7 +608,7 @@ pub async fn run(
                         return Ok(());
                     }
                 }
-                print_json(&result);
+                emit_success(&result, &fmt, None);
                 return Ok(());
             }
             let crate::cli_config::SpaceTarget::Core { root, space_id } = &target else {
@@ -622,7 +625,7 @@ pub async fn run(
             let result = service
                 .list_space_audit(space_id, audit_offset, audit_limit)
                 .await?;
-            if fmt != Format::Json {
+            if fmt.is_human() {
                 if let Some(rows) = result.get("items").and_then(|value| value.as_array()) {
                     let table = audit_rows_table(rows);
                     print_json_table(
@@ -638,7 +641,7 @@ pub async fn run(
                     return Ok(());
                 }
             }
-            print_json(&result);
+            emit_success(&result, &fmt, None);
         }
         SpaceSubCmd::Verify { deep } => {
             let target = crate::cli_config::resolve_command_target(
@@ -654,7 +657,7 @@ pub async fn run(
                 ugoite_iceberg::verify::verify_space(service.operator(), space_id, deep).await?;
             let status = report.status;
             let authorization_status = report.sections.authorization.status;
-            print_json(&report);
+            emit_success(&report, &fmt, None);
             if !report.valid
                 || !matches!(
                     authorization_status,

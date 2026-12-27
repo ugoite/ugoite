@@ -88,6 +88,22 @@ fn test_cli_form_save() {
         String::from_utf8_lossy(&create.stdout),
         String::from_utf8_lossy(&create.stderr)
     );
+
+    let missing_form = Command::new(ugoite_bin())
+        .args([
+            "--config",
+            config_path.to_str().unwrap(),
+            "form",
+            "save",
+            dir.path().join("missing-form.json").to_str().unwrap(),
+        ])
+        .output()
+        .expect("missing form file preflight");
+    assert!(!missing_form.status.success());
+    let missing_error: serde_json::Value =
+        serde_json::from_slice(&missing_form.stderr).expect("machine error envelope");
+    assert_eq!(missing_error["error"]["code"], "MUTATION_REJECTED");
+
     // Create the form via form save
     let form_file = dir.path().join("entry-form.json");
     std::fs::write(
@@ -101,6 +117,8 @@ fn test_cli_form_save() {
             "--config",
             config_path.to_str().unwrap(),
             "form",
+            "--format",
+            "ndjson",
             "save",
             form_file.to_str().unwrap(),
         ])
@@ -113,6 +131,9 @@ fn test_cli_form_save() {
         "update stderr: {}",
         String::from_utf8_lossy(&update_output.stderr)
     );
+    let receipt_line = String::from_utf8_lossy(&update_output.stdout);
+    assert_eq!(receipt_line.lines().count(), 1, "{receipt_line}");
+    assert!(serde_json::from_str::<serde_json::Value>(receipt_line.trim()).is_ok());
 
     // Get the form that was just created
     let get_output = Command::new(ugoite_bin())
@@ -132,4 +153,44 @@ fn test_cli_form_save() {
         "get stderr: {}",
         String::from_utf8_lossy(&get_output.stderr)
     );
+
+    let table = Command::new(ugoite_bin())
+        .args([
+            "--config",
+            config_path.to_str().unwrap(),
+            "form",
+            "--format",
+            "table",
+            "list",
+        ])
+        .output()
+        .expect("form list table");
+    assert!(table.status.success());
+    let table_stdout = String::from_utf8_lossy(&table.stdout);
+    assert!(table_stdout.contains("name"), "{table_stdout}");
+    assert!(
+        !table_stdout.trim_start().starts_with('{'),
+        "{table_stdout}"
+    );
+
+    let ndjson = Command::new(ugoite_bin())
+        .args([
+            "--config",
+            config_path.to_str().unwrap(),
+            "form",
+            "--format",
+            "ndjson",
+            "list",
+        ])
+        .output()
+        .expect("form list NDJSON");
+    assert!(ndjson.status.success());
+    let ndjson_stdout = String::from_utf8_lossy(&ndjson.stdout);
+    assert!(
+        ndjson_stdout
+            .lines()
+            .all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok()),
+        "{ndjson_stdout}"
+    );
+    assert_eq!(ndjson_stdout.lines().count(), 1, "{ndjson_stdout}");
 }

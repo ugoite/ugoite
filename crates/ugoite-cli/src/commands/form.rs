@@ -1,6 +1,8 @@
 use crate::cli_config::{resolve_command_target, SpaceTarget};
 use crate::http;
-use crate::output::{effective_format, emit_success, print_json, FormSaveReceipt, Format};
+use crate::output::{
+    effective_format, emit_success, FormSaveReceipt, Format, MutationOutcome, MutationOutcomeError,
+};
 use anyhow::Result;
 use clap::{Args, Subcommand};
 use ugoite_iceberg::service::UgoiteService;
@@ -52,7 +54,7 @@ pub async fn run(
                     None,
                 )
                 .await?;
-                print_json(&result);
+                emit_success(&result, &fmt, None);
                 return Ok(());
             }
             let SpaceTarget::Core { root, space_id } = &target else {
@@ -60,7 +62,7 @@ pub async fn run(
             };
             let service = UgoiteService::new_without_background_refresh(root)?;
             let forms = service.list_forms(space_id).await?;
-            print_json(&forms);
+            emit_success(&forms, &fmt, None);
         }
         FormSubCmd::Get { form_name } => {
             let target = resolve_command_target(explicit_config, context_override, "form get")?;
@@ -72,7 +74,7 @@ pub async fn run(
                     None,
                 )
                 .await?;
-                print_json(&result);
+                emit_success(&result, &fmt, None);
                 return Ok(());
             }
             let SpaceTarget::Core { root, space_id } = &target else {
@@ -80,12 +82,23 @@ pub async fn run(
             };
             let service = UgoiteService::new_without_background_refresh(root)?;
             let form = service.get_form(space_id, &form_name).await?;
-            print_json(&form);
+            emit_success(&form, &fmt, None);
         }
         FormSubCmd::Save { form_file } => {
             let target = resolve_command_target(explicit_config, context_override, "form save")?;
-            let form_text = std::fs::read_to_string(&form_file)?;
-            let form_def: serde_json::Value = serde_json::from_str(&form_text)?;
+            let form_text = std::fs::read_to_string(&form_file).map_err(|error| {
+                anyhow::Error::new(MutationOutcomeError::new(
+                    MutationOutcome::Rejected,
+                    format!("cannot read form file {form_file}: {error}"),
+                ))
+            })?;
+            let form_def: serde_json::Value =
+                serde_json::from_str(&form_text).map_err(|error| {
+                    anyhow::Error::new(MutationOutcomeError::new(
+                        MutationOutcome::Rejected,
+                        format!("form file {form_file} is not valid JSON: {error}"),
+                    ))
+                })?;
             if let SpaceTarget::Remote { space_uid, .. } = &target {
                 let (result, metadata) = http::execute_form_upsert_for_target(
                     &target,
@@ -125,7 +138,7 @@ pub async fn run(
         }
         FormSubCmd::ListTypes => {
             let types = ugoite_iceberg::form::list_column_types().await?;
-            print_json(&types);
+            emit_success(&types, &fmt, None);
         }
     }
     Ok(())

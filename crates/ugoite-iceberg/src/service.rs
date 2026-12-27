@@ -283,6 +283,60 @@ pub const MEMBERSHIP_MANAGED_SPACE_SETTING_KEYS: &[&str] = &[
     "owner_user_id",
 ];
 
+/// Remove server-managed identity and secret material from a Space value
+/// before exposing it through a public read surface.
+pub fn sanitize_space_response(mut value: Value) -> Value {
+    if let Some(object) = value.as_object_mut() {
+        // Persisted Space 0.1 metadata includes a local ID; public consumers
+        // use the immutable identity explicitly named `space_uid`.
+        object.remove("id");
+        for key in ["hmac_key", "hmac_key_id", "last_rotation"] {
+            object.remove(key);
+        }
+        if let Some(storage_config) = object.get_mut("storage_config") {
+            redact_sensitive_storage_config(storage_config);
+        }
+        if let Some(settings) = object.get_mut("settings").and_then(Value::as_object_mut) {
+            for key in MEMBERSHIP_MANAGED_SPACE_SETTING_KEYS {
+                settings.remove(*key);
+            }
+        }
+    }
+    value
+}
+
+fn redact_sensitive_storage_config(value: &mut Value) {
+    const REDACTED_KEYS: &[&str] = &[
+        "access_key",
+        "client_secret",
+        "credential",
+        "credentials",
+        "password",
+        "secret",
+        "secret_access_key",
+        "secret_key",
+        "session_token",
+        "token",
+    ];
+
+    match value {
+        Value::Object(object) => {
+            for key in REDACTED_KEYS {
+                object.remove(*key);
+            }
+            for nested in object.values_mut() {
+                redact_sensitive_storage_config(nested);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                redact_sensitive_storage_config(item);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SpacePermission {
     Read,
@@ -11005,6 +11059,39 @@ mod tests {
         AccessPolicy, Membership, PrincipalKind, PrincipalState, SpacePrincipal, SpaceRole,
     };
     use ugoite_storage::SpaceCatalogStore;
+
+    #[test]
+    fn sanitized_space_response_removes_operator_and_storage_secrets() {
+        let value = sanitize_space_response(serde_json::json!({
+            "id": "local-id",
+            "space_uid": "remote-id",
+            "slug": "demo",
+            "hmac_key": "hmac-secret",
+            "hmac_key_id": "key-id",
+            "last_rotation": "internal-time",
+            "storage_config": {
+                "type": "s3",
+                "access_key": "access-secret",
+                "nested": [{"token": "nested-secret", "region": "test"}]
+            },
+            "settings": {
+                "admin_user_ids": ["internal-user"],
+                "theme": "plain"
+            }
+        }));
+
+        assert_eq!(value["space_uid"], "remote-id");
+        assert_eq!(value["slug"], "demo");
+        assert_eq!(value["storage_config"]["type"], "s3");
+        assert_eq!(value["storage_config"]["nested"][0]["region"], "test");
+        assert_eq!(value["settings"]["theme"], "plain");
+        for key in ["id", "hmac_key", "hmac_key_id", "last_rotation"] {
+            assert!(value.get(key).is_none(), "{key} must be removed");
+        }
+        assert!(value["storage_config"].get("access_key").is_none());
+        assert!(value["storage_config"]["nested"][0].get("token").is_none());
+        assert!(value["settings"].get("admin_user_ids").is_none());
+    }
 
     #[test]
     fn change_inspect_target_pages_are_stable_and_gap_free() -> Result<()> {

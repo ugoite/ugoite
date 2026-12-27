@@ -1,8 +1,8 @@
 use crate::cli_config::{resolve_command_target, SpaceTarget};
 use crate::http;
 use crate::output::{
-    effective_format, emit_mutation, emit_success, print_json, print_json_table,
-    AssetUploadReceipt, Format, MutationReceipt,
+    effective_format, emit_mutation, emit_success, print_json_table, AssetUploadReceipt, Format,
+    MutationReceipt,
 };
 use anyhow::Result;
 use clap::{Args, Subcommand};
@@ -186,7 +186,7 @@ pub async fn run(
                     service.list_assets(space_id).await?
                 }
             };
-            if fmt != Format::Json {
+            if fmt.is_human() {
                 print_json_table(
                     &items,
                     &[
@@ -200,7 +200,7 @@ pub async fn run(
                 );
                 return Ok(());
             }
-            print_json(&items);
+            emit_success(&items, &fmt, None);
         }
         AssetSubCmd::Read {
             asset_id,
@@ -211,15 +211,15 @@ pub async fn run(
             let context = resolve_asset_context(&target, &asset_id, &entry, &field).await?;
             match inline_text(&context.bytes, reference_media_type(&context.reference)) {
                 Some(preview) => {
-                    if fmt == Format::Json {
-                        print_json(&read_payload(&context, Some(preview.text)));
+                    if fmt.is_machine() {
+                        emit_success(&read_payload(&context, Some(preview.text)), &fmt, None);
                     } else {
                         print_read_table(&context, Some(&preview));
                     }
                 }
                 None => {
-                    if fmt == Format::Json {
-                        print_json(&read_payload(&context, None));
+                    if fmt.is_machine() {
+                        emit_success(&read_payload(&context, None), &fmt, None);
                     } else {
                         print_read_table(&context, None);
                     }
@@ -246,14 +246,18 @@ pub async fn run(
             }
             std::fs::write(&out, &context.bytes)
                 .map_err(|error| anyhow::anyhow!("write asset to {out}: {error}"))?;
-            print_json(&serde_json::json!({
-                "downloaded": true,
-                "asset_id": context.reference.get("asset_id"),
-                "entry_id": context.reference.get("entry_id"),
-                "field": context.reference.get("field"),
-                "size_bytes": context.bytes.len(),
-                "out": out,
-            }));
+            emit_success(
+                &serde_json::json!({
+                    "downloaded": true,
+                    "asset_id": context.reference.get("asset_id"),
+                    "entry_id": context.reference.get("entry_id"),
+                    "field": context.reference.get("field"),
+                    "size_bytes": context.bytes.len(),
+                    "out": out,
+                }),
+                &fmt,
+                None,
+            );
         }
     }
     Ok(())

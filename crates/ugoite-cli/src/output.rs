@@ -33,7 +33,7 @@ pub mod style;
 pub mod table;
 
 pub use style::{stderr_style, stdout_style, Role, StylePolicy};
-pub use table::{print_json_table, print_list_table};
+pub use table::{print_json_table, print_list_table, render_json_table};
 
 /// Output format for CLI commands.
 #[derive(ValueEnum, Clone, Debug, Default, PartialEq)]
@@ -47,6 +47,16 @@ pub enum Format {
     Ndjson,
     /// Key: value lines for single objects
     Plain,
+}
+
+impl Format {
+    pub const fn is_machine(&self) -> bool {
+        matches!(self, Self::Json | Self::Ndjson)
+    }
+
+    pub const fn is_human(&self) -> bool {
+        matches!(self, Self::Table | Self::Plain)
+    }
 }
 
 /// Return the effective format: use explicit override, or auto-detect TTY.
@@ -78,18 +88,73 @@ pub fn is_machine_stderr() -> bool {
 
 /// Emit success data to `stdout` only.
 ///
-/// Machine mode prints pretty JSON. Human mode prints the human rendering
-/// when one is supplied, otherwise falls back to JSON so no data is lost.
+/// JSON is pretty printed; NDJSON emits compact values one per line. Human
+/// formats use an explicit rendering when supplied, then a compact generic
+/// rendering for lists and objects.
 pub fn emit_success<T: Serialize>(data: &T, format: &Format, human: Option<String>) {
     match format {
-        Format::Json | Format::Ndjson => print_json(data),
+        Format::Json => print_json(data),
+        Format::Ndjson => print_ndjson(data),
         Format::Table | Format::Plain => {
             if let Some(rendered) = human {
                 println!("{rendered}");
             } else {
-                print_json(data);
+                emit_generic_human(data);
             }
         }
+    }
+}
+
+fn print_ndjson<T: Serialize>(data: &T) {
+    let Ok(value) = serde_json::to_value(data) else {
+        return;
+    };
+    if let Some(rows) = value.as_array() {
+        for row in rows {
+            if let Ok(line) = serde_json::to_string(row) {
+                println!("{line}");
+            }
+        }
+    } else if let Ok(line) = serde_json::to_string(&value) {
+        println!("{line}");
+    }
+}
+
+fn emit_generic_human<T: Serialize>(data: &T) {
+    let Ok(value) = serde_json::to_value(data) else {
+        return;
+    };
+    if let Some(rows) = value.as_array() {
+        let Some(first) = rows.first() else {
+            println!("No results.");
+            return;
+        };
+        if let Some(object) = first.as_object() {
+            let columns = object
+                .keys()
+                .map(|key| (key.as_str(), key.as_str()))
+                .collect::<Vec<_>>();
+            print_json_table(rows, &columns);
+        } else {
+            for row in rows {
+                println!("{}", human_value(row));
+            }
+        }
+        return;
+    }
+    if let Some(object) = value.as_object() {
+        for (key, value) in object {
+            println!("{key}: {}", human_value(value));
+        }
+    } else {
+        println!("{}", human_value(&value));
+    }
+}
+
+fn human_value(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
     }
 }
 
