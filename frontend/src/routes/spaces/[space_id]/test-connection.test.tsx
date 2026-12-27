@@ -91,7 +91,7 @@ describe("SpaceTestConnectionRoute", () => {
       expect(screen.getByRole("button", { name: "Test Connection" }))
         .not.toBeDisabled()
     );
-    expect(screen.queryByText("Connection successful (ok)"))
+    expect(screen.queryByText("Connection successful"))
       .not.toBeInTheDocument();
   });
 

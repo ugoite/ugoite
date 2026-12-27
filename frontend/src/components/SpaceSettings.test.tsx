@@ -93,12 +93,12 @@ describe("v5 SpaceSettings", () => {
         endpoint: "https://s3-edited.example.com",
       })
     );
-    expect(screen.getByText("Connection successful (ok)")).toBeInTheDocument();
+    expect(screen.getByText("Connection successful")).toBeInTheDocument();
 
     fireEvent.input(screen.getByDisplayValue("https://s3-edited.example.com"), {
       target: { value: "https://s3-final.example.com" },
     });
-    expect(screen.queryByText("Connection successful (ok)"))
+    expect(screen.queryByText("Connection successful"))
       .not.toBeInTheDocument();
   });
 
@@ -130,7 +130,7 @@ describe("v5 SpaceSettings", () => {
       expect(screen.getByRole("button", { name: "Test Connection" }))
         .not.toBeDisabled()
     );
-    expect(screen.queryByText("Connection successful (ok)"))
+    expect(screen.queryByText("Connection successful"))
       .not.toBeInTheDocument();
   });
   it("clears an S3 endpoint when changing to local storage metadata", async () => {

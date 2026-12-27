@@ -589,7 +589,6 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
           class="ui-dialog w-full max-w-md mx-4 flex flex-col max-h-[90vh] overflow-y-auto"
           role="document"
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
         >
           <h2 id={headingId} class="ui-dialog-title mb-4">
             {t("createDialog.entry.heading")}

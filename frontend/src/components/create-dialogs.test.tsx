@@ -745,6 +745,38 @@ describe("CreateFormDialog", () => {
 });
 
 describe("CreateEntryDialog", () => {
+  it("keeps keyboard focus inside and closes from a dialog control", () => {
+    const onClose = vi.fn();
+    render(() => (
+      <CreateEntryDialog
+        open={true}
+        forms={[
+          {
+            name: "Notes",
+            version: 1,
+            fields: {},
+            template: "",
+            allow_extra_attributes: "deny" as const,
+          },
+        ]}
+        onClose={onClose}
+        onSubmit={vi.fn()}
+      />
+    ));
+
+    const firstControl = screen.getByRole("combobox", { name: "Form *" });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: "Tab" });
+    expect(firstControl).toHaveFocus();
+
+    fireEvent.keyDown(firstControl, { key: "Tab", shiftKey: true });
+    expect(cancel).toHaveFocus();
+
+    fireEvent.keyDown(cancel, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("REQ-FE-037: requires form selection before creating an entry", async () => {
     const onSubmit = vi.fn();
     const onClose = vi.fn();

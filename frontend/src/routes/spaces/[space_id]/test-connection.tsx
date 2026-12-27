@@ -222,7 +222,7 @@ export default function SpaceTestConnectionRoute() {
         </button>
         <Show when={status()}>
           <p class="ui-alert ui-alert-success" role="status" aria-live="polite">
-            {t("spaceSettings.connectionSuccessful", { status: status()! })}
+            {t("spaceSettings.connectionSuccessful")}
           </p>
         </Show>
         <Show when={error()}>
