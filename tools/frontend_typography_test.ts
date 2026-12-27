@@ -12,24 +12,29 @@ function ruleBody(selector: string): string {
 }
 
 Deno.test("REQ-UX-TYPE-001: shared typography uses restrained tokens", () => {
-  for (const token of [
-    "--ui-type-caption: 12px;",
-    "--ui-type-body: 14px;",
-    "--ui-type-content: 16px;",
-    "--ui-type-section: 16px;",
-    "--ui-type-title: 22px;",
-    "--ui-type-display: 30px;",
-    "--ui-font-weight-regular: 400;",
-    "--ui-font-weight-medium: 500;",
-    "--ui-font-weight-strong: 600;",
-  ]) {
+  for (
+    const token of [
+      "--ui-type-caption: 12px;",
+      "--ui-type-body: 14px;",
+      "--ui-type-content: 16px;",
+      "--ui-type-section: 16px;",
+      "--ui-type-title: 22px;",
+      "--ui-type-display: 30px;",
+      "--ui-font-weight-regular: 400;",
+      "--ui-font-weight-medium: 500;",
+      "--ui-font-weight-strong: 600;",
+    ]
+  ) {
     assertEquals(stylesheet.includes(token), true, token);
   }
 
   const sharedRules = [
     ["body", "font-family: var(--ui-font-family);"],
     [".screenTitle h1, .ui-page-title", "font-size: var(--ui-type-title);"],
-    [".screenTitle h1, .ui-page-title", "font-weight: var(--ui-font-weight-medium);"],
+    [
+      ".screenTitle h1, .ui-page-title",
+      "font-weight: var(--ui-font-weight-medium);",
+    ],
     [".sectionHead h2", "font-size: var(--ui-type-section);"],
     [".btn, .ui-button", "font-weight: var(--ui-font-weight-medium);"],
     [".ui-label", "font-size: var(--ui-type-body);"],
