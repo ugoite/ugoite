@@ -1,4 +1,5 @@
 import { createMemo, createSignal, Show } from "solid-js";
+import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { t } from "~/lib/i18n";
 import { summarizeSpaceStorage } from "~/lib/storage-topology";
 import type {
@@ -23,11 +24,19 @@ export function SpaceSettings(props: SpaceSettingsProps) {
   const [endpoint, setEndpoint] = createSignal(
     props.space.storage_config?.endpoint || "",
   );
-  const [pending, setPending] = createSignal(false);
+  const [pendingAction, setPendingAction] = createSignal<
+    "save" | "test" | undefined
+  >();
   const [message, setMessage] = createSignal("");
   const [messageType, setMessageType] = createSignal<"success" | "error">(
     "success",
   );
+  let inputVersion = 0;
+  const pending = () => pendingAction() !== undefined;
+  const clearResult = () => {
+    inputVersion += 1;
+    setMessage("");
+  };
   const section = () => props.section ?? "general";
   const storageSummary = createMemo(() => summarizeSpaceStorage(props.space));
   const config = (): StorageConnectionConfig => {
@@ -46,7 +55,8 @@ export function SpaceSettings(props: SpaceSettingsProps) {
   };
   const save = async (event: Event) => {
     event.preventDefault();
-    setPending(true);
+    const requestVersion = inputVersion;
+    setPendingAction("save");
     setMessage("");
     try {
       await props.onSave(
@@ -54,32 +64,41 @@ export function SpaceSettings(props: SpaceSettingsProps) {
           ? { name: name() }
           : { storage_config: config() },
       );
-      setMessageType("success");
-      setMessage(t("spaceSettings.saved"));
+      if (requestVersion === inputVersion) {
+        setMessageType("success");
+        setMessage(t("spaceSettings.saved"));
+      }
     } catch (error) {
-      setMessageType("error");
-      setMessage(formatUserFacingError(error, "spaceSettings.failedSave"));
+      if (requestVersion === inputVersion) {
+        setMessageType("error");
+        setMessage(formatUserFacingError(error, "spaceSettings.failedSave"));
+      }
     } finally {
-      setPending(false);
+      setPendingAction(undefined);
     }
   };
   const test = async () => {
     if (!props.onTestConnection) return;
-    setPending(true);
+    const requestVersion = inputVersion;
+    setPendingAction("test");
     setMessage("");
     try {
       const result = await props.onTestConnection(config());
-      setMessageType("success");
-      setMessage(
-        t("spaceSettings.connectionSuccessful", { status: result.status }),
-      );
+      if (requestVersion === inputVersion) {
+        setMessageType("success");
+        setMessage(
+          t("spaceSettings.connectionSuccessful", { status: result.status }),
+        );
+      }
     } catch (error) {
-      setMessageType("error");
-      setMessage(
-        formatUserFacingError(error, "spaceSettings.connectionFailed"),
-      );
+      if (requestVersion === inputVersion) {
+        setMessageType("error");
+        setMessage(
+          formatUserFacingError(error, "spaceSettings.connectionFailed"),
+        );
+      }
     } finally {
-      setPending(false);
+      setPendingAction(undefined);
     }
   };
   return (
@@ -107,7 +126,10 @@ export function SpaceSettings(props: SpaceSettingsProps) {
                 <input
                   id="storage-uri"
                   value={uri()}
-                  onInput={(e) => setUri(e.currentTarget.value)}
+                  onInput={(e) => {
+                    clearResult();
+                    setUri(e.currentTarget.value);
+                  }}
                   placeholder="s3://ugoite-space/main"
                   required
                 />
@@ -121,7 +143,10 @@ export function SpaceSettings(props: SpaceSettingsProps) {
                   <input
                     id="storage-endpoint"
                     value={endpoint()}
-                    onInput={(e) => setEndpoint(e.currentTarget.value)}
+                    onInput={(e) => {
+                      clearResult();
+                      setEndpoint(e.currentTarget.value);
+                    }}
                     placeholder="https://s3.example.com"
                   />
                 </label>
@@ -140,10 +165,22 @@ export function SpaceSettings(props: SpaceSettingsProps) {
                 type="button"
                 onClick={() => void test()}
                 disabled={pending() || !uri().trim()}
+                aria-busy={pendingAction() === "test" || undefined}
               >
+                <Show when={pendingAction() === "test"}>
+                  <ButtonSpinner />
+                </Show>
                 {t("spaceSettings.testConnection")}
               </button>
-              <button class="btn primary" type="submit" disabled={pending()}>
+              <button
+                class="btn primary"
+                type="submit"
+                disabled={pending()}
+                aria-busy={pendingAction() === "save" || undefined}
+              >
+                <Show when={pendingAction() === "save"}>
+                  <ButtonSpinner />
+                </Show>
                 {t("spaceSettings.save")}
               </button>
             </div>
@@ -158,12 +195,23 @@ export function SpaceSettings(props: SpaceSettingsProps) {
               <input
                 id="space-name"
                 value={name()}
-                onInput={(e) => setName(e.currentTarget.value)}
+                onInput={(e) => {
+                  clearResult();
+                  setName(e.currentTarget.value);
+                }}
                 required
               />
             </label>
           </div>
-          <button class="btn primary" type="submit" disabled={pending()}>
+          <button
+            class="btn primary"
+            type="submit"
+            disabled={pending()}
+            aria-busy={pendingAction() === "save" || undefined}
+          >
+            <Show when={pendingAction() === "save"}>
+              <ButtonSpinner />
+            </Show>
             {t("spaceSettings.save")}
           </button>
         </div>

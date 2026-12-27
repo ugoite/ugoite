@@ -11,14 +11,18 @@ export interface ConfirmDestructiveActionProps {
   title: string;
   /** Consequence statement; also the accessible description. */
   body: string;
-  /** Destructive confirm label (e.g. "Delete entry"). */
+  /** Confirmation action label (e.g. "Delete entry" or "Change role"). */
   confirmLabel: string;
+  /** Use a primary action for high-impact confirmations that are not destructive. */
+  confirmTone?: "danger" | "primary";
   /** Safe label. Defaults to Cancel and always receives initial focus. */
   cancelLabel?: string;
   /** While true, both actions disable and Escape/backdrop dismiss is held. */
   busy?: boolean;
   /** Server failure surfaced inside the dialog; the draft stays intact. */
   error?: string | null;
+  /** Optional focus target when the invoking control will be removed. */
+  returnFocus?: () => HTMLElement | null | undefined;
   /** Extra dialog content (e.g. an optional revert message field). */
   children?: JSX.Element;
   onConfirm: () => void;
@@ -26,13 +30,13 @@ export interface ConfirmDestructiveActionProps {
 }
 
 /**
- * Shared destructive-action confirmation (POL-UI-007, POL-UI-008).
+ * Shared high-impact action confirmation (POL-UI-007, POL-UI-008).
  *
- * Exactly one interactive confirmation pattern for Entry delete, Asset
- * delete, and restore/revert: the safe action (Cancel) receives initial
- * focus, Tab cycles inside the dialog, Escape dismisses to the safe action,
- * the background is inert while open, and focus returns to the invoking
- * control on dismiss. No `window.confirm`/`alert` on the product surface.
+ * The safe action (Cancel) receives initial focus, Tab cycles inside the
+ * dialog, Escape dismisses to the safe action, the background is inert while
+ * open, and focus returns to the invoking control on dismiss. Destructive
+ * actions use the danger tone; consequential role changes can use the
+ * primary tone. No `window.confirm`/`alert` on the product surface.
  */
 export function ConfirmDestructiveAction(
   props: ConfirmDestructiveActionProps,
@@ -53,6 +57,7 @@ export function ConfirmDestructiveAction(
   useDialogFocus(() => props.open, {
     dialog: () => dialogRef,
     initialFocus: () => cancelRef,
+    returnFocus: () => props.returnFocus?.(),
     onClose: close,
   });
 
@@ -96,7 +101,11 @@ export function ConfirmDestructiveAction(
               </button>
               <button
                 type="button"
-                class="ui-button ui-button-primary ui-button-danger"
+                class="ui-button ui-button-primary"
+                classList={{
+                  "ui-button-danger": (props.confirmTone ?? "danger") ===
+                    "danger",
+                }}
                 aria-busy={busy() || undefined}
                 disabled={busy()}
                 onClick={props.onConfirm}

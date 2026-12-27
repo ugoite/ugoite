@@ -1275,6 +1275,11 @@ textarea {
 .membersTable select {
   min-height: 44px;
 }
+.membersTable .membersActionProgress {
+  display: inline-flex;
+  margin-inline-start: 8px;
+  vertical-align: middle;
+}
 /* Invitation URLs and error details on settings pages must wrap so they
    never force page-level horizontal scrolling on narrow screens. */
 .settingsMain .ui-alert {

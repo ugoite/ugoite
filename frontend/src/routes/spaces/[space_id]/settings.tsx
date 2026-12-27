@@ -1,5 +1,7 @@
 import { useParams, useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
+import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import {
   RowList,
@@ -15,6 +17,7 @@ import { locale, t, type TranslationKey } from "~/lib/i18n";
 import { setLocalePreference } from "~/lib/preferences-store";
 import { spaceApi } from "~/lib/ugoite-client";
 import type {
+  Space,
   SpaceMember,
   SpacePatchPayload,
   StorageConnectionConfig,
@@ -33,6 +36,39 @@ export const route = spaceRoute({ navigation: "settings" });
 type Section = SettingsSectionId;
 const managedRoles = ["owner", "editor", "viewer"] as const;
 type ManagedRole = typeof managedRoles[number];
+type MemberConfirmation =
+  | {
+    kind: "invite";
+    spaceId: string;
+    label: string;
+    role: ManagedRole;
+  }
+  | {
+    kind: "role";
+    spaceId: string;
+    principalId: string;
+    name: string;
+    from: ManagedRole;
+    to: ManagedRole;
+  }
+  | {
+    kind: "revoke";
+    spaceId: string;
+    principalId: string;
+    name: string;
+    role: ManagedRole;
+  };
+type SpaceLoadResult =
+  | { requestedSpaceId: string; status: "loaded"; space: Space }
+  | {
+    requestedSpaceId: string;
+    status: "failed";
+    error: unknown;
+    previousSpace?: Space;
+  };
+type MembersLoadResult =
+  | { requestedSpaceId: string | null; members: SpaceMember[] }
+  | { requestedSpaceId: string | null; error: unknown };
 const message = (error: unknown, fallbackKey: TranslationKey) =>
   formatUserFacingError(error, fallbackKey);
 
@@ -75,55 +111,367 @@ export default function SpaceSettingsRoute() {
   createEffect(() => {
     if (drawerOpen()) drawerCloseRef?.focus();
   });
-  const [space, { refetch }] = createResource(spaceId, spaceApi.get);
-  const [members, { refetch: refetchMembers }] = createResource(
-    () => active() === "members" ? spaceId() : null,
-    spaceApi.listMembers,
+  const [spaceResult, { refetch }] = createResource(
+    spaceId,
+    async (
+      requestedSpaceId,
+      { value: previous },
+    ): Promise<SpaceLoadResult> => {
+      try {
+        const value = await spaceApi.get(requestedSpaceId);
+        return { requestedSpaceId, status: "loaded", space: value };
+      } catch (error) {
+        const previousSpace = previous?.requestedSpaceId === requestedSpaceId
+          ? previous.status === "loaded"
+            ? previous.space
+            : previous.previousSpace
+          : undefined;
+        return {
+          requestedSpaceId,
+          status: "failed",
+          error,
+          previousSpace,
+        };
+      }
+    },
   );
+  const space = createMemo(() => {
+    const result = spaceResult();
+    if (result?.requestedSpaceId !== spaceId()) return undefined;
+    return result.status === "loaded" ? result.space : result.previousSpace;
+  });
+  const spaceError = () => {
+    const result = spaceResult();
+    return result?.requestedSpaceId === spaceId() && result.status === "failed"
+      ? result.error
+      : undefined;
+  };
+  const spaceLoading = () => spaceResult.loading || (!space() && !spaceError());
+  const [membersResult, { refetch: refetchMembers }] = createResource(
+    () => active() === "members" ? spaceId() : null,
+    async (requestedSpaceId): Promise<MembersLoadResult> => {
+      if (requestedSpaceId === null) {
+        return { requestedSpaceId: null, members: [] };
+      }
+      try {
+        return {
+          requestedSpaceId,
+          members: await spaceApi.listMembers(requestedSpaceId),
+        };
+      } catch (error) {
+        return { requestedSpaceId, error };
+      }
+    },
+  );
+  const members = createMemo(() => {
+    const result = membersResult();
+    return active() === "members" && result?.requestedSpaceId === spaceId()
+      ? result
+      : undefined;
+  });
+  const memberList = () => {
+    const result = members();
+    return result && "members" in result ? result.members : [];
+  };
+  const membersError = () => {
+    const result = members();
+    return result && "error" in result ? result.error : undefined;
+  };
+  const membersLoading = () =>
+    active() === "members" && (membersResult.loading || !members());
   const [inviteLabel, setInviteLabel] = createSignal("");
   const [inviteRole, setInviteRole] = createSignal<ManagedRole>("viewer");
-  const [inviteUrl, setInviteUrl] = createSignal("");
+  const [invitePending, setInvitePending] = createSignal(false);
+  const [inviteResult, setInviteResult] = createSignal<{
+    label: string;
+    role: ManagedRole;
+    url: string;
+  }>();
+  const [inviteError, setInviteError] = createSignal("");
   const [memberError, setMemberError] = createSignal("");
-
-  const saveSpace = async (payload: SpacePatchPayload) => {
-    await spaceApi.patch(spaceId(), payload);
-    await refetch();
+  const [memberMutationId, setMemberMutationId] = createSignal<string>();
+  const [confirmation, setConfirmation] = createSignal<MemberConfirmation>();
+  const [confirmationBusy, setConfirmationBusy] = createSignal(false);
+  const [confirmationError, setConfirmationError] = createSignal("");
+  let invitationVersion = 0;
+  let memberMutationVersion = 0;
+  let lastSpaceId = spaceId();
+  let membersHeadingRef: HTMLHeadingElement | undefined;
+  let focusMembersHeadingAfterClose = false;
+  let confirmationReturnTarget: HTMLElement | undefined;
+  const clearInvitationResult = () => {
+    invitationVersion += 1;
+    setInviteResult(undefined);
+    setInviteError("");
   };
-  const testConnection = (config: StorageConnectionConfig) =>
-    spaceApi.testConnection(spaceId(), { storage_config: config });
-  const invite = async () => {
-    if (!inviteLabel().trim()) {
-      setMemberError(t("settings.invitationLabelRequired"));
+  createEffect(() => {
+    const currentSpaceId = spaceId();
+    if (currentSpaceId !== lastSpaceId) {
+      lastSpaceId = currentSpaceId;
+      clearInvitationResult();
+      setInvitePending(false);
+      setInviteLabel("");
+      setInviteRole("viewer");
+      memberMutationVersion += 1;
+      setMemberMutationId(undefined);
+      setMemberError("");
+      setConfirmationBusy(false);
+      setConfirmationError("");
+      setConfirmation(undefined);
+      confirmationReturnTarget = undefined;
+      focusMembersHeadingAfterClose = false;
+    }
+    if (
+      active() !== "members" &&
+      (confirmation() || invitePending() || memberMutationId())
+    ) {
+      clearInvitationResult();
+      setInvitePending(false);
+      memberMutationVersion += 1;
+      setMemberMutationId(undefined);
+      setMemberError("");
+      setConfirmationBusy(false);
+      setConfirmationError("");
+      setConfirmation(undefined);
+      confirmationReturnTarget = undefined;
+      focusMembersHeadingAfterClose = false;
+    }
+  });
+
+  const isCurrentMemberMutation = (
+    operation: number,
+    requestedSpaceId: string,
+  ) =>
+    operation === memberMutationVersion && requestedSpaceId === spaceId() &&
+    active() === "members";
+  const refreshMembers = async () => {
+    try {
+      await refetchMembers();
+    } catch {
+      // The Members resource owns its own reload error state.
+    }
+  };
+
+  const saveSpace = (requestedSpaceId: string) =>
+  async (
+    payload: SpacePatchPayload,
+  ) => {
+    await spaceApi.patch(requestedSpaceId, payload);
+    if (requestedSpaceId === spaceId()) await refetch();
+  };
+  const testConnection = (requestedSpaceId: string) =>
+  (
+    config: StorageConnectionConfig,
+  ) => spaceApi.testConnection(requestedSpaceId, { storage_config: config });
+  const issueInvitation = async (
+    label: string,
+    role: ManagedRole,
+    requestedSpaceId = spaceId(),
+  ) => {
+    const requestVersion = ++invitationVersion;
+    setInviteResult(undefined);
+    setInviteError("");
+    setInvitePending(true);
+    try {
+      const result = await spaceApi.inviteMember(requestedSpaceId, {
+        label,
+        role,
+      });
+      if (
+        requestVersion !== invitationVersion || requestedSpaceId !== spaceId()
+      ) return false;
+      setInviteResult({ label, role, url: result.invitation_url });
+      setInviteLabel("");
+      setInviteRole("viewer");
+      void refreshMembers();
+      return true;
+    } catch (error) {
+      if (
+        requestVersion === invitationVersion && requestedSpaceId === spaceId()
+      ) setInviteError(message(error, "settings.failedInvite"));
+      return false;
+    } finally {
+      if (requestVersion === invitationVersion) setInvitePending(false);
+    }
+  };
+  const invite = () => {
+    const label = inviteLabel().trim();
+    const role = inviteRole();
+    clearInvitationResult();
+    if (!label) {
+      setInviteError(t("settings.invitationLabelRequired"));
       return;
     }
-    try {
-      const result = await spaceApi.inviteMember(spaceId(), {
-        label: inviteLabel().trim(),
-        role: inviteRole(),
-      });
-      setInviteUrl(result.invitation_url);
-      setInviteLabel("");
-      setMemberError("");
-      await refetchMembers();
-    } catch (error) {
-      setMemberError(message(error, "settings.failedInvite"));
+    if (role === "owner") {
+      setConfirmation({ kind: "invite", spaceId: spaceId(), label, role });
+      setConfirmationError("");
+      return;
     }
+    void issueInvitation(label, role);
   };
-  const updateRole = async (principalId: string, role: ManagedRole) => {
+  const displayMemberName = (member: SpaceMember) =>
+    member.principal.display_name?.trim() || t("common.untitled");
+  const confirmationMemberName = (member: SpaceMember) => {
+    const name = displayMemberName(member);
+    const matches = memberList().filter((candidate) =>
+      displayMemberName(candidate) === name
+    );
+    if (matches.length < 2) return name;
+    const index = matches.findIndex((candidate) =>
+      candidate.principal.principal_id === member.principal.principal_id
+    );
+    return t("settings.duplicateMemberLabel", {
+      name,
+      number: Math.max(0, index) + 1,
+    });
+  };
+  const updateRole = async (
+    member: SpaceMember,
+    role: ManagedRole,
+    select: HTMLSelectElement,
+  ) => {
+    const requestedSpaceId = spaceId();
+    const operation = ++memberMutationVersion;
+    const principalId = member.principal.principal_id;
+    setMemberMutationId(principalId);
+    setMemberError("");
     try {
-      await spaceApi.updateMemberRole(spaceId(), principalId, { role });
-      await refetchMembers();
+      await spaceApi.updateMemberRole(requestedSpaceId, principalId, { role });
+      if (!isCurrentMemberMutation(operation, requestedSpaceId)) return;
+      void refreshMembers();
     } catch (error) {
+      if (!isCurrentMemberMutation(operation, requestedSpaceId)) return;
+      select.value = member.role;
       setMemberError(message(error, "settings.failedUpdateRole"));
+      await refreshMembers();
+    } finally {
+      if (isCurrentMemberMutation(operation, requestedSpaceId)) {
+        setMemberMutationId(undefined);
+      }
     }
   };
-  const revokeMember = async (principalId: string) => {
-    try {
-      await spaceApi.revokeMember(spaceId(), principalId);
-      await refetchMembers();
-    } catch (error) {
-      setMemberError(message(error, "settings.failedRevokeMember"));
+  const requestRoleChange = (
+    member: SpaceMember,
+    role: ManagedRole,
+    select: HTMLSelectElement,
+  ) => {
+    if (member.role === "owner" || role === member.role) return;
+    if (role === "owner" || (member.role === "viewer" && role === "editor")) {
+      select.value = member.role;
+      confirmationReturnTarget = select;
+      setConfirmation({
+        kind: "role",
+        spaceId: spaceId(),
+        principalId: member.principal.principal_id,
+        name: confirmationMemberName(member),
+        from: member.role,
+        to: role,
+      });
+      setConfirmationError("");
+      return;
     }
+    void updateRole(member, role, select);
+  };
+  const requestRevoke = (member: SpaceMember, opener: HTMLButtonElement) => {
+    confirmationReturnTarget = opener;
+    setConfirmation({
+      kind: "revoke",
+      spaceId: spaceId(),
+      principalId: member.principal.principal_id,
+      name: confirmationMemberName(member),
+      role: member.role,
+    });
+    setConfirmationError("");
+  };
+  const closeConfirmation = () => {
+    if (confirmationBusy() || invitePending()) return;
+    setConfirmation(undefined);
+    setConfirmationError("");
+  };
+  const confirmMemberAction = async () => {
+    const action = confirmation();
+    if (!action || confirmationBusy()) return;
+    const operation = ++memberMutationVersion;
+    if (!isCurrentMemberMutation(operation, action.spaceId)) return;
+    setConfirmationBusy(true);
+    setConfirmationError("");
+    try {
+      if (action.kind === "invite") {
+        const issued = await issueInvitation(
+          action.label,
+          action.role,
+          action.spaceId,
+        );
+        if (!isCurrentMemberMutation(operation, action.spaceId)) return;
+        if (issued) {
+          setConfirmation(undefined);
+          return;
+        }
+        if (inviteError()) setConfirmationError(inviteError());
+        return;
+      }
+      if (action.kind === "role") {
+        await spaceApi.updateMemberRole(action.spaceId, action.principalId, {
+          role: action.to,
+        });
+        if (!isCurrentMemberMutation(operation, action.spaceId)) return;
+        focusMembersHeadingAfterClose = true;
+        setConfirmation(undefined);
+        void refreshMembers();
+        return;
+      }
+      await spaceApi.revokeMember(action.spaceId, action.principalId);
+      if (!isCurrentMemberMutation(operation, action.spaceId)) return;
+      focusMembersHeadingAfterClose = true;
+      setConfirmation(undefined);
+      void refreshMembers();
+    } catch (error) {
+      if (!isCurrentMemberMutation(operation, action.spaceId)) return;
+      setConfirmationError(
+        message(
+          error,
+          action.kind === "revoke"
+            ? "settings.failedRevokeMember"
+            : "settings.failedUpdateRole",
+        ),
+      );
+    } finally {
+      if (isCurrentMemberMutation(operation, action.spaceId)) {
+        setConfirmationBusy(false);
+      }
+    }
+  };
+  const confirmationTitle = () => {
+    const action = confirmation();
+    if (!action) return "";
+    if (action.kind === "invite") {
+      return t("settings.confirmOwnerInviteTitle", { label: action.label });
+    }
+    if (action.kind === "role") {
+      return t("settings.confirmRoleChangeTitle", { name: action.name });
+    }
+    return t("settings.confirmRevokeTitle", { name: action.name });
+  };
+  const confirmationBody = () => {
+    const action = confirmation();
+    if (!action) return "";
+    if (action.kind === "invite") return t("settings.confirmOwnerInviteBody");
+    if (action.kind === "role") {
+      return t("settings.confirmRoleChangeBody", {
+        from: t(`settings.role.${action.from}` as TranslationKey),
+        to: t(`settings.role.${action.to}` as TranslationKey),
+      });
+    }
+    return t("settings.confirmRevokeBody", {
+      role: t(`settings.role.${action.role}` as TranslationKey),
+    });
+  };
+  const confirmationLabel = () => {
+    const action = confirmation();
+    if (!action) return "";
+    if (action.kind === "invite") return t("settings.invite");
+    if (action.kind === "role") return t("settings.confirmRoleChangeAction");
+    return t("settings.revoke");
   };
   return (
     <>
@@ -208,15 +556,15 @@ export default function SpaceSettingsRoute() {
             </button>
           </div>
           {/* Panel-local spinner: settings content stays mounted on refetch. */}
-          <Show when={space.loading}>
+          <Show when={spaceLoading()}>
             <div class="settingsMain surface" aria-busy="true">
               <LocalBusyIndicator label={t("settings.loadingSpace")} />
             </div>
           </Show>
-          <Show when={space.error}>
+          <Show when={spaceError()}>
             <div class="ui-alert ui-alert-error">
               {t("settings.failedLoadSpace", {
-                error: message(space.error, "settings.unknownError"),
+                error: message(spaceError(), "settings.unknownError"),
               })}
             </div>
           </Show>
@@ -225,12 +573,16 @@ export default function SpaceSettingsRoute() {
               <>
                 <Show when={active() === "general"}>
                   <div class="ui-stack">
-                    <SpaceSettings
-                      space={current()}
-                      section="general"
-                      onSave={saveSpace}
-                      onTestConnection={testConnection}
-                    />
+                    <For each={[spaceId()]}>
+                      {(settingsSpaceId) => (
+                        <SpaceSettings
+                          space={current()}
+                          section="general"
+                          onSave={saveSpace(settingsSpaceId)}
+                          onTestConnection={testConnection(settingsSpaceId)}
+                        />
+                      )}
+                    </For>
                     <section class="settingsMain surface">
                       <h2>{t("settings.language")}</h2>
                       <label>
@@ -260,12 +612,16 @@ export default function SpaceSettingsRoute() {
                   </div>
                 </Show>
                 <Show when={active() === "storage"}>
-                  <SpaceSettings
-                    space={current()}
-                    section="storage"
-                    onSave={saveSpace}
-                    onTestConnection={testConnection}
-                  />
+                  <For each={[spaceId()]}>
+                    {(settingsSpaceId) => (
+                      <SpaceSettings
+                        space={current()}
+                        section="storage"
+                        onSave={saveSpace(settingsSpaceId)}
+                        onTestConnection={testConnection(settingsSpaceId)}
+                      />
+                    )}
+                  </For>
                 </Show>
               </>
             )}
@@ -274,23 +630,32 @@ export default function SpaceSettingsRoute() {
           <Show when={active() === "members"}>
             <section
               class="settingsMain surface"
-              aria-busy={members.loading || undefined}
+              aria-busy={membersLoading() || !!memberMutationId() || undefined}
             >
-              <h2>{t("settings.section.members")}</h2>
+              <h2 ref={membersHeadingRef} tabindex="-1">
+                {t("settings.section.members")}
+              </h2>
               <div class="settingsGrid">
                 <label>
                   {t("settings.invitationLabel")}
                   <input
                     value={inviteLabel()}
-                    onInput={(e) => setInviteLabel(e.currentTarget.value)}
+                    disabled={invitePending() || !!confirmation()}
+                    onInput={(e) => {
+                      clearInvitationResult();
+                      setInviteLabel(e.currentTarget.value);
+                    }}
                   />
                 </label>
                 <label>
                   {t("settings.role")}
                   <select
                     value={inviteRole()}
-                    onChange={(e) =>
-                      setInviteRole(e.currentTarget.value as ManagedRole)}
+                    disabled={invitePending() || !!confirmation()}
+                    onChange={(e) => {
+                      clearInvitationResult();
+                      setInviteRole(e.currentTarget.value as ManagedRole);
+                    }}
                   >
                     <For each={managedRoles}>
                       {(role) => (
@@ -306,32 +671,52 @@ export default function SpaceSettingsRoute() {
               <button
                 class="btn primary"
                 type="button"
-                onClick={() => void invite()}
+                disabled={invitePending() || !!confirmation()}
+                aria-busy={invitePending() || undefined}
+                onClick={invite}
               >
+                <Show when={invitePending()}>
+                  <ButtonSpinner />
+                </Show>
                 {t("settings.invite")}
               </button>
-              <Show when={inviteUrl()}>
-                <p class="ui-alert ui-alert-success">
-                  {t("settings.invitationUrl")}: <code>{inviteUrl()}</code>
+              <Show when={inviteResult()}>
+                {(result) => (
+                  <p class="ui-alert ui-alert-success">
+                    <span>
+                      {result().label} · {t(
+                        `settings.role.${result().role}` as TranslationKey,
+                      )}
+                    </span>
+                    <br />
+                    {t("settings.invitationUrl")}: <code>{result().url}</code>
+                  </p>
+                )}
+              </Show>
+              <Show when={inviteError() && !confirmation()}>
+                <p class="ui-alert ui-alert-error" role="alert">
+                  {inviteError()}
                 </p>
               </Show>
               <Show when={memberError()}>
-                <p class="ui-alert ui-alert-error">{memberError()}</p>
+                <p class="ui-alert ui-alert-error" role="alert">
+                  {memberError()}
+                </p>
               </Show>
-              <Show when={members.loading}>
+              <Show when={membersLoading()}>
                 <LocalBusyIndicator label={t("settings.loadingMembers")} />
               </Show>
-              <Show when={members.error}>
+              <Show when={membersError()}>
                 <p class="ui-alert ui-alert-error">
                   {t("settings.failedLoadMembers", {
-                    error: message(members.error, "settings.unknownError"),
+                    error: message(membersError(), "settings.unknownError"),
                   })}
                 </p>
               </Show>
               <Show
-                when={(members() ?? []).length > 0}
+                when={memberList().length > 0}
                 fallback={
-                  <Show when={!members.loading && !members.error}>
+                  <Show when={!membersLoading() && !membersError()}>
                     <p class="ui-muted">{t("settings.noMembers")}</p>
                   </Show>
                 }
@@ -355,27 +740,34 @@ export default function SpaceSettingsRoute() {
                       </tr>
                     </thead>
                     <tbody class="ui-table-body">
-                      <For each={members() ?? []}>
+                      <For each={memberList()}>
                         {(member: SpaceMember) => {
-                          const displayName = member.principal.display_name
-                            ?.trim();
+                          const principalId = member.principal.principal_id;
+                          const displayName = confirmationMemberName(member);
+                          const canManage = member.role !== "owner" &&
+                            member.principal.state !== "revoked";
                           return (
-                            <tr class="ui-table-row">
+                            <tr
+                              class="ui-table-row"
+                              aria-busy={memberMutationId() === principalId ||
+                                undefined}
+                            >
                               <td class="ui-table-cell membersNameCell">
                                 <span class="membersPrimary">
-                                  {displayName ||
-                                    t("common.untitled")}
+                                  {displayName}
                                 </span>
                               </td>
                               <td class="ui-table-cell">
                                 <select
                                   value={member.role}
-                                  disabled={member.role === "owner"}
+                                  disabled={!canManage || membersLoading() ||
+                                    !!memberMutationId() || !!confirmation()}
                                   aria-label={t("settings.role")}
                                   onChange={(e) =>
-                                    void updateRole(
-                                      member.principal.principal_id,
+                                    requestRoleChange(
+                                      member,
                                       e.currentTarget.value as ManagedRole,
+                                      e.currentTarget,
                                     )}
                                 >
                                   <For each={managedRoles}>
@@ -388,6 +780,13 @@ export default function SpaceSettingsRoute() {
                                     )}
                                   </For>
                                 </select>
+                                <Show
+                                  when={memberMutationId() === principalId}
+                                >
+                                  <span class="membersActionProgress">
+                                    <ButtonSpinner />
+                                  </span>
+                                </Show>
                               </td>
                               <td class="ui-table-cell">
                                 {member.principal.state}
@@ -396,11 +795,10 @@ export default function SpaceSettingsRoute() {
                                 <button
                                   class="btn danger"
                                   type="button"
-                                  disabled={member.role === "owner"}
-                                  onClick={() =>
-                                    void revokeMember(
-                                      member.principal.principal_id,
-                                    )}
+                                  disabled={!canManage || membersLoading() ||
+                                    !!memberMutationId() || !!confirmation()}
+                                  onClick={(event) =>
+                                    requestRevoke(member, event.currentTarget)}
                                 >
                                   {t("settings.revoke")}
                                 </button>
@@ -415,7 +813,7 @@ export default function SpaceSettingsRoute() {
                 <details class="settingsAdvanced">
                   <summary>{t("settings.advancedDetails")}</summary>
                   <dl class="ui-stack-sm">
-                    <For each={members() ?? []}>
+                    <For each={memberList()}>
                       {(member: SpaceMember) => (
                         <div>
                           <dt class="ui-label">
@@ -461,6 +859,27 @@ export default function SpaceSettingsRoute() {
           </Show>
         </main>
       </div>
+      <ConfirmDestructiveAction
+        open={!!confirmation()}
+        title={confirmationTitle()}
+        body={confirmationBody()}
+        confirmLabel={confirmationLabel()}
+        confirmTone={confirmation()?.kind === "revoke" ? "danger" : "primary"}
+        busy={confirmationBusy() || invitePending()}
+        error={confirmationError()}
+        returnFocus={() => {
+          if (focusMembersHeadingAfterClose) {
+            focusMembersHeadingAfterClose = false;
+            confirmationReturnTarget = undefined;
+            return membersHeadingRef;
+          }
+          const target = confirmationReturnTarget;
+          confirmationReturnTarget = undefined;
+          return target;
+        }}
+        onConfirm={() => void confirmMemberAction()}
+        onClose={closeConfirmation}
+      />
     </>
   );
 }

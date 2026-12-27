@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SpaceSettingsRoute from "./settings";
@@ -15,27 +16,39 @@ import { authApi } from "~/lib/auth-api";
 
 const searchParams: Record<string, string> = {};
 const setSearchParams = vi.fn();
-
-vi.mock("@solidjs/router", () => ({
-  A: (props: {
-    href: string;
-    class?: string;
-    children: unknown;
-    "aria-label"?: string;
-    title?: string;
-  }) => (
-    <a
-      href={props.href}
-      class={props.class}
-      aria-label={props["aria-label"]}
-      title={props.title}
-    >
-      {props.children}
-    </a>
-  ),
-  useParams: () => ({ space_id: "space-1" }),
-  useSearchParams: () => [searchParams, setSearchParams],
+const routeState = vi.hoisted(() => ({
+  setSpaceId: undefined as ((spaceId: string) => void) | undefined,
 }));
+
+vi.mock("@solidjs/router", async () => {
+  const { createSignal } = await import("solid-js");
+  const [spaceId, setSpaceId] = createSignal("space-1");
+  routeState.setSpaceId = setSpaceId;
+  return {
+    A: (props: {
+      href: string;
+      class?: string;
+      children: unknown;
+      "aria-label"?: string;
+      title?: string;
+    }) => (
+      <a
+        href={props.href}
+        class={props.class}
+        aria-label={props["aria-label"]}
+        title={props.title}
+      >
+        {props.children}
+      </a>
+    ),
+    useParams: () => ({
+      get space_id() {
+        return spaceId();
+      },
+    }),
+    useSearchParams: () => [searchParams, setSearchParams],
+  };
+});
 
 vi.mock("~/components/SpaceShell", () => ({
   SpaceShell: (props: { children: unknown }) => <div>{props.children}</div>,
@@ -85,6 +98,7 @@ vi.mock("~/lib/ugoite-client", () => ({
 describe("SpaceSettingsRoute", () => {
   beforeEach(() => {
     setLocale("en");
+    routeState.setSpaceId?.("space-1");
     for (const key of Object.keys(searchParams)) delete searchParams[key];
     setSearchParams.mockReset();
     setSearchParams.mockImplementation((params) =>
@@ -115,6 +129,109 @@ describe("SpaceSettingsRoute", () => {
     vi.mocked(authApi.listOidcLinks).mockResolvedValue([]);
     vi.mocked(authApi.listOidcProviders).mockResolvedValue([]);
     vi.mocked(spaceApi.createAgent).mockReset();
+  });
+
+  it("remounts Space settings for the newly selected route Space", async () => {
+    let finishSpaceLoad: (value: {
+      space_uid: string;
+      name: string;
+      created_at: string;
+      storage_config: { uri: string };
+    }) => void;
+    let deferSpaceTwoLoad = true;
+    vi.mocked(spaceApi.get).mockImplementation((requestedSpaceId) => {
+      if (requestedSpaceId === "space-1") {
+        return Promise.resolve({
+          space_uid: "space-1",
+          name: "Alpha",
+          created_at: "2026-01-01T00:00:00Z",
+          storage_config: { uri: "file:///tmp/alpha" },
+        });
+      }
+      const space = {
+        space_uid: "space-2",
+        name: "Beta",
+        created_at: "2026-01-02T00:00:00Z",
+        storage_config: { uri: "file:///tmp/beta" },
+      };
+      if (deferSpaceTwoLoad) {
+        deferSpaceTwoLoad = false;
+        return new Promise((resolve) => {
+          finishSpaceLoad = resolve;
+        });
+      }
+      return Promise.resolve(space);
+    });
+    render(() => <SpaceSettingsRoute />);
+    const initialName = await screen.findByDisplayValue("Alpha");
+    fireEvent.input(initialName, { target: { value: "Unsaved Alpha" } });
+
+    routeState.setSpaceId!("space-2");
+    await waitFor(() =>
+      expect(screen.queryByDisplayValue("Unsaved Alpha"))
+        .not.toBeInTheDocument()
+    );
+    finishSpaceLoad!({
+      space_uid: "space-2",
+      name: "Beta",
+      created_at: "2026-01-02T00:00:00Z",
+      storage_config: { uri: "file:///tmp/beta" },
+    });
+
+    const currentName = await screen.findByDisplayValue("Beta");
+    fireEvent.input(currentName, { target: { value: "Updated Beta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(spaceApi.patch).toHaveBeenCalledWith("space-2", {
+        name: "Updated Beta",
+      })
+    );
+  });
+
+  it("shows members only from the selected route Space", async () => {
+    searchParams.section = "members";
+    vi.mocked(spaceApi.listMembers).mockImplementation((requestedSpaceId) =>
+      Promise.resolve([{
+        principal: {
+          principal_id: `principal-${requestedSpaceId}`,
+          display_name: `Member ${requestedSpaceId}`,
+          kind: "human",
+          state: "active",
+        },
+        role: "viewer",
+      }])
+    );
+    render(() => <SpaceSettingsRoute />);
+    expect(await screen.findByText("Member space-1")).toBeInTheDocument();
+
+    routeState.setSpaceId!("space-2");
+    expect(await screen.findByText("Member space-2")).toBeInTheDocument();
+    expect(screen.queryByText("Member space-1")).not.toBeInTheDocument();
+  });
+
+  it("binds a storage probe to the Space that rendered the storage form", async () => {
+    searchParams.section = "storage";
+    vi.mocked(spaceApi.get).mockImplementation((requestedSpaceId) =>
+      Promise.resolve({
+        space_uid: requestedSpaceId,
+        name: requestedSpaceId,
+        created_at: "2026-01-01T00:00:00Z",
+        storage_config: { uri: `s3://${requestedSpaceId}/bucket` },
+      })
+    );
+    render(() => <SpaceSettingsRoute />);
+    await screen.findByDisplayValue("s3://space-1/bucket");
+
+    routeState.setSpaceId!("space-2");
+    const currentUri = await screen.findByDisplayValue("s3://space-2/bucket");
+    expect(currentUri).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Test Connection" }));
+
+    await waitFor(() =>
+      expect(spaceApi.testConnection).toHaveBeenCalledWith("space-2", {
+        storage_config: { uri: "s3://space-2/bucket" },
+      })
+    );
   });
 
   it("renders the shared credential settings and preserves Space context when switching tabs", async () => {
@@ -400,12 +517,164 @@ describe("SpaceSettingsRoute", () => {
     });
 
     fireEvent.click(row.querySelector("button")!);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Revoke access for Bob?",
+    });
+    expect(spaceApi.revokeMember).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
     await waitFor(() => {
       expect(spaceApi.revokeMember).toHaveBeenCalledWith(
         "space-1",
         "principal-2",
       );
     });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus()
+    );
+  });
+
+  it("confirms a role increase with the target and before/after roles", async () => {
+    searchParams.section = "members";
+    vi.mocked(spaceApi.listMembers).mockResolvedValue([{
+      principal: {
+        principal_id: "principal-2",
+        display_name: "Bob",
+        kind: "human",
+        state: "active",
+      },
+      role: "viewer",
+    }]);
+    vi.mocked(spaceApi.updateMemberRole).mockResolvedValue({
+      principal_id: "principal-2",
+      role: "editor",
+    });
+    render(() => <SpaceSettingsRoute />);
+    await screen.findByText("Bob");
+
+    const row = screen.getAllByText("Bob")[0].closest("tr")!;
+    const select = row.querySelector("select")!;
+    fireEvent.change(select, { target: { value: "editor" } });
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Change Bob's role?",
+    });
+    expect(within(dialog).getByText("Viewer → Editor")).toBeInTheDocument();
+    expect(select).toHaveValue("viewer");
+    expect(spaceApi.updateMemberRole).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(select).toHaveFocus());
+
+    fireEvent.change(select, { target: { value: "owner" } });
+    const ownerDialog = await screen.findByRole("dialog", {
+      name: "Change Bob's role?",
+    });
+    expect(within(ownerDialog).getByText("Viewer → Owner")).toBeInTheDocument();
+    fireEvent.click(
+      within(ownerDialog).getByRole("button", { name: "Change role" }),
+    );
+    await waitFor(() =>
+      expect(spaceApi.updateMemberRole).toHaveBeenCalledWith(
+        "space-1",
+        "principal-2",
+        { role: "owner" },
+      )
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus()
+    );
+  });
+
+  it("clears an invitation URL before a later invitation can fail", async () => {
+    searchParams.section = "members";
+    vi.mocked(spaceApi.inviteMember)
+      .mockResolvedValueOnce({
+        invitation_id: "invite-a",
+        expires_at: "2027-01-01T00:00:00Z",
+        invitation_url: "https://ugoite.test/invite-a",
+      })
+      .mockRejectedValueOnce(new Error("offline"));
+    render(() => <SpaceSettingsRoute />);
+
+    const label = screen.getByLabelText("Invitation label");
+    fireEvent.input(label, { target: { value: "Alice" } });
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(await screen.findByText("https://ugoite.test/invite-a"))
+      .toBeInTheDocument();
+    expect(screen.getByText("Alice · Viewer")).toBeInTheDocument();
+
+    fireEvent.input(label, { target: { value: "Bob" } });
+    expect(screen.queryByText("https://ugoite.test/invite-a"))
+      .not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(await screen.findByText("Failed to invite member."))
+      .toBeInTheDocument();
+    expect(screen.queryByText("https://ugoite.test/invite-a"))
+      .not.toBeInTheDocument();
+  });
+
+  it("confirms an Owner invitation using the submitted label and role", async () => {
+    searchParams.section = "members";
+    vi.mocked(spaceApi.inviteMember).mockResolvedValue({
+      invitation_id: "invite-owner",
+      expires_at: "2027-01-01T00:00:00Z",
+      invitation_url: "https://ugoite.test/invite-owner",
+    });
+    render(() => <SpaceSettingsRoute />);
+
+    fireEvent.input(screen.getByLabelText("Invitation label"), {
+      target: { value: "Primary owner" },
+    });
+    fireEvent.change(screen.getByLabelText("Role"), {
+      target: { value: "owner" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Invite Primary owner as Owner?",
+    });
+    expect(within(dialog).getByText(/owner access to this Space/i))
+      .toBeInTheDocument();
+    expect(spaceApi.inviteMember).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    await waitFor(() =>
+      expect(spaceApi.inviteMember).toHaveBeenCalledWith("space-1", {
+        label: "Primary owner",
+        role: "owner",
+      })
+    );
+    expect(await screen.findByText("Primary owner · Owner"))
+      .toBeInTheDocument();
+    expect(screen.getByLabelText("Role")).toHaveValue("viewer");
+  });
+
+  it("restores the committed role after a failed immediate downgrade", async () => {
+    searchParams.section = "members";
+    vi.mocked(spaceApi.listMembers).mockResolvedValue([{
+      principal: {
+        principal_id: "principal-2",
+        display_name: "Bob",
+        kind: "human",
+        state: "active",
+      },
+      role: "editor",
+    }]);
+    vi.mocked(spaceApi.updateMemberRole).mockRejectedValue(
+      new Error("offline"),
+    );
+    render(() => <SpaceSettingsRoute />);
+    await screen.findByText("Bob");
+
+    const row = screen.getAllByText("Bob")[0].closest("tr")!;
+    const select = row.querySelector("select")!;
+    fireEvent.change(select, { target: { value: "viewer" } });
+
+    expect(await screen.findByText("Failed to update role."))
+      .toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getAllByText("Bob")[0].closest("tr")!.querySelector("select"),
+      ).toHaveValue("editor")
+    );
   });
 
   it("shows a fallback name when the display name is missing with the ID advanced-only", async () => {
