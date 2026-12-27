@@ -43,8 +43,17 @@ describe("Ugoite shared typography", () => {
     expect(ruleBody(".btn, .ui-button")).toContain(
       "font-weight: var(--ui-font-weight-medium);",
     );
+    expect(ruleBody(".ui-label")).toContain(
+      "font-size: var(--ui-type-body);",
+    );
+    expect(ruleBody(".ui-label")).toContain(
+      "font-weight: var(--ui-font-weight-medium);",
+    );
     expect(ruleBody(".ui-dialog-title")).toContain(
       "font-size: var(--ui-type-content);",
+    );
+    expect(ruleBody(".publicCard h1")).toContain(
+      "font-size: var(--ui-type-display);",
     );
   });
 

@@ -1,12 +1,12 @@
 policies:
   POL-UI-013:
-    description: 'Shared interface text uses a restrained type scale that remains legible across scripts.
+    description: 'Shared interface primitives use a restrained type scale that remains legible across scripts.
 
 
-      Shared page titles, section headings, controls, labels, and supporting text use the fixed typography tokens.
-      The scale uses regular, medium, and strong weights without compressed tracking so Japanese and Latin text keep
-      stable rhythm.'
-    statement: Shared interface text uses the fixed typography scale and weight tokens with normal letter spacing.
+      Shared page and dialog titles, section headings, action controls, and field labels use the fixed typography
+      tokens. The scale uses regular, medium, and strong weights without compressed tracking so Japanese and Latin
+      text keep stable rhythm.'
+    statement: Shared titles, section headings, action controls, and field labels use the fixed typography scale and weight tokens with normal letter spacing.
     level: must
     governed_by:
     - PHIL-INTERACTION-001#principle.structure-before-explanation
