@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
@@ -157,12 +157,19 @@ describe("v5 SpaceShell", () => {
         <p>Content</p>
       </SpaceShell>
     ));
+    const mobileSelect = container.querySelector(
+      ".mobileSpaceSelect select",
+    ) as HTMLSelectElement;
 
     expect(container.querySelector(".loadingBar")).toBeNull();
     expect(container.querySelector(".ui-loading-bar")).toBeNull();
-    expect(screen.getByRole("option", { name: "Loading spaces..." }))
+    expect(
+      within(mobileSelect).getByRole("option", {
+        name: "Loading spaces...",
+      }),
+    )
       .toHaveValue("my-space-uid");
-    expect(screen.queryByRole("option", { name: "my-space-uid" }))
+    expect(within(mobileSelect).queryByRole("option", { name: "my-space-uid" }))
       .not.toBeInTheDocument();
     expect(container).not.toHaveTextContent("my-space-uid");
     resolveSpaces([
@@ -175,20 +182,23 @@ describe("v5 SpaceShell", () => {
         created_at: "",
       },
     ]);
-    expect(await screen.findByRole("option", { name: "My Space" }))
+    expect(
+      await within(mobileSelect).findByRole("option", { name: "My Space" }),
+    )
       .toHaveValue("my-space-uid");
-    expect(screen.getByRole("option", { name: "My Space" })).toHaveValue(
-      "my-space-uid",
-    );
-    expect(screen.getByRole("option", { name: "Other Space" })).toHaveValue(
-      "other-space-uid",
-    );
-    expect(screen.getByRole("option", { name: "Untitled" })).toHaveValue(
-      "unnamed-space-uid",
-    );
-    expect(screen.getByRole("combobox", { name: "Space" })).toHaveValue(
-      "my-space-uid",
-    );
+    expect(within(mobileSelect).getByRole("option", { name: "My Space" }))
+      .toHaveValue(
+        "my-space-uid",
+      );
+    expect(within(mobileSelect).getByRole("option", { name: "Other Space" }))
+      .toHaveValue(
+        "other-space-uid",
+      );
+    expect(within(mobileSelect).getByRole("option", { name: "Untitled" }))
+      .toHaveValue(
+        "unnamed-space-uid",
+      );
+    expect(mobileSelect).toHaveValue("my-space-uid");
     expect(container).not.toHaveTextContent("my-space-uid");
   });
   it("REQ-FE-058: hides a missing Space UID after the authorized list finishes loading", async () => {
@@ -202,13 +212,16 @@ describe("v5 SpaceShell", () => {
         <p>Content</p>
       </SpaceShell>
     ));
+    const mobileSelect = container.querySelector(
+      ".mobileSpaceSelect select",
+    ) as HTMLSelectElement;
 
-    expect(await screen.findByRole("option", { name: "Space" })).toHaveValue(
-      "my-space-uid",
-    );
-    expect(screen.getByRole("option", { name: "Other Space" })).toHaveValue(
-      "other-space-uid",
-    );
+    expect(await within(mobileSelect).findByRole("option", { name: "Space" }))
+      .toHaveValue("my-space-uid");
+    expect(within(mobileSelect).getByRole("option", { name: "Other Space" }))
+      .toHaveValue(
+        "other-space-uid",
+      );
     expect(container).not.toHaveTextContent("my-space-uid");
   });
   it("preserves Konase state while the utility panel is closed", () => {
@@ -326,14 +339,13 @@ describe("v5 SpaceShell", () => {
   });
   it("keeps the route space selected when the route changes", () => {
     const [spaceId, setSpaceId] = createSignal("my-space-uid");
-    render(() => (
+    const { container } = render(() => (
       <SpaceShell spaceId={spaceId()} activeNavigation="home">
         <p>Space content</p>
       </SpaceShell>
     ));
     setSpaceId("other-space-uid");
-    expect(screen.getByRole("combobox", { name: "Space" })).toHaveValue(
-      "other-space-uid",
-    );
+    expect(container.querySelector(".mobileSpaceSelect select"))
+      .toHaveValue("other-space-uid");
   });
 });

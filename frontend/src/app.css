@@ -2028,6 +2028,10 @@ textarea {
   padding: 0;
   font-size: var(--ui-type-title);
 }
+.tool-dialog-close[aria-disabled="true"] {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
 .tool-launch-actions {
   display: flex;
   justify-content: flex-end;

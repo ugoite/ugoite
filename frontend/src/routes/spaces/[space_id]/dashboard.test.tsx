@@ -127,7 +127,9 @@ describe("v5 space Home", () => {
 
     render(() => <SpaceDashboardRoute />);
 
-    const recentSection = screen.getByRole("heading", { name: "Recent" })
+    const recentSection = (await screen.findByRole("heading", {
+      name: "Recent",
+    }))
       .closest<HTMLElement>("section");
     expect(recentSection).not.toBeNull();
     const recent = within(recentSection!);
@@ -190,6 +192,7 @@ describe("v5 space Home", () => {
       }),
     );
     render(() => <SpaceDashboardRoute />);
+    expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getAllByRole("status")[0]).toHaveTextContent(
       "Loading forms...",
     );
@@ -256,10 +259,22 @@ describe("v5 space Home", () => {
   it("uses the Japanese v5 copy", async () => {
     setLocale("ja");
     vi.mocked(formApi.list).mockResolvedValue([]);
+    vi.mocked(entryApi.query).mockResolvedValue({
+      rows: [{
+        id: "entry-ja",
+        form_id: "form-ja",
+        revision_id: "revision-ja",
+        created_at_micros: 1,
+        updated_at_micros: 2,
+        preview: "会議メモ",
+      }],
+      has_more: false,
+    });
     render(() => <SpaceDashboardRoute />);
     expect(await screen.findByRole("heading", { name: "ホーム" }))
       .toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "最近" })).not
+    expect(await screen.findByRole("heading", { name: "最近" }))
       .toBeInTheDocument();
+    expect(screen.getByText("会議メモ")).toBeInTheDocument();
   });
 });

@@ -5,7 +5,7 @@ component_group:
   title: Global Shell
 components:
   - id: protected-route-authentication-gate
-    type: route-authentication-gate
+    type: route-fallback
     implementation: frontend/src/components/AuthGate.tsx
     tests: frontend/src/components/AuthGate.test.tsx
     protected_content: hidden-until-session-authorized

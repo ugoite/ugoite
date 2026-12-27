@@ -112,10 +112,14 @@ export function ToolDialog(props: ToolDialogProps) {
   } | undefined;
   const namespace = `ugoite-tool-${createUniqueId()}`;
 
-  const dialogTitle = () =>
-    props.toolName?.trim()
-      ? t("tool.titleForForm", { name: props.toolName.trim() })
-      : t("tool.title");
+  const dialogTitle = () => {
+    const title = t("tool.title");
+    const formName = props.toolName?.trim();
+    return formName &&
+        formName.toLocaleLowerCase() !== title.toLocaleLowerCase()
+      ? t("tool.titleForForm", { name: formName })
+      : title;
+  };
 
   const stop = () => {
     session?.stop();
@@ -455,7 +459,9 @@ export function ToolDialog(props: ToolDialogProps) {
                 class="ui-button ui-button-secondary tool-dialog-close"
                 aria-label={t("common.close")}
                 title={t("common.close")}
-                disabled={writeBusy() || writeOutcomeUnknown()}
+                aria-disabled={writeBusy() || writeOutcomeUnknown()
+                  ? "true"
+                  : undefined}
                 onClick={close}
               >
                 <UiIcon name="close" />

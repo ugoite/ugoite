@@ -46,6 +46,4 @@ components:
       visible_identifier: none
       route_identity: entry-id
       duplicate_label_policy: retain-distinct-entry-identities
-    - id: recent-entry-load-state
-      type: status
-      states: [loading, error-with-retry]
+      load_state: [loading, error-with-retry]

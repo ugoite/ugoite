@@ -216,7 +216,8 @@ describe("EntryDetailPane safety/recovery", () => {
 
     const openTool = await screen.findByRole("button", { name: "Open Tool" });
     fireEvent.click(openTool);
-    expect(screen.getByRole("dialog", { name: "Tool" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "ToolForm · Tool" }))
+      .toBeInTheDocument();
   });
 
   it("REQ-FE-005: saves Markdown Entry content with Ctrl+S and Cmd+S", async () => {

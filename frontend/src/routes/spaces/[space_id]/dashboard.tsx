@@ -61,6 +61,11 @@ export default function SpaceDashboardRoute() {
     if (entryPage.error) return "failed";
     return entryPage()?.spaceId === spaceId() ? "ready" : "loading";
   });
+  const homeLoadingState = createMemo<"forms" | "entries" | null>(() => {
+    if (formReadiness() === "loading") return "forms";
+    if (recentState() === "loading") return "entries";
+    return null;
+  });
   const recentEntries = () => entryPage()?.page.rows ?? [];
   const entryLabel = (entry: EntryQueryResult) =>
     entry.preview?.trim() || t("dashboard.entry");
@@ -122,22 +127,19 @@ export default function SpaceDashboardRoute() {
         </section>
       </Show>
 
-      <Show when={formReadiness() === "loading"}>
+      <Show when={homeLoadingState()}>
         <section
-          class="surface emptyState"
+          class={formReadiness() === "loading"
+            ? "surface emptyState"
+            : "section"}
           aria-live="polite"
           aria-busy="true"
         >
-          {/* Spinner only: label is sr-only for assistive technology. */}
           <LocalBusyIndicator
-            label={t("dashboard.section.createEntry.loading")}
+            label={homeLoadingState() === "forms"
+              ? t("dashboard.section.createEntry.loading")
+              : t("dashboard.entriesLoading")}
           />
-        </section>
-      </Show>
-
-      <Show when={recentState() === "loading"}>
-        <section class="section" aria-busy="true" aria-live="polite">
-          <LocalBusyIndicator label={t("dashboard.entriesLoading")} />
         </section>
       </Show>
       <Show when={recentState() === "failed"}>

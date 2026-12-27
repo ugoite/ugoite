@@ -443,6 +443,11 @@ describe("ToolDialog", () => {
         form_version: packageReference.formVersion,
       },
     });
+    let settled = false;
+    void pending.then(
+      () => settled = true,
+      () => settled = true,
+    );
     const review = await screen.findByRole("region", {
       name: "Review Tool changes",
     });
@@ -554,6 +559,11 @@ describe("ToolDialog", () => {
         changes: [],
       },
     } satisfies ToolWriteProposal;
+    const receipt = {
+      id: "entry-1",
+      revision_id: "revision-1",
+      change_id: "change-1",
+    };
     let rejectCommit!: (error: Error) => void;
     mocks.prepareToolWriteProposal.mockResolvedValue(proposal);
     mocks.commitToolWrite.mockReturnValue(
@@ -588,6 +598,11 @@ describe("ToolDialog", () => {
         form_version: packageReference.formVersion,
       },
     });
+    let settled = false;
+    void pending.then(
+      () => settled = true,
+      () => settled = true,
+    );
     const review = await screen.findByRole("region", {
       name: "Review Tool changes",
     });
@@ -596,17 +611,24 @@ describe("ToolDialog", () => {
     );
     await waitFor(() => expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1));
     const closeButton = within(dialog).getByRole("button", { name: "Close" });
-    expect(closeButton).toBeDisabled();
+    expect(closeButton).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(closeButton);
     expect(onClose).not.toHaveBeenCalled();
     rejectCommit(new ToolWriteOutcomeUnknownError("change-1"));
 
-    await expect(pending).rejects.toThrow("outcome is unclear");
+    await screen.findByRole("button", { name: "Check outcome" });
     expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1);
-    expect(closeButton).toBeDisabled();
+    expect(closeButton).toHaveAttribute("aria-disabled", "true");
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.getByRole("dialog", { name: "Tool" })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+    expect(settled).toBe(false);
+
+    mocks.inspectToolWriteOutcome.mockResolvedValue(receipt);
+    fireEvent.click(
+      within(review).getByRole("button", { name: "Check outcome" }),
+    );
+    await expect(pending).resolves.toEqual(receipt);
   });
 
   it("uses the Form name as the Tool dialog title when available", () => {

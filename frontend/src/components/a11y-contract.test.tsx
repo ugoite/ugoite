@@ -95,17 +95,18 @@ describe("#2842 automated accessibility contract", () => {
     expect(container.querySelector('[aria-disabled="true"]')).toBeNull();
   });
 
-  it("keeps aria-label off generic spans", () => {
+  it("keeps aria-label off generic spans and removes the decorative Konase marker", () => {
     const { container } = render(() => (
       <GlobalShell authenticated={false}>
         <p>content</p>
       </GlobalShell>
     ));
 
-    // The assistive-technology indicator keeps its sr-only text; the generic
-    // span itself carries no (bogus) aria-label.
+    // Global navigation does not add a decorative, non-operable Konase
+    // marker. The generic span itself carries no (bogus) aria-label either.
     expect(container.querySelector("span[aria-label]")).toBeNull();
-    expect(screen.getByText("Konase")).toBeInTheDocument();
+    expect(screen.queryByText("Konase")).not.toBeInTheDocument();
+    expect(container.querySelector(".assistantDot")).toBeNull();
   });
 
   it("REQ-UX-NAV-001: declares 44px targets and a visible focus ring for icon-only links", () => {
