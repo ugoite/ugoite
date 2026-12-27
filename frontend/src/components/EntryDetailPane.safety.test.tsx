@@ -528,11 +528,77 @@ describe("EntryDetailPane safety/recovery", () => {
     );
 
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Discard draft changes" }),
+      within(dialog).getByRole("button", { name: "Discard changes" }),
     );
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     );
     expect(retried).toBe(true);
+  });
+
+  it("keeps an existing Entry edit when navigation is cancelled and confirms an explicit discard", async () => {
+    (entryApi.get as ReturnType<typeof vi.fn>).mockResolvedValue(
+      storedEntry(),
+    );
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        entryId={() => "entry-1"}
+        forms={() => [notesForm]}
+        onDeleted={vi.fn()}
+      />
+    ));
+
+    const notes = await screen.findByLabelText("Notes");
+    fireEvent.input(notes, { target: { value: "unsaved existing edit" } });
+    expect(capturedBeforeLeave).toBeDefined();
+
+    let retryCount = 0;
+    const attemptLeave = () =>
+      capturedBeforeLeave!({
+        defaultPrevented: false,
+        preventDefault: vi.fn(),
+        retry: () => retryCount++,
+      });
+
+    attemptLeave();
+    const cancelDialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(cancelDialog).getByRole("button", { name: "Cancel" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    expect(notes).toHaveValue("unsaved existing edit");
+    expect(retryCount).toBe(0);
+
+    attemptLeave();
+    const discardDialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(discardDialog).getByRole("button", { name: "Discard changes" }),
+    );
+    expect(retryCount).toBe(1);
+  });
+
+  it("warns before closing or reloading with unsaved edits to an existing Entry", async () => {
+    (entryApi.get as ReturnType<typeof vi.fn>).mockResolvedValue(
+      storedEntry(),
+    );
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        entryId={() => "entry-1"}
+        forms={() => [notesForm]}
+        onDeleted={vi.fn()}
+      />
+    ));
+
+    const notes = await screen.findByLabelText("Notes");
+    fireEvent.input(notes, { target: { value: "unsaved existing edit" } });
+    const event = new Event("beforeunload", { cancelable: true });
+    const dispatchResult = window.dispatchEvent(event);
+
+    expect(dispatchResult).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
-version: "0.6"
-updated: "2026-10-13"
+version: "0.7"
+updated: "2026-12-27"
 page:
   id: space-entry-detail
   title: Entry Detail
@@ -20,6 +20,11 @@ page:
       ]
       primary_feedback: human-readable-newer-revision-state
       raw_revision_id: advanced-entry-info-only
+    unsaved_changes:
+      content: localized-confirmation
+      cancel: preserve-current-draft
+      confirm: discard-and-leave
+      document_leave: beforeunload-warning
 components:
   shared:
     - id: space-shell
