@@ -184,7 +184,7 @@
       "matchPackageNames": [
         "@solidjs/start"
       ],
-      "allowedVersions": "!/^(?:2\\.0\\.[0-6]|2\\.1\\.0|2\\.2\\.[0-35])$/"
+      "allowedVersions": "!/^(?:2\\.0\\.[0-6]|2\\.1\\.0|2\\.2\\.[0-5])$/"
     },
     {
       "description": "Hold observed SolidJS runtime and router major candidates until the frontend supports their changed exports and reactive behavior",
