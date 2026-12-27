@@ -405,6 +405,13 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     !draftSessionFinished() &&
     (Boolean(props.createForm?.()) || Boolean(createdEntry()))
   );
+  const shouldProtectUnsavedWork = () =>
+    isAuthoringSession() || Boolean(props.entryId?.());
+  const hasUnsavedEditorWork = () =>
+    isAuthoringSession()
+      ? draftSession.hasDirtyWork()
+      : Boolean(props.entryId?.()) &&
+        (isDirty() || Boolean(pendingToolPublish()));
   const draftEntry = createMemo<Entry | null>(() => {
     const created = createdEntry();
     if (created) {
@@ -697,8 +704,13 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   // reload, and navigation to a non-SPA destination.
   useBeforeLeave?.((event) => {
     persistCreateDraft();
-    if (!isAuthoringSession() || !draftSession.hasDirtyWork()) return;
+    if (!shouldProtectUnsavedWork()) return;
     if (event.defaultPrevented) return;
+    if (isSaving()) {
+      event.preventDefault();
+      return;
+    }
+    if (!hasUnsavedEditorWork()) return;
     event.preventDefault();
     if (leaveConfirmOpen()) return;
     pendingLeaveRetry = () => event.retry(true);
@@ -706,7 +718,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   });
 
   const confirmLeave = () => {
-    clearCreateDraft();
+    if (isAuthoringSession()) clearCreateDraft();
     setLeaveConfirmOpen(false);
     const retry = pendingLeaveRetry;
     pendingLeaveRetry = null;
@@ -719,10 +731,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   };
 
   createEffect(() => {
-    if (typeof window === "undefined" || !isAuthoringSession()) return;
+    if (typeof window === "undefined" || !shouldProtectUnsavedWork()) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       persistCreateDraft();
-      if (!draftSession.hasDirtyWork()) return;
+      if (!hasUnsavedEditorWork() && !isSaving()) return;
       event.preventDefault();
       event.returnValue = "";
     };
