@@ -119,19 +119,12 @@ requirements:
         - POL-UI-007#rule.default
         - POL-UI-009#rule.default
         implements: frontend/src/routes/spaces/[space_id]/settings.tsx
-        verifies:
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=clears%20an%20invitation%20URL%20before%20a%20later%20invitation%20can%20fail
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=confirms%20an%20Owner%20invitation%20using%20the%20submitted%20label%20and%20role
       member-access-change-confirmation:
         statement: Owner invitations, role increases, and member revocation require an explicit confirmation naming the affected member and change; editor-to-viewer changes remain immediate and a failed change restores the current role.
         governed_by:
         - POL-UI-007#rule.default
         - POL-UI-009#rule.default
         implements: frontend/src/routes/spaces/[space_id]/settings.tsx
-        verifies:
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=confirms%20a%20role%20increase%20with%20the%20target%20and%20before%2Fafter%20roles
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=restores%20the%20committed%20role%20after%20a%20failed%20immediate%20downgrade
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=keeps%20role%20updates%20and%20revokes%20working
       settings-route-space-state-current:
         statement: Settings only shows data for the route-selected Space, remounts Space-specific form state when the selected Space changes, and binds each save or connection probe to the Space that rendered the form.
         governed_by:
@@ -139,10 +132,6 @@ requirements:
         implements:
         - frontend/src/routes/spaces/[space_id]/settings.tsx
         - frontend/src/components/SpaceSettings.tsx#symbol=SpaceSettings
-        verifies:
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=remounts%20Space%20settings%20for%20the%20newly%20selected%20route%20Space
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=shows%20members%20only%20from%20the%20selected%20route%20Space
-        - frontend/src/routes/spaces/[space_id]/settings.route.test.tsx#test=binds%20a%20storage%20probe%20to%20the%20Space%20that%20rendered%20the%20storage%20form
   REQ-UX-ENTRY-001:
     criteria:
       no-decorative-cards:

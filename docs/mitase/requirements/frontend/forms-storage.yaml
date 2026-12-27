@@ -26,12 +26,6 @@ requirements:
         implements:
         - frontend/src/components/SpaceSettings.tsx#symbol=SpaceSettings
         - frontend/src/routes/spaces/[space_id]/test-connection.tsx#symbol=SpaceTestConnectionRoute
-        verifies:
-        - frontend/src/components/SpaceSettings.test.tsx#test=discards%20a%20connection%20result%20when%20its%20tested%20values%20change%20in%20flight
-        - frontend/src/routes/spaces/[space_id]/test-connection.test.tsx#test=discards%20a%20connection%20result%20when%20the%20tested%20values%20change%20in%20flight
-        - frontend/src/routes/spaces/[space_id]/test-connection.test.tsx#test=keeps%20storage%20inputs%20disabled%20until%20the%20selected%20Space%20loads
-        - frontend/src/routes/spaces/[space_id]/test-connection.test.tsx#test=hydrates%20the%20newly%20selected%20Space%20after%20a%20route%20change
-        - frontend/src/routes/spaces/[space_id]/test-connection.test.tsx#test=re-hydrates%20a%20Space%20after%20returning%20before%20another%20Space%20finishes%20loading
       metadata-edit-guidance:
         statement: Storage settings explain that saved configuration metadata does not move existing data or change
           the backend's current storage root.
