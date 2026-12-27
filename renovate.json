@@ -177,7 +177,7 @@
       "matchPackageNames": [
         "@playwright/test"
       ],
-      "allowedVersions": "!/^(?:1\\.(?:61\\.[01]|62\\.[01]|63\\.0|64\\.[01]|65\\.[01]|66\\.[01]))$/"
+      "allowedVersions": "!/^(?:1\\.(?:61\\.[01]|62\\.[01]|63\\.0|64\\.[01]|65\\.[0-2]|66\\.[01]))$/"
     },
     {
       "description": "Exclude observed SolidStart versions lacking defineConfig",
