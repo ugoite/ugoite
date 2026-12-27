@@ -1,8 +1,9 @@
-import { useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { authApi, oidcIssuerLabel } from "~/lib/auth-api";
 import { GlobalShell } from "~/components/GlobalShell";
 import { PageHeader } from "~/components/PageHeader";
+import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
 import { createResource } from "~/lib/recoverable-resource";
 import { t, type TranslationKey } from "~/lib/i18n";
 import { formatUserFacingError } from "~/lib/user-facing-error";
@@ -16,6 +17,7 @@ const credentialTabs = [
 ] as const;
 
 type CredentialTab = typeof credentialTabs[number][0];
+type PasskeyRevokeTarget = { credentialId: string; number: number };
 
 const credentialTabFromSearch = (value: unknown): CredentialTab =>
   credentialTabs.some(([id]) => id === value)
@@ -34,8 +36,16 @@ export default function SecuritySettingsRoute() {
 }
 
 export function CredentialSettings() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [actionError, setActionError] = createSignal<string | null>(null);
+  const [passkeyRevokeTarget, setPasskeyRevokeTarget] = createSignal<
+    PasskeyRevokeTarget
+  >();
+  const [passkeyRevokeBusy, setPasskeyRevokeBusy] = createSignal(false);
+  const [passkeyRevokeError, setPasskeyRevokeError] = createSignal<
+    string | null
+  >(null);
   const [recoverySecret, setRecoverySecret] = createSignal<string | null>(null);
   const [recoveryUri, setRecoveryUri] = createSignal<string | null>(null);
   const [recoveryCode, setRecoveryCode] = createSignal("");
@@ -56,6 +66,29 @@ export function CredentialSettings() {
       setActionError(
         formatUserFacingError(error, "securityPage.actionFailed"),
       );
+    }
+  };
+  const confirmPasskeyRevocation = async () => {
+    const target = passkeyRevokeTarget();
+    if (!target || passkeyRevokeBusy()) return;
+    setPasskeyRevokeBusy(true);
+    setPasskeyRevokeError(null);
+    let revoked = false;
+    try {
+      await authApi.revokePasskey(target.credentialId);
+      revoked = true;
+    } catch (error) {
+      setPasskeyRevokeError(
+        formatUserFacingError(error, "securityPage.actionFailed"),
+      );
+    } finally {
+      setPasskeyRevokeBusy(false);
+    }
+    if (revoked) {
+      setPasskeyRevokeTarget(undefined);
+      // The server revokes every active account session with the credential.
+      // Do not refetch through the session that was just invalidated.
+      navigate("/login", { replace: true });
     }
   };
   const [credentials, { refetch }] = createResource(
@@ -293,27 +326,32 @@ export function CredentialSettings() {
                           ? formatDateTimeLabel(credential.last_used_at)
                           : t("securityPage.never")}
                       </span>
-                      <button
-                        type="button"
-                        class="ui-button ui-button-secondary"
-                        aria-label={t("securityPage.revokePasskeyAction", {
-                          number: index() + 1,
-                        })}
-                        onClick={() =>
-                          void runAction(async () => {
-                            await authApi.revokePasskey(
-                              String(credential.credential_id),
-                            );
-                            await refetch();
+                      <Show when={value().passkeys.length > 1}>
+                        <button
+                          type="button"
+                          class="ui-button ui-button-secondary"
+                          aria-label={t("securityPage.revokePasskeyAction", {
+                            number: index() + 1,
                           })}
-                      >
-                        {t("settings.revoke")}
-                      </button>
+                          onClick={() => {
+                            setPasskeyRevokeError(null);
+                            setPasskeyRevokeTarget({
+                              credentialId: String(credential.credential_id),
+                              number: index() + 1,
+                            });
+                          }}
+                        >
+                          {t("settings.revoke")}
+                        </button>
+                      </Show>
                     </div>
                   </div>
                 )}
               </For>
             )}
+          </Show>
+          <Show when={credentials()?.passkeys.length === 1}>
+            <p class="ui-muted">{t("securityPage.lastPasskeyRequired")}</p>
           </Show>
         </section>
       </Show>
@@ -376,6 +414,22 @@ export function CredentialSettings() {
           <NodeAuditLogViewer />
         </section>
       </Show>
+      <ConfirmDestructiveAction
+        open={Boolean(passkeyRevokeTarget())}
+        title={t("securityPage.revokePasskeyTitle")}
+        body={t("securityPage.revokePasskeyConfirmation", {
+          number: passkeyRevokeTarget()?.number ?? "",
+        })}
+        confirmLabel={t("settings.revoke")}
+        busy={passkeyRevokeBusy()}
+        error={passkeyRevokeError()}
+        onConfirm={() => void confirmPasskeyRevocation()}
+        onClose={() => {
+          if (passkeyRevokeBusy()) return;
+          setPasskeyRevokeError(null);
+          setPasskeyRevokeTarget(undefined);
+        }}
+      />
     </>
   );
 }

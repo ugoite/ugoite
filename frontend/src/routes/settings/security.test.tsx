@@ -14,9 +14,11 @@ import { setLocale } from "~/lib/i18n";
 
 const searchParams: Record<string, string> = {};
 const setSearchParams = vi.fn();
+const navigate = vi.fn();
 
 vi.mock("@solidjs/router", () => ({
   useSearchParams: () => [searchParams, setSearchParams],
+  useNavigate: () => navigate,
 }));
 
 vi.mock("~/components/GlobalShell", () => ({
@@ -53,6 +55,7 @@ describe("SecuritySettingsRoute", () => {
     setLocale("en");
     for (const key of Object.keys(searchParams)) delete searchParams[key];
     setSearchParams.mockReset();
+    navigate.mockReset();
     const { authApi } = await import("~/lib/auth-api");
     vi.mocked(authApi.listAudit).mockResolvedValue([]);
     vi.mocked(authApi.listPasskeys).mockResolvedValue([]);
@@ -102,7 +105,7 @@ describe("SecuritySettingsRoute", () => {
     expect(screen.queryByRole("tab", { name: "CLI / MCP" })).toBeNull();
   });
 
-  it("REQ-UX-LIST-001: keeps passkey IDs out of the Passkeys list and revokes by exact credential identity", async () => {
+  it("confirms passkey revocation impact and signs out after revoking the exact credential", async () => {
     setLocale("ja");
     const credentialIds = ["credential-private-1", "credential-private-2"];
     vi.mocked(authApi.listPasskeys).mockResolvedValue([{
@@ -138,9 +141,52 @@ describe("SecuritySettingsRoute", () => {
     expect(revokes[1]).toHaveAccessibleName("取り消し: パスキー 2");
     expect(revokes[1]).toHaveTextContent("取り消し");
     fireEvent.click(revokes[1]);
+    let dialog = await screen.findByRole("dialog", {
+      name: "パスキーを取り消しますか？",
+    });
+    expect(dialog).toHaveAccessibleDescription(
+      "パスキー2を削除し、すべての有効なセッションを終了します。",
+    );
+    expect(authApi.revokePasskey).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "キャンセル" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    expect(authApi.revokePasskey).not.toHaveBeenCalled();
+
+    fireEvent.click(revokes[1]);
+    dialog = await screen.findByRole("dialog", {
+      name: "パスキーを取り消しますか？",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "取り消し" }),
+    );
     await waitFor(() =>
       expect(authApi.revokePasskey).toHaveBeenCalledWith(credentialIds[1])
     );
+    expect(authApi.listPasskeys).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/login", { replace: true });
+  });
+
+  it("explains why the final passkey cannot be revoked", async () => {
+    vi.mocked(authApi.listPasskeys).mockResolvedValue([{
+      credential_id: "credential-private-1",
+      created_at: "2026-01-01T00:00:00Z",
+      last_used_at: null,
+      rp_id: "localhost",
+    }]);
+
+    render(() => <SecuritySettingsRoute />);
+
+    expect(
+      await screen.findByText("Add another passkey before revoking this one."),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Revoke passkey 1" }),
+    ).not.toBeInTheDocument();
+    expect(authApi.revokePasskey).not.toHaveBeenCalled();
   });
 
   it("REQ-UX-LIST-001: keeps session IDs out of the Sessions list and revokes by exact session identity", async () => {
