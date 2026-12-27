@@ -899,6 +899,7 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
   const [submitError, setSubmitError] = createSignal<string | null>(null);
   const [isSubmitting, setIsSubmitting] = createSignal(false);
   let inputRef: HTMLInputElement | undefined;
+  let submitButtonRef: HTMLButtonElement | undefined;
   let dialogRef: HTMLDialogElement | undefined;
   const listItemTypes = createMemo(() =>
     props.columnTypes.filter((type) =>
@@ -961,6 +962,9 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
     /* v8 ignore stop */
     setSubmitError(null);
     setIsSubmitting(true);
+    queueMicrotask(() => {
+      if (props.open && isSubmitting()) dialogRef?.focus();
+    });
 
     const fieldRecord: Record<
       string,
@@ -1022,6 +1026,11 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
       );
     } finally {
       setIsSubmitting(false);
+      if (submitError()) {
+        queueMicrotask(() => {
+          if (props.open && submitError()) submitButtonRef?.focus();
+        });
+      }
     }
   };
 
@@ -1345,6 +1354,7 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
                 {t("common.cancel")}
               </button>
               <button
+                ref={submitButtonRef}
                 type="submit"
                 disabled={isSubmitting() || !name().trim() || hasFieldIssues()}
                 aria-busy={isSubmitting() || undefined}
@@ -1484,6 +1494,7 @@ export function EditFormDialog(props: EditFormDialogProps) {
   >([]);
   const [submitError, setSubmitError] = createSignal<string | null>(null);
   const [isSubmitting, setIsSubmitting] = createSignal(false);
+  let submitButtonRef: HTMLButtonElement | undefined;
   let dialogRef: HTMLDialogElement | undefined;
   const listItemTypes = createMemo(() =>
     props.columnTypes.filter((type) =>
@@ -1560,6 +1571,9 @@ export function EditFormDialog(props: EditFormDialogProps) {
     /* v8 ignore stop */
     setSubmitError(null);
     setIsSubmitting(true);
+    queueMicrotask(() => {
+      if (props.open && isSubmitting()) dialogRef?.focus();
+    });
 
     const fieldRecord = processFields(fields());
 
@@ -1589,6 +1603,11 @@ export function EditFormDialog(props: EditFormDialogProps) {
       );
     } finally {
       setIsSubmitting(false);
+      if (submitError()) {
+        queueMicrotask(() => {
+          if (props.open && submitError()) submitButtonRef?.focus();
+        });
+      }
     }
   };
 
@@ -1887,6 +1906,7 @@ export function EditFormDialog(props: EditFormDialogProps) {
                 {t("common.cancel")}
               </button>
               <button
+                ref={submitButtonRef}
                 type="submit"
                 disabled={isSubmitting() || hasFieldIssues() ||
                   Boolean(nameIssue())}

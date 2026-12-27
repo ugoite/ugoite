@@ -14,4 +14,19 @@ describe("focusableDialogItems", () => {
       "visible",
     ]);
   });
+
+  it("excludes controls disabled by a fieldset", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `
+      <button id="available">Available</button>
+      <fieldset disabled>
+        <input id="fieldset-disabled-input" />
+        <button id="fieldset-disabled-button">Unavailable</button>
+      </fieldset>
+    `;
+
+    expect(focusableDialogItems(root).map((item) => item.id)).toEqual([
+      "available",
+    ]);
+  });
 });

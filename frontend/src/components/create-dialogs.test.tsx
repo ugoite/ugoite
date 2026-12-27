@@ -93,17 +93,46 @@ describe("CreateFormDialog", () => {
     });
 
     const submit = screen.getByRole("button", { name: "Create Form" });
+    const dialog = screen.getByRole("dialog");
+    submit.focus();
     fireEvent.click(submit);
     expect(submit).toBeDisabled();
     expect(submit).toHaveAttribute("aria-busy", "true");
     expect(screen.getByLabelText("Name", { exact: true })).toBeDisabled();
     expect(screen.getByRole("button", { name: "+ Add Column" }))
       .toBeDisabled();
+    await waitFor(() => expect(dialog).toHaveFocus());
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(dialog).toHaveFocus();
     fireEvent.submit(container.querySelector("form")!);
     expect(onSubmit).toHaveBeenCalledTimes(1);
 
     resolveSubmit?.();
     await waitFor(() => expect(submit).not.toHaveAttribute("aria-busy"));
+  });
+
+  it("returns focus to the submit action when a create request fails", async () => {
+    const onSubmit = vi.fn().mockRejectedValue(new Error("Request failed"));
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "Work" },
+    });
+
+    const submit = screen.getByRole("button", { name: "Create Form" });
+    fireEvent.click(submit);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(submit).toHaveFocus();
+    });
   });
 
   it("fills editable Tool preset columns without creating the Form", async () => {
@@ -1919,6 +1948,37 @@ describe("EditFormDialog", () => {
       .not.toBeInTheDocument();
   });
 
+  it("keeps focus in the edit dialog while a save request is pending", async () => {
+    let resolveSubmit: (() => void) | undefined;
+    const onSubmit = vi.fn(() =>
+      new Promise<void>((resolve) => {
+        resolveSubmit = resolve;
+      })
+    );
+    render(() => (
+      <EditFormDialog
+        open={true}
+        entryForm={mockForm}
+        columnTypes={columnTypes}
+        formNames={[mockForm.name]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+
+    const submit = screen.getByRole("button", { name: "Save Changes" });
+    const dialog = screen.getByRole("dialog");
+    submit.focus();
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(dialog).toHaveFocus());
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(dialog).toHaveFocus();
+
+    resolveSubmit?.();
+    await waitFor(() => expect(submit).not.toHaveAttribute("aria-busy"));
+  });
+
   it("preserves an existing Tool Package semantic role while editing the Form", async () => {
     const onSubmit = vi.fn();
     const toolForm: Form = {
@@ -2475,5 +2535,9 @@ describe("EditFormDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "フォームの更新に失敗しました",
     );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "変更を保存" }))
+        .toHaveFocus();
+    });
   });
 });

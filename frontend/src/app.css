@@ -257,7 +257,7 @@ summary:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
-button:active:not(:disabled),
+button:active:not(:disabled):not(:where(.primary, .ui-button-primary, .ui-entry-tool-primary)),
 a:active:not(.btn):not(.ui-button) {
   background-color: var(--ui-state-pressed);
 }
@@ -2788,6 +2788,12 @@ textarea {
 .ui-entry-tool-primary:hover,
 .ui-entry-tool-primary:focus-visible {
   background: color-mix(in srgb, var(--md-sys-color-on-primary) 8%,
+    var(--md-sys-color-primary));
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.ui-entry-tool-primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-primary) 12%,
     var(--md-sys-color-primary));
   border-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);

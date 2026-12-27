@@ -118,6 +118,19 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses restrained tokens", () => {
     true,
     "primary actions keep their paired on-primary color while pressed",
   );
+  const entrySavePressed = ruleBody(
+    ".ui-entry-tool-primary:active:not(:disabled)",
+  );
+  assertEquals(
+    entrySavePressed.includes("var(--md-sys-color-on-primary)"),
+    true,
+    "Entry save pressed state keeps the on-primary foreground",
+  );
+  assertEquals(
+    entrySavePressed.includes("var(--md-sys-color-primary)"),
+    true,
+    "Entry save pressed state uses the primary surface",
+  );
   assertEquals(
     stylesheet.includes(
       "--ui-surface-raised: var(--md-sys-color-surface-container-high);",
