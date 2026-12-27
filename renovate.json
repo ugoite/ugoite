@@ -152,21 +152,21 @@
       "matchPackageNames": [
         "@astrojs/starlight"
       ],
-      "allowedVersions": "!/^(?:0\\.42\\.(?:[0-9]|1[01])|0\\.43\\.[01])$/"
+      "allowedVersions": "!/^(?:0\\.42\\.(?:[0-9]|1[01])|0\\.43\\.[014])$/"
     },
     {
       "description": "Exclude observed Playwright versions breaking module loading",
       "matchPackageNames": [
         "@playwright/test"
       ],
-      "allowedVersions": "!/^(?:1\\.(?:61\\.[01]|62\\.[01]|63\\.0|64\\.[01]|65\\.[01]|66\\.1))$/"
+      "allowedVersions": "!/^(?:1\\.(?:61\\.[01]|62\\.[01]|63\\.0|64\\.[01]|65\\.[01]|66\\.[01]))$/"
     },
     {
       "description": "Exclude observed SolidStart versions lacking defineConfig",
       "matchPackageNames": [
         "@solidjs/start"
       ],
-      "allowedVersions": "!/^(?:2\\.0\\.[0-6]|2\\.1\\.0|2\\.2\\.[0-3])$/"
+      "allowedVersions": "!/^(?:2\\.0\\.[0-6]|2\\.1\\.0|2\\.2\\.[0-35])$/"
     },
     {
       "description": "Hold observed SolidJS runtime and router major candidates until the frontend supports their changed exports and reactive behavior",
