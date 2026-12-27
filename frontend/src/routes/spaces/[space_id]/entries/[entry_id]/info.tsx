@@ -3,6 +3,7 @@ import { createMemo, Show } from "solid-js";
 import { AccessPolicyEditor } from "~/components/AccessPolicyEditor";
 import { BackLink } from "~/components/BackLink";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { formatDateTimeLabel } from "~/lib/date-format";
 import { t } from "~/lib/i18n";
 import { entryApi } from "~/lib/ugoite-client";
@@ -40,14 +41,12 @@ export default function SpaceEntryInfoRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink href={entryPath()} label={t("entryInfo.backToEntry")} />
-          <div class="screenTitle">
-            <h1>{t("entryInfo.title")}</h1>
-          </div>
-        </div>
-      </div>
+        }
+        title={<h1>{t("entryInfo.title")}</h1>}
+      />
       {/* Panel-local spinner: rendered info stays mounted on refetch. */}
       <Show when={entry.loading}>
         <LocalBusyIndicator label={t("entryInfo.loading")} />

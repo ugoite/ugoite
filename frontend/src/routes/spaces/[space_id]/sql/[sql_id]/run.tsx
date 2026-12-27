@@ -8,6 +8,7 @@ import {
 } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { ResultPagination } from "~/components/ResultPagination";
 import { SqlResultTable } from "~/components/SqlResultTable";
 import { sqlApi } from "~/lib/ugoite-client";
@@ -299,23 +300,23 @@ export default function SpaceSqlRunRoute() {
   const resultError = () => entry.error || pageError();
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink
             href={`/spaces/${encodeURIComponent(spaceId())}/sql/${
               encodeURIComponent(sqlId())
             }`}
             label={t("sqlPage.backToSavedSql")}
           />
-          <div class="screenTitle">
-            <h1>
-              {!entry.loading && entry()
-                ? displaySqlName(entry()!)
-                : t("sqlPage.results")}
-            </h1>
-          </div>
-        </div>
-      </div>
+        }
+        title={
+          <h1>
+            {!entry.loading && entry()
+              ? displaySqlName(entry()!)
+              : t("sqlPage.results")}
+          </h1>
+        }
+      />
 
       <section
         class="settingsMain surface"

@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "@solidjs/router";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { sqlApi } from "~/lib/ugoite-client";
 import { createResource } from "~/lib/recoverable-resource";
 import { t } from "~/lib/i18n";
@@ -73,19 +74,19 @@ export default function SpaceQueryVariablesRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink
             href={`/spaces/${encodeURIComponent(spaceId())}/sql/${
               encodeURIComponent(sqlId())
             }`}
             label={t("sqlPage.backToSavedSql")}
           />
-          <div class="screenTitle">
-            <h1>{entry() ? displaySqlName(entry()!) : t("sqlPage.detail")}</h1>
-          </div>
-        </div>
-      </div>
+        }
+        title={
+          <h1>{entry() ? displaySqlName(entry()!) : t("sqlPage.detail")}</h1>
+        }
+      />
 
       {/* Panel-local spinner: loaded variables stay mounted on refetch. */}
       <Show when={entry.loading}>

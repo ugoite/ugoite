@@ -12,6 +12,7 @@ import { ActionIconBar } from "~/components/ActionIconBar";
 import { BackLink } from "~/components/BackLink";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { SQLWorkspace } from "~/components/SQLWorkspace";
 import { SqlArgumentDefinitionsEditor } from "~/components/SqlArgumentDefinitionsEditor";
 import { formatDateLabel } from "~/lib/date-format";
@@ -491,12 +492,14 @@ export default function SpaceSqlDetailRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink
             href={`/spaces/${encodeURIComponent(spaceId())}/sql`}
             label={t("sqlPage.backToSavedSql")}
           />
+        }
+        title={
           <div class="ui-stack-sm">
             <Show
               when={currentEntry()}
@@ -511,8 +514,8 @@ export default function SpaceSqlDetailRoute() {
               )}
             </Show>
           </div>
-        </div>
-      </div>
+        }
+      />
       <section
         class="settingsMain surface"
         aria-busy={entryResource.loading || undefined}

@@ -2,6 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import { createSignal, For, Show } from "solid-js";
 import { authApi, oidcIssuerLabel, type OidcProvider } from "~/lib/auth-api";
 import { GlobalShell } from "~/components/GlobalShell";
+import { PageHeader } from "~/components/PageHeader";
 import { createResource } from "~/lib/recoverable-resource";
 import { t } from "~/lib/i18n";
 import { formatUserFacingError } from "~/lib/user-facing-error";
@@ -107,11 +108,7 @@ export default function SpaceInvitationJoinRoute() {
     <GlobalShell
       authenticated={session()?.authenticated ?? false}
     >
-      <div class="screenHead">
-        <div class="screenTitle">
-          <h1 id="join-title">Join</h1>
-        </div>
-      </div>
+      <PageHeader title={<h1 id="join-title">Join</h1>} />
       <section
         class="settingsMain surface"
         aria-labelledby="join-title"

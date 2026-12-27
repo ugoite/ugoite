@@ -2,6 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { GlobalShell } from "~/components/GlobalShell";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PageHeader } from "~/components/PageHeader";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { UiIcon } from "~/components/UiIcon";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -202,31 +203,35 @@ export default function SpacesIndexRoute() {
   return (
     <GlobalShell active="spaces">
       <div class="ui-stack">
-        <div class="screenHead">
-          <div class="screenTitle">
+        <PageHeader
+          title={
             <h1 class="ui-sr-only" id="spaces-page-title">
               {t("spacesPage.title")}
             </h1>
-          </div>
-          <div class="actions">
-            <A
-              href="/spaces/join"
-              class="ui-button ui-button-secondary text-sm"
-            >
-              {t("spacesPage.join")}
-            </A>
-            <Show when={!spacesError() && !showCreateForm() && !hasNoSpaces()}>
-              <button
-                type="button"
-                class="ui-button ui-button-primary text-sm"
-                aria-label={t("spacesPage.newSpaceAria")}
-                onClick={openCreateForm}
+          }
+          actions={
+            <>
+              <A
+                href="/spaces/join"
+                class="ui-button ui-button-secondary text-sm"
               >
-                {t("spacesPage.newSpaceAria")}
-              </button>
-            </Show>
-          </div>
-        </div>
+                {t("spacesPage.join")}
+              </A>
+              <Show
+                when={!spacesError() && !showCreateForm() && !hasNoSpaces()}
+              >
+                <button
+                  type="button"
+                  class="ui-button ui-button-primary text-sm"
+                  aria-label={t("spacesPage.newSpaceAria")}
+                  onClick={openCreateForm}
+                >
+                  {t("spacesPage.newSpaceAria")}
+                </button>
+              </Show>
+            </>
+          }
+        />
 
         <section
           class="settingsMain surface"

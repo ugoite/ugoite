@@ -2,6 +2,7 @@ import { useSearchParams } from "@solidjs/router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { authApi, oidcIssuerLabel } from "~/lib/auth-api";
 import { GlobalShell } from "~/components/GlobalShell";
+import { PageHeader } from "~/components/PageHeader";
 import { createResource } from "~/lib/recoverable-resource";
 import { t, type TranslationKey } from "~/lib/i18n";
 import { formatUserFacingError } from "~/lib/user-facing-error";
@@ -24,11 +25,7 @@ const credentialTabFromSearch = (value: unknown): CredentialTab =>
 export default function SecuritySettingsRoute() {
   return (
     <GlobalShell>
-      <div class="screenHead">
-        <div class="screenTitle">
-          <h1>{t("securityPage.title")}</h1>
-        </div>
-      </div>
+      <PageHeader title={<h1>{t("securityPage.title")}</h1>} />
       <main class="settingsMain surface">
         <CredentialSettings />
       </main>

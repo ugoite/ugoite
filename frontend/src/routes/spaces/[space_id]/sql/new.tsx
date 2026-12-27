@@ -4,6 +4,7 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { SQLWorkspace } from "~/components/SQLWorkspace";
+import { PageHeader } from "~/components/PageHeader";
 import { SqlArgumentDefinitionsEditor } from "~/components/SqlArgumentDefinitionsEditor";
 import { SqlFormStarter } from "~/components/SqlFormStarter";
 import {
@@ -70,8 +71,9 @@ export default function SpaceQueryCreateRoute() {
     setFormGuardPruningPending(false);
     setRouteGeneration((generation) => generation + 1);
   });
-  const [forms] = createResource(spaceId, (entrySpaceId) =>
-    formApi.list(entrySpaceId)
+  const [forms] = createResource(
+    spaceId,
+    (entrySpaceId) => formApi.list(entrySpaceId),
   );
 
   const schema = () => buildSqlSchema((forms() || []) as Form[]);
@@ -326,17 +328,15 @@ export default function SpaceQueryCreateRoute() {
 
   return (
     <>
-      <div class="screenHead">
-        <div class="screenHeadStart">
+      <PageHeader
+        back={
           <BackLink
             href={`/spaces/${encodeURIComponent(spaceId())}/sql`}
             label={t("sqlPage.backToSavedSql")}
           />
-          <div class="screenTitle">
-            <h1>{t("sqlPage.newSql")}</h1>
-          </div>
-        </div>
-      </div>
+        }
+        title={<h1>{t("sqlPage.newSql")}</h1>}
+      />
       <div class="settingsMain surface">
         <label class="ui-label" for="query-title">
           {t("sqlPage.queryName")}

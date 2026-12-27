@@ -1,4 +1,5 @@
 import { GlobalShell } from "~/components/GlobalShell";
+import { PageHeader } from "~/components/PageHeader";
 import { getDocsiteHref } from "~/lib/docsite-links";
 
 const docsHref = getDocsiteHref(
@@ -9,17 +10,17 @@ const docsHref = getDocsiteHref(
 export default function NotFound() {
   return (
     <GlobalShell authenticated={false}>
-      <div class="screenHead">
-        <div class="screenTitle">
-          <h1>Page not found</h1>
-        </div>
-        <div class="actions">
-          <a href="/" class="btn primary">Home</a>
-          <a href={docsHref} class="btn" target="_blank" rel="noopener">
-            Docs
-          </a>
-        </div>
-      </div>
+      <PageHeader
+        title={<h1>Page not found</h1>}
+        actions={
+          <>
+            <a href="/" class="btn primary">Home</a>
+            <a href={docsHref} class="btn" target="_blank" rel="noopener">
+              Docs
+            </a>
+          </>
+        }
+      />
     </GlobalShell>
   );
 }
