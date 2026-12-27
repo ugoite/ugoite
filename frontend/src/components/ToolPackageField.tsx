@@ -3,10 +3,10 @@ import { IconButton } from "~/components/IconButton";
 import { UiIcon } from "~/components/UiIcon";
 import { t } from "~/lib/i18n";
 import {
+  type PackageImportFile,
   readToolPackageZip,
   resolveToolPackageImport,
   TOOL_PACKAGE_IMPORT_MAX_BYTES,
-  type PackageImportFile,
 } from "~/lib/tool-package-import";
 
 export interface ToolPackageFieldProps {
@@ -37,6 +37,7 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
   const [selectedPath, setSelectedPath] = createSignal<string>();
   const [renamePath, setRenamePath] = createSignal("");
   const [error, setError] = createSignal<string>();
+  let importMenuRef: HTMLDetailsElement | undefined;
   const paths = createMemo(() => [...props.files.keys()].sort());
   const selectedFile = createMemo(() => {
     const requested = selectedPath();
@@ -130,6 +131,7 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
       setError(t("toolPackage.importFailed"));
     } finally {
       input.value = "";
+      importMenuRef?.removeAttribute("open");
     }
   };
 
@@ -183,50 +185,68 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
         <span class="ui-label">{props.label}</span>
         <div class="tool-package-field__import-actions">
           <Show when={props.onPreview}>
-            <IconButton
-              icon="play"
-              label={t("toolPackage.preview")}
-              title={t("toolPackage.preview")}
-              disabled={props.disabled || props.files.size === 0 || !props.entrypoint}
+            <button
+              type="button"
+              class="ui-button ui-button-secondary ui-button-sm"
+              disabled={props.disabled || props.files.size === 0 ||
+                !props.entrypoint}
               onClick={() => props.onPreview?.()}
-            />
+            >
+              <UiIcon name="play" />
+              <span>{t("toolPackage.preview")}</span>
+            </button>
           </Show>
           <Show when={props.onKonase}>
-            <IconButton
-              icon="agent"
-              label={t("toolPackage.konase")}
-              title={t("toolPackage.konase")}
+            <button
+              type="button"
+              class="ui-button ui-button-secondary ui-button-sm"
               disabled={props.disabled || props.files.size === 0}
               onClick={() => props.onKonase?.()}
-            />
+            >
+              <UiIcon name="agent" />
+              <span>{t("toolPackage.konase")}</span>
+            </button>
           </Show>
-          <label class="ui-button ui-button-secondary ui-button-sm">
-            <UiIcon name="entry" />
-            <span class="ui-sr-only">{t("toolPackage.importFolder")}</span>
-            <input
-              type="file"
-              multiple
-              disabled={props.disabled}
-              aria-label={t("toolPackage.importFolder")}
-              ref={(input) => input.setAttribute("webkitdirectory", "")}
-              onChange={(event) => void importFiles(event.currentTarget, false)}
-            />
-          </label>
-          <label class="ui-button ui-button-secondary ui-button-sm">
-            <UiIcon name="download" />
-            <span class="ui-sr-only">{t("toolPackage.importZip")}</span>
-            <input
-              type="file"
-              accept=".zip,application/zip"
-              disabled={props.disabled}
-              aria-label={t("toolPackage.importZip")}
-              onChange={(event) => void importFiles(event.currentTarget, true)}
-            />
-          </label>
+          <details
+            class="tool-package-field__import"
+            ref={(element) => importMenuRef = element}
+          >
+            <summary class="ui-button ui-button-secondary ui-button-sm">
+              <UiIcon name="download" />
+              <span>{t("toolPackage.import")}</span>
+            </summary>
+            <div class="tool-package-field__import-menu">
+              <label class="tool-package-field__import-option">
+                <UiIcon name="forms" />
+                <span>{t("toolPackage.importFolder")}</span>
+                <input
+                  type="file"
+                  multiple
+                  disabled={props.disabled}
+                  aria-label={t("toolPackage.importFolder")}
+                  ref={(input) => input.setAttribute("webkitdirectory", "")}
+                  onChange={(event) =>
+                    void importFiles(event.currentTarget, false)}
+                />
+              </label>
+              <label class="tool-package-field__import-option">
+                <UiIcon name="download" />
+                <span>{t("toolPackage.importZip")}</span>
+                <input
+                  type="file"
+                  accept=".zip,application/zip"
+                  disabled={props.disabled}
+                  aria-label={t("toolPackage.importZip")}
+                  onChange={(event) =>
+                    void importFiles(event.currentTarget, true)}
+                />
+              </label>
+            </div>
+          </details>
         </div>
         <label class="ui-button ui-button-secondary ui-button-sm">
           <UiIcon name="plus" />
-          <span class="ui-sr-only">{t("toolPackage.addFiles")}</span>
+          <span>{t("toolPackage.addFiles")}</span>
           <input
             type="file"
             multiple
@@ -237,13 +257,16 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
         </label>
       </header>
       <div class="tool-package-field__body">
-        <nav class="tool-package-field__files" aria-label={t("toolPackage.files")}>
+        <nav
+          class="tool-package-field__files"
+          aria-label={t("toolPackage.files")}
+        >
           <For each={paths()}>
             {(path) => (
               <button
                 type="button"
                 class="tool-package-field__file"
-              aria-current={selectedFile()?.path === path
+                aria-current={selectedFile()?.path === path
                   ? "true"
                   : undefined}
                 onClick={() => {
@@ -300,7 +323,10 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
                   onClick={removeSelected}
                 />
               </div>
-              <Show when={file().text !== null} fallback={<p>{t("toolPackage.binary")}</p>}>
+              <Show
+                when={file().text !== null}
+                fallback={<p>{t("toolPackage.binary")}</p>}
+              >
                 <textarea
                   class="ui-input tool-package-field__text"
                   aria-label={file().path}

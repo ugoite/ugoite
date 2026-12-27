@@ -20,41 +20,32 @@ components:
       type: grid-list
       item_type: action
       items:
-        - id: first-form-guidance
-          type: callout
-          when: no-creatable-forms
-          title: "Start by creating your first form"
-          action_label: "Create your first form"
         - id: create-entry
           type: button
           label: "New entry"
+          when: has-creatable-forms
           target_page: space-entries-object
-        - id: create-form
+        - id: create-first-form
           type: button
-          label: "New form"
+          label: "Create your first form"
           target_page: space-form-grid
-          emphasis_when: no-creatable-forms
-    - id: continue-entry
-      type: link
-      when: a-recent-entry-exists
-      label: title-or-name-field-or-Entry
-      secondary: form-name-or-em-dash
-      source: entry.list
-      presentation: full-row
-      target_page: space-entry-detail
-      visible_identifier: none
-      route_identity: entry-id
+          when: no-creatable-forms
     - id: recent-entries
       type: list
       when: at-least-one-recent-entry-exists
       count:
-        maximum: 4
-        after: duplicate-label-suppression
-      source: entry.list
+        maximum: 5
+      source: entry.query
+      query:
+        sort: updated_at-descending
+        projection: preview
       selection: full-row-activate
-      label: title-or-name-field-or-Entry
-      secondary: form-name-or-em-dash
+      label: query-preview-or-Entry
+      secondary: current-form-name
       target_page: space-entry-detail
       visible_identifier: none
       route_identity: entry-id
-      duplicate_label_policy: keep-most-recent-per-form-and-label
+      duplicate_label_policy: retain-distinct-entry-identities
+    - id: recent-entry-load-state
+      type: status
+      states: [loading, error-with-retry]

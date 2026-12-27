@@ -6,6 +6,7 @@ component:
   implementation: implemented
   host:
     package: one exact saved Entry revision, its captured Form definition, and its validated Package closure
+    dialog_title: Form-name-then-Tool
     action: Open Tool from the Entry detail or selected revision
     work_preview: frozen-local-Package-Work-through-the-same-Runner-without-package-read-or-Tool-API-access
     draft_preview: CLI-owned bounded Package bytes read only through fixed loopback revision routes
@@ -15,6 +16,9 @@ component:
     default_access: caller
     restricted_access: selected readable Forms and Entry grants within current user permissions
   states:
+    closed:
+      content: localized-terminal-state
+      recovery: link-to-spaces
     launch:
       controls: [
         caller-access,
@@ -47,6 +51,7 @@ component:
         cancel: no-write
         ambiguous_outcome: inspect-host-change-id-without-replay
         unknown_outcome: block-further-writes-in-run
+        close: block-while-commit-is-pending-or-outcome-is-unknown
     error:
       content: localized-error
       recovery: retry-open-or-close

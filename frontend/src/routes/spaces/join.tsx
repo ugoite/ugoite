@@ -2,6 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import { createSignal, For, Show } from "solid-js";
 import { authApi, oidcIssuerLabel, type OidcProvider } from "~/lib/auth-api";
 import { GlobalShell } from "~/components/GlobalShell";
+import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { PageHeader } from "~/components/PageHeader";
 import { createResource } from "~/lib/recoverable-resource";
 import { t } from "~/lib/i18n";
@@ -108,18 +109,14 @@ export default function SpaceInvitationJoinRoute() {
     <GlobalShell
       authenticated={session()?.authenticated ?? false}
     >
-      <PageHeader title={<h1 id="join-title">Join</h1>} />
+      <PageHeader title={<h1 id="join-title">{t("joinPage.title")}</h1>} />
       <section
         class="settingsMain surface"
         aria-labelledby="join-title"
       >
-        <p class="ui-muted">
-          Signed-in accounts can accept this one-use invitation directly. If you
-          are not signed in, Ugoite registers a new Passkey first.
-        </p>
         <form class="ui-stack-sm" onSubmit={submit}>
           <label>
-            <span>Invitation token</span>
+            <span>{t("joinPage.token")}</span>
             <textarea
               class="mono"
               value={token()}
@@ -131,12 +128,14 @@ export default function SpaceInvitationJoinRoute() {
             type="submit"
             class="btn primary"
             disabled={busy()}
+            aria-busy={busy()}
           >
-            {busy() ? "Joining…" : "Accept invitation"}
+            {busy() && <ButtonSpinner />}
+            {t("joinPage.accept")}
           </button>
         </form>
         <Show when={providers()?.length}>
-          <div class="ui-divider" aria-hidden="true">or</div>
+          <div class="ui-divider" aria-hidden="true">{t("joinPage.or")}</div>
           <For each={providers()}>
             {(provider) => (
               <button
@@ -146,7 +145,9 @@ export default function SpaceInvitationJoinRoute() {
                 onClick={() =>
                   authApi.loginWithOidc(provider.provider_id, token().trim())}
               >
-                Continue with {oidcIssuerLabel(provider.issuer)}
+                {t("joinPage.continueWithProvider", {
+                  provider: oidcIssuerLabel(provider.issuer),
+                })}
               </button>
             )}
           </For>
@@ -162,9 +163,6 @@ export default function SpaceInvitationJoinRoute() {
             </div>
           )}
         </Show>
-        <A href="/login" class="btn">
-          Already registered? Sign in
-        </A>
       </section>
     </GlobalShell>
   );

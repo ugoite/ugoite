@@ -135,7 +135,6 @@ export function inferSpaceNavigation(pathname: string): SpaceNavigation {
 export function SpaceShell(props: SpaceShellProps) {
   const spaceStore = createSpaceStore();
   const navigate = useNavigate();
-  const [drawerOpen, setDrawerOpen] = createSignal(false);
   const [konaseOpen, setKonaseOpen] = createSignal(false);
   const [konaseToolWork, setKonaseToolWork] = createSignal<KonaseToolWork>();
   const bindToolWork = (work: KonaseToolWork) => {
@@ -172,7 +171,10 @@ export function SpaceShell(props: SpaceShellProps) {
         class={mobile ? "" : "navItem"}
         classList={{ active: active() === item.id }}
         aria-current={active() === item.id ? "page" : undefined}
-        onClick={() => setDrawerOpen(false)}
+        onClick={(event) => {
+          const menu = event.currentTarget.closest("details");
+          if (menu) menu.open = false;
+        }}
       >
         <UiIcon name={item.icon} />
         <span>{t(item.labelKey)}</span>
@@ -208,7 +210,10 @@ export function SpaceShell(props: SpaceShellProps) {
         {(id) => navLink(id, true)}
       </For>
       <details class="moreMenu">
-        <summary aria-label={t("spaceShell.nav.more")}>
+        <summary
+          classList={{ active: MOBILE_MORE_NAV.includes(active()) }}
+          aria-label={t("spaceShell.nav.more")}
+        >
           <UiIcon name="menu" />
           <span>{t("spaceShell.nav.more")}</span>
         </summary>
@@ -228,58 +233,42 @@ export function SpaceShell(props: SpaceShellProps) {
         openKonase: () => setKonaseOpen(true),
       }}
     >
-    <main class="app workspaceApp">
-      <div class="desktopSidebar">{sidebar()}</div>
-      <Show when={drawerOpen()}>
-        <button
-          type="button"
-          class="drawerBackdrop"
-          aria-label={t("spaceShell.closeMenu")}
-          onClick={() => setDrawerOpen(false)}
-        />
-        <div class="mobileDrawer">{sidebar()}</div>
-      </Show>
-      <section class="main">
-        <header class="topbar">
-          <button
-            class="btn iconBtn mobileMenu"
-            type="button"
-            aria-label={t("common.menu")}
-            onClick={() => setDrawerOpen(true)}
-          >
-            <UiIcon name="menu" />
-          </button>
-          <div class="topbarTools">
-            <button
-              class="pill iconpill"
-              type="button"
-              aria-label={t("konase.title")}
-              aria-expanded={konaseOpen()}
-              onClick={() => setKonaseOpen((open) => !open)}
-            >
-              <span class="assistantDot" aria-hidden="true" />
-              <span class="ui-sr-only">{t("konase.title")}</span>
-            </button>
-            <AccountMenu
-              settingsHref={spaceSettingsPath(
-                props.spaceId,
-                "?section=credentials",
-              )}
+      <main class="app workspaceApp">
+        <div class="desktopSidebar">{sidebar()}</div>
+        <section class="main">
+          <header class="topbar">
+            {spaceSelector("mobileSpaceSelect")}
+            <div class="topbarTools">
+              <button
+                class="pill iconpill"
+                type="button"
+                aria-label={t("konase.title")}
+                aria-expanded={konaseOpen()}
+                onClick={() => setKonaseOpen((open) => !open)}
+              >
+                <UiIcon name="agent" />
+                <span class="ui-sr-only">{t("konase.title")}</span>
+              </button>
+              <AccountMenu
+                settingsHref={spaceSettingsPath(
+                  props.spaceId,
+                  "?section=credentials",
+                )}
+              />
+            </div>
+          </header>
+          <div class="konasePopover" hidden={!konaseOpen()}>
+            <KonasePanel
+              spaceId={props.spaceId}
+              toolWork={konaseToolWork()?.spaceId === props.spaceId
+                ? konaseToolWork()
+                : undefined}
             />
           </div>
-        </header>
-        <div class="konasePopover" hidden={!konaseOpen()}>
-          <KonasePanel
-            spaceId={props.spaceId}
-            toolWork={konaseToolWork()?.spaceId === props.spaceId
-              ? konaseToolWork()
-              : undefined}
-          />
-        </div>
-        <div class="content">{props.children}</div>
-      </section>
-      {mobileNavigation()}
-    </main>
+          <div class="content">{props.children}</div>
+        </section>
+        {mobileNavigation()}
+      </main>
     </SpaceShellContext.Provider>
   );
 
@@ -295,37 +284,7 @@ export function SpaceShell(props: SpaceShellProps) {
           />
           <span>Ugoite</span>
         </A>
-        <label class="sidebarSpaceSelect">
-          <span class="ui-sr-only">{t("common.space")}</span>
-          <span class="spaceIndicator" aria-hidden="true" />
-          <select
-            aria-label={t("common.space")}
-            value={props.spaceId}
-            onChange={(event) => switchSpace(event.currentTarget.value)}
-          >
-            <Show
-              when={!spaceStore.spaces().some((space) =>
-                spaceUid(space) === props.spaceId
-              )}
-            >
-              <option value={props.spaceId}>
-                {spaceStore.loading()
-                  ? t("spacesPage.loading")
-                  : t("common.space")}
-              </option>
-            </Show>
-            <For each={spaceStore.spaces()}>
-              {(space) => (
-                <option
-                  value={spaceUid(space)}
-                  selected={spaceUid(space) === props.spaceId}
-                >
-                  {spaceDisplayLabel(space)}
-                </option>
-              )}
-            </For>
-          </select>
-        </label>
+        {spaceSelector()}
         {desktopNavigation()}
         <div class="sideFoot">
           <A class="navItem" href="/spaces" end>
@@ -334,6 +293,41 @@ export function SpaceShell(props: SpaceShellProps) {
           </A>
         </div>
       </aside>
+    );
+  }
+
+  function spaceSelector(className = "") {
+    return (
+      <label class={`sidebarSpaceSelect ${className}`}>
+        <span class="ui-sr-only">{t("common.space")}</span>
+        <select
+          aria-label={t("common.space")}
+          value={props.spaceId}
+          onChange={(event) => switchSpace(event.currentTarget.value)}
+        >
+          <Show
+            when={!spaceStore.spaces().some((space) =>
+              spaceUid(space) === props.spaceId
+            )}
+          >
+            <option value={props.spaceId}>
+              {spaceStore.loading()
+                ? t("spacesPage.loading")
+                : t("common.space")}
+            </option>
+          </Show>
+          <For each={spaceStore.spaces()}>
+            {(space) => (
+              <option
+                value={spaceUid(space)}
+                selected={spaceUid(space) === props.spaceId}
+              >
+                {spaceDisplayLabel(space)}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
     );
   }
 }

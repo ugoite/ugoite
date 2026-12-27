@@ -293,6 +293,7 @@ export default function SpaceEntryRevisionRoute() {
           spaceId={spaceId()}
           entryId={entryId()}
           revisionId={revisionId()}
+          toolName={revision()?.form}
           packageReference={toolPackage()!}
           readOnly
           onClose={() => setToolDialogOpen(false)}

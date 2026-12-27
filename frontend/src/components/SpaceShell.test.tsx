@@ -231,7 +231,7 @@ describe("v5 SpaceShell", () => {
     fireEvent.click(utility);
     expect(screen.getByLabelText("Model API key")).toHaveValue("test-key");
   });
-  it("keeps the topbar assistant icon-only with no visible Konase text", () => {
+  it("keeps one clear mobile navigation owner and a visible Space switcher", () => {
     const { container } = render(() => (
       <SpaceShell spaceId="my-space-uid" activeNavigation="home">
         <p>Content</p>
@@ -243,7 +243,14 @@ describe("v5 SpaceShell", () => {
     const assistant = topbar!.querySelector("button.pill.iconpill");
     expect(assistant).toBeInTheDocument();
     expect(assistant).toHaveAttribute("aria-label", "Konase");
-    expect(assistant!.querySelector(".assistantDot")).toBeInTheDocument();
+    expect(assistant!.querySelector("svg")).toBeInTheDocument();
+    expect(assistant!.querySelector(".assistantDot")).toBeNull();
+    expect(topbar!.querySelector(".mobileSpaceSelect select")).toHaveAttribute(
+      "aria-label",
+      "Space",
+    );
+    expect(topbar!.querySelector(".mobileMenu")).toBeNull();
+    expect(container.querySelector(".mobileDrawer")).toBeNull();
     const visibleKonase = [...topbar!.querySelectorAll("span")].filter(
       (el) =>
         !el.classList.contains("ui-sr-only") &&
@@ -263,6 +270,35 @@ describe("v5 SpaceShell", () => {
     ));
 
     expect(container.querySelector(".topbarMore")).toBeNull();
+  });
+  it("keeps More destinations in a bounded popover above the bottom bar", () => {
+    const { container } = render(() => (
+      <SpaceShell spaceId="my-space-uid" activeNavigation="home">
+        <p>Content</p>
+      </SpaceShell>
+    ));
+    const more = container.querySelector(".moreMenu") as HTMLDetailsElement;
+    expect(more).toBeInTheDocument();
+    fireEvent.click(within(more).getByText("More"));
+    expect(more.open).toBe(true);
+    expect(within(more).getByRole("link", { name: "Assets" }))
+      .toHaveAttribute("href", "/spaces/my-space-uid/assets");
+    const settings = within(more).getByRole("link", { name: "Settings" });
+    expect(settings).toHaveAttribute("href", "/spaces/my-space-uid/settings");
+    expect(container.querySelector(".moreMenuItems"))
+      .toHaveClass("moreMenuItems");
+    fireEvent.click(settings);
+    expect(more.open).toBe(false);
+  });
+  it("shows More as the current destination for Assets and Settings", () => {
+    const { container } = render(() => (
+      <SpaceShell spaceId="my-space-uid" activeNavigation="assets">
+        <p>Content</p>
+      </SpaceShell>
+    ));
+
+    expect(container.querySelector(".moreMenu > summary"))
+      .toHaveClass("active");
   });
   it("localizes navigation", () => {
     setLocale("ja");

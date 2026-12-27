@@ -20,7 +20,7 @@ components:
     presentation:
       headers:
         contrast: stronger-than-body-muted-text
-        weight: semibold
+        weight: medium
       cells:
         row_spacing: shared
         numeric_alignment: right

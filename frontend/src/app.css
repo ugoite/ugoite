@@ -428,6 +428,9 @@ code {
   align-items: center;
   margin: 0 4px 18px;
 }
+.sidebarSpaceSelect.mobileSpaceSelect {
+  display: none;
+}
 .sidebarSpaceSelect select {
   grid-column: 1 / -1;
   width: 100%;
@@ -451,16 +454,6 @@ code {
   right: 11px;
   top: 9px;
   color: var(--faint);
-  pointer-events: none;
-}
-.spaceIndicator {
-  position: absolute;
-  left: 10px;
-  z-index: 1;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--md-sys-color-primary);
   pointer-events: none;
 }
 .navGroup {
@@ -531,9 +524,6 @@ code {
   align-items: center;
   gap: 12px;
   padding: 0 30px;
-}
-.topbar .mobileMenu {
-  display: none;
 }
 .spaceSelect {
   display: none;
@@ -668,7 +658,6 @@ code {
 .bottomNav {
   display: none;
 }
-.mobileDrawer,
 .drawerBackdrop {
   display: none;
 }
@@ -1051,6 +1040,23 @@ textarea:focus,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.rowTitle,
+.rowMeta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowTitle {
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--ui-type-body);
+  font-weight: var(--ui-font-weight-medium);
+}
+.rowMeta {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--ui-type-caption);
+  font-weight: var(--ui-font-weight-regular);
 }
 .rowStack {
   display: grid;
@@ -2305,8 +2311,16 @@ textarea {
     height: 56px;
     padding: 0 16px;
   }
-  .topbar .mobileMenu {
+  .sidebarSpaceSelect.mobileSpaceSelect {
     display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 320px;
+    margin: 0;
+  }
+  .sidebarSpaceSelect.mobileSpaceSelect select {
+    height: 44px;
+    padding-left: 12px;
   }
   .content,
   .ui-content {
@@ -2372,6 +2386,14 @@ textarea {
     padding: 16px 14px calc(20px + env(safe-area-inset-bottom, 0px));
     background: var(--bg);
     border-right: 1px solid var(--line);
+  }
+  .settingsNavOpen .drawerBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    border: 0;
+    background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
   }
   .settingsNavOpen .settingsNavHead {
     display: flex;
@@ -2548,24 +2570,61 @@ textarea {
     background: var(--md-sys-color-secondary-container);
     border-radius: var(--ui-shape-large);
   }
-  .mobileDrawer {
-    display: block;
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: min(286px, 85vw);
-    z-index: 55;
+  .bottomNav .moreMenu {
+    position: relative;
+    min-width: 0;
   }
-  .mobileDrawer .sidebar {
+  .bottomNav .moreMenu > summary {
+    min-height: 44px;
+    height: 100%;
     display: flex;
-    width: min(286px, 85vw);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: var(--ui-type-caption);
+    font-weight: var(--ui-font-weight-medium);
+    cursor: pointer;
+    list-style: none;
   }
-  .drawerBackdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    border: 0;
-    background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
+  .bottomNav .moreMenu > summary::-webkit-details-marker {
+    display: none;
+  }
+  .bottomNav .moreMenu > summary.active,
+  .bottomNav .moreMenu[open] > summary {
+    color: var(--md-sys-color-on-secondary-container);
+    background: var(--md-sys-color-secondary-container);
+    border-radius: var(--ui-shape-large);
+  }
+  .moreMenuItems {
+    position: absolute;
+    right: 8px;
+    bottom: calc(100% + 8px);
+    display: grid;
+    width: min(220px, calc(100vw - 16px));
+    max-height: min(52vh, 320px);
+    max-height: min(52dvh, 320px);
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--ui-shape-large);
+    background: var(--md-sys-color-surface-container);
+    box-shadow: var(--shadow);
+    z-index: 45;
+  }
+  .moreMenuItems a {
+    min-height: 48px;
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    border-radius: var(--ui-shape-medium);
+    font-size: var(--ui-type-body);
+  }
+  .moreMenuItems a.active {
+    background: var(--md-sys-color-secondary-container);
   }
   .assetRow,
   .rowBtn,
@@ -2584,13 +2643,10 @@ textarea {
   /* Responsive Quiet Motion layout refinements. Keep the mobile contract in
    * this breakpoint so component rules do not depend on a later override. */
   .globalBottomNav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
   .topbarTools {
     gap: 7px;
-  }
-  .assistantState {
-    display: none;
   }
   .content,
   .ui-content {
@@ -3216,7 +3272,6 @@ textarea {
   min-width: 0;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-shape-small);
-  overflow: hidden;
 }
 
 .tool-package-field__header,
@@ -3227,10 +3282,77 @@ textarea {
   gap: 0.5rem;
   padding: 0.5rem;
 }
+.tool-package-field__import-actions {
+  flex-wrap: wrap;
+}
 
 .tool-package-field__header {
+  position: relative;
+  flex-wrap: wrap;
   justify-content: space-between;
   border-bottom: 1px solid var(--ui-border);
+}
+.tool-package-field__header .ui-button {
+  min-height: 44px;
+}
+
+.tool-package-field__import {
+  position: relative;
+}
+
+.tool-package-field__import > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.tool-package-field__import > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-package-field__import-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 12;
+  display: grid;
+  min-width: 230px;
+  padding: 6px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--ui-shape-large);
+  background: var(--md-sys-color-surface-container);
+  box-shadow: var(--shadow);
+}
+
+.tool-package-field__import-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--ui-shape-medium);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.tool-package-field__import-option:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+.tool-package-field__import-option:focus-within {
+  outline: 2px solid var(--ui-state-focus);
+  outline-offset: 2px;
+}
+
+.tool-package-field__import-option input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  clip: auto;
+  overflow: hidden;
+  white-space: normal;
+  cursor: pointer;
 }
 
 .tool-package-field__header input[type="file"] {
@@ -3415,44 +3537,6 @@ textarea {
   align-items: center;
   gap: 10px;
   margin-left: auto;
-}
-
-.assistantPill {
-  min-height: var(--ui-control-height);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-shape-full);
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  padding: 0 10px;
-  font: inherit;
-  font-size: var(--ui-type-caption);
-}
-
-button.assistantPill:hover,
-button.assistantPill[aria-expanded="true"] {
-  border-color: var(--line2);
-  background: var(--md-sys-color-surface-container-lowest);
-}
-
-.assistantDot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--teal);
-  box-shadow: 0 0 0 3px var(--teal-soft);
-}
-
-.assistantPill > span:nth-child(2) {
-  font-weight: var(--ui-font-weight-strong);
-}
-
-.assistantState {
-  color: var(--muted);
-  font-size: var(--ui-type-body);
 }
 
 /* PR2 icon-system contract: square icon slot, icon-only pill, compact grid. */
@@ -5066,7 +5150,6 @@ a.tool {
 
 :root[data-color-mode="dark"] .sidebar,
 :root[data-color-mode="dark"] .accountMenu .avatar,
-:root[data-color-mode="dark"] .assistantPill,
 :root[data-color-mode="dark"] .konasePopover > .surface,
 :root[data-color-mode="dark"] .cardBtn {
   background: var(--panel);
@@ -5118,16 +5201,10 @@ a.tool {
     padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   }
 
-  .topbar .mobileMenu,
   .mobileFormPickerActions .btn.iconBtn,
   .accountMenu .avatar {
     width: 44px;
     min-width: 44px;
-    height: 44px;
-    min-height: 44px;
-  }
-
-  .assistantPill {
     height: 44px;
     min-height: 44px;
   }

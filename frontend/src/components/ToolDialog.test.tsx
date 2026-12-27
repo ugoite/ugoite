@@ -538,7 +538,7 @@ describe("ToolDialog", () => {
     );
   });
 
-  it("settles the Tool call when the dialog closes during an ambiguous send", async () => {
+  it("blocks closing while a Tool write is pending or its outcome is unknown", async () => {
     const proposal = {
       operation: "tool.entries.create",
       changeId: "change-1",
@@ -561,6 +561,7 @@ describe("ToolDialog", () => {
         rejectCommit = reject;
       }),
     );
+    const onClose = vi.fn();
     render(() => (
       <ToolDialog
         open={true}
@@ -568,7 +569,7 @@ describe("ToolDialog", () => {
         entryId="tool-1"
         revisionId="revision-2"
         packageReference={packageReference}
-        onClose={vi.fn()}
+        onClose={onClose}
       />
     ));
     const dialog = screen.getByRole("dialog", { name: "Tool" });
@@ -594,11 +595,34 @@ describe("ToolDialog", () => {
       within(review).getByRole("button", { name: "Create Entry" }),
     );
     await waitFor(() => expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    const closeButton = within(dialog).getByRole("button", { name: "Close" });
+    expect(closeButton).toBeDisabled();
+    fireEvent.click(closeButton);
+    expect(onClose).not.toHaveBeenCalled();
     rejectCommit(new ToolWriteOutcomeUnknownError("change-1"));
 
     await expect(pending).rejects.toThrow("outcome is unclear");
     expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1);
+    expect(closeButton).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Tool" })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("uses the Form name as the Tool dialog title when available", () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-2"
+        toolName="Expenses"
+        packageReference={packageReference}
+        onClose={vi.fn()}
+      />
+    ));
+    expect(screen.getByRole("dialog", { name: "Expenses · Tool" }))
+      .toBeInTheDocument();
   });
 
   it("rejects historical write requests before preparing or reviewing them", async () => {

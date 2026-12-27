@@ -19,6 +19,7 @@ import {
 } from "~/components/ToolDialog";
 import { ToolPackageField } from "~/components/ToolPackageField";
 import { useSpaceShellContext } from "~/components/space-shell-context";
+import { entryDisplayLabel } from "~/lib/entry-label";
 import {
   createEntryFieldInputId,
   type EntryFieldDescriptor,
@@ -1781,9 +1782,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                 />
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                   <h1 class="ui-page-title truncate">
-                    {isCreateMode()
-                      ? t("entryPage.new")
-                      : t("entryDetail.heading")}
+                    {isCreateMode() ? t("entryPage.new") : entryDisplayLabel({
+                      id: currentEntry().id,
+                      properties: currentEntry().fields ?? {},
+                    })}
                   </h1>
                   <Show
                     when={!isCreateMode() && currentEntry().form &&
@@ -2155,6 +2157,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
           spaceId={props.spaceId()}
           entryId={props.entryId?.() ?? ""}
           revisionId={toolRevision()!.revision_id}
+          toolName={currentForm()?.name ?? entry()?.form}
           packageReference={savedToolPackage()!}
           onClose={() => setToolDialogOpen(false)}
         />
@@ -2165,6 +2168,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
           spaceId={props.spaceId()}
           entryId={createdEntry()?.id ?? props.entryId?.() ?? "draft-entry"}
           revisionId={currentRevisionId() ?? "draft-revision"}
+          toolName={currentForm()?.name ?? entry()?.form}
           workPreview={workPreviewInput()!}
           readOnly
           onClose={() => {

@@ -1,22 +1,16 @@
 import { A, useNavigate, useParams } from "@solidjs/router";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { CreateFormDialog } from "~/components/create-dialogs";
-import { IconLink } from "~/components/IconLink";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { UiIcon } from "~/components/UiIcon";
-import { createEntryStore } from "~/lib/entry-store";
-import { entryDisplayLabel } from "~/lib/entry-label";
 import { getDocsiteHref } from "~/lib/docsite-links";
 import { t } from "~/lib/i18n";
 import { createResource } from "~/lib/recoverable-resource";
 import { filterCreatableEntryForms } from "~/lib/metadata-forms";
-import { formApi } from "~/lib/ugoite-client";
+import { entryApi, formApi } from "~/lib/ugoite-client";
+import type { EntryQueryResult } from "~/lib/entry-query";
 import type { FormCreatePayload } from "~/lib/types";
-import {
-  spaceEntriesPath,
-  spaceEntryPath,
-  spaceFormEntriesPath,
-} from "~/lib/space-path";
+import { spaceEntriesPath, spaceEntryPath } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
 
 export const route = spaceRoute({ navigation: "home" });
@@ -30,14 +24,27 @@ export default function SpaceDashboardRoute() {
   const params = useParams<{ space_id: string }>();
   const navigate = useNavigate();
   const spaceId = () => params.space_id;
-  const entryStore = createEntryStore(spaceId);
   const [showFormDialog, setShowFormDialog] = createSignal(false);
-  const [entriesLoaded, setEntriesLoaded] = createSignal(false);
   const [forms, { refetch: refetchForms }] = createResource(
     spaceId,
     formApi.list,
   );
   const [columnTypes] = createResource(spaceId, formApi.listTypes);
+  const [entryPage, { refetch: refetchEntries }] = createResource(
+    spaceId,
+    async (requestedSpaceId) => ({
+      spaceId: requestedSpaceId,
+      page: await entryApi.query(requestedSpaceId, {
+        query: {
+          scope: { kind: "all" },
+          filters: [],
+          sort: [{ field: { kind: "updated_at" }, direction: "desc" }],
+        },
+        projection: { kind: "preview" },
+        limit: 5,
+      }),
+    }),
+  );
   const entryForms = createMemo(() => filterCreatableEntryForms(forms() ?? []));
   const formReadiness = createMemo<"loading" | "failed" | "empty" | "ready">(
     () => {
@@ -49,32 +56,20 @@ export default function SpaceDashboardRoute() {
   const formsAvailable = () =>
     formReadiness() === "ready" ||
     formReadiness() === "empty";
-  const storeEntries = () => {
-    const value = entryStore.entries as unknown;
-    return typeof value === "function"
-      ? (value as () => ReturnType<typeof entryStore.entries>)()
-      : (value as ReturnType<typeof entryStore.entries>);
-  };
-  const recentEntries = createMemo(() => {
-    const seenLabels = new Set<string>();
-    return [...storeEntries()].sort((a, b) =>
-      String(b.updated_at).localeCompare(String(a.updated_at))
-    ).filter((entry) => {
-      const label = entryDisplayLabel(entry);
-      const form = entry.form?.trim() || "—";
-      const key = `${form.toLowerCase()}\u0000${label.toLowerCase()}`;
-      if (seenLabels.has(key)) return false;
-      seenLabels.add(key);
-      return true;
-    }).slice(0, 4);
+  const recentState = createMemo<"loading" | "failed" | "ready">(() => {
+    if (entryPage.loading) return "loading";
+    if (entryPage.error) return "failed";
+    return entryPage()?.spaceId === spaceId() ? "ready" : "loading";
   });
+  const recentEntries = () => entryPage()?.page.rows ?? [];
+  const entryLabel = (entry: EntryQueryResult) =>
+    entry.preview?.trim() || t("dashboard.entry");
+  const entryFormLabel = (entry: EntryQueryResult) =>
+    forms()?.find((form) => form.id === entry.form_id)?.name ??
+      t("dashboard.form");
   const isFreshSpace = createMemo(() =>
-    entriesLoaded() && !entryStore.error() && recentEntries().length === 0
+    recentState() === "ready" && recentEntries().length === 0
   );
-
-  onMount(() => {
-    void entryStore.loadEntries().then(() => setEntriesLoaded(true));
-  });
 
   const createForm = async (payload: FormCreatePayload) => {
     await formApi.save(spaceId(), payload);
@@ -94,14 +89,28 @@ export default function SpaceDashboardRoute() {
     <>
       <h1 class="ui-sr-only">{t("dashboard.home")}</h1>
       <div class="homehead justify-end">
-        <button
-          class="btn primary"
-          type="button"
-          disabled={!formsAvailable()}
-          onClick={startNewEntry}
+        <Show
+          when={formReadiness() === "empty"}
+          fallback={
+            <button
+              class="btn primary"
+              type="button"
+              disabled={!formsAvailable()}
+              onClick={startNewEntry}
+            >
+              <UiIcon name="plus" /> {t("dashboard.newEntry")}
+            </button>
+          }
         >
-          <UiIcon name="plus" /> {t("dashboard.newEntry")}
-        </button>
+          <button
+            class="btn primary"
+            type="button"
+            onClick={() => setShowFormDialog(true)}
+          >
+            <UiIcon name="plus" />
+            {t("dashboard.section.createEntry.createFirstForm")}
+          </button>
+        </Show>
       </div>
 
       <Show when={forms.error}>
@@ -126,101 +135,24 @@ export default function SpaceDashboardRoute() {
         </section>
       </Show>
 
-      <Show when={formReadiness() === "empty"}>
-        <section class="surface emptyState ui-stack-sm">
-          <p>{t("dashboard.section.createEntry.empty")}</p>
-          <p class="ui-muted">
-            {t("dashboard.section.createEntry.firstFormDescription")}
-          </p>
+      <Show when={recentState() === "loading"}>
+        <section class="section" aria-busy="true" aria-live="polite">
+          <LocalBusyIndicator label={t("dashboard.entriesLoading")} />
+        </section>
+      </Show>
+      <Show when={recentState() === "failed"}>
+        <section class="surface emptyState" role="alert">
+          <p>{t("dashboard.entriesLoadFailed")}</p>
           <button
             class="btn"
             type="button"
-            onClick={() => setShowFormDialog(true)}
+            onClick={() => void refetchEntries()}
           >
-            {t("dashboard.section.createEntry.createFirstForm")}
+            {t("dashboard.retry")}
           </button>
         </section>
       </Show>
-
-      <section class="section">
-        <div class="sectionHead">
-          <h2>{t("dashboard.continue")}</h2>
-        </div>
-        <div class="continueGrid">
-          <Show
-            when={recentEntries()[0]}
-            fallback={
-              <div class="continueItem continueItemEmpty">
-                <button
-                  class="continueItemButton"
-                  type="button"
-                  disabled={!formsAvailable()}
-                  onClick={startNewEntry}
-                >
-                  <span class="glyph active">
-                    <UiIcon name="entry" />
-                  </span>
-                  <span>
-                    <b>{t("dashboard.newEntry")}</b>
-                    <small>{t("dashboard.noRecent")}</small>
-                  </span>
-                  <span class="chev">›</span>
-                </button>
-                <Show when={isFreshSpace()}>
-                  <a
-                    class="ui-muted text-sm hover:underline"
-                    href={browserWalkthroughUrl}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    {t("dashboard.walkthrough")}
-                  </a>
-                </Show>
-              </div>
-            }
-          >
-            {(entry) => (
-              <A
-                class="continueItem"
-                href={spaceEntryPath(spaceId(), entry().id)}
-              >
-                <span class="glyph active">
-                  <UiIcon name="entry" />
-                </span>
-                <span>
-                  <b>{entryDisplayLabel(entry())}</b>
-                  <small>{entry().form || "—"}</small>
-                </span>
-                <span class="chev">›</span>
-              </A>
-            )}
-          </Show>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="sectionHead">
-          <h2>{t("dashboard.pinned")}</h2>
-        </div>
-        <div class="pinGrid">
-          <For each={entryForms().slice(0, 2)}>
-            {(form) => (
-              <A
-                class="pinItem"
-                href={spaceFormEntriesPath(spaceId(), form.name)}
-              >
-                <span class="glyph">{form.name.slice(0, 1).toUpperCase()}</span>
-                <span>
-                  <b>{form.name}</b>
-                  <small>{t("dashboard.form")}</small>
-                </span>
-              </A>
-            )}
-          </For>
-        </div>
-      </section>
-
-      <Show when={recentEntries().length > 0}>
+      <Show when={recentState() === "ready" && recentEntries().length > 0}>
         <section class="section">
           <div class="sectionHead">
             <h2>{t("dashboard.recent")}</h2>
@@ -236,8 +168,8 @@ export default function SpaceDashboardRoute() {
                     <UiIcon name="entry" />
                   </span>
                   <span>
-                    <b>{entryDisplayLabel(entry)}</b>
-                    <small>{entry.form || "—"}</small>
+                    <span class="rowTitle">{entryLabel(entry)}</span>
+                    <span class="rowMeta">{entryFormLabel(entry)}</span>
                   </span>
                   <span>›</span>
                 </A>
@@ -245,6 +177,16 @@ export default function SpaceDashboardRoute() {
             </For>
           </div>
         </section>
+      </Show>
+      <Show when={isFreshSpace()}>
+        <a
+          class="ui-muted text-sm hover:underline"
+          href={browserWalkthroughUrl}
+          target="_blank"
+          rel="noopener"
+        >
+          {t("dashboard.walkthrough")}
+        </a>
       </Show>
 
       <CreateFormDialog

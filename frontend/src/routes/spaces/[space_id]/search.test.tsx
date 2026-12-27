@@ -8,6 +8,7 @@ import SpaceSearchRoute from "./search";
 
 const searchParams: Record<string, string | string[] | undefined> = {};
 const navigateMock = vi.fn();
+const setSearchParamsMock = vi.fn();
 let mockReadSpaceId = () => "default";
 
 vi.mock("@solidjs/router", () => ({
@@ -33,7 +34,7 @@ vi.mock("@solidjs/router", () => ({
       return mockReadSpaceId();
     },
   }),
-  useSearchParams: () => [searchParams, vi.fn()],
+  useSearchParams: () => [searchParams, setSearchParamsMock],
 }));
 
 const entryRow = (id: string, preview: string) => ({
@@ -49,6 +50,7 @@ describe("/spaces/:space_id/search", () => {
   beforeEach(() => {
     setLocale("en");
     navigateMock.mockReset();
+    setSearchParamsMock.mockReset();
     mockReadSpaceId = () => "default";
     for (const key of Object.keys(searchParams)) delete searchParams[key];
     vi.restoreAllMocks();
@@ -110,6 +112,7 @@ describe("/spaces/:space_id/search", () => {
       .toBeInTheDocument();
     const request = vi.mocked(entryApi.query).mock.calls[0][1];
     expect(request.query.text).toBe("hello world");
+    expect(setSearchParamsMock).toHaveBeenCalledWith({ q: "hello world" });
     // The draft survives the committed execution.
     expect(
       (screen.getByRole("textbox", {
@@ -148,6 +151,16 @@ describe("/spaces/:space_id/search", () => {
     expect(vi.mocked(entryApi.query).mock.calls[0][1].query.text).toBe(
       "padded",
     );
+    expect(setSearchParamsMock).toHaveBeenCalledWith({ q: "padded" });
+  });
+
+  it("clears the URL query when an empty search is committed", async () => {
+    render(() => <SpaceSearchRoute />);
+    fireEvent.input(screen.getByRole("textbox", { name: "Search keywords" }), {
+      target: { value: "  " },
+    });
+    fireEvent.submit(screen.getByRole("search"));
+    expect(setSearchParamsMock).toHaveBeenCalledWith({ q: undefined });
   });
 
   it("uses a deep link as the field value and the first search condition", async () => {
@@ -359,5 +372,4 @@ describe("/spaces/:space_id/search", () => {
     expect(await screen.findByText("Space B Form")).toBeInTheDocument();
     expect(screen.queryByText("Space A Form")).not.toBeInTheDocument();
   });
-
 });

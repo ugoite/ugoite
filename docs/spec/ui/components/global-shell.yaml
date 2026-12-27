@@ -4,6 +4,16 @@ component_group:
   id: global-shell
   title: Global Shell
 components:
+  - id: protected-route-authentication-gate
+    type: route-authentication-gate
+    implementation: frontend/src/components/AuthGate.tsx
+    tests: frontend/src/components/AuthGate.test.tsx
+    protected_content: hidden-until-session-authorized
+    unauthenticated: redirect-to-login-with-safe-next-path
+    session_check_failure:
+      role: alert
+      content: authGate.sessionUnavailable
+      recovery: retry-current-session-check
   - id: global-not-found
     type: route-fallback
     implementation: frontend/src/routes/[...404].tsx
@@ -30,8 +40,23 @@ components:
     diagnostics:
       timing: after-route-chunk-recovery-check-declines-and-fallback-renders
       destination: local-browser-console-only
-      fields: [fixed-category, allowlisted-error-type, stable-fingerprint, allowlisted-route-family, source-kind-and-position]
-      excludes: [raw-message, stack-text, file-or-route-paths, space-or-entry-identifiers, knowledge-content, credentials, origin, query]
+      fields: [
+        fixed-category,
+        allowlisted-error-type,
+        stable-fingerprint,
+        allowlisted-route-family,
+        source-kind-and-position,
+      ]
+      excludes: [
+        raw-message,
+        stack-text,
+        file-or-route-paths,
+        space-or-entry-identifiers,
+        knowledge-content,
+        credentials,
+        origin,
+        query,
+      ]
       network-transmission: none
       failure-effect: none-on-fallback-or-recovery-actions
   - id: global-account-entry

@@ -69,17 +69,17 @@ describe("/spaces/:space_id/assets", () => {
       .toBeNull();
   });
 
-  it("exposes an Upload action where bytes enter through asset fields", async () => {
+  it("links to Forms without claiming a direct Upload action", async () => {
     vi.mocked(assetApi.list).mockResolvedValue([]);
 
     render(() => <SpaceAssetsIndexRoute />);
 
     expect(await screen.findByText("No saved Asset references yet."))
       .toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "+Upload" }))
+    expect(screen.getByRole("link", { name: "Open Forms" }))
       .toHaveAttribute("href", "/spaces/default/forms");
-    expect(screen.getByText(/Upload an asset in a Form-owned asset field/))
-      .toBeInTheDocument();
+    expect(screen.queryByText(/Upload an asset in a Form-owned asset field/))
+      .not.toBeInTheDocument();
   });
 
   it("renders an error with a retry action", async () => {

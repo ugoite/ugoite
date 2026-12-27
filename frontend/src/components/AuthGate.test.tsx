@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthGate } from "./AuthGate";
@@ -52,7 +52,7 @@ describe("AuthGate", () => {
     ));
 
     expect(screen.queryByText("Protected dashboard")).not.toBeInTheDocument();
-    expect(screen.getByText("Checking authentication…")).toBeInTheDocument();
+    expect(screen.getByText("Checking session…")).toBeInTheDocument();
 
     resolveSession({ authenticated: false });
     await waitFor(() => {
@@ -80,8 +80,10 @@ describe("AuthGate", () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
-  it("redirects when the session request is rejected", async () => {
-    vi.mocked(authApi.getSession).mockRejectedValue(new Error("offline"));
+  it("keeps the protected page gated and offers retry when the session check fails", async () => {
+    vi.mocked(authApi.getSession)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ authenticated: true });
 
     render(() => (
       <AuthGate>
@@ -89,12 +91,16 @@ describe("AuthGate", () => {
       </AuthGate>
     ));
 
-    await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith(
-        "/login?next=%2Fspaces%2Fdemo%2Fdashboard%3Ftab%3Drecent",
-        { replace: true },
-      );
-    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not check session.",
+    );
+    expect(screen.queryByText("Protected dashboard")).not.toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(screen.getByText("Protected dashboard")).toBeInTheDocument()
+    );
+    expect(authApi.getSession).toHaveBeenCalledTimes(2);
   });
 
   it("does not let a stale protected check redirect after a public navigation", async () => {

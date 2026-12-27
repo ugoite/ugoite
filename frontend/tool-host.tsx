@@ -97,12 +97,14 @@ initializeLocale();
 
 const [launch, setLaunch] = createSignal<ToolLaunch>();
 const [failed, setFailed] = createSignal(false);
+const [closed, setClosed] = createSignal(false);
 let closing = false;
 
 const close = () => {
   if (closing) return;
   closing = true;
   setLaunch(undefined);
+  setClosed(true);
   void closeSession();
 };
 
@@ -114,13 +116,27 @@ if (!root) throw new Error("Tool host root is missing");
 render(() => (
   <Show
     when={launch()}
-    fallback={failed()
-      ? (
+    fallback={
+      <Show
+        when={failed()}
+        fallback={
+          <Show when={closed()}>
+            <main class="publicShell">
+              <section class="publicCard ui-stack-sm">
+                <h1 class="ui-page-title">{t("tool.host.closed")}</h1>
+                <a href="/spaces" class="btn primary">
+                  {t("tool.host.openUgoite")}
+                </a>
+              </section>
+            </main>
+          </Show>
+        }
+      >
         <div class="ui-alert ui-alert-error" role="alert">
           {t("tool.openError")}
         </div>
-      )
-      : null}
+      </Show>
+    }
   >
     {(current) => (
       <ToolDialog
