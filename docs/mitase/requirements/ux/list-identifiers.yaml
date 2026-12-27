@@ -24,6 +24,21 @@ requirements:
         implements:
         - spec:FEAT-UX-003#target.account-security-route
         - docs/spec/ui/components/account-security.yaml
+      passkey-revocation-confirmation:
+        statement: Passkey revocation confirms the selected numbered credential and warns that all active sessions will be signed out; cancellation sends no request, and success moves the current browser to sign-in.
+        governed_by:
+        - POL-UI-007#rule.default
+        - POL-UI-009#rule.default
+        implements:
+        - spec:FEAT-UX-003#target.account-security-route
+        - docs/spec/ui/components/account-security.yaml
+      last-passkey-protection:
+        statement: The final Passkey has no revoke action, and the Security page visibly explains that another Passkey must be added first.
+        governed_by:
+        - POL-UI-007#rule.default
+        implements:
+        - spec:FEAT-UX-003#target.account-security-route
+        - docs/spec/ui/components/account-security.yaml
       konase-update-target-context:
         statement: Browser Konase write approvals show a human-readable existing-Entry context and keep opaque Space
           and Entry identifiers inside the on-demand technical details disclosure.

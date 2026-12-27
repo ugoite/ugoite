@@ -1,5 +1,5 @@
-version: "0.1"
-updated: "2026-10-13"
+version: "0.2"
+updated: "2026-12-27"
 component_group:
   id: account-security
   title: Account Security
@@ -27,10 +27,13 @@ components:
     missing_activity: localized-never
     identifier_visibility: never-rendered-in-list
     action:
-      trigger: revoke-passkey
+      trigger: confirm-revoke-passkey
       visible_label: settings.revoke
       accessible_name: securityPage.revokePasskeyAction
       item_context: one-based-list-position
+      confirmation: selected-passkey-and-all-active-session-signout
+      final_passkey: no-action-with-visible-reason
+      success: redirect-to-login
   - id: session-list
     type: list
     implementation: frontend/src/routes/settings/security.tsx
