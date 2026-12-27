@@ -1,5 +1,5 @@
-version: "0.1"
-updated: "2026-10-09"
+version: "0.2"
+updated: "2026-12-27"
 component_group:
   id: device-approval
   title: Device approval
@@ -10,16 +10,20 @@ components:
     type: device-approval
     implementation: frontend/src/routes/device.tsx
     tests: frontend/src/routes/device.test.tsx
-    request_loading: visible-loading-state
-    request_error: inline-alert
-    missing_user_code: unsupported-state
+    request_loading: distinct-busy-code-lookup-state
+    request_error: localized-inline-alert-with-code-retry-and-unverified-consent-block
+    missing_user_code: labeled-manual-code-entry
     supported_resources: [resource-omitted-cli, same-origin-mcp]
     unsupported_resource: visible-unsupported-state-without-approval
     visible_consent: [device-name, requested-actions, space-name]
     space_selection:
-      display: space-name
-      preselect: requested-space-when-present-in-available-spaces
-      fallback: first-available-space
+      requested_space:
+        display: matching-space-name
+        choice: fixed
+        unavailable: visible-error-without-approval
+      unspecified_space:
+        display: selectable-space-name
+        preselect: first-available-space
       approval_payload: space-uid
       approval_disabled_when_no-space-is-available: true
     identifier_visibility: not-in-visible-or-accessible-labels
@@ -31,6 +35,8 @@ components:
         - requested-actions
         - selected-space-name
       explicit_action_before_grant: true
+      confirm_tone: primary
+    localization: [en, ja]
     success:
       state: approved
       message: return-to-cli-or-mcp
