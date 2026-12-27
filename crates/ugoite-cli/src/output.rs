@@ -20,6 +20,7 @@
 //!     "recovery_action": "reload_and_retry"}}}
 //! ```
 
+use std::collections::BTreeSet;
 use std::io::IsTerminal;
 
 use anyhow::Error;
@@ -129,9 +130,10 @@ fn emit_generic_human<T: Serialize>(data: &T) {
             println!("No results.");
             return;
         };
-        if let Some(object) = first.as_object() {
-            let columns = object
-                .keys()
+        if first.is_object() {
+            let column_names = generic_table_columns(rows);
+            let columns = column_names
+                .iter()
                 .map(|key| (key.as_str(), key.as_str()))
                 .collect::<Vec<_>>();
             print_json_table(rows, &columns);
@@ -149,6 +151,15 @@ fn emit_generic_human<T: Serialize>(data: &T) {
     } else {
         println!("{}", human_value(&value));
     }
+}
+
+fn generic_table_columns(rows: &[Value]) -> Vec<String> {
+    rows.iter()
+        .filter_map(Value::as_object)
+        .flat_map(|object| object.keys().cloned())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 fn human_value(value: &Value) -> String {
@@ -445,7 +456,7 @@ pub fn project_error(error: &Error) -> CliError {
             message: outcome_error.message.clone(),
             detail: Some(serde_json::json!({
                 "outcome": outcome,
-                "recovery_action": "inspect_history_before_retry",
+                "recovery_action": mutation_recovery_action(outcome, None),
             })),
             exit: ExitCode::Internal,
         };
@@ -521,6 +532,12 @@ pub fn project_mutation_error(error: &Error) -> CliError {
     };
     let original_code = std::mem::replace(&mut projected.code, code.to_string());
     let original_detail = projected.detail.take();
+    let recovery_action = original_detail
+        .as_ref()
+        .and_then(|detail| detail.get("recovery_action"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_else(|| mutation_recovery_action(outcome, Some(&original_code)));
     let outcome_message = match outcome {
         MutationOutcome::Confirmed => unreachable!("confirmed errors are not projected"),
         MutationOutcome::Rejected => projected.message.clone(),
@@ -538,12 +555,25 @@ pub fn project_mutation_error(error: &Error) -> CliError {
         "original_message": error.to_string(),
         "original_detail": original_detail,
         "outcome": outcome,
-        "recovery_action": "inspect_history_before_retry",
+        "recovery_action": recovery_action,
     }));
     if outcome == MutationOutcome::ReceiptInvalid {
         projected.exit = ExitCode::Internal;
     }
     projected
+}
+
+fn mutation_recovery_action(outcome: MutationOutcome, original_code: Option<&str>) -> String {
+    match outcome {
+        MutationOutcome::Rejected if original_code == Some("REVISION_CONFLICT") => {
+            "reload_and_retry".to_string()
+        }
+        MutationOutcome::Rejected => "correct_input_and_retry".to_string(),
+        MutationOutcome::Confirmed => "none".to_string(),
+        MutationOutcome::Unknown | MutationOutcome::ReceiptInvalid => {
+            "inspect_history_before_retry".to_string()
+        }
+    }
 }
 
 fn classify_mutation_error(error: &Error) -> MutationOutcome {
@@ -1120,6 +1150,10 @@ mod tests {
             rejected.detail.as_ref().unwrap()["original_code"],
             "REVISION_CONFLICT"
         );
+        assert_eq!(
+            rejected.detail.as_ref().unwrap()["recovery_action"],
+            "reload_and_retry"
+        );
 
         let unknown = ApiProtocolError {
             kind: "internal".to_string(),
@@ -1159,6 +1193,34 @@ mod tests {
         };
         let preflight_failure = project_mutation_error(&anyhow::Error::from(preflight_failure));
         assert_eq!(preflight_failure.code, "MUTATION_REJECTED");
+    }
+
+    #[test]
+    fn local_preflight_rejection_does_not_recommend_history_inspection() {
+        let error = anyhow::Error::new(MutationOutcomeError::new(
+            MutationOutcome::Rejected,
+            "cannot read form file",
+        ));
+        let projected = project_mutation_error(&error);
+
+        assert_eq!(projected.code, "MUTATION_REJECTED");
+        assert_eq!(
+            projected.detail.as_ref().unwrap()["recovery_action"],
+            "correct_input_and_retry"
+        );
+    }
+
+    #[test]
+    fn generic_table_columns_include_fields_from_later_rows() {
+        let rows = vec![
+            serde_json::json!({"name": "Meeting"}),
+            serde_json::json!({"name": "Package", "tool_package_profile": "v1"}),
+        ];
+
+        assert_eq!(
+            generic_table_columns(&rows),
+            vec!["name".to_string(), "tool_package_profile".to_string()]
+        );
     }
 
     #[test]

@@ -89,6 +89,36 @@ fn test_cli_form_save() {
         String::from_utf8_lossy(&create.stderr)
     );
 
+    let patch = Command::new(ugoite_bin())
+        .args([
+            "--config",
+            config_path.to_str().unwrap(),
+            "space",
+            "--format",
+            "json",
+            "patch",
+            "--name",
+            "Updated Form Space",
+        ])
+        .output()
+        .expect("space patch");
+    assert!(
+        patch.status.success(),
+        "space patch failed: {}",
+        String::from_utf8_lossy(&patch.stderr)
+    );
+    let patched_space: serde_json::Value =
+        serde_json::from_slice(&patch.stdout).expect("parse sanitized space patch output");
+    assert!(patched_space.get("hmac_key").is_none(), "{patched_space}");
+    assert!(
+        patched_space.get("hmac_key_id").is_none(),
+        "{patched_space}"
+    );
+    assert!(
+        patched_space.get("last_rotation").is_none(),
+        "{patched_space}"
+    );
+
     let missing_form = Command::new(ugoite_bin())
         .args([
             "--config",

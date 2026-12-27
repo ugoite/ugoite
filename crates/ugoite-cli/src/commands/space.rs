@@ -539,9 +539,11 @@ pub async fn run(
                 }
                 crate::cli_config::SpaceTarget::Core { root, space_id } => {
                     let service = UgoiteService::new_without_background_refresh(&root)?;
-                    let result = service
-                        .patch_space(&space_id, &serde_json::Value::Object(patch))
-                        .await?;
+                    let result = ugoite_iceberg::service::sanitize_space_response(
+                        service
+                            .patch_space(&space_id, &serde_json::Value::Object(patch))
+                            .await?,
+                    );
                     emit_success(&result, &fmt, None);
                 }
             }
