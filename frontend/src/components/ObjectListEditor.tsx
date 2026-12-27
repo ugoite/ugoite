@@ -157,7 +157,7 @@ export function ObjectListEditor(props: ObjectListEditorProps) {
                 const current = (): unknown => readItem()[key];
                 return (
                   <div class="flex items-center gap-2">
-                    <span class="text-xs ui-muted min-w-0 flex-1 truncate">
+                    <span class="text-sm ui-muted min-w-0 flex-1 truncate">
                       {key}
                     </span>
                     <Show

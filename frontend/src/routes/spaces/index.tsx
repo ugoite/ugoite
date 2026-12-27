@@ -269,7 +269,7 @@ export default function SpacesIndexRoute() {
                   onInput={(event) => setNewSpaceId(event.currentTarget.value)}
                   placeholder={t("spacesPage.spaceSlugPlaceholder")}
                 />
-                <p class="mt-2 text-xs ui-muted">
+                <p class="mt-2 text-sm ui-muted">
                   {t("spacesPage.spaceSlugHelp")}
                 </p>
               </div>

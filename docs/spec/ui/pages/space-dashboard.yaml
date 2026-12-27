@@ -1,35 +1,35 @@
 version: "0.2"
-updated: "2026-10-08"
+updated: "2026-12-27"
 page:
   id: space-dashboard
   title: Space Dashboard
   route: /spaces/{space_id}/dashboard
   implementation: implemented
+  visible_heading: screen-reader-only
 components:
   shared:
     - id: space-shell
       type: persistent-workspace-navigation
       reference: ../components/space-shell.yaml
   body:
-    - id: space-title
-      type: heading
-      level: 1
-      text: "{space_name}"
-      emphasis: xl
     - id: quick-actions
-      type: grid-list
-      item_type: action
+      type: primary-action
       items:
         - id: create-entry
           type: button
           label: "New entry"
           when: has-creatable-forms
-          target_page: space-entries-object
+          target_page: space-entry-new
         - id: create-first-form
           type: button
           label: "Create your first form"
-          target_page: space-form-grid
           when: no-creatable-forms
+          opens_dialog: create-form-dialog
+    - id: create-form-dialog
+      type: dialog
+      title: "Create New Form"
+      trigger: create-first-form
+      outcome: save-form-and-refresh-dashboard
     - id: recent-entries
       type: list
       when: at-least-one-recent-entry-exists

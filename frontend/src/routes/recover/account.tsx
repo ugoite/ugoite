@@ -2,9 +2,8 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, For, Show } from "solid-js";
 import { authApi } from "~/lib/auth-api";
 import { getSafeNextPath } from "~/lib/auth-route";
-
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : "Authentication failed.";
+import { t } from "~/lib/i18n";
+import { formatUserFacingError } from "~/lib/user-facing-error";
 
 export default function AccountRecoveryRoute() {
   const navigate = useNavigate();
@@ -29,7 +28,7 @@ export default function AccountRecoveryRoute() {
       );
       setRecoveryCodes(result.recovery_codes);
     } catch (cause) {
-      setError(message(cause));
+      setError(formatUserFacingError(cause, "accountRecovery.failure"));
     } finally {
       setBusy(false);
     }
@@ -40,17 +39,14 @@ export default function AccountRecoveryRoute() {
       <section class="publicCard ui-stack">
         <h1 id="recovery-title" class="ui-page-title">
           {recoveryCodes().length === 0
-            ? "Recover your account"
-            : "Save your new recovery codes"}
+            ? t("accountRecovery.title")
+            : t("accountRecovery.saveCodesTitle")}
         </h1>
         <Show
           when={recoveryCodes().length === 0}
           fallback={
             <section class="ui-stack-sm" aria-labelledby="recovery-title">
-              <p class="ui-muted">
-                These codes are shown only once. Store them offline before
-                continuing.
-              </p>
+              <p class="ui-muted">{t("accountRecovery.codesInstruction")}</p>
               <ul class="font-mono">
                 <For each={recoveryCodes()}>{(code) => <li>{code}</li>}</For>
               </ul>
@@ -60,14 +56,14 @@ export default function AccountRecoveryRoute() {
                 onClick={() =>
                   navigate(nextPath(), { replace: true })}
               >
-                I saved the codes
+                {t("accountRecovery.savedCodes")}
               </button>
             </section>
           }
         >
           <form class="ui-stack-sm" onSubmit={submit}>
-            <label class="ui-stack-sm">
-              <span>Account ID</span>
+            <label class="ui-field">
+              <span class="ui-label">{t("accountRecovery.accountId")}</span>
               <input
                 class="ui-input font-mono"
                 value={accountId()}
@@ -75,8 +71,8 @@ export default function AccountRecoveryRoute() {
                 required
               />
             </label>
-            <label class="ui-stack-sm">
-              <span>Recovery Code</span>
+            <label class="ui-field">
+              <span class="ui-label">{t("accountRecovery.recoveryCode")}</span>
               <input
                 class="ui-input font-mono"
                 value={recoveryCode()}
@@ -84,8 +80,10 @@ export default function AccountRecoveryRoute() {
                 required
               />
             </label>
-            <label class="ui-stack-sm">
-              <span>Authenticator code</span>
+            <label class="ui-field">
+              <span class="ui-label">
+                {t("accountRecovery.authenticatorCode")}
+              </span>
               <input
                 class="ui-input font-mono"
                 inputmode="numeric"
@@ -100,8 +98,11 @@ export default function AccountRecoveryRoute() {
               type="submit"
               class="ui-button ui-button-primary"
               disabled={busy()}
+              aria-busy={busy() || undefined}
             >
-              {busy() ? "Waiting for new Passkey…" : "Register new Passkey"}
+              {busy()
+                ? t("accountRecovery.waitingForPasskey")
+                : t("accountRecovery.registerPasskey")}
             </button>
           </form>
         </Show>

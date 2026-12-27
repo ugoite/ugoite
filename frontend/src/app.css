@@ -2325,6 +2325,7 @@ textarea {
   .sidebarSpaceSelect.mobileSpaceSelect select {
     height: 44px;
     padding-left: 12px;
+    font-size: var(--ui-type-content);
   }
   .content,
   .ui-content {

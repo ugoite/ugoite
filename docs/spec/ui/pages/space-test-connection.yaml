@@ -1,10 +1,23 @@
 version: "0.1"
-updated: "2026-09-24"
+updated: "2026-12-27"
 page:
   id: space-test-connection
-  title: Test Connection
+  title: spaceSettings.testConnection
   route: /spaces/{space_id}/test-connection
   implementation: implemented
+  states:
+    loading:
+      role: status
+      label: settings.loadingSpace
+    load_failure:
+      role: alert
+      label: dashboard.error.failedLoadSpace
+    test_success:
+      role: status
+      label: spaceSettings.connectionSuccessful
+    test_failure:
+      role: alert
+      fallback: spaceSettings.connectionFailed
 components:
   shared:
     - id: space-shell
@@ -18,19 +31,27 @@ components:
           type: link
           position: leading
           presentation: icon-only
-          accessible_name: Back to Storage settings
+          accessible_name: spaceSettings.backToStorage
           visible_content: chevron-left
           target_page: space-settings
           section: storage
         - id: test-connection-heading
           type: heading
-          title: Test Connection
+          title: spaceSettings.testConnection
     - id: connection-form
       type: form
+      supplementary_copy: none
       fields:
-        - storage-uri
-        - storage-endpoint
+        - id: storage-uri
+          label: spaceSettings.uri
+          placeholder: spaceSettings.uriPlaceholder
+          required: true
+          input: text
+        - id: storage-endpoint
+          label: spaceSettings.endpoint
+          required: false
+          input: url
     - id: test-connection-action
       type: button
-      label: Test
-      accessible_name: Test Connection
+      label: spaceSettings.test
+      accessible_name: spaceSettings.testConnection

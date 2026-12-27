@@ -35,7 +35,7 @@ export default function SpaceFormTypesRoute() {
               {(item) => (
                 <div class="tile">
                   <span class="glyph">Aa</span>
-                  <b>{item}</b>
+                  <span class="font-medium">{item}</span>
                 </div>
               )}
             </For>

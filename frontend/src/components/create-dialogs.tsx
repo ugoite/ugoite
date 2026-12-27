@@ -211,6 +211,8 @@ function resolveSubmitErrorMessage(
  * Dialog for creating a new entry with optional form selection.
  */
 export function CreateEntryDialog(props: CreateEntryDialogProps) {
+  const headingId = `create-entry-heading-${createUniqueId()}`;
+  const inputModeHeadingId = `create-entry-input-mode-${createUniqueId()}`;
   const [selectedForm, setSelectedForm] = createSignal("");
   const [inputMode, setInputMode] = createSignal<EntryInputMode>("webform");
   const [errorMessage, setErrorMessage] = createSignal<string | null>(null);
@@ -225,6 +227,13 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
   >({});
   const [chatStep, setChatStep] = createSignal(0);
   let dialogRef: HTMLDialogElement | undefined;
+  const close = () => props.onClose();
+
+  useDialogFocus(() => props.open, {
+    dialog: () => dialogRef,
+    inert: false,
+    onClose: close,
+  });
 
   const selectableForms = createMemo(() =>
     filterCreatableEntryForms(props.forms)
@@ -568,11 +577,13 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
       <dialog
         ref={dialogRef}
         open
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        tabindex="-1"
         class="fixed inset-0 z-[70] flex items-center justify-center ui-backdrop w-full h-full"
         onClick={handleDialogClick}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") props.onClose();
-        }}
+        onKeyDown={(event) => handleDialogKeyDown(event, dialogRef, close)}
       >
         <div
           class="ui-dialog w-full max-w-md mx-4 flex flex-col max-h-[90vh] overflow-y-auto"
@@ -580,7 +591,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <h2 class="text-lg font-medium mb-4">
+          <h2 id={headingId} class="ui-dialog-title mb-4">
             {t("createDialog.entry.heading")}
           </h2>
 
@@ -619,7 +630,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                 <Show when={selectedFormDef()}>
                   {(entryForm) => (
                     <div class="ui-card mt-3">
-                      <p class="text-xs font-medium ui-muted uppercase tracking-wide">
+                      <p class="text-sm font-medium ui-muted">
                         {t("createDialog.entry.fieldsTitle")}
                       </p>
                       <div class="mt-2 flex flex-wrap gap-2">
@@ -627,7 +638,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                           when={Object.keys(entryForm().fields || {}).length >
                             0}
                           fallback={
-                            <span class="text-xs ui-muted">
+                            <span class="text-sm ui-muted">
                               {t("createDialog.entry.noFieldsDefined")}
                             </span>
                           }
@@ -651,12 +662,19 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
               </div>
             </Show>
 
-            <div class="ui-field">
-              <p class="ui-label">{t("createDialog.entry.inputMode")}</p>
+            <div
+              class="ui-field"
+              role="group"
+              aria-labelledby={inputModeHeadingId}
+            >
+              <p id={inputModeHeadingId} class="ui-label">
+                {t("createDialog.entry.inputMode")}
+              </p>
               <div class="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  class={`ui-button text-xs ${
+                  aria-pressed={inputMode() === "webform"}
+                  class={`ui-button text-sm ${
                     inputMode() === "webform"
                       ? "ui-button-primary"
                       : "ui-button-secondary"
@@ -670,7 +688,8 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                 </button>
                 <button
                   type="button"
-                  class={`ui-button text-xs ${
+                  aria-pressed={inputMode() === "chat"}
+                  class={`ui-button text-sm ${
                     inputMode() === "chat"
                       ? "ui-button-primary"
                       : "ui-button-secondary"
@@ -686,7 +705,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
             </div>
 
             <Show when={selectedFormDef() && inputGuidance().length > 0}>
-              <div class="ui-alert ui-alert-warning text-xs space-y-1">
+              <div class="ui-alert ui-alert-warning text-sm space-y-1">
                 <For each={inputGuidance()}>{(hint) => <p>{hint}</p>}</For>
               </div>
             </Show>
@@ -710,7 +729,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                         <div class="ui-field">
                           <label class="ui-label" for={fieldId}>
                             {name}
-                            <span class="ui-muted ml-2 text-xs">
+                            <span class="ui-muted ml-2 text-sm">
                               {t(
                                 isActiveRequiredField(def)
                                   ? "createDialog.entry.fieldMeta.required"
@@ -733,7 +752,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                 <p class="text-sm font-medium">
                   {t("createDialog.entry.chatTitle")}
                 </p>
-                <p class="text-xs ui-muted mt-1">
+                <p class="text-sm ui-muted mt-1">
                   {t("createDialog.entry.chatProgress", {
                     current: Math.min(chatStep() + 1, chatFields().length),
                     total: chatFields().length,
@@ -747,7 +766,8 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                       return (
                         <button
                           type="button"
-                          class={`ui-button text-xs ${
+                          aria-current={current() ? "step" : undefined}
+                          class={`ui-button text-sm ${
                             current()
                               ? "ui-button-primary"
                               : "ui-button-secondary"
@@ -784,7 +804,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                       <div class="ui-field mt-3">
                         <label class="ui-label" for={fieldId}>
                           {name}
-                          <span class="ui-muted ml-2 text-xs">
+                          <span class="ui-muted ml-2 text-sm">
                             {t(
                               isActiveRequiredField(def)
                                 ? "createDialog.entry.chatFieldMeta.required"
@@ -802,7 +822,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                         <div class="mt-3 flex items-center justify-between">
                           <button
                             type="button"
-                            class="ui-button ui-button-secondary text-xs"
+                            class="ui-button ui-button-secondary text-sm"
                             disabled={chatStep() <= 0}
                             onClick={() => moveChatStep(-1)}
                           >
@@ -811,7 +831,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                           <div class="flex items-center gap-2">
                             <button
                               type="button"
-                              class="ui-button ui-button-secondary text-xs"
+                              class="ui-button ui-button-secondary text-sm"
                               onClick={handleSkipChatField}
                             >
                               {t(
@@ -823,7 +843,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
                             <Show when={chatStep() < chatFields().length - 1}>
                               <button
                                 type="button"
-                                class="ui-button ui-button-secondary text-xs"
+                                class="ui-button ui-button-secondary text-sm"
                                 onClick={handleAdvanceChatStep}
                               >
                                 {t("createDialog.entry.chatNext")}

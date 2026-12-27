@@ -1,5 +1,6 @@
 import { onMount } from "solid-js";
 import { getDocsiteHref } from "~/lib/docsite-links";
+import { t } from "~/lib/i18n";
 
 export const aboutDocsHref = getDocsiteHref(
   "/docs/get-started",
@@ -18,7 +19,7 @@ export default function AboutRedirectRoute() {
     <main class="ui-page text-center mx-auto">
       <h1 class="ui-page-title my-10">Ugoite</h1>
       <a href={aboutDocsHref} class="ui-button ui-button-primary">
-        Docs
+        {t("account.docs")}
       </a>
     </main>
   );

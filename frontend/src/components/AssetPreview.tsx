@@ -51,7 +51,7 @@ function TextResourcePreview(props: {
         <div>
           {props.render(text() ?? "")}
           <Show when={props.blob.size > MAX_PREVIEW_BYTES}>
-            <p class="mt-2 text-xs ui-muted">
+            <p class="mt-2 text-sm ui-muted">
               {t("assetField.preview.truncated")}
             </p>
           </Show>
@@ -98,7 +98,7 @@ function DelimitedPreview(props: { blob: Blob; delimiter: "," | "\t" }) {
               </table>
             </div>
             <Show when={table.truncatedRows || table.truncatedColumns}>
-              <p class="mt-2 text-xs ui-muted">
+              <p class="mt-2 text-sm ui-muted">
                 {t("assetField.preview.tableLimited")}
               </p>
             </Show>

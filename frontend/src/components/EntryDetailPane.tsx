@@ -1972,7 +1972,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                       <div class="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          class="ui-button ui-button-secondary ui-button-sm text-xs"
+                          class="ui-button ui-button-secondary ui-button-sm text-sm"
                           disabled={latestLoading()}
                           onClick={() => void loadLatestForConflict()}
                           aria-expanded={showLatest()}
@@ -1983,7 +1983,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                         </button>
                         <button
                           type="button"
-                          class="ui-button ui-button-secondary ui-button-sm text-xs"
+                          class="ui-button ui-button-secondary ui-button-sm text-sm"
                           onClick={adoptLatestRevisionBase}
                         >
                           {t("entryDetail.conflictAdoptBase")}
@@ -2104,7 +2104,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                         }}
                         belowField={(below) => (
                           <Show when={invalidFields().includes(below.name)}>
-                            <p class="text-xs ui-text-danger" role="alert">
+                            <p class="text-sm ui-text-danger" role="alert">
                               {validationError()?.items.find((item) =>
                                 item.startsWith(`${below.name}:`) ||
                                 item.includes(below.name)

@@ -2,9 +2,8 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { authApi } from "~/lib/auth-api";
 import { getSafeNextPath } from "~/lib/auth-route";
-
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : "Setup failed.";
+import { t } from "~/lib/i18n";
+import { formatUserFacingError } from "~/lib/user-facing-error";
 
 export default function SetupRoute() {
   const navigate = useNavigate();
@@ -53,7 +52,7 @@ export default function SetupRoute() {
       setAccountId(result.account.account_id);
       setHasInitialPasskey(true);
     } catch (cause) {
-      setError(message(cause));
+      setError(formatUserFacingError(cause, "setup.failure"));
     } finally {
       setBusy(false);
     }
@@ -67,8 +66,10 @@ export default function SetupRoute() {
       >
         <h1 id="setup-title" class="ui-page-title">
           {hasInitialPasskey()
-            ? strengthComplete() ? "Setup complete" : "Complete setup"
-            : "Initialize this Ugoite node"}
+            ? strengthComplete()
+              ? t("setup.complete")
+              : t("setup.completeSetup")
+            : t("setup.initialize")}
         </h1>
         <Show
           when={!hasInitialPasskey()}
@@ -77,14 +78,9 @@ export default function SetupRoute() {
               <Show
                 when={recoveryCodes().length > 0}
               >
+                <p class="ui-muted">{t("setup.recoveryCodesInstruction")}</p>
                 <p>
-                  Save these bootstrap-only recovery codes now. They are not
-                  shown again. Account self-recovery becomes available after you
-                  explicitly set up a recovery authenticator in Security
-                  Settings.
-                </p>
-                <p>
-                  Recovery account ID:{" "}
+                  {t("setup.accountId")}{" "}
                   <code data-testid="recovery-account-id">{accountId()}</code>
                 </p>
                 <pre class="ui-card" data-testid="bootstrap-recovery-codes">
@@ -99,6 +95,7 @@ export default function SetupRoute() {
                       type="button"
                       class="ui-button ui-button-primary"
                       disabled={strengthening()}
+                      aria-busy={strengthening() || undefined}
                       onClick={async () => {
                         setStrengthening(true);
                         setError("");
@@ -106,15 +103,17 @@ export default function SetupRoute() {
                           await authApi.addPasskey();
                           setStrengthComplete(true);
                         } catch (cause) {
-                          setError(message(cause));
+                          setError(
+                            formatUserFacingError(cause, "setup.failure"),
+                          );
                         } finally {
                           setStrengthening(false);
                         }
                       }}
                     >
                       {strengthening()
-                        ? "Waiting for passkey…"
-                        : "Register second Passkey"}
+                        ? t("setup.waitingForPasskey")
+                        : t("setup.registerSecondPasskey")}
                     </button>
                   </div>
                 }
@@ -124,24 +123,26 @@ export default function SetupRoute() {
                   class="ui-button ui-button-primary"
                   onClick={() => navigate(nextPath(), { replace: true })}
                 >
-                  Continue
+                  {t("common.continue")}
                 </button>
               </Show>
             </div>
           }
         >
           <form class="ui-stack-sm" onSubmit={setup}>
-            <label class="ui-stack-sm">
-              <span>Setup secret</span>
+            <label class="ui-field">
+              <span class="ui-label">{t("setup.secret")}</span>
               <input
                 class="ui-input"
+                type="password"
+                autocomplete="off"
                 value={secret()}
                 onInput={(event) => setSecret(event.currentTarget.value)}
                 required
               />
             </label>
-            <label class="ui-stack-sm">
-              <span>Display name</span>
+            <label class="ui-field">
+              <span class="ui-label">{t("setup.displayName")}</span>
               <input
                 class="ui-input"
                 value={displayName()}
@@ -153,13 +154,14 @@ export default function SetupRoute() {
               type="submit"
               class="ui-button ui-button-primary"
               disabled={busy()}
+              aria-busy={busy() || undefined}
             >
-              {busy() ? "Creating passkey…" : "Create administrator passkey"}
+              {busy() ? t("setup.creatingPasskey") : t("setup.createPasskey")}
             </button>
           </form>
         </Show>
         <Show when={error()}>
-          <p class="ui-alert ui-alert-error">{error()}</p>
+          <p class="ui-alert ui-alert-error" role="alert">{error()}</p>
         </Show>
       </section>
     </main>

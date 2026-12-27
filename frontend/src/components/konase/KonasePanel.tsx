@@ -1025,7 +1025,9 @@ export function KonasePanel(props: KonasePanelProps) {
                     return (
                       <li>
                         <p>
-                          <strong>{resourceLabel(admission.uri)}</strong>:{" "}
+                          <span class="font-medium">
+                            {resourceLabel(admission.uri)}
+                          </span>:{" "}
                           {resourceStatusLabel(admission.status)}
                           {admission.reason
                             ? ` — ${resourceReasonLabel(admission.reason)}`

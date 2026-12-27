@@ -5,6 +5,7 @@ import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { PageHeader } from "~/components/PageHeader";
 import { t } from "~/lib/i18n";
+import { formatUserFacingError } from "~/lib/user-facing-error";
 import { spaceApi } from "~/lib/ugoite-client";
 import type { Space, StorageConnectionConfig } from "~/lib/types";
 import { createResource } from "~/lib/recoverable-resource";
@@ -134,9 +135,7 @@ export default function SpaceTestConnectionRoute() {
         requestId === testVersion && requestVersion === inputVersion &&
         requestSpaceId === spaceId()
       ) {
-        setError(
-          err instanceof Error ? err.message : "Failed to test connection",
-        );
+        setError(formatUserFacingError(err, "spaceSettings.connectionFailed"));
       }
     } finally {
       if (requestId === testVersion) setIsTesting(false);
@@ -159,35 +158,46 @@ export default function SpaceTestConnectionRoute() {
 
       {/* Panel-local spinner: the form stays mounted during load. */}
       <Show when={space.loading}>
-        <LocalBusyIndicator label="Loading space" />
+        <LocalBusyIndicator label={t("settings.loadingSpace")} />
       </Show>
       <Show when={!space.loading && !currentSpace() && !spaceError()}>
-        <LocalBusyIndicator label="Loading space" />
+        <LocalBusyIndicator label={t("settings.loadingSpace")} />
       </Show>
       <Show when={spaceError()}>
-        <p class="ui-alert ui-alert-error text-sm">Failed to load space.</p>
+        <p class="ui-alert ui-alert-error text-sm" role="alert">
+          {t("dashboard.error.failedLoadSpace")}
+        </p>
       </Show>
 
-      <div class="settingsMain surface">
-        <label for="storage-uri">
-          Storage URI
+      <form
+        class="ui-card ui-stack-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleTest();
+        }}
+      >
+        <label class="ui-field" for="storage-uri">
+          <span class="ui-label">{t("spaceSettings.uri")}</span>
           <input
             id="storage-uri"
             type="text"
+            class="ui-input"
             value={inputsHydrated() ? uri() : ""}
             disabled={!inputsHydrated() || !!spaceError()}
+            required
             onInput={(event) => {
               clearResult();
               setUri(event.currentTarget.value);
             }}
-            placeholder="file:///local/path or s3://bucket/path"
+            placeholder={t("spaceSettings.uriPlaceholder")}
           />
         </label>
-        <label for="storage-endpoint">
-          Storage Endpoint (optional)
+        <label class="ui-field" for="storage-endpoint">
+          <span class="ui-label">{t("spaceSettings.endpoint")}</span>
           <input
             id="storage-endpoint"
             type="url"
+            class="ui-input"
             value={inputsHydrated() ? endpoint() : ""}
             disabled={!inputsHydrated() || !!spaceError()}
             onInput={(event) => {
@@ -197,16 +207,11 @@ export default function SpaceTestConnectionRoute() {
             placeholder="https://s3.example.com"
           />
         </label>
-        <p class="ui-muted">
-          Use this for remote storage services that need an explicit HTTP or
-          HTTPS endpoint.
-        </p>
         <button
-          type="button"
-          class="btn primary"
+          type="submit"
+          class="ui-button ui-button-primary text-sm"
           aria-label={t("spaceSettings.testConnection")}
           aria-busy={isTesting() || undefined}
-          onClick={handleTest}
           disabled={!inputsHydrated() || !!spaceError() || isTesting() ||
             !uri().trim()}
         >
@@ -216,14 +221,14 @@ export default function SpaceTestConnectionRoute() {
           {t("spaceSettings.test")}
         </button>
         <Show when={status()}>
-          <p class="ui-alert ui-alert-success">
-            Connection successful ({status()})
+          <p class="ui-alert ui-alert-success" role="status" aria-live="polite">
+            {t("spaceSettings.connectionSuccessful", { status: status()! })}
           </p>
         </Show>
         <Show when={error()}>
-          <p class="ui-alert ui-alert-error">{error()}</p>
+          <p class="ui-alert ui-alert-error" role="alert">{error()}</p>
         </Show>
-      </div>
+      </form>
     </>
   );
 }

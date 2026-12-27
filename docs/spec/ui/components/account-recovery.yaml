@@ -1,5 +1,5 @@
 version: "0.1"
-updated: "2026-10-09"
+updated: "2026-12-27"
 component_group:
   id: account-recovery
   title: Account Self-Recovery
@@ -11,14 +11,14 @@ components:
     implementation: frontend/src/routes/recover/account.tsx
     tests: frontend/src/routes/recover/account.test.tsx
     heading:
-      initial: Recover your account
-      code-handoff: Save your new recovery codes
+      initial: accountRecovery.title
+      code-handoff: accountRecovery.saveCodesTitle
       visible_headings: 1
     required_inputs:
       order: [account-id, recovery-code, authenticator-code]
       identifier:
         id: account-id
-        label: Account ID
+        label: accountRecovery.accountId
         value: user-provided
         required: true
         input_presentation: monospace
@@ -26,18 +26,18 @@ components:
         order: [recovery-code, authenticator-code]
         fields:
           recovery-code:
-            label: Recovery Code
+            label: accountRecovery.recoveryCode
             required: true
             input_presentation: monospace
           authenticator-code:
-            label: Authenticator code
+            label: accountRecovery.authenticatorCode
             required: true
             inputmode: numeric
             autocomplete: one-time-code
             pattern: "[0-9]{6}"
       submit:
-        label: Register new Passkey
-        busy_label: Waiting for new Passkey…
+        label: accountRecovery.registerPasskey
+        busy_label: accountRecovery.waitingForPasskey
         disabled_while_busy: true
     result:
       visible_when: successful-recovery-with-rotated-recovery-codes
@@ -47,9 +47,9 @@ components:
         purpose: offline-backup
         login_method: false
         persistence: route-memory-only
-        instruction: Store the codes offline before continuing.
+        instruction: accountRecovery.codesInstruction
       continuation:
-        label: I saved the codes
+        label: accountRecovery.savedCodes
         destination: safe-next-path
         history: replace
     failure:

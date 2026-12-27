@@ -111,7 +111,7 @@ export default function SpaceQueryVariablesRoute() {
                   <div>
                     <label class="ui-label" for={inputId}>
                       {variable.name}
-                      <span class="ml-2 text-xs ui-muted">
+                      <span class="ml-2 text-sm ui-muted">
                         {variable.type}
                       </span>
                     </label>

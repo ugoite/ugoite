@@ -774,6 +774,9 @@ describe("CreateEntryDialog", () => {
       />
     ));
 
+    expect(
+      screen.getByRole("dialog", { name: "Create New Entry" }),
+    ).toBeInTheDocument();
     // Title-less Entry: no title input is rendered.
     expect(
       screen.queryByPlaceholderText("Enter entry title..."),
@@ -782,6 +785,16 @@ describe("CreateEntryDialog", () => {
 
     const createButton = screen.getByRole("button", { name: "Create" });
     expect(createButton).toBeDisabled();
+    const inputMode = screen.getByRole("group", { name: "Input mode" });
+    const webFormMode = within(inputMode).getByRole("button", {
+      name: "Web form",
+    });
+    const chatMode = within(inputMode).getByRole("button", { name: "Chat" });
+    expect(webFormMode).toHaveAttribute("aria-pressed", "true");
+    expect(chatMode).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(chatMode);
+    expect(chatMode).toHaveAttribute("aria-pressed", "true");
+    expect(webFormMode).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.change(screen.getByRole("combobox", { name: "Form *" }), {
       target: { value: "Meeting" },
@@ -1224,6 +1237,9 @@ describe("CreateEntryDialog", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    expect(
+      screen.getByRole("button", { name: /^Summary/ }),
+    ).toHaveAttribute("aria-current", "step");
     expect(
       screen.getByText(
         "Chat walks through each field one at a time. Required fields must be answered before creation, and optional fields can be skipped.",

@@ -54,12 +54,12 @@ describe("/setup continuation", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Register second Passkey" }))
+      expect(screen.getByRole("button", { name: "Register second passkey" }))
         .toBeInTheDocument()
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Register second Passkey" }),
+      screen.getByRole("button", { name: "Register second passkey" }),
     );
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Continue" }))

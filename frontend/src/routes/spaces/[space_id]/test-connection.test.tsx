@@ -104,8 +104,9 @@ describe("SpaceTestConnectionRoute", () => {
     );
     render(() => <SpaceTestConnectionRoute />);
 
-    expect(screen.getByLabelText("Storage URI")).toBeDisabled();
-    expect(screen.getByLabelText("Storage Endpoint (optional)")).toBeDisabled();
+    expect(screen.getByLabelText("URI")).toBeDisabled();
+    expect(screen.getByLabelText("URI")).toBeRequired();
+    expect(screen.getByLabelText("Endpoint")).toBeDisabled();
     finishLoad!({ storage_config: { uri: "file:///tmp/loaded-space" } });
     expect(await screen.findByDisplayValue("file:///tmp/loaded-space"))
       .toBeEnabled();
@@ -127,7 +128,7 @@ describe("SpaceTestConnectionRoute", () => {
     await screen.findByDisplayValue("file:///tmp/default-space");
 
     routeState.setSpaceId!("space-2");
-    expect(screen.getByLabelText("Storage URI")).toBeDisabled();
+    expect(screen.getByLabelText("URI")).toBeDisabled();
     finishLoad!({ storage_config: { uri: "s3://space-2/bucket" } });
 
     expect(await screen.findByDisplayValue("s3://space-2/bucket"))
@@ -152,7 +153,7 @@ describe("SpaceTestConnectionRoute", () => {
     await screen.findByDisplayValue("file:///tmp/default-space");
 
     routeState.setSpaceId!("space-2");
-    expect(screen.getByLabelText("Storage URI")).toBeDisabled();
+    expect(screen.getByLabelText("URI")).toBeDisabled();
     routeState.setSpaceId!("default");
     expect(await screen.findByDisplayValue("file:///tmp/default-space"))
       .toBeEnabled();
@@ -161,7 +162,7 @@ describe("SpaceTestConnectionRoute", () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByLabelText("Storage URI"))
+      expect(screen.getByLabelText("URI"))
         .toHaveValue("file:///tmp/default-space")
     );
   });

@@ -1,5 +1,5 @@
 version: "0.1"
-updated: "2026-10-09"
+updated: "2026-12-27"
 component_group:
   id: global-shell
   title: Global Shell
@@ -76,3 +76,12 @@ components:
         trigger: explicit-menu-action
         session: clear-before-navigation
         destination: /login
+  - id: about-redirect
+    type: redirect-fallback
+    implementation: frontend/src/routes/about.tsx
+    tests: frontend/src/routes/about.test.tsx
+    destination: docs-get-started
+    visible_fallback:
+      brand: Ugoite
+      action: account.docs
+    supplementary_copy: none

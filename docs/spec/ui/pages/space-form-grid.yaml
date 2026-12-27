@@ -1,5 +1,5 @@
 version: "0.2"
-updated: "2026-09-16"
+updated: "2026-12-27"
 page:
   id: space-form-grid
   title: Forms List
@@ -20,6 +20,13 @@ components:
         - create-form
         - edit-form
         - open-form-entries
+      dialogs:
+        create-form:
+          component: CreateFormDialog
+          on_success: navigate-to-created-form-entries
+        edit-form:
+          component: EditFormDialog
+          on_success: refresh-form-list
       form_field_types:
         tool_package:
           visible_label: Tool

@@ -27,7 +27,7 @@ export default function IndexRoute() {
       <section class="loginPanel">
         <h1 class="loginBrand">
           <img class="brandMark" src="/brand/ugoite-mark.svg" alt="" />
-          <strong>Ugoite</strong>
+          Ugoite
         </h1>
         <Show when={checkingSession()}>
           <p class="loginStatus" role="status" aria-live="polite">
