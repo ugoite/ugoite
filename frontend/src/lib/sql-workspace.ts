@@ -500,6 +500,11 @@ export function createSqlWorkspaceController(
     setContinuationStack(stack);
     setPage(undefined);
     setPreviewState({ identity: built.identity, status: "loading" });
+    // A rerun (including the same query) supersedes any in-flight count;
+    // otherwise its late response repopulates the count beside the new page.
+    countGeneration += 1;
+    countController?.abort();
+    countController = undefined;
     setCountState({ identity: built.identity, status: "idle" });
 
     try {

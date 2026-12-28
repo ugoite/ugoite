@@ -83,6 +83,43 @@ describe("SQL workspace planning", () => {
     disposeRoot();
   });
 
+  it("does not let a late count response repopulate a rerun page", async () => {
+    vi.useFakeTimers();
+    planMock.mockResolvedValue({ result_schema: [] });
+    queryMock.mockResolvedValue({
+      columns: ["value"],
+      column_types: ["integer"],
+      rows: [[1]],
+      has_more: false,
+    });
+    const lateCount = deferred<{ count: number }>();
+    countMock.mockReturnValue(lateCount.promise);
+    let controller!: ReturnType<typeof createSqlWorkspaceController>;
+    const disposeRoot = createRoot((dispose) => {
+      controller = createSqlWorkspaceController({
+        spaceId: () => "space",
+        sql: () => "SELECT 1",
+        variables: () => [],
+      });
+      return dispose;
+    });
+    await vi.advanceTimersByTimeAsync(350);
+    controller.run();
+    await vi.waitFor(() => expect(controller.preview().status).toBe("success"));
+
+    const countPromise = controller.count();
+    controller.run();
+    await vi.waitFor(() => expect(queryMock).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(controller.preview().status).toBe("success"));
+
+    lateCount.resolve({ count: 7 });
+    await countPromise;
+
+    expect(controller.preview().count.status).toBe("idle");
+    expect(controller.preview().count.value).toBeUndefined();
+    disposeRoot();
+  });
+
   it("rejects execution when planning the current SQL draft fails", async () => {
     vi.useFakeTimers();
     planMock.mockResolvedValue({ result_schema: [] });
