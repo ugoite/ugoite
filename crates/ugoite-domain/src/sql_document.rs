@@ -870,6 +870,7 @@ pub fn apply_sql_document_semantic_edit_transaction(
 
     let mut targets = Vec::with_capacity(transaction.edits.len());
     let mut edits = Vec::with_capacity(transaction.edits.len());
+    let mut added_bytes = 0usize;
     for semantic_edit in &transaction.edits {
         let (node_id, expected_kind) = match semantic_edit {
             SqlDocumentSemanticEdit::InitializeSelect { .. } => {
@@ -898,15 +899,25 @@ pub fn apply_sql_document_semantic_edit_transaction(
         if node.kind != expected_kind {
             return Err(SqlDocumentEditError::NodeKindMismatch);
         }
-        match semantic_edit {
+        let edit = match semantic_edit {
             SqlDocumentSemanticEdit::ReplaceTableFactor { factor, .. } => {
-                edits.push(replace_table_factor(&document, node, factor)?);
+                replace_table_factor(&document, node, factor)?
             }
             SqlDocumentSemanticEdit::AddFromRelation { factor, .. } => {
-                edits.push(add_from_relation(&document, node, factor)?);
+                add_from_relation(&document, node, factor)?
             }
             SqlDocumentSemanticEdit::InitializeSelect { .. } => unreachable!(),
+        };
+        // Preflight the aggregate replacement size before resolving the
+        // remaining edits or delegating: final output is at least the total
+        // added bytes, so exceeding the bound here cannot become valid.
+        added_bytes = added_bytes
+            .checked_add(edit.replacement.len())
+            .ok_or(SqlDocumentEditError::OutputTooLarge)?;
+        if added_bytes > MAX_SQL_DOCUMENT_BYTES {
+            return Err(SqlDocumentEditError::OutputTooLarge);
         }
+        edits.push(edit);
     }
 
     apply_sql_document_edit_transaction(
@@ -5027,6 +5038,56 @@ mod tests {
                 .document
                 .source,
             source
+        );
+    }
+
+    #[test]
+    fn semantic_transaction_preflights_aggregate_replacement_size() {
+        let source = "SELECT * FROM \"A\" AS a JOIN \"B\" AS b ON a.id = b.id";
+        let document = parse_sql_document(source);
+        let factors = document
+            .nodes
+            .iter()
+            .filter(|node| node.kind == SqlDocumentNodeKind::TableFactor)
+            .collect::<Vec<_>>();
+        assert_eq!(factors.len(), 2);
+        let oversized = "r".repeat(MAX_SQL_DOCUMENT_BYTES / 2 + 2);
+        let mut edits = factors
+            .iter()
+            .map(|factor| SqlDocumentSemanticEdit::ReplaceTableFactor {
+                node_id: factor.id,
+                expected_kind: SqlDocumentNodeKind::TableFactor,
+                factor: SqlDocumentRelationFactor::Table {
+                    name: vec![SqlDocumentIdentifier {
+                        value: oversized.clone(),
+                        quote_style: Some('"'),
+                    }],
+                    alias: None,
+                },
+            })
+            .collect::<Vec<_>>();
+        // A third edit that is independently invalid (duplicate target)
+        // proves the aggregate preflight fires before later edits are
+        // resolved: without it, this transaction would instead fail with
+        // DuplicateNodeTarget and never reach the delegate size check.
+        edits.push(SqlDocumentSemanticEdit::ReplaceTableFactor {
+            node_id: factors[0].id,
+            expected_kind: SqlDocumentNodeKind::TableFactor,
+            factor: SqlDocumentRelationFactor::Table {
+                name: vec![SqlDocumentIdentifier {
+                    value: "C".to_string(),
+                    quote_style: Some('"'),
+                }],
+                alias: None,
+            },
+        });
+
+        assert_eq!(
+            apply_sql_document_semantic_edit_transaction(
+                source,
+                &semantic_transaction(source, edits),
+            ),
+            Err(SqlDocumentEditError::OutputTooLarge)
         );
     }
 
