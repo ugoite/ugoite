@@ -61,7 +61,7 @@ components:
       network-transmission: none
       failure-effect: none-on-fallback-or-recovery-actions
   - id: global-server-error
-    type: static-server-fallback
+    type: route-fallback
     implementation: frontend/src/error-handler.ts
     tests: frontend/src/error-handler.test.ts
     status: 503
