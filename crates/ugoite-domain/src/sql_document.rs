@@ -5052,7 +5052,7 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(factors.len(), 2);
         let oversized = "r".repeat(MAX_SQL_DOCUMENT_BYTES / 2 + 2);
-        let edits = factors
+        let mut edits = factors
             .iter()
             .map(|factor| SqlDocumentSemanticEdit::ReplaceTableFactor {
                 node_id: factor.id,
@@ -5065,7 +5065,22 @@ mod tests {
                     alias: None,
                 },
             })
-            .collect();
+            .collect::<Vec<_>>();
+        // A third edit that is independently invalid (duplicate target)
+        // proves the aggregate preflight fires before later edits are
+        // resolved: without it, this transaction would instead fail with
+        // DuplicateNodeTarget and never reach the delegate size check.
+        edits.push(SqlDocumentSemanticEdit::ReplaceTableFactor {
+            node_id: factors[0].id,
+            expected_kind: SqlDocumentNodeKind::TableFactor,
+            factor: SqlDocumentRelationFactor::Table {
+                name: vec![SqlDocumentIdentifier {
+                    value: "C".to_string(),
+                    quote_style: Some('"'),
+                }],
+                alias: None,
+            },
+        });
 
         assert_eq!(
             apply_sql_document_semantic_edit_transaction(
