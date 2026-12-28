@@ -41,9 +41,9 @@ describe("form types route", () => {
 
     expect(await screen.findByText("string")).toBeInTheDocument();
     expect(await screen.findByText("double")).toBeInTheDocument();
-    expect(screen.getByRole("list")).toContainElement(
-      screen.getByRole("listitem", { name: "string" }),
-    );
+    const fieldTypeList = screen.getByRole("list");
+    const stringType = screen.getByText("string");
+    expect(fieldTypeList).toContainElement(stringType);
     expect(container.querySelector(".tile")).toBeNull();
     expect(formApi.listTypes).toHaveBeenCalledWith("default");
   });

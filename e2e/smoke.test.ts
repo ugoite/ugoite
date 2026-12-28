@@ -45,6 +45,20 @@ test.describe("Smoke Tests", { tag: "@smoke" }, () => {
   });
 
   test("GET /spaces/:space_id/entries/:id returns HTML", async ({ page, request }) => {
+    const appDiagnostics: Promise<unknown>[] = [];
+    page.on("console", (message) => {
+      if (
+        message.type() !== "error" ||
+        !message.text().startsWith("[ugoite:app-error]")
+      ) {
+        return;
+      }
+      const diagnostic = message.args()[1];
+      appDiagnostics.push(
+        diagnostic?.jsonValue().catch(() => message.text()) ??
+          Promise.resolve(message.text()),
+      );
+    });
     const createRes = await request.post(
       getBackendUrl(`/spaces/${spaceId}/entries`),
       {
@@ -59,6 +73,12 @@ test.describe("Smoke Tests", { tag: "@smoke" }, () => {
 
     await page.goto(`/spaces/${spaceId}/entries/${created.id}`);
     await page.waitForLoadState("networkidle");
+    const diagnostics = await Promise.all(appDiagnostics);
+    expect(
+      diagnostics,
+      `Browser AppErrorBoundary diagnostics: ${JSON.stringify(diagnostics)}`,
+    )
+      .toEqual([]);
     const body = await page.content();
     expect(body.toLowerCase()).toContain("<!doctype html>");
     await expect(page.getByRole("link", { name: "Back to Form" }))
