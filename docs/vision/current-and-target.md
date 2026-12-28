@@ -26,6 +26,12 @@ The implementation includes local Rust CLI operations, a Rust server with a
 server-backed browser, and the small authenticated MCP facade. The user-owned
 Space remains the Knowledge authority and revisions remain append-only.
 
+The current source also includes Tool Package v1: a Form-backed Entry can
+publish an immutable Package and run it through the Browser or CLI host. This
+limited runtime uses ordinary Entry revisions and caller authorization; it is
+not a general View or application builder. The published v0.2.1 release does not
+include this feature.
+
 ## Next
 
 The cross-surface acceptance gate follow-up remains tracked in
@@ -33,16 +39,18 @@ The cross-surface acceptance gate follow-up remains tracked in
 
 The v0.3 direction is **Authority → Experience → Work**: map what existing
 Space-owned Knowledge can do and where each behavior is specified, implemented,
-and verified before designing owned Experiences. It does not move Application
-Definitions, renderers, or execution behavior into Current.
+and verified before designing owned Experiences. It does not move general
+Application Definitions, renderers, or builder behavior into Current.
 
 ## North Star
 
-Humans and agents compose portable, inspectable Views and task-specific tools
-from the same Space-owned Knowledge. Durable definitions, when introduced,
-remain Space content; rendered and execution state remains runtime state.
+Beyond Tool Package v1, humans and agents may compose portable, inspectable
+Views and task-specific applications from the same Space-owned Knowledge.
+General View/Application definitions and builders remain North Star. Durable
+definitions, when introduced, remain Space content; rendered and execution state
+remains runtime state.
 
-The target does not require arbitrary code execution, arbitrary package
+The target does not require unrestricted code execution, arbitrary package
 installation, an app-specific backend or database, hidden durable application
 state, or an application-specific authorization authority.
 
@@ -50,10 +58,8 @@ state, or an application-specific authorization authority.
 
 Browser-local persistence and optional synchronization, View and Application
 definitions, general Knowledge-to-tools renderers, a general-purpose low-code
-application builder, and an arbitrary code runtime are not shipped. Here,
-low-code means general-purpose application building.
-No general application builder or arbitrary code runtime is claimed as current.
+application builder, and an unrestricted arbitrary-code runtime are not shipped.
+Here, low-code means general-purpose application building. No general
+application builder or unrestricted code runtime is claimed as current.
 
-See [The Ugoite Vision](index.md) for the promise and
-[Design History](design-history.md) for why Vision stays separate from
-implementation detail.
+See [The Ugoite Vision](index.md) for the product promise.

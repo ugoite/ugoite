@@ -27,31 +27,37 @@ interface versions are independent by design.
 
 The product promise has three parts: durable Knowledge belongs to the operator;
 human and agent Work can use that Knowledge without owning it; and the same
-Knowledge can eventually become purpose-built tools without being copied into a
-second system of record.
+Knowledge can become purpose-built tools without being copied into a second
+system of record. The current implementation includes a limited Tool Package v1
+for Form-backed Entries. General View and application building remains a future
+direction; published v0.2.1 does not include Tool Package v1.
 
 ## What you can own
 
-Authoritative Entries, Forms, Assets, saved SQL, Changes, and portable history
-live in a Space. Search indexes and other acceleration structures are derived
-data that can be rebuilt. Node accounts and sessions are separate node-local
-control state, not a replacement for Space ownership.
+Authoritative Entries, Forms, Assets, Tool Package manifests and blobs, saved
+SQL, Changes, and portable history live in a Space. Search indexes and other
+acceleration structures are derived data that can be rebuilt. Node accounts and
+sessions are separate node-local control state, not a replacement for Space
+ownership.
 
 ## What humans and AI can do
 
 The local CLI, REST, browser, MCP, and Konase use shared Ugoite semantics. The
 current Konase implementation provides a client-side Work/Job control plane;
-temporary context, model interaction, and execution progress can disappear.
-Meaningful results become durable only through the normal Space mutation and
+temporary context, model interaction, and execution progress can disappear. The
+Browser and CLI hosts also run Tool Package v1 from Form-backed Entries, using
+the caller's Knowledge authorization and explicit write confirmation. Meaningful
+results become durable only through the normal Space mutation and
 Change/Run/Undo rules.
 
 ## Where Ugoite is going
 
-:::note[Target, not a shipped feature] Knowledge can become portable,
-inspectable views and task-specific tools. Current releases establish the
-authority boundary only: browser-local persistence, optional synchronization,
-View/Application definitions, and renderers remain future work. No general
-application builder or arbitrary code runtime is shipped. :::
+:::note[Current implementation and target] The current source includes Tool
+Package v1: a Form-backed Entry can hold a Package that runs in the Browser or
+CLI host. This bounded runtime is not a general View or application builder.
+Browser-local persistence, optional synchronization, durable View/Application
+definitions, and general-purpose renderers remain future work. Published v0.2.1
+does not include Tool Package v1. :::
 
 ## Choose a path
 
@@ -69,6 +75,7 @@ maintained.
 - [Development](develop/index.md): build and extend the repository.
 - [Architecture & Specification](spec/index.md): inspect architecture, vision,
   requirements, policies, and evidence.
+
 ## Current product boundary
 
 :::caution[Browser caveat today] The browser application is server-backed and

@@ -17,9 +17,10 @@ small so it cannot drift into a second manual.
   across the runtimes that work with it.
 - **Let humans and agents work with it.** The CLI, browser, MCP, and Konase
   operate on the same Space-owned Knowledge through shared semantics.
-- **Turn Knowledge into tools.** The same Knowledge can eventually become
-  purpose-built views and task-specific applications without moving into a
-  second system of record.
+- **Turn Knowledge into tools.** The current implementation includes a limited
+  Tool Package v1 for Form-backed Entries. Broader portable Views and
+  task-specific application building remain North Star; Knowledge stays in the
+  Space rather than a second system of record.
 
 ## Quick start
 
@@ -28,9 +29,10 @@ small so it cannot drift into a second manual.
 - **Operate it:** [Operate Ugoite](docs/operate/index.md)
 - **Understand it:** [Vision and Concepts](docs/vision/index.md)
 
-CLI core mode is the shipped direct-local path. The browser is currently
-server-backed; browser-local persistence and optional synchronization are
-planned, not shipped. Knowledge-to-tools is North Star, not a shipped builder.
+CLI core mode is the direct-local path. The browser is currently server-backed;
+browser-local persistence and optional synchronization are planned. Tool Package
+v1 is in the current source, while a general Knowledge-to-tools builder remains
+North Star. The published v0.2.1 release does not include Tool Package v1.
 Details live in the docsite: [Use Ugoite](docs/use/index.md),
 [Reference](docs/reference/index.md), and the
 [executable specification](docs/spec/index.md).
@@ -39,8 +41,9 @@ Details live in the docsite: [Use Ugoite](docs/use/index.md),
 
 Start at [`docs/`](docs/index.md). Task pages, operator procedures, Vision,
 engineering docs, reference entries, and the specification all live there and
-render directly to the Starlight site. The executable specification defines current product guarantees; ordinary
-test runner and CI results show which checks ran for a change.
+render directly to the Starlight site. The executable specification defines
+current product guarantees; ordinary test runner and CI results show which
+checks ran for a change.
 
 ## Development
 

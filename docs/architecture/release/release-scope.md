@@ -31,6 +31,8 @@ behavior.
   remote API;
 - CLI Context selection and durable mutation Receipt output;
 - authenticated remote CLI Asset upload and deletion;
+- Form-backed Tool Package v1 authoring and publication, with revision-bound
+  Browser/CLI execution under the caller's current Knowledge authorization;
 - single non-root container image and Helm chart;
 - MCP v1 search/save/delete facade with lazy Entry, history, schema, and Form
   resources;
@@ -54,7 +56,7 @@ behavior.
 - portable View/Application Definitions, general Knowledge-to-tools renderers,
   and general application-builder behavior are not implemented. v0.1 freezes
   their authority boundary but does not ship a View DSL, general-purpose
-  application builder, arbitrary code runtime, app-specific database, or
+  application builder, unrestricted code runtime, app-specific database, or
   parallel authorization authority;
 - Passkey/WebAuthn login, opaque browser sessions, Space membership/ACL
   enforcement, owner-approved Space access recovery, recovery-code +

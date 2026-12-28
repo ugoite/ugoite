@@ -15,6 +15,8 @@ page. No separate Browser, CLI, or REST hierarchy is maintained here.
 - [Spaces](spaces.mdx): create and open the Space.
 - [Create a Form](forms.mdx): create and understand the Form.
 - [Create and Edit Entries](entries.mdx): create and edit Entries.
+- [Build and Use a Tool Package](tools.mdx): author, preview, run, and export a
+  Form-backed Tool Package.
 - [Add an Asset](assets.mdx): attach an Asset.
 - [Search and Query](search.mdx): search and structured filtering.
 - [Saved SQL and expert query](sql.mdx): saved SQL and expert query.
@@ -23,7 +25,8 @@ page. No separate Browser, CLI, or REST hierarchy is maintained here.
 - [Revisions and Recovery](revisions.mdx): history, conflicts, and restore
   overview linking the two focused pages above.
 - [Konase](konase.mdx): ask about explicitly selected Form and Entry resources.
-- Auth, device, and step-up: [Identity and Access](../operate/identity-access.md).
+- Auth, device, and step-up:
+  [Identity and Access](../operate/identity-access.md).
 - Storage config and test: [Configure](../operate/configure.md) and
   [Storage and Recovery](../operate/storage-recovery.md).
 - Backup and recovery: [Storage and Recovery](../operate/storage-recovery.md).
@@ -38,4 +41,5 @@ these pages as focused references.
 
 Every task page answers what became durable in the Space. Search indexes, SQL
 sessions, and runtime state are derived and replaceable; Forms, Entries, Assets,
-saved SQL, Changes, and portable history are authoritative Space content.
+Tool Package manifests and blobs, saved SQL, Changes, and portable history are
+authoritative Space content.
