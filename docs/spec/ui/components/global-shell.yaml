@@ -1,5 +1,5 @@
 version: "0.1"
-updated: "2026-12-27"
+updated: "2026-12-28"
 component_group:
   id: global-shell
   title: Global Shell
@@ -60,6 +60,18 @@ components:
       ]
       network-transmission: none
       failure-effect: none-on-fallback-or-recovery-actions
+  - id: global-server-error
+    type: static-server-fallback
+    implementation: frontend/src/error-handler.ts
+    tests: frontend/src/error-handler.test.ts
+    status: 503
+    layout: single-centered-surface
+    theme: shared-material-3-light-and-dark-semantic-roles
+    typography: shared-regular-and-medium-weights
+    recovery: "Try again later."
+    development-details:
+      disclosure: details-summary
+      html-escaped: true
   - id: global-account-entry
     type: account-entry
     implementation: frontend/src/components/GlobalShell.tsx
