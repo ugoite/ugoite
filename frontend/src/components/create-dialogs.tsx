@@ -558,7 +558,7 @@ export function CreateEntryDialog(props: CreateEntryDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
-        tabindex="-1"
+        tabIndex={-1}
         class="fixed inset-0 z-[70] flex items-center justify-center ui-backdrop w-full h-full"
         onClick={handleDialogClick}
         onKeyDown={(event) => handleDialogKeyDown(event, dialogRef, close)}
