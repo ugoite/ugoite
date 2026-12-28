@@ -103,7 +103,11 @@ export default function SpaceFormsIndexPane() {
               </label>
             </div>
             <Show when={filteredForms().length === 0}>
-              <p class="text-sm ui-muted">{t("formsPage.noForms")}</p>
+              <p class="text-sm ui-muted">
+                {forms().length === 0
+                  ? t("formsPage.noForms")
+                  : t("formsPage.noMatchingForms")}
+              </p>
             </Show>
             <RowList
               label={t("formsPage.heading")}

@@ -1,0 +1,14 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-step-up
+  title: CLI Operation Approval
+  route: /step-up
+  implementation: implemented
+  access_context: signed-in
+components:
+  shared:
+    - id: cli-operation-approval
+      type: form
+      reference: ../components/step-up.yaml
+  body: []

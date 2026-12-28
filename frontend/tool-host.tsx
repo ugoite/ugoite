@@ -2,7 +2,8 @@ import { createSignal, Show } from "solid-js";
 import { render } from "solid-js/web";
 import "./src/app.css";
 import { ToolDialog } from "./src/components/ToolDialog";
-import { initializeLocale, t } from "./src/lib/i18n";
+import { ToolHostFallback } from "./src/components/ToolHostFallback";
+import { initializeLocale } from "./src/lib/i18n";
 import type { ToolPackageReference } from "./src/lib/tool-package";
 
 type ToolLaunch = {
@@ -97,12 +98,14 @@ initializeLocale();
 
 const [launch, setLaunch] = createSignal<ToolLaunch>();
 const [failed, setFailed] = createSignal(false);
+const [closed, setClosed] = createSignal(false);
 let closing = false;
 
 const close = () => {
   if (closing) return;
   closing = true;
   setLaunch(undefined);
+  setClosed(true);
   void closeSession();
 };
 
@@ -114,13 +117,14 @@ if (!root) throw new Error("Tool host root is missing");
 render(() => (
   <Show
     when={launch()}
-    fallback={failed()
-      ? (
-        <div class="ui-alert ui-alert-error" role="alert">
-          {t("tool.openError")}
-        </div>
-      )
-      : null}
+    fallback={
+      <Show
+        when={failed()}
+        fallback={<ToolHostFallback state={closed() ? "closed" : "loading"} />}
+      >
+        <ToolHostFallback state="failed" />
+      </Show>
+    }
   >
     {(current) => (
       <ToolDialog

@@ -339,7 +339,7 @@ function UnavailableRowReferenceSelect(props: RowReferenceSelectProps) {
           ? t("createDialog.entry.rowReference.selected")
           : t("createDialog.entry.rowReference.noneSelected")}
       </span>
-      <p class="text-xs ui-text-danger" role="alert">
+      <p class="text-sm ui-text-danger" role="alert">
         {t("createDialog.entry.rowReference.targetUnavailable", {
           form: humanRowReferenceFormName(props.targetForm, props.forms) ??
             t("entryBrowser.unknownForm"),

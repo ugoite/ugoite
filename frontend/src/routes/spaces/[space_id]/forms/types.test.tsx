@@ -37,10 +37,14 @@ describe("form types route", () => {
   });
 
   it("renders field types returned by the Forms API", async () => {
-    render(() => <SpaceFormTypesRoute />);
+    const { container } = render(() => <SpaceFormTypesRoute />);
 
     expect(await screen.findByText("string")).toBeInTheDocument();
     expect(await screen.findByText("double")).toBeInTheDocument();
+    const fieldTypeList = screen.getByRole("list");
+    const stringType = screen.getByText("string");
+    expect(fieldTypeList).toContainElement(stringType);
+    expect(container.querySelector(".tile")).toBeNull();
     expect(formApi.listTypes).toHaveBeenCalledWith("default");
   });
 });

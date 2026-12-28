@@ -24,27 +24,61 @@ describe("client error diagnostics", () => {
       fingerprint: expect.any(String),
       routeFamily: "/spaces/:space/forms",
       stackLocations: ["javascript:48:12", "javascript:72:8"],
+      stackBundles: ["other", "other"],
     });
-    for (const secret of [
-      "tenant.example",
-      "4546c198-284b-4f53-9a11-c51edc899004",
-      "Private Form title",
-      "private-entry-name",
-      "access_token",
-      "secret",
-    ]) {
+    for (
+      const secret of [
+        "tenant.example",
+        "4546c198-284b-4f53-9a11-c51edc899004",
+        "Private Form title",
+        "private-entry-name",
+        "access_token",
+        "secret",
+      ]
+    ) {
       expect(serialized).not.toContain(secret);
     }
+  });
+
+  it("keeps only generated bundle basenames for bundled source frames", () => {
+    const error = new Error("Private form and entry information");
+    error.stack = [
+      error.message,
+      "    at render (https://tenant.example/_build/assets/EntryDetailPane-DoEVSffI.js:1:96)",
+      "    at https://tenant.example/spaces/private-form.js:2:4",
+    ].join("\n");
+
+    const diagnostic = createClientErrorDiagnostic(
+      error,
+      "/spaces/one/entries/id",
+    );
+    const serialized = JSON.stringify(diagnostic);
+
+    expect(diagnostic.stackLocations).toEqual([
+      "javascript:1:96",
+      "javascript:2:4",
+    ]);
+    expect(diagnostic.stackBundles).toEqual([
+      "EntryDetailPane-DoEVSffI.js",
+      "other",
+    ]);
+    expect(serialized).not.toContain("tenant.example");
+    expect(serialized).not.toContain("private-form");
+    expect(serialized).not.toContain("Private form and entry information");
   });
 
   it("fingerprints error type and normalized source positions, not messages", () => {
     const first = new TypeError("first private message");
     const second = new TypeError("second private message");
-    first.stack = "TypeError: first private message\n    at load (https://host.invalid/assets/a.js:10:4)";
-    second.stack = "TypeError: second private message\n    at load (https://another.invalid/assets/b.js:10:4)";
+    first.stack =
+      "TypeError: first private message\n    at load (https://host.invalid/assets/a.js:10:4)";
+    second.stack =
+      "TypeError: second private message\n    at load (https://another.invalid/assets/b.js:10:4)";
 
     expect(createClientErrorDiagnostic(first, "/spaces/one/forms").fingerprint)
-      .toBe(createClientErrorDiagnostic(second, "/spaces/two/forms").fingerprint);
+      .toBe(
+        createClientErrorDiagnostic(second, "/spaces/two/forms").fingerprint,
+      );
   });
 
   it("does not trust arbitrary error names", () => {

@@ -33,7 +33,7 @@ export const route = spaceRoute({ navigation: "search" });
 export default function SpaceSearchRoute() {
   const params = useParams<{ space_id: string }>();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const spaceId = () => params.space_id;
   const [formMetadata, { refetch: refetchForms }] = createResource(
     spaceId,
@@ -74,8 +74,8 @@ export default function SpaceSearchRoute() {
   const capabilities = createMemo(() => systemEntryCapabilities(scope()));
   // Draft/commit separation: the text field owns a raw draft signal while
   // typing. Only submit commits the normalized value into EntryQuery.
-  // `?q=` is an initialization/explicit-navigation input only; committed
-  // query state never flows back into the draft.
+  // `?q=` is the restorable committed query; draft text stays local until
+  // submit, then the normalized query is written to the URL.
   const [draftText, setDraftText] = createSignal(initialText());
   const [hasExecutedSearch, setHasExecutedSearch] = createSignal(
     Boolean(initialText()),
@@ -125,6 +125,7 @@ export default function SpaceSearchRoute() {
     const committed = draftText().trim();
     setDraftText(committed);
     controller.setText(committed);
+    setSearchParams({ q: committed || undefined });
   };
 
   return (

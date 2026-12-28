@@ -39,18 +39,7 @@ export function GlobalShell(
       </div>
       <section class="main">
         <header class="topbar">
-          <a
-            class="btn iconBtn mobileMenu"
-            href="/spaces"
-            aria-label={t("common.menu")}
-          >
-            <UiIcon name="menu" />
-          </a>
           <div class="topbarTools">
-            <span class="pill iconpill">
-              <span class="assistantDot" aria-hidden="true" />
-              <span class="ui-sr-only">{t("konase.title")}</span>
-            </span>
             <Show
               when={props.authenticated !== false}
               fallback={

@@ -1,8 +1,8 @@
 version: "0.1"
-updated: "2026-09-24"
+updated: "2026-12-27"
 page:
   id: space-home
-  title: Space Home
+  title: Space Home Redirect
   route: /spaces/{space_id}
   implementation: implemented
 components:
@@ -10,8 +10,7 @@ components:
     - id: space-shell
       type: persistent-workspace-navigation
       reference: ../components/space-shell.yaml
-  body:
-    - id: home-overview
-      type: heading
-      level: 1
-      text: "{space_name}"
+  body: []
+redirect:
+  target_page: space-dashboard
+  history: replace

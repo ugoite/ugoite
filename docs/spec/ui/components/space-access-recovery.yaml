@@ -25,6 +25,7 @@ components:
       label: ownerRecovery.continue
       busy_label: ownerRecovery.continuing
       disabled_while_busy: true
+      busy_state: aria-busy
       ceremony: register-passkey-after-explicit-submit
     form_explanatory_copy: none
     success:

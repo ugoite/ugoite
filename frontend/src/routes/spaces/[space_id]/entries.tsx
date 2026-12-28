@@ -1,4 +1,4 @@
-import { A, useParams } from "@solidjs/router";
+import { useParams } from "@solidjs/router";
 import type { RouteSectionProps } from "@solidjs/router";
 import { createMemo } from "solid-js";
 import { EntriesRouteContext } from "~/lib/entries-route-context";

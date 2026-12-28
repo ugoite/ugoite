@@ -1105,7 +1105,7 @@ export function FormTable(props: FormTableProps) {
                         >
                           <input
                             type="text"
-                            class="ui-input ui-input-sm ui-table-filter text-xs"
+                            class="ui-input ui-input-sm ui-table-filter text-sm"
                             placeholder={t("formTable.columnFilter")}
                             aria-label={`${formFieldLabel(field)} ${
                               t("formTable.columnFilter")
@@ -1156,7 +1156,7 @@ export function FormTable(props: FormTableProps) {
                         >
                           <input
                             type="text"
-                            class="ui-input ui-input-sm ui-table-filter text-xs"
+                            class="ui-input ui-input-sm ui-table-filter text-sm"
                             placeholder={t("formTable.columnFilter")}
                             aria-label={`${systemColumnLabel(field)} ${
                               t("formTable.columnFilter")
@@ -1186,7 +1186,7 @@ export function FormTable(props: FormTableProps) {
                       <button
                         type="button"
                         onClick={() => props.onEntryClick(entry.id)}
-                        class="ui-button ui-button-secondary ui-button-sm inline-flex items-center gap-2 text-xs"
+                        class="ui-button ui-button-secondary ui-button-sm inline-flex items-center gap-2 text-sm"
                         title={t("formTable.viewEntry")}
                         aria-label={t("formTable.viewEntry")}
                       >

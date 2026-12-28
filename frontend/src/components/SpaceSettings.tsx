@@ -83,12 +83,10 @@ export function SpaceSettings(props: SpaceSettingsProps) {
     setPendingAction("test");
     setMessage("");
     try {
-      const result = await props.onTestConnection(config());
+      await props.onTestConnection(config());
       if (requestVersion === inputVersion) {
         setMessageType("success");
-        setMessage(
-          t("spaceSettings.connectionSuccessful", { status: result.status }),
-        );
+        setMessage(t("spaceSettings.connectionSuccessful"));
       }
     } catch (error) {
       if (requestVersion === inputVersion) {

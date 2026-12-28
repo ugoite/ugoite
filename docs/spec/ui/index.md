@@ -2,15 +2,15 @@
 title: "UI specifications"
 ---
 
-Page YAML files describe the current Space-scoped browser routes. `page.title`
-is route/document metadata and does not by itself require a visible heading.
-`page.implementation: implemented` means a matching SolidStart route exists
-under `frontend/src/routes`; it does not imply browser-local persistence. The
-global account Security surface is specified in
+Page YAML files describe the current global and Space-scoped browser routes.
+`page.title` is route/document metadata and does not by itself require a visible
+heading. `page.implementation: implemented` means a matching SolidStart route
+exists under `frontend/src/routes`; it does not imply browser-local persistence.
+The global account Security surface is specified in
 `components/account-security.yaml`.
 
-Shared browser color, state, shape, and typography rules are governed by
-Mitase `POL-UI-012` and `POL-UI-013`. Route and component contracts describe
+Shared browser color, state, shape, and typography rules are governed by Mitase
+`POL-UI-012` and `POL-UI-013`. Route and component contracts describe
 information ownership and interaction behavior; they do not add feature-owned
 palette or typography variants.
 
@@ -24,10 +24,12 @@ reference field's human labels and hidden Asset ID boundary are described in
 `components/asset-field.yaml`. The shared visual and accessibility contract for
 source-native Entry and SQL result tables is in `components/result-table.yaml`.
 The shared SQL editing, parameter, preview, and result contract is in
-`components/sql-workspace.yaml`. These files do not imply manual screen-reader
-validation. The [compact-control browser evidence](compact-controls-evidence.md)
-records its 9 tested surfaces, the 320px effective-width proxy, and the
-remaining manual screen-reader gap.
+`components/sql-workspace.yaml`. The page screenshot E2E captures every
+screenshot-enabled route at 1440px, 390px, and 320px and checks page-level
+horizontal overflow at both mobile widths. The
+[compact-control browser evidence](compact-controls-evidence.md) separately
+records 9 tested surfaces at 320px effective width (200% zoom) and the remaining
+manual screen-reader gap.
 
 The current browser is server-backed and authenticated. Shared navigation and
 the Browser Konase panel reference are described in
@@ -50,20 +52,20 @@ identifier disclosure are described in `components/account-security.yaml`; the
 `components/entry-browser.yaml`, and the editable Form-scoped table contract is
 in `components/form-table.yaml`. Row Reference selected and candidate labels and
 their stable-ID boundary are described in
-`components/row-reference-select.yaml`. Tool launch and host-owned
-rendering are described in `components/tool-dialog.yaml`. The invitation
-Join surface is described in `components/invitation-join.yaml`; page files live
-under `pages/`. The persistent shell owns visible section context on
-Space-scoped routes: pages must not restate the active section identity. Pages
-own nested object or task identity. The mobile bottom bar changes the navigation
-mechanism without changing context ownership. The unauthenticated root route
-offers a single Login action; `/login` owns authentication methods,
-authentication state, and recovery. Space selection follows authentication.
-Product overview lives in Docs, the single documentation authority; `/about`
-redirects there. The Space-scoped shell groups Assets and Forms under Knowledge
-on desktop, with Assets in the mobile More menu. Route behavior, API calls,
-loading/error states remain authoritative in the corresponding TSX files and
-tests.
+`components/row-reference-select.yaml`. Tool launch and host-owned rendering are
+described in `components/tool-dialog.yaml`. The invitation Join surface is
+described in `components/invitation-join.yaml`; page files live under `pages/`.
+The persistent shell owns visible section context on Space-scoped routes: pages
+must not restate the active section identity. Pages own nested object or task
+identity. The mobile bottom bar changes the navigation mechanism without
+changing context ownership. The unauthenticated root route offers a single Login
+action, specified in `components/public-landing.yaml`; `/login` owns
+authentication methods, authentication state, and recovery. Space selection
+follows authentication. Product overview lives in Docs, the single documentation
+authority; `/about` redirects there. The Space-scoped shell groups Assets and
+Forms under Knowledge on desktop, with Assets in the mobile More menu. Route
+behavior, API calls, loading/error states remain authoritative in the
+corresponding TSX files and tests.
 
 Implemented page routes include Space home/dashboard, Form-first New Entry,
 Entries and history/restore, the list-only Forms list with form-scoped Entry

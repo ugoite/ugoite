@@ -12,8 +12,10 @@ The Workspace does not own query persistence or Knowledge authority.
 - SQL is edited as one text document. Rust/WASM owns normalization, parsing,
   static lint, source ranges, and diagnostics; the browser does not build or
   rewrite a SQL syntax tree.
-- The editor keeps wrapping, undo, keyboard editing, schema-aware completion,
-  an accessible name, and a minimum 16px text size.
+- SQL lines stay unwrapped and scroll inside the editor, keeping its width
+  within the page on narrow screens.
+- Keep undo, keyboard editing, schema-aware completion, an accessible name,
+  and a minimum 16px text size.
 - `{{name}}` is the authoring form for typed SQL parameters. The Rust normalizer
   ignores markers inside quoted strings, identifiers, and comments.
 - Offline Lint checks syntax without loading Knowledge or requiring a Space.
@@ -40,8 +42,9 @@ and schema.
 
 ## Layout and controls
 
-- Keep the page in one column at narrow widths. Only the result-table viewport
-  scrolls horizontally.
+- Keep the page in one column at narrow widths. Long SQL lines scroll inside
+  the editor, and wide results scroll inside the result-table viewport; neither
+  can widen the page.
 - Keep the steady state free of explanatory paragraphs and decorative cards.
   Show short local diagnostics and recovery guidance only when needed.
 - Keep the Saved SQL primary action visibly labeled. Give icon-only actions

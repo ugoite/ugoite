@@ -461,7 +461,6 @@ export function EntryBrowserDisplayDialog(
                   );
                 }}
               </For>
-              <p class="ui-muted">{t("entryBrowser.timestampsFixed")}</p>
               <For
                 each={props.fields.filter((field) =>
                   field.projectable &&

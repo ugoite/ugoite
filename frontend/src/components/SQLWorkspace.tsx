@@ -191,7 +191,6 @@ export function SQLWorkspace(props: SQLWorkspaceProps) {
         <SqlQueryEditor
           id={`${workspaceId()}-editor`}
           ariaLabel={t("sqlPage.sql")}
-          wrapLines
           value={props.sql}
           onChange={(value) => props.onSqlChange?.(value)}
           schema={props.schema}

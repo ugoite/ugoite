@@ -160,7 +160,11 @@ describe("Forms list", () => {
     );
   });
   it("shares one list DOM between mobile and desktop", () => {
-    renderPage([noteForm, { ...noteForm, name: "Projects", allow_extra_attributes: "deny" as const }]);
+    renderPage([noteForm, {
+      ...noteForm,
+      name: "Projects",
+      allow_extra_attributes: "deny" as const,
+    }]);
     expect(document.querySelector(".mobileFormPicker")).toBeNull();
     expect(document.querySelector(".desktopFormPicker")).toBeNull();
     expect(document.querySelector("select")).toBeNull();
@@ -168,7 +172,11 @@ describe("Forms list", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
   it("filters the list with the shared search field", () => {
-    renderPage([noteForm, { ...noteForm, name: "Projects", allow_extra_attributes: "deny" as const }]);
+    renderPage([noteForm, {
+      ...noteForm,
+      name: "Projects",
+      allow_extra_attributes: "deny" as const,
+    }]);
     fireEvent.input(screen.getByRole("searchbox", { name: "Find a Form" }), {
       target: { value: "Proj" },
     });
@@ -181,7 +189,8 @@ describe("Forms list", () => {
     fireEvent.input(screen.getByRole("searchbox", { name: "Find a Form" }), {
       target: { value: "missing" },
     });
-    expect(screen.getByText("No Forms yet")).toBeInTheDocument();
+    expect(screen.getByText("No Forms match this search"))
+      .toBeInTheDocument();
   });
   it("keeps system Forms hidden until the visibility toggle is enabled", () => {
     renderPage([noteForm, metadataForm]);

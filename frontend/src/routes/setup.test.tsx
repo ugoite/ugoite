@@ -42,6 +42,14 @@ describe("/setup continuation", () => {
   it("keeps the protected route after setup strengthening", async () => {
     render(() => <SetupRoute />);
 
+    expect(screen.getByLabelText("Setup secret")).toHaveAttribute(
+      "type",
+      "password",
+    );
+    expect(screen.getByLabelText("Setup secret")).toHaveAttribute(
+      "autocomplete",
+      "off",
+    );
     fireEvent.input(screen.getByLabelText("Setup secret"), {
       target: { value: "setup-secret" },
     });
@@ -54,12 +62,12 @@ describe("/setup continuation", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Register second Passkey" }))
+      expect(screen.getByRole("button", { name: "Register second passkey" }))
         .toBeInTheDocument()
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Register second Passkey" }),
+      screen.getByRole("button", { name: "Register second passkey" }),
     );
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Continue" }))

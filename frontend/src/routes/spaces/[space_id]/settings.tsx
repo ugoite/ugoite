@@ -604,11 +604,6 @@ export default function SpaceSettingsRoute() {
                         </select>
                       </label>
                     </section>
-                    <Show when={current().space_version}>
-                      <p class="ui-muted">
-                        <small>{current().space_version}</small>
-                      </p>
-                    </Show>
                   </div>
                 </Show>
                 <Show when={active() === "storage"}>

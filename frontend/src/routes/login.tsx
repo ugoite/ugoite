@@ -38,14 +38,19 @@ export default function LoginRoute() {
   const [providerError, setProviderError] = createSignal("");
   const [providerErrorDetail, setProviderErrorDetail] = createSignal("");
   const [state, setState] = createSignal<LoginState>({ kind: "loading" });
+  const loginFailure = () => {
+    const current = state();
+    return current.kind === "authentication-failed" ? current : undefined;
+  };
 
   const nextPath = () => getSafeNextPath(params.next);
   const nextQuery = () =>
     params.next ? `?next=${encodeURIComponent(nextPath())}` : "";
   const isBusy = () => state().kind === "authenticating";
   const configurationFailed = () =>
-    state().kind === "authentication-failed" &&
-    state().operation === "configuration";
+    loginFailure()?.operation === "configuration";
+  const operationFailed = (operation: "passkey" | "oidc") =>
+    loginFailure()?.operation === operation;
   const failureMessage = () =>
     configurationFailed()
       ? t("loginPage.optionsUnavailable")
@@ -145,7 +150,7 @@ export default function LoginRoute() {
       <section class="loginPanel">
         <h1 class="loginBrand">
           <img class="brandMark" src="/brand/ugoite-mark.svg" alt="" />
-          <strong>Ugoite</strong>
+          Ugoite
         </h1>
 
         <Show
@@ -166,9 +171,7 @@ export default function LoginRoute() {
             <details>
               <summary>{t("loginPage.details")}</summary>
               <pre>
-                {state().kind === "authentication-failed"
-                  ? state().detail
-                  : ""}
+                {loginFailure()?.detail ?? ""}
               </pre>
             </details>
           </div>
@@ -207,8 +210,7 @@ export default function LoginRoute() {
           >
             {configurationFailed()
               ? t("loginPage.retry")
-              : state().kind === "authentication-failed" &&
-                  state().operation === "passkey"
+              : operationFailed("passkey")
               ? t("loginPage.tryAgain")
               : t("loginPage.signInWithPasskey")}
           </button>
@@ -222,9 +224,8 @@ export default function LoginRoute() {
                   aria-disabled={isBusy() ? "true" : undefined}
                   onClick={() => signInWithOidc(provider)}
                 >
-                  {state().kind === "authentication-failed" &&
-                      state().operation === "oidc" &&
-                      state().providerId === provider.provider_id
+                  {operationFailed("oidc") &&
+                      loginFailure()?.providerId === provider.provider_id
                     ? t("loginPage.tryAgain")
                     : t("loginPage.continueWithProvider", {
                       provider: oidcIssuerLabel(provider.issuer),

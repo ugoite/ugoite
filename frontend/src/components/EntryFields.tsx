@@ -156,7 +156,7 @@ export function EntryFields(props: EntryFieldsProps) {
                       {field.name}
                     </label>
                     <Show when={props.showFieldTypes && field.type}>
-                      <p class="mt-0.5 text-xs ui-muted">
+                      <p class="mt-0.5 text-sm ui-muted">
                         {field.type}
                         <Show when={field.targetForm}>
                           {` · ${field.targetForm}`}

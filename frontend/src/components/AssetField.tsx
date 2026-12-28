@@ -477,7 +477,7 @@ export function AssetField(props: AssetFieldProps) {
                 </p>
                 <Show when={transientStatus(reference)}>
                   {(status) => (
-                    <p class="text-xs ui-muted" role="status">
+                    <p class="text-sm ui-muted" role="status">
                       {status()}
                     </p>
                   )}
@@ -702,8 +702,8 @@ export function AssetField(props: AssetFieldProps) {
                   </p>
                   <p
                     class={item.status === "failed"
-                      ? "text-xs ui-text-danger"
-                      : "text-xs ui-muted"}
+                      ? "text-sm ui-text-danger"
+                      : "text-sm ui-muted"}
                     role="status"
                     aria-live="polite"
                   >
@@ -757,7 +757,7 @@ export function AssetField(props: AssetFieldProps) {
             }}
           />
         </label>
-        <p class="text-xs ui-muted">{t("assetField.drop")}</p>
+        <p class="text-sm ui-muted">{t("assetField.drop")}</p>
       </Show>
     </div>
   );

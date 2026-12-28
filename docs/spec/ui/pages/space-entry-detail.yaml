@@ -44,8 +44,8 @@ components:
           target_page: space-form-grid
         - id: entry-label
           type: heading
-          text: Entry
-          description: Entry is the task identity; the selected Form name may appear once as secondary context when useful. A Form-defined Title or Name remains a normal field. Stable Entry IDs belong in advanced Info details.
+          text: form-title-or-name-field-then-localized-Entry
+          description: The human-authored Entry title owns the page heading when present. The Form name appears once as secondary context. Stable Entry IDs belong in advanced Info details.
     - id: entry-action-bar
       type: toolbar
       component: ActionIconBar
@@ -103,7 +103,16 @@ components:
           saved_display: file-work-editor-with-entrypoint-marker
           editing: same-entry-work-with-editable-runtime-and-optional-source-files
           default_work: runtime-index-html-with-version-1-api-declaration
-          file_actions: [add, replace, rename, remove, select-entrypoint, import-folder, import-zip, import-oci-layout]
+          file_actions: [
+            add,
+            replace,
+            rename,
+            remove,
+            select-entrypoint,
+            import-folder,
+            import-zip,
+            import-oci-layout,
+          ]
           import_validation: normalize-all-paths-and-resolve-runtime-entrypoint-before-replacing-work
           preview: same-runner-from-validated-local-Work-without-Package-read-or-Tool-API-access
           konase: icon-only-action-binds-this-Work-to-the-existing-SpaceShell-panel

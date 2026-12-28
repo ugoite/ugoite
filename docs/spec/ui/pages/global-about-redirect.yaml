@@ -1,0 +1,18 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-about-redirect
+  title: About redirect
+  route: /about
+  implementation: implemented
+  access_context: signed-out
+  screenshot: false
+components:
+  shared:
+    - id: docs-authority-redirect
+      type: redirect
+      target: https://ugoite.github.io/ugoite/docs/get-started
+  body: []
+states:
+  fallback: Ugoite heading and a Docs link before redirect
+  complete: redirects to the Docs getting-started page

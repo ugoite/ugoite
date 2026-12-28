@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
@@ -157,12 +157,19 @@ describe("v5 SpaceShell", () => {
         <p>Content</p>
       </SpaceShell>
     ));
+    const mobileSelect = container.querySelector(
+      ".mobileSpaceSelect select",
+    ) as HTMLSelectElement;
 
     expect(container.querySelector(".loadingBar")).toBeNull();
     expect(container.querySelector(".ui-loading-bar")).toBeNull();
-    expect(screen.getByRole("option", { name: "Loading spaces..." }))
+    expect(
+      within(mobileSelect).getByRole("option", {
+        name: "Loading spaces...",
+      }),
+    )
       .toHaveValue("my-space-uid");
-    expect(screen.queryByRole("option", { name: "my-space-uid" }))
+    expect(within(mobileSelect).queryByRole("option", { name: "my-space-uid" }))
       .not.toBeInTheDocument();
     expect(container).not.toHaveTextContent("my-space-uid");
     resolveSpaces([
@@ -175,20 +182,23 @@ describe("v5 SpaceShell", () => {
         created_at: "",
       },
     ]);
-    expect(await screen.findByRole("option", { name: "My Space" }))
+    expect(
+      await within(mobileSelect).findByRole("option", { name: "My Space" }),
+    )
       .toHaveValue("my-space-uid");
-    expect(screen.getByRole("option", { name: "My Space" })).toHaveValue(
-      "my-space-uid",
-    );
-    expect(screen.getByRole("option", { name: "Other Space" })).toHaveValue(
-      "other-space-uid",
-    );
-    expect(screen.getByRole("option", { name: "Untitled" })).toHaveValue(
-      "unnamed-space-uid",
-    );
-    expect(screen.getByRole("combobox", { name: "Space" })).toHaveValue(
-      "my-space-uid",
-    );
+    expect(within(mobileSelect).getByRole("option", { name: "My Space" }))
+      .toHaveValue(
+        "my-space-uid",
+      );
+    expect(within(mobileSelect).getByRole("option", { name: "Other Space" }))
+      .toHaveValue(
+        "other-space-uid",
+      );
+    expect(within(mobileSelect).getByRole("option", { name: "Untitled" }))
+      .toHaveValue(
+        "unnamed-space-uid",
+      );
+    expect(mobileSelect).toHaveValue("my-space-uid");
     expect(container).not.toHaveTextContent("my-space-uid");
   });
   it("REQ-FE-058: hides a missing Space UID after the authorized list finishes loading", async () => {
@@ -202,13 +212,16 @@ describe("v5 SpaceShell", () => {
         <p>Content</p>
       </SpaceShell>
     ));
+    const mobileSelect = container.querySelector(
+      ".mobileSpaceSelect select",
+    ) as HTMLSelectElement;
 
-    expect(await screen.findByRole("option", { name: "Space" })).toHaveValue(
-      "my-space-uid",
-    );
-    expect(screen.getByRole("option", { name: "Other Space" })).toHaveValue(
-      "other-space-uid",
-    );
+    expect(await within(mobileSelect).findByRole("option", { name: "Space" }))
+      .toHaveValue("my-space-uid");
+    expect(within(mobileSelect).getByRole("option", { name: "Other Space" }))
+      .toHaveValue(
+        "other-space-uid",
+      );
     expect(container).not.toHaveTextContent("my-space-uid");
   });
   it("preserves Konase state while the utility panel is closed", () => {
@@ -231,7 +244,7 @@ describe("v5 SpaceShell", () => {
     fireEvent.click(utility);
     expect(screen.getByLabelText("Model API key")).toHaveValue("test-key");
   });
-  it("keeps the topbar assistant icon-only with no visible Konase text", () => {
+  it("keeps one clear mobile navigation owner and a visible Space switcher", () => {
     const { container } = render(() => (
       <SpaceShell spaceId="my-space-uid" activeNavigation="home">
         <p>Content</p>
@@ -243,7 +256,14 @@ describe("v5 SpaceShell", () => {
     const assistant = topbar!.querySelector("button.pill.iconpill");
     expect(assistant).toBeInTheDocument();
     expect(assistant).toHaveAttribute("aria-label", "Konase");
-    expect(assistant!.querySelector(".assistantDot")).toBeInTheDocument();
+    expect(assistant!.querySelector("svg")).toBeInTheDocument();
+    expect(assistant!.querySelector(".assistantDot")).toBeNull();
+    expect(topbar!.querySelector(".mobileSpaceSelect select")).toHaveAttribute(
+      "aria-label",
+      "Space",
+    );
+    expect(topbar!.querySelector(".mobileMenu")).toBeNull();
+    expect(container.querySelector(".mobileDrawer")).toBeNull();
     const visibleKonase = [...topbar!.querySelectorAll("span")].filter(
       (el) =>
         !el.classList.contains("ui-sr-only") &&
@@ -263,6 +283,35 @@ describe("v5 SpaceShell", () => {
     ));
 
     expect(container.querySelector(".topbarMore")).toBeNull();
+  });
+  it("keeps More destinations in a bounded popover above the bottom bar", () => {
+    const { container } = render(() => (
+      <SpaceShell spaceId="my-space-uid" activeNavigation="home">
+        <p>Content</p>
+      </SpaceShell>
+    ));
+    const more = container.querySelector(".moreMenu") as HTMLDetailsElement;
+    expect(more).toBeInTheDocument();
+    fireEvent.click(within(more).getByText("More"));
+    expect(more.open).toBe(true);
+    expect(within(more).getByRole("link", { name: "Assets" }))
+      .toHaveAttribute("href", "/spaces/my-space-uid/assets");
+    const settings = within(more).getByRole("link", { name: "Settings" });
+    expect(settings).toHaveAttribute("href", "/spaces/my-space-uid/settings");
+    expect(container.querySelector(".moreMenuItems"))
+      .toHaveClass("moreMenuItems");
+    fireEvent.click(settings);
+    expect(more.open).toBe(false);
+  });
+  it("shows More as the current destination for Assets and Settings", () => {
+    const { container } = render(() => (
+      <SpaceShell spaceId="my-space-uid" activeNavigation="assets">
+        <p>Content</p>
+      </SpaceShell>
+    ));
+
+    expect(container.querySelector(".moreMenu > summary"))
+      .toHaveClass("active");
   });
   it("localizes navigation", () => {
     setLocale("ja");
@@ -290,14 +339,13 @@ describe("v5 SpaceShell", () => {
   });
   it("keeps the route space selected when the route changes", () => {
     const [spaceId, setSpaceId] = createSignal("my-space-uid");
-    render(() => (
+    const { container } = render(() => (
       <SpaceShell spaceId={spaceId()} activeNavigation="home">
         <p>Space content</p>
       </SpaceShell>
     ));
     setSpaceId("other-space-uid");
-    expect(screen.getByRole("combobox", { name: "Space" })).toHaveValue(
-      "other-space-uid",
-    );
+    expect(container.querySelector(".mobileSpaceSelect select"))
+      .toHaveValue("other-space-uid");
   });
 });

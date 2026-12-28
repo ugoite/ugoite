@@ -1,0 +1,16 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-not-found
+  title: Page Not Found
+  route: /__ugoite_ui_audit_not_found__
+  implementation: implemented
+  access_context: signed-in
+  expected_status: 200
+  expected_heading: Page not found
+components:
+  shared:
+    - id: global-not-found-fallback
+      type: redirect
+      reference: ../components/global-shell.yaml
+  body: []

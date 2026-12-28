@@ -18,7 +18,10 @@ vi.mock("@solidjs/router", () => ({
 
 vi.mock("~/components/GlobalShell", () => ({
   GlobalShell: (props: { authenticated?: boolean; children: unknown }) => (
-    <div data-authenticated={String(props.authenticated)}>{props.children}</div>
+    <div data-authenticated={String(props.authenticated)}>
+      {props.authenticated === false && <a href="/login">Sign in</a>}
+      {props.children}
+    </div>
   ),
 }));
 
@@ -46,7 +49,7 @@ describe("/spaces/join", () => {
     vi.mocked(authApi.registerInvitation).mockReset();
   });
 
-  it("REQ-UX-NAV-001: states the join context once without a competing title", async () => {
+  it("REQ-UX-NAV-001: states join once and leaves sign-in navigation to the shell", async () => {
     render(() => <SpaceInvitationJoinRoute />);
 
     expect(screen.getAllByRole("heading")).toHaveLength(1);
@@ -58,6 +61,7 @@ describe("/spaces/join", () => {
         ),
       ).toHaveAttribute("data-authenticated", "false")
     );
+    expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(1);
   });
 
   it("REQ-FE-040: matches the invitation Join declaration to the rendered route", () => {
@@ -114,9 +118,7 @@ describe("/spaces/join", () => {
     expect(
       screen.getByRole("button", { name: "Accept invitation" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Already registered? Sign in" }),
-    ).toHaveAttribute("href", "/login");
+    expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(1);
     expect(identityOptions).toMatchObject({
       oidc_providers: {
         label: "Continue with issuer-host-and-nonroot-path",

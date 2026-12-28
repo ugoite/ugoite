@@ -19,6 +19,7 @@ import {
 } from "~/components/ToolDialog";
 import { ToolPackageField } from "~/components/ToolPackageField";
 import { useSpaceShellContext } from "~/components/space-shell-context";
+import { entryDisplayLabel } from "~/lib/entry-label";
 import {
   createEntryFieldInputId,
   type EntryFieldDescriptor,
@@ -699,10 +700,27 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   const clearCreateDraft = () => {
     clearCreateEntryDraftSession(draftSessionKey());
   };
+  // Signal the router guard synchronously for the confirmed create redirect.
+  // Reactive state settles at the same time as navigation, so this one-shot
+  // guard lets the internal transition through even before the draft signals
+  // have flushed.
+  let allowConfirmedCreateNavigation = false;
+  const navigateAfterConfirmedCreate = (
+    result: { id: string; revision_id: string },
+  ) => {
+    if (!props.onCreated) return;
+    allowConfirmedCreateNavigation = true;
+    try {
+      props.onCreated(result);
+    } finally {
+      allowConfirmedCreateNavigation = false;
+    }
+  };
 
   // The router guard covers SPA navigation. The browser event covers closing,
   // reload, and navigation to a non-SPA destination.
   useBeforeLeave?.((event) => {
+    if (allowConfirmedCreateNavigation) return;
     persistCreateDraft();
     if (!shouldProtectUnsavedWork()) return;
     if (event.defaultPrevented) return;
@@ -1105,7 +1123,11 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
               if (context.create) {
                 setDraftSessionFinished(true);
                 clearCreateDraft();
-                props.onCreated?.(result);
+                // The route transition is part of the confirmed create. Release
+                // the save guard before invoking it so useBeforeLeave does not
+                // mistake this internal redirect for a user leaving mid-save.
+                setIsSaving(false);
+                navigateAfterConfirmedCreate(result);
               }
             }
             props.onAfterSave?.();
@@ -1441,13 +1463,16 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       if (!context.create && createdEntry() && unchanged) {
         clearCreateDraft();
         setDraftSessionFinished(true);
-        props.onCreated?.(result);
+        navigateAfterConfirmedCreate(result);
       }
       props.onAfterSave?.();
       if (context.create && unchanged) {
         setDraftSessionFinished(true);
         clearCreateDraft();
-        props.onCreated?.(result);
+        // The route transition is part of the confirmed create. Release the
+        // save guard before invoking it so useBeforeLeave allows the redirect.
+        setIsSaving(false);
+        navigateAfterConfirmedCreate(result);
       }
     } catch (error) {
       if (mutationConfirmed) {
@@ -1781,9 +1806,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                 />
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                   <h1 class="ui-page-title truncate">
-                    {isCreateMode()
-                      ? t("entryPage.new")
-                      : t("entryDetail.heading")}
+                    {isCreateMode() ? t("entryPage.new") : entryDisplayLabel({
+                      id: currentEntry().id,
+                      properties: currentEntry().fields ?? {},
+                    })}
                   </h1>
                   <Show
                     when={!isCreateMode() && currentEntry().form &&
@@ -1970,7 +1996,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                       <div class="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          class="ui-button ui-button-secondary ui-button-sm text-xs"
+                          class="ui-button ui-button-secondary ui-button-sm text-sm"
                           disabled={latestLoading()}
                           onClick={() => void loadLatestForConflict()}
                           aria-expanded={showLatest()}
@@ -1981,7 +2007,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                         </button>
                         <button
                           type="button"
-                          class="ui-button ui-button-secondary ui-button-sm text-xs"
+                          class="ui-button ui-button-secondary ui-button-sm text-sm"
                           onClick={adoptLatestRevisionBase}
                         >
                           {t("entryDetail.conflictAdoptBase")}
@@ -2102,7 +2128,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                         }}
                         belowField={(below) => (
                           <Show when={invalidFields().includes(below.name)}>
-                            <p class="text-xs ui-text-danger" role="alert">
+                            <p class="text-sm ui-text-danger" role="alert">
                               {validationError()?.items.find((item) =>
                                 item.startsWith(`${below.name}:`) ||
                                 item.includes(below.name)
@@ -2155,6 +2181,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
           spaceId={props.spaceId()}
           entryId={props.entryId?.() ?? ""}
           revisionId={toolRevision()!.revision_id}
+          toolName={currentForm()?.name ?? entry()?.form}
           packageReference={savedToolPackage()!}
           onClose={() => setToolDialogOpen(false)}
         />
@@ -2165,6 +2192,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
           spaceId={props.spaceId()}
           entryId={createdEntry()?.id ?? props.entryId?.() ?? "draft-entry"}
           revisionId={currentRevisionId() ?? "draft-revision"}
+          toolName={currentForm()?.name ?? entry()?.form}
           workPreview={workPreviewInput()!}
           readOnly
           onClose={() => {

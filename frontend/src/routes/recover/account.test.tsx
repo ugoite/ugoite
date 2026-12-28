@@ -29,14 +29,18 @@ describe("/recover/account", () => {
     fireEvent.input(screen.getByLabelText("Account ID"), {
       target: { value: "account-1" },
     });
-    fireEvent.input(screen.getByLabelText("Recovery Code"), {
+    fireEvent.input(screen.getByLabelText("Recovery code"), {
       target: { value: "OLD-CODE-1" },
     });
     fireEvent.input(screen.getByLabelText("Authenticator code"), {
       target: { value: "123456" },
     });
+    expect(screen.getByLabelText("Recovery code")).toHaveAttribute(
+      "autocomplete",
+      "off",
+    );
     fireEvent.click(
-      screen.getByRole("button", { name: "Register new Passkey" }),
+      screen.getByRole("button", { name: "Register passkey" }),
     );
 
     await waitFor(() =>
@@ -46,7 +50,7 @@ describe("/recover/account", () => {
         "123456",
       )
     );
-    expect(await screen.findByText("Save your new recovery codes"))
+    expect(await screen.findByText("Save recovery codes"))
       .toBeInTheDocument();
     expect(screen.getByText("NEW-CODE-1")).toBeInTheDocument();
     expect(screen.queryByLabelText("Account ID")).not.toBeInTheDocument();

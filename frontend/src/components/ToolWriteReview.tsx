@@ -49,7 +49,7 @@ export function ToolWriteReview(props: ToolWriteReviewProps) {
             <For each={review().changes}>
               {(change) => (
                 <li class="tool-write-review-change">
-                  <strong>{change.label}</strong>
+                  <span class="font-medium">{change.label}</span>
                   <Show when={change.beforePresent}>
                     <div class="tool-write-review-value">
                       <span>{t("tool.write.before")}</span>

@@ -745,6 +745,42 @@ describe("CreateFormDialog", () => {
 });
 
 describe("CreateEntryDialog", () => {
+  it("keeps keyboard focus inside and closes from a dialog control", () => {
+    const onClose = vi.fn();
+    render(() => (
+      <CreateEntryDialog
+        open={true}
+        forms={[
+          {
+            name: "Notes",
+            version: 1,
+            fields: {},
+            template: "",
+            allow_extra_attributes: "deny" as const,
+          },
+        ]}
+        onClose={onClose}
+        onSubmit={vi.fn()}
+      />
+    ));
+
+    const firstControl = screen.getByRole("combobox", { name: "Form *" });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const submit = screen.getByRole("button", { name: "Create" });
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: "Tab" });
+    expect(submit).toHaveFocus();
+
+    fireEvent.keyDown(submit, { key: "Tab" });
+    expect(firstControl).toHaveFocus();
+
+    fireEvent.keyDown(firstControl, { key: "Tab", shiftKey: true });
+    expect(submit).toHaveFocus();
+
+    fireEvent.keyDown(submit, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("REQ-FE-037: requires form selection before creating an entry", async () => {
     const onSubmit = vi.fn();
     const onClose = vi.fn();
@@ -774,6 +810,9 @@ describe("CreateEntryDialog", () => {
       />
     ));
 
+    expect(
+      screen.getByRole("dialog", { name: "Create New Entry" }),
+    ).toBeInTheDocument();
     // Title-less Entry: no title input is rendered.
     expect(
       screen.queryByPlaceholderText("Enter entry title..."),
@@ -782,6 +821,16 @@ describe("CreateEntryDialog", () => {
 
     const createButton = screen.getByRole("button", { name: "Create" });
     expect(createButton).toBeDisabled();
+    const inputMode = screen.getByRole("group", { name: "Input mode" });
+    const webFormMode = within(inputMode).getByRole("button", {
+      name: "Web form",
+    });
+    const chatMode = within(inputMode).getByRole("button", { name: "Chat" });
+    expect(webFormMode).toHaveAttribute("aria-pressed", "true");
+    expect(chatMode).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(chatMode);
+    expect(chatMode).toHaveAttribute("aria-pressed", "true");
+    expect(webFormMode).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.change(screen.getByRole("combobox", { name: "Form *" }), {
       target: { value: "Meeting" },
@@ -1224,6 +1273,9 @@ describe("CreateEntryDialog", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    expect(
+      screen.getByRole("button", { name: /^Summary/ }),
+    ).toHaveAttribute("aria-current", "step");
     expect(
       screen.getByText(
         "Chat walks through each field one at a time. Required fields must be answered before creation, and optional fields can be skipped.",

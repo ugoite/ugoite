@@ -94,9 +94,7 @@ export default function SpaceSqlIndexRoute() {
                 <span class="glyph">
                   <UiIcon name="sql" />
                 </span>
-                <span>
-                  <b>{t("sqlPage.noSavedSql")}</b>
-                </span>
+                <span>{t("sqlPage.noSavedSql")}</span>
               </div>
             </Show>
           }

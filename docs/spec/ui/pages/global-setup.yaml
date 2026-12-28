@@ -1,0 +1,18 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-setup
+  title: Initial Setup
+  route: /setup
+  implementation: implemented
+  access_context: signed-out
+  screenshot: false
+components:
+  shared:
+    - id: bootstrap-setup-task
+      type: form
+      reference: ../components/setup.yaml
+  body: []
+states:
+  first_run: initial administrator setup, recovery code handoff, and Passkey strengthening
+  active_instance: redirects to Login; first-run browser flow is exercised by e2e/global-setup.ts

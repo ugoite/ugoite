@@ -1,0 +1,14 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-device-approval
+  title: Device Approval
+  route: /device
+  implementation: implemented
+  access_context: signed-out
+components:
+  shared:
+    - id: device-approval-request
+      type: form
+      reference: ../components/device-approval.yaml
+  body: []

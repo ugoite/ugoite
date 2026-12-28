@@ -1,9 +1,19 @@
 version: "0.1"
-updated: "2026-10-09"
+updated: "2026-12-28"
 component_group:
   id: global-shell
   title: Global Shell
 components:
+  - id: protected-route-authentication-gate
+    type: route-fallback
+    implementation: frontend/src/components/AuthGate.tsx
+    tests: frontend/src/components/AuthGate.test.tsx
+    protected_content: hidden-until-session-authorized
+    unauthenticated: redirect-to-login-with-safe-next-path
+    session_check_failure:
+      role: alert
+      content: authGate.sessionUnavailable
+      recovery: retry-current-session-check
   - id: global-not-found
     type: route-fallback
     implementation: frontend/src/routes/[...404].tsx
@@ -30,10 +40,38 @@ components:
     diagnostics:
       timing: after-route-chunk-recovery-check-declines-and-fallback-renders
       destination: local-browser-console-only
-      fields: [fixed-category, allowlisted-error-type, stable-fingerprint, allowlisted-route-family, source-kind-and-position]
-      excludes: [raw-message, stack-text, file-or-route-paths, space-or-entry-identifiers, knowledge-content, credentials, origin, query]
+      fields: [
+        fixed-category,
+        allowlisted-error-type,
+        stable-fingerprint,
+        allowlisted-route-family,
+        source-kind-and-position,
+        sanitized-build-bundle-basename,
+      ]
+      excludes: [
+        raw-message,
+        stack-text,
+        file-or-route-paths,
+        space-or-entry-identifiers,
+        knowledge-content,
+        credentials,
+        origin,
+        query,
+      ]
       network-transmission: none
       failure-effect: none-on-fallback-or-recovery-actions
+  - id: global-server-error
+    type: route-fallback
+    implementation: frontend/src/error-handler.ts
+    tests: frontend/src/error-handler.test.ts
+    status: 503
+    layout: single-centered-surface
+    theme: shared-material-3-light-and-dark-semantic-roles
+    typography: shared-regular-and-medium-weights
+    recovery: "Try again later."
+    development-details:
+      disclosure: details-summary
+      html-escaped: true
   - id: global-account-entry
     type: account-entry
     implementation: frontend/src/components/GlobalShell.tsx
@@ -51,3 +89,12 @@ components:
         trigger: explicit-menu-action
         session: clear-before-navigation
         destination: /login
+  - id: about-redirect
+    type: redirect-fallback
+    implementation: frontend/src/routes/about.tsx
+    tests: frontend/src/routes/about.test.tsx
+    destination: docs-get-started
+    visible_fallback:
+      brand: Ugoite
+      action: account.docs
+    supplementary_copy: none

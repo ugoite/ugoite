@@ -51,6 +51,7 @@ export interface ToolDialogProps {
   spaceId: string;
   entryId: string;
   revisionId: string;
+  toolName?: string;
   packageReference?: ToolPackageReference;
   workPreview?: ToolPackageRuntimeInput;
   draftPreview?: boolean;
@@ -111,12 +112,23 @@ export function ToolDialog(props: ToolDialogProps) {
   } | undefined;
   const namespace = `ugoite-tool-${createUniqueId()}`;
 
+  const dialogTitle = () => {
+    const title = t("tool.title");
+    const formName = props.toolName?.trim();
+    return formName &&
+        formName.toLocaleLowerCase() !== title.toLocaleLowerCase()
+      ? t("tool.titleForForm", { name: formName })
+      : title;
+  };
+
   const stop = () => {
     session?.stop();
     session = undefined;
     run = undefined;
   };
   const close = () => {
+    if (writeBusy() || writeOutcomeUnknown()) return;
+    if (writeReview()) cancelPendingWrite();
     disposed = true;
     stop();
     props.onClose();
@@ -336,33 +348,30 @@ export function ToolDialog(props: ToolDialogProps) {
       if (previewOnly() && !props.readOnly) {
         throw new Error("Tool Work preview must be read-only");
       }
-      const packageWork = props.workPreview ?? (props.packageReference
-        ? await loadAuthorizedToolPackage(
-          props.spaceId,
-          props.entryId,
-          props.revisionId,
-          props.packageReference,
-        )
-        : (() => {
-          throw new Error("Tool Package reference is unavailable");
-        })());
+      const packageWork = props.workPreview ??
+        (props.packageReference
+          ? await loadAuthorizedToolPackage(
+            props.spaceId,
+            props.entryId,
+            props.revisionId,
+            props.packageReference,
+          )
+          : (() => {
+            throw new Error("Tool Package reference is unavailable");
+          })());
       const initial = parseToolPackageDocument(
         packageWork.entrypointPath,
         packageWork.entrypointHtml,
         packageWork.runtimeFiles,
       );
-      const nextRun = previewOnly()
-        ? undefined
-        : await openToolRun(
-          props.spaceId,
-          props.entryId,
-          props.revisionId,
-          scopeMode() === "caller"
-            ? props.readOnly
-              ? { kind: "caller_read_only" }
-              : { kind: "caller" }
-            : buildRestrictedToolAccess(scopeDrafts(), props.readOnly),
-        );
+      const nextRun = previewOnly() ? undefined : await openToolRun(
+        props.spaceId,
+        props.entryId,
+        props.revisionId,
+        scopeMode() === "caller"
+          ? props.readOnly ? { kind: "caller_read_only" } : { kind: "caller" }
+          : buildRestrictedToolAccess(scopeDrafts(), props.readOnly),
+      );
       if (disposed) return;
       run = nextRun;
       setSafeDocument(initial);
@@ -441,7 +450,7 @@ export function ToolDialog(props: ToolDialogProps) {
             onKeyDown={onDialogKeyDown}
           >
             <header class="tool-dialog-header">
-              <h2 id={titleId} class="ui-dialog-title">{t("tool.title")}</h2>
+              <h2 id={titleId} class="ui-dialog-title">{dialogTitle()}</h2>
               <button
                 ref={(element) => {
                   closeRef = element;
@@ -450,6 +459,9 @@ export function ToolDialog(props: ToolDialogProps) {
                 class="ui-button ui-button-secondary tool-dialog-close"
                 aria-label={t("common.close")}
                 title={t("common.close")}
+                aria-disabled={writeBusy() || writeOutcomeUnknown()
+                  ? "true"
+                  : undefined}
                 onClick={close}
               >
                 <UiIcon name="close" />
@@ -501,14 +513,19 @@ export function ToolDialog(props: ToolDialogProps) {
                         {t("common.retry")}
                       </button>
                     </Show>
-                    <Show when={scopeFormsLoaded() && scopeForms().length === 0}>
+                    <Show
+                      when={scopeFormsLoaded() && scopeForms().length === 0}
+                    >
                       <span class="ui-muted">{t("tool.scope.noForms")}</span>
                     </Show>
                     <For each={scopeForms()}>
                       {(form) => {
                         const selected = () => !!scopeDrafts()[form.id];
                         return (
-                          <section class="tool-scope-form" data-form-id={form.id}>
+                          <section
+                            class="tool-scope-form"
+                            data-form-id={form.id}
+                          >
                             <label class="tool-scope-form-toggle">
                               <input
                                 type="checkbox"

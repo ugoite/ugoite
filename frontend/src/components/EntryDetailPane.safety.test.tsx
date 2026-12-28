@@ -150,6 +150,26 @@ describe("EntryDetailPane safety/recovery", () => {
     expect(container.querySelectorAll(".actionbar")).toHaveLength(1);
   });
 
+  it("uses the Entry's visible title field and keeps its stable ID hidden", async () => {
+    (entryApi.get as ReturnType<typeof vi.fn>).mockResolvedValue(
+      storedEntry({
+        fields: { Title: "Quarterly plan" },
+      }),
+    );
+
+    render(() => (
+      <EntryDetailPane
+        spaceId={() => "default"}
+        entryId={() => "entry-1"}
+        forms={() => [notesForm]}
+      />
+    ));
+
+    expect(await screen.findByRole("heading", { name: "Quarterly plan" }))
+      .toBeInTheDocument();
+    expect(screen.queryByText("entry-1")).not.toBeInTheDocument();
+  });
+
   it("offers Open Tool from the saved revision's historical Form definition", async () => {
     const currentForm: Form = {
       id: "00000000-0000-7000-8000-000000000003",
@@ -196,7 +216,8 @@ describe("EntryDetailPane safety/recovery", () => {
 
     const openTool = await screen.findByRole("button", { name: "Open Tool" });
     fireEvent.click(openTool);
-    expect(screen.getByRole("dialog", { name: "Tool" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "ToolForm · Tool" }))
+      .toBeInTheDocument();
   });
 
   it("REQ-FE-005: saves Markdown Entry content with Ctrl+S and Cmd+S", async () => {
@@ -733,7 +754,18 @@ describe("EntryDetailPane safety/recovery", () => {
         resolveCreate = resolve;
       })
     );
-    const onCreated = vi.fn();
+    let createNavigationPrevented = true;
+    const onCreated = vi.fn(() => {
+      let prevented = false;
+      capturedBeforeLeave!({
+        defaultPrevented: false,
+        preventDefault: () => {
+          prevented = true;
+        },
+        retry: vi.fn(),
+      });
+      createNavigationPrevented = prevented;
+    });
 
     render(() => (
       <EntryDetailPane
@@ -770,5 +802,6 @@ describe("EntryDetailPane safety/recovery", () => {
         revision_id: "rev-1",
       })
     );
+    expect(createNavigationPrevented).toBe(false);
   });
 });

@@ -443,6 +443,11 @@ describe("ToolDialog", () => {
         form_version: packageReference.formVersion,
       },
     });
+    let settled = false;
+    void pending.then(
+      () => settled = true,
+      () => settled = true,
+    );
     const review = await screen.findByRole("region", {
       name: "Review Tool changes",
     });
@@ -538,7 +543,7 @@ describe("ToolDialog", () => {
     );
   });
 
-  it("settles the Tool call when the dialog closes during an ambiguous send", async () => {
+  it("blocks closing while a Tool write is pending or its outcome is unknown", async () => {
     const proposal = {
       operation: "tool.entries.create",
       changeId: "change-1",
@@ -554,6 +559,11 @@ describe("ToolDialog", () => {
         changes: [],
       },
     } satisfies ToolWriteProposal;
+    const receipt = {
+      id: "entry-1",
+      revision_id: "revision-1",
+      change_id: "change-1",
+    };
     let rejectCommit!: (error: Error) => void;
     mocks.prepareToolWriteProposal.mockResolvedValue(proposal);
     mocks.commitToolWrite.mockReturnValue(
@@ -561,6 +571,7 @@ describe("ToolDialog", () => {
         rejectCommit = reject;
       }),
     );
+    const onClose = vi.fn();
     render(() => (
       <ToolDialog
         open={true}
@@ -568,7 +579,7 @@ describe("ToolDialog", () => {
         entryId="tool-1"
         revisionId="revision-2"
         packageReference={packageReference}
-        onClose={vi.fn()}
+        onClose={onClose}
       />
     ));
     const dialog = screen.getByRole("dialog", { name: "Tool" });
@@ -587,6 +598,11 @@ describe("ToolDialog", () => {
         form_version: packageReference.formVersion,
       },
     });
+    let settled = false;
+    void pending.then(
+      () => settled = true,
+      () => settled = true,
+    );
     const review = await screen.findByRole("region", {
       name: "Review Tool changes",
     });
@@ -594,11 +610,41 @@ describe("ToolDialog", () => {
       within(review).getByRole("button", { name: "Create Entry" }),
     );
     await waitFor(() => expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    const closeButton = within(dialog).getByRole("button", { name: "Close" });
+    expect(closeButton).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(closeButton);
+    expect(onClose).not.toHaveBeenCalled();
     rejectCommit(new ToolWriteOutcomeUnknownError("change-1"));
 
-    await expect(pending).rejects.toThrow("outcome is unclear");
+    await screen.findByRole("button", { name: "Check outcome" });
     expect(mocks.commitToolWrite).toHaveBeenCalledTimes(1);
+    expect(closeButton).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Tool" })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(settled).toBe(false);
+
+    mocks.inspectToolWriteOutcome.mockResolvedValue(receipt);
+    fireEvent.click(
+      within(review).getByRole("button", { name: "Check outcome" }),
+    );
+    await expect(pending).resolves.toEqual(receipt);
+  });
+
+  it("uses the Form name as the Tool dialog title when available", () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-1"
+        revisionId="revision-2"
+        toolName="Expenses"
+        packageReference={packageReference}
+        onClose={vi.fn()}
+      />
+    ));
+    expect(screen.getByRole("dialog", { name: "Expenses · Tool" }))
+      .toBeInTheDocument();
   });
 
   it("rejects historical write requests before preparing or reviewing them", async () => {

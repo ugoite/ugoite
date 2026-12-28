@@ -61,7 +61,7 @@ export default function SpaceAssetsIndexRoute() {
             class="btn primary"
             href={`/spaces/${encodeURIComponent(spaceId())}/forms`}
           >
-            {t("assetsPage.upload")}
+            {t("assetsPage.openForms")}
           </A>
         }
       />
@@ -91,11 +91,8 @@ export default function SpaceAssetsIndexRoute() {
           when={assetGroups().length > 0}
           fallback={
             <Show when={!items.loading}>
-              <div class="assetEmpty ui-stack-sm">
+              <div class="assetEmpty">
                 <h2 class="text-base font-medium">{t("assetsPage.empty")}</h2>
-                <p class="text-sm ui-muted">
-                  {t("assetsPage.emptyDescription")}
-                </p>
               </div>
             </Show>
           }

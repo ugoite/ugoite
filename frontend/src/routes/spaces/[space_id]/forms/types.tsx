@@ -30,16 +30,11 @@ export default function SpaceFormTypesRoute() {
       </Show>
       <Show when={types()}>
         {(list) => (
-          <div class="grid3">
+          <ul class="list-disc space-y-1 pl-5">
             <For each={list()}>
-              {(item) => (
-                <div class="tile">
-                  <span class="glyph">Aa</span>
-                  <b>{item}</b>
-                </div>
-              )}
+              {(item) => <li>{item}</li>}
             </For>
-          </div>
+          </ul>
         )}
       </Show>
     </>

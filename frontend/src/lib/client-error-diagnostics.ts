@@ -24,6 +24,7 @@ export interface ClientErrorDiagnostic {
   fingerprint: string;
   routeFamily: string;
   stackLocations: string[];
+  stackBundles: string[];
 }
 
 function safeErrorType(error: unknown): string {
@@ -44,28 +45,34 @@ function safeRouteFamily(pathname: string): string {
   }
   if (segments.length === 1) return "/spaces";
   const family = segments[2];
-  return `/spaces/:space/${family && routeFamilies.has(family) ? family : "other"}`;
+  return `/spaces/:space/${
+    family && routeFamilies.has(family) ? family : "other"
+  }`;
 }
 
 function normalizedStackLocation(frame: string): string | undefined {
   let location = frame.trim();
-  const parenthesized = location.match(/\((https?:\/\/[^()]+|file:\/\/[^()]+|\/[^()]+)\)/);
+  const parenthesized = location.match(
+    /\((https?:\/\/[^()]+|file:\/\/[^()]+|\/[^()]+)\)/,
+  );
   if (parenthesized) {
     location = parenthesized[1];
   } else {
     if (location.startsWith("at ")) location = location.slice(3);
     const functionSeparator = location.lastIndexOf("@");
-    if (functionSeparator >= 0) location = location.slice(functionSeparator + 1);
+    if (functionSeparator >= 0) {
+      location = location.slice(functionSeparator + 1);
+    }
   }
 
-  const match = location.match(/^(https?:\/\/\S+|file:\/\/\S+|\/\S+):(\d+):(\d+)$/);
+  const match = location.match(
+    /^(https?:\/\/\S+|file:\/\/\S+|\/\S+):(\d+):(\d+)$/,
+  );
   if (!match) return undefined;
 
   let path: string;
   try {
-    path = match[1].startsWith("/")
-      ? match[1]
-      : new URL(match[1]).pathname;
+    path = match[1].startsWith("/") ? match[1] : new URL(match[1]).pathname;
   } catch {
     return undefined;
   }
@@ -77,13 +84,42 @@ function normalizedStackLocation(frame: string): string | undefined {
 
   // Keep only a generic source kind and the frame position. Even a plausible
   // filename can contain a Space, Entry, or deployment identifier, so no path
-  // segments or file names leave the browser through this diagnostic.
+  // segments or arbitrary file names leave the browser through this diagnostic.
   const sourceKind = extension === "wasm"
     ? "wasm"
     : extension === "ts" || extension === "tsx"
     ? "typescript"
     : "javascript";
   return `${sourceKind}:${match[2]}:${match[3]}`;
+}
+
+function safeStackBundles(error: unknown): string[] {
+  try {
+    if (!(error instanceof Error) || typeof error.stack !== "string") return [];
+    return error.stack
+      .split("\n")
+      .slice(1, 7)
+      .map((frame) => {
+        const parenthesized = frame.match(
+          /\((https?:\/\/[^()]+|file:\/\/[^()]+|\/[^()]+)\)/,
+        );
+        let location = parenthesized?.[1] ?? frame.trim();
+        if (!parenthesized) {
+          if (location.startsWith("at ")) location = location.slice(3);
+          const functionSeparator = location.lastIndexOf("@");
+          if (functionSeparator >= 0) {
+            location = location.slice(functionSeparator + 1);
+          }
+        }
+        const match = location.match(
+          /(?:^|\/)\_build\/assets\/([A-Za-z0-9_-]+-[A-Za-z0-9_-]{8,}\.(?:js|mjs|cjs)):\d+:\d+$/i,
+        );
+        return match?.[1] ?? "other";
+      })
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
 }
 
 function stackLocations(error: unknown): string[] {
@@ -121,6 +157,7 @@ export function createClientErrorDiagnostic(
     fingerprint: fingerprint(errorType, locations),
     routeFamily: safeRouteFamily(pathname),
     stackLocations: locations,
+    stackBundles: safeStackBundles(error),
   };
 }
 

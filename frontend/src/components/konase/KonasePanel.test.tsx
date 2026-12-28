@@ -701,11 +701,11 @@ describe("KonasePanel Space authority", () => {
     await waitFor(() =>
       expect(screen.getByText("normalized Form projection")).toBeInTheDocument()
     );
-    expect(screen.getByText("Note", { selector: "strong" }))
+    expect(screen.getByText("Note", { selector: ".font-medium" }))
       .toBeInTheDocument();
-    expect(screen.getByText("Selected entry", { selector: "strong" }))
+    expect(screen.getByText("Selected entry", { selector: ".font-medium" }))
       .toBeInTheDocument();
-    expect(screen.getByText("Second page entry", { selector: "strong" }))
+    expect(screen.getByText("Second page entry", { selector: ".font-medium" }))
       .toBeInTheDocument();
     expect(screen.queryByText("ugoite://form/form-a")).not.toBeInTheDocument();
     expect(screen.queryByText("ugoite://entry/entry-a")).not
@@ -1014,7 +1014,7 @@ describe("KonasePanel Space authority", () => {
 
     expect(await screen.findByText("Selected Entry projection"))
       .toBeInTheDocument();
-    expect(screen.getByText("Shared preview · Entry 2", { selector: "strong" }))
+    expect(screen.getByText("Shared preview · Entry 2", { selector: ".font-medium" }))
       .toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(
       /entry-b|ugoite:\/\/entry\/entry-b/,

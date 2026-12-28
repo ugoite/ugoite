@@ -2,19 +2,14 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import type { JSX } from "solid-js";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { authApi } from "~/lib/auth-api";
+import { t } from "~/lib/i18n";
 import {
   buildLoginPath,
   consumePendingLoginPath,
   isProtectedRoute,
 } from "~/lib/auth-route";
 
-type AuthState = "checking" | "authenticated";
-
-const checkingView = (
-  <main class="publicShell">
-    <section class="publicCard ui-muted">Checking authentication…</section>
-  </main>
-);
+type AuthState = "checking" | "authenticated" | "unavailable";
 
 export function AuthGate(props: { children: JSX.Element }) {
   const location = useLocation();
@@ -25,17 +20,8 @@ export function AuthGate(props: { children: JSX.Element }) {
 
   onCleanup(() => ++requestId);
 
-  createEffect(() => {
-    const pathname = location.pathname;
-    const search = location.search;
+  const checkSession = (pathname: string, search: string) => {
     const currentPath = `${pathname}${search}`;
-
-    if (!isProtectedRoute(pathname)) {
-      ++requestId;
-      setAuthorizedPath(undefined);
-      return;
-    }
-
     const currentRequestId = ++requestId;
     setAuthState("checking");
     setAuthorizedPath(undefined);
@@ -55,8 +41,20 @@ export function AuthGate(props: { children: JSX.Element }) {
       navigate(buildLoginPath(pathname, search), { replace: true });
     }).catch(() => {
       if (currentRequestId !== requestId) return;
-      navigate(buildLoginPath(pathname, search), { replace: true });
+      setAuthState("unavailable");
     });
+  };
+
+  createEffect(() => {
+    const pathname = location.pathname;
+    const search = location.search;
+    if (!isProtectedRoute(pathname)) {
+      ++requestId;
+      setAuthorizedPath(undefined);
+      return;
+    }
+
+    checkSession(pathname, search);
   });
 
   const isReady = () =>
@@ -64,5 +62,36 @@ export function AuthGate(props: { children: JSX.Element }) {
     (authState() === "authenticated" &&
       authorizedPath() === `${location.pathname}${location.search}`);
 
-  return <Show when={isReady()} fallback={checkingView}>{props.children}</Show>;
+  return (
+    <Show
+      when={isReady()}
+      fallback={
+        <Show
+          when={authState() === "unavailable"}
+          fallback={
+            <main class="publicShell">
+              <section class="publicCard ui-muted">
+                {t("loginPage.checkingSession")}
+              </section>
+            </main>
+          }
+        >
+          <main class="publicShell">
+            <section class="publicCard ui-stack-sm" role="alert">
+              <p>{t("authGate.sessionUnavailable")}</p>
+              <button
+                class="btn"
+                type="button"
+                onClick={() => checkSession(location.pathname, location.search)}
+              >
+                {t("common.retry")}
+              </button>
+            </section>
+          </main>
+        </Show>
+      }
+    >
+      {props.children}
+    </Show>
+  );
 }

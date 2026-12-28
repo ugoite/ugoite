@@ -1,5 +1,5 @@
 version: "0.1"
-updated: "2026-10-09"
+updated: "2026-12-27"
 component_group:
   id: initial-setup
   title: Initial Setup
@@ -10,11 +10,22 @@ components:
     type: single-task-surface
     implementation: frontend/src/routes/setup.tsx
     tests: frontend/src/routes/setup.test.tsx
+    supplementary_copy: none
     initial_form:
-      fields: [setup-secret, display-name]
-      submit: create-administrator-passkey
+      fields:
+        - id: setup-secret
+          label: setup.secret
+          input: password
+          autocomplete: off
+          spellcheck: false
+        - id: display-name
+          label: setup.displayName
+          input: text
+      submit: setup.createPasskey
+      busy_label: setup.creatingPasskey
     recovery_handoff:
       visible_when: successful-initial-setup-with-recovery-codes
+      instruction: setup.recoveryCodesInstruction
       account_id:
         source: result.account.account_id
         presentation: visible-with-recovery-codes
@@ -27,7 +38,7 @@ components:
         offered_as_login_method: false
         persistence: route-memory-only
     passkey_strengthening:
-      action: register-second-passkey
+      action: setup.registerSecondPasskey
       completion: continue-to-safe-next-path
     states: [
       initial-form,

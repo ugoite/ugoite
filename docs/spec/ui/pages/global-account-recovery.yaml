@@ -1,0 +1,14 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-account-recovery
+  title: Account Self-Recovery
+  route: /recover/account
+  implementation: implemented
+  access_context: signed-out
+components:
+  shared:
+    - id: account-recovery-task
+      type: form
+      reference: ../components/account-recovery.yaml
+  body: []

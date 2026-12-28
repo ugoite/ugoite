@@ -11,8 +11,7 @@ import { GlobalShell } from "./GlobalShell";
 import { authApi } from "~/lib/ugoite-client";
 import { setLocale } from "~/lib/i18n";
 
-const docsHref =
-  "https://ugoite.github.io/ugoite/docs/get-started";
+const docsHref = "https://ugoite.github.io/ugoite/docs/get-started";
 const navigate = vi.hoisted(() => vi.fn());
 
 vi.mock("~/lib/ugoite-client", () => ({
@@ -76,6 +75,18 @@ describe("GlobalShell account menu", () => {
       within(menu).getByRole("menuitem", { name: "Docs" }),
     ).toHaveAttribute("target", "_blank");
     expect(within(menu).queryByText("Account")).not.toBeInTheDocument();
+  });
+
+  it("keeps Spaces in one mobile navigation location", () => {
+    const { container } = render(() => (
+      <GlobalShell>
+        <p>Content</p>
+      </GlobalShell>
+    ));
+    const topbar = container.querySelector(".topbar");
+    expect(topbar?.querySelector(".mobileMenu")).toBeNull();
+    expect(topbar?.querySelector(".assistantDot")).toBeNull();
+    expect(container.querySelectorAll(".globalBottomNav a")).toHaveLength(1);
   });
 
   it("signs out only from the explicit menu action", async () => {

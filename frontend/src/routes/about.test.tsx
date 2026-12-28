@@ -50,6 +50,8 @@ describe("/about", () => {
     expect(
       screen.queryByRole("heading", { name: "Ugoite について" }),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ドキュメント" }))
+      .toHaveAttribute("href", docsHref);
     expect(screen.queryByText("このアプリについて")).not.toBeInTheDocument();
   });
 });

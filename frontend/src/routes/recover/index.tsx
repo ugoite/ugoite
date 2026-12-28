@@ -4,12 +4,15 @@ import { authApi } from "~/lib/auth-api";
 import { getSafeNextPath } from "~/lib/auth-route";
 import { t } from "~/lib/i18n";
 
+const readSingleSearchParam = (value: string | string[] | undefined) =>
+  typeof value === "string" ? value : value?.length === 1 ? value[0] : "";
+
 export default function RecoverRoute() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [token, setToken] = createSignal(
-    params.owner_approval_token ?? params.token ?? "",
-  );
+  const initialToken = readSingleSearchParam(params.owner_approval_token) ||
+    readSingleSearchParam(params.token);
+  const [token, setToken] = createSignal(initialToken);
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [result, setResult] = createSignal<
@@ -47,8 +50,8 @@ export default function RecoverRoute() {
         </h1>
         <Show when={!result()}>
           <form class="ui-stack-sm" onSubmit={submit}>
-            <label class="ui-stack-sm">
-              <span>{t("ownerRecovery.tokenLabel")}</span>
+            <label class="ui-field">
+              <span class="ui-label">{t("ownerRecovery.tokenLabel")}</span>
               <input
                 class="ui-input font-mono"
                 type="password"
@@ -63,6 +66,7 @@ export default function RecoverRoute() {
               type="submit"
               class="ui-button ui-button-primary"
               disabled={busy()}
+              aria-busy={busy() || undefined}
             >
               {busy()
                 ? t("ownerRecovery.continuing")

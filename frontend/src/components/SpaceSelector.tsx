@@ -17,7 +17,7 @@ export function SpaceSelector(props: SpaceSelectorProps) {
   return (
     <div class="ui-toolbar">
       <div class="flex items-center gap-2">
-        <label for="space-select" class="ui-label text-xs shrink-0">
+        <label for="space-select" class="ui-label text-sm shrink-0">
           {t("common.space")}:
         </label>
         {/* Spinner alongside the selector: options stay mounted. */}
@@ -41,7 +41,7 @@ export function SpaceSelector(props: SpaceSelectorProps) {
       </div>
 
       <Show when={props.error}>
-        <p class="ui-alert ui-alert-error text-xs mt-2">{props.error}</p>
+        <p class="ui-alert ui-alert-error text-sm mt-2">{props.error}</p>
       </Show>
     </div>
   );

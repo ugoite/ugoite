@@ -23,7 +23,8 @@ components:
         - referenced-asset
     - id: asset-reference-empty-state
       type: list
-      description: Explains that assets appear here only after an Entry saves a Form-owned asset reference.
+      description: Uses one empty-state label and a real navigation action; it does not describe an Upload operation on the inventory page.
+      action_label: Open Forms
       target_page: space-form-grid
 responsive:
   desktop: border-separated-list

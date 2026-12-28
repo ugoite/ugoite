@@ -481,6 +481,11 @@ description = "Run the merge-gated mobile browser visual regression suite"
 env = { PLAYWRIGHT_JUNIT_OUTPUT_FILE = "test-results/mobile-ui-junit.xml", PLAYWRIGHT_OUTPUT_DIR = "test-results/mobile-ui-results" }
 run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:mobile-ui"
 
+[tasks."test:e2e:ui-pages"]
+description = "Capture and verify every implemented UI page at desktop and mobile sizes"
+env = { PLAYWRIGHT_JUNIT_OUTPUT_FILE = "test-results/ui-pages-junit.xml", PLAYWRIGHT_OUTPUT_DIR = "test-results/ui-pages-results" }
+run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:screenshot"
+
 [tasks."test:e2e:owner-recovery"]
 description = "Run the required owner-approved Space access recovery E2E"
 run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:owner-recovery"
@@ -662,11 +667,12 @@ run = [
 ]
 
 [tasks."ci:lane:e2e-smoke-mobile"]
-description = "Run the smoke/Asset, navigation recovery, and mobile E2E group against the loaded CI image"
+description = "Run smoke, navigation, mobile, and all-page UI E2E checks against the loaded CI image"
 run = [
   { task = "test:e2e:smoke-and-asset-owned" },
   { task = "test:e2e:navigation" },
   { task = "test:e2e:mobile-ui" },
+  { task = "test:e2e:ui-pages" },
 ]
 
 [tasks."ci:lane:e2e-owner-recovery"]

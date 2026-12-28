@@ -1,5 +1,5 @@
 version: "0.3"
-updated: "2026-11-28"
+updated: "2026-12-28"
 page:
   id: space-settings
   title: Space Settings
@@ -26,7 +26,6 @@ components:
             id: space-settings-editor
             reference: ../components/space-settings.yaml
           controls: [space-name, language]
-          optional_content: [space-version]
         - id: members
           title: Members
           controls: [invitation-label, invitation-role, invite]
