@@ -127,4 +127,37 @@ describe("/recover owner-approved Space access", () => {
       replace: true,
     });
   });
+
+  it("REQ-UX-RECOVERY-001: removes the owner token from the URL after capture", () => {
+    window.history.pushState(
+      null,
+      "",
+      "/recover?owner_approval_token=owner-token&next=%2Fspaces%2Fdemo",
+    );
+    render(() => <RecoverRoute />);
+
+    expect(screen.getByLabelText("Owner recovery token")).toHaveValue(
+      "owner-token",
+    );
+    expect(window.location.search).not.toContain("owner-token");
+    expect(window.location.search).not.toContain("owner_approval_token");
+    expect(window.location.search).toContain("next=");
+  });
+
+  it("REQ-UX-RECOVERY-001: removes the legacy token alias from the URL after capture", () => {
+    searchParams.owner_approval_token = "";
+    searchParams.token = "owner-token";
+    window.history.pushState(
+      null,
+      "",
+      "/recover?token=owner-token&next=%2Fspaces%2Fdemo",
+    );
+    render(() => <RecoverRoute />);
+
+    expect(screen.getByLabelText("Owner recovery token")).toHaveValue(
+      "owner-token",
+    );
+    expect(window.location.search).not.toContain("owner-token");
+    expect(window.location.search).toContain("next=");
+  });
 });
