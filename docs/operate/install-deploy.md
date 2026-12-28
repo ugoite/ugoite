@@ -53,16 +53,18 @@ docker compose logs ugoite
 
 Source Compose binds the configurable loopback port, defaulting to
 `${UGOITE_PORT:-8000}`. Resolve the active mapping with
-`docker compose port ugoite 8000`. The browser remains server-backed; this
-shape does not add browser-local persistence.
+`docker compose port ugoite 8000`. The browser remains server-backed; this shape
+does not add browser-local persistence.
 
 ## Version boundary
 
 The v0.1 line is published and maintained; the current published baseline is
-v0.2.1. The active v0.2 direction is Product UX: make the
-frozen Foundation completable, discoverable, consistent, recoverable, and
-correctly documented. Knowledge-to-tools is a North Star, not a shipped
-deployment capability or v0.2 acceptance claim.
+v0.2.1. The active v0.2 direction is Product UX: make the frozen Foundation
+completable, discoverable, consistent, recoverable, and correctly documented.
+Tool Package v1 is part of the current source and uses the existing Browser and
+CLI hosts; it does not add a deployment service. The published v0.2.1 release
+does not include it. A general View/Application builder remains North Star and
+is not a v0.2.1 deployment capability.
 
 ## Kubernetes / Helm
 
@@ -71,16 +73,16 @@ verified as a Tier 1 release artifact. Those checks establish the chart package
 and distribution identity; they do not establish production Kubernetes support,
 provider-specific storage durability, or high-availability behavior. Kubernetes
 operators must evaluate their cluster, persistence, ingress/TLS, backup, and
-recovery configuration for their deployment. The chart defaults to one
-replica and persistent storage; its package verification does not certify
-failover or high availability.
+recovery configuration for their deployment. The chart defaults to one replica
+and persistent storage; its package verification does not certify failover or
+high availability.
 
 For the current chart values and installation example, see the chart's
 [README](https://github.com/ugoite/ugoite/blob/main/charts/ugoite/README.md).
-Complete the setup URL, register the
-initial Passkey, save the recovery codes, and register a second Passkey before
-continuing. See [Identity and Access](identity-access.md) for the authentication
-and recovery boundaries.
+Complete the setup URL, register the initial Passkey, save the recovery codes,
+and register a second Passkey before continuing. See
+[Identity and Access](identity-access.md) for the authentication and recovery
+boundaries.
 
 ## Source development deployment
 

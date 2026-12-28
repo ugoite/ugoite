@@ -1,0 +1,78 @@
+---
+title: "Build and Use a Tool Package"
+description: Create, preview, run, and export a Form-backed Tool Package.
+sidebar:
+  order: 5
+---
+
+A Tool is a regular Form-backed Entry whose Form has the Tool Package v1
+profile. The Tool Package is saved with the Entry revision; it does not create
+a separate resource or Knowledge store. The current implementation is a small,
+isolated tool runtime, not a general View or application builder.
+
+## Create and run in the Browser
+
+1. Open **Forms**, create a Form, and choose **Tool preset** while the form has
+   no columns. The preset creates Name, Description, and Tool fields. The Tool
+   profile is fixed when the Form is created.
+2. Open the Form's Entries and create or edit an Entry. In its Tool field, add
+   files or import a folder, ZIP, or OCI Image Layout. Choose the HTML
+   entrypoint and edit the files in Work.
+3. Use **Preview** to run the current Work without saving it or granting it
+   Knowledge API access. Save the Entry to publish the Package in its next
+   revision.
+4. Choose **Open Tool** from the saved Entry's action bar. A historical Entry
+   revision can also be opened from its revision page; historical runs are
+   read-only.
+
+The Tool uses only the current user's Knowledge permissions. Reads can be
+narrowed for a run. A proposed Entry create or update is shown for explicit
+confirmation before it is sent.
+
+## Use the CLI
+
+The CLI uses the selected Space context. `tool publish` accepts one HTML file or
+a directory of Tool Work files. The Form must have been created with the Tool
+preset.
+
+```bash
+ugoite tool publish ./tool.html --form Tool --field Name=Welcome
+ENTRY_ID="<id returned by publish>"
+ugoite tool open "$ENTRY_ID"
+```
+
+Update an existing Tool by supplying its exact parent revision:
+
+```bash
+REVISION_ID="<current revision id>"
+ugoite tool publish ./tool.html --form Tool \
+  --entry "$ENTRY_ID" --parent-revision-id "$REVISION_ID"
+```
+
+Open a specific saved revision read-only, or preview a local draft with no
+Knowledge API access:
+
+```bash
+REVISION_ID="<revision id>"
+ugoite tool open "$ENTRY_ID" --revision "$REVISION_ID"
+ugoite tool open --draft ./tool-work
+```
+
+Export a selected revision as editable Work files or as a standard OCI Image
+Layout. The destination must not already exist.
+
+```bash
+ugoite tool export "$ENTRY_ID" ./tool-work
+ugoite tool export "$ENTRY_ID" ./tool-oci --oci-layout
+```
+
+Use `ugoite tool --help` and `ugoite tool <command> --help` for exact options
+and output. The [CLI reference](../reference/cli.md) lists the Tool command
+family.
+
+## What became durable?
+
+The Tool Form, Entry revision, and Package manifest and blobs are Space-owned
+Knowledge. Preview state and each run are temporary. For the runtime and
+authorization boundary, see [Tool runtime](../architecture/boundaries/tool-runtime.md)
+and the [Tool Package specification](../spec/features/tool-package.md).

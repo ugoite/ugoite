@@ -32,12 +32,12 @@ model provider, or generated experience to remain available.
   separation between durable content, temporary work, and purpose-built views.
 - Read [Current Product and Target State](current-and-target.md) to keep
   current, next, North Star, and not-promised apart.
-- Read [Design History](design-history.md) for why the Vision page stays free of
-  implementation detail.
 - For the implementation authority, see
   [Architecture North Star](../architecture/principles/north-star.md) and the
   [Architecture overview](../architecture/index.md).
 
-Knowledge-to-tools is a direction, not a v0.1 feature. Browser-local
-persistence, optional synchronization, View and Application definitions, and
-renderers remain future work.
+The current source includes the limited Tool Package v1 described in
+[Build and Use a Tool Package](../use/tools.mdx). General Knowledge-to-tools
+building through portable View/Application definitions remains a direction.
+Browser-local persistence, optional synchronization, and general-purpose
+renderers remain future work. Published v0.2.1 does not include Tool Package v1.

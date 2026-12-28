@@ -5,14 +5,15 @@ sidebar:
   order: 2
 ---
 
-This is the contributor path for the Rust server, SolidStart frontend, and
-Astro docsite. It uses the repository's root tasks and keeps local development
+This is the contributor path for the Rust server, SolidStart frontend, and Astro
+docsite. It uses the repository's root tasks and keeps local development
 authentication separate from production credentials.
 
 ## Outcome
 
-The repository builds from source, the local server/frontend/docsite loop starts,
-and the contributor can complete the first-run Passkey flow against local data.
+The repository builds from source, the local server/frontend/docsite loop
+starts, and the contributor can complete the first-run Passkey flow against
+local data.
 
 ## Prepare the toolchain
 
@@ -60,11 +61,10 @@ Delete the root and its `.node-secret` sidecar when finished. The report
 distinguishes the first process from later processes; it does not control the
 operating system's file cache.
 
-The report separates the first process from later processes; it does not
-control the operating system's file cache. Startup measurements are diagnostic,
-not a product threshold. Compare the same fixture and source when investigating
-a user-facing startup regression; do not copy routine run results into this
-guide.
+The report separates the first process from later processes; it does not control
+the operating system's file cache. Startup measurements are diagnostic, not a
+product threshold. Compare the same fixture and source when investigating a
+user-facing startup regression; do not copy routine run results into this guide.
 
 ## Development authentication
 
@@ -105,12 +105,13 @@ mise run e2e:smoke
 
 The v0.1 line is published and in maintenance; v0.1.2 is the published final
 0.1.x patch. The current published baseline is v0.2.1, a compatible patch over
-the published v0.2.0 release.
-The active v0.2 direction is Product UX around completion, discoverability,
-cross-surface consistency, validation clarity, recovery, and documentation
-correctness. Knowledge-to-tools remains a North Star, not a shipped acceptance
-claim. Do not treat browser-local persistence, a general application builder,
-or arbitrary code execution as current contributor requirements.
+the published v0.2.0 release. The active v0.2 direction is Product UX around
+completion, discoverability, cross-surface consistency, validation clarity,
+recovery, and documentation correctness. The current source includes a limited
+Tool Package v1 for Form-backed Entries, run by the existing Browser and CLI
+hosts. It is not in the published v0.2.1 release. General application building,
+browser-local persistence, and unrestricted code execution are not current
+contributor requirements.
 
 ## Optional development container access
 
