@@ -700,10 +700,27 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   const clearCreateDraft = () => {
     clearCreateEntryDraftSession(draftSessionKey());
   };
+  // Signal the router guard synchronously for the confirmed create redirect.
+  // Reactive state settles at the same time as navigation, so this one-shot
+  // guard lets the internal transition through even before the draft signals
+  // have flushed.
+  let allowConfirmedCreateNavigation = false;
+  const navigateAfterConfirmedCreate = (
+    result: { id: string; revision_id: string },
+  ) => {
+    if (!props.onCreated) return;
+    allowConfirmedCreateNavigation = true;
+    try {
+      props.onCreated(result);
+    } finally {
+      allowConfirmedCreateNavigation = false;
+    }
+  };
 
   // The router guard covers SPA navigation. The browser event covers closing,
   // reload, and navigation to a non-SPA destination.
   useBeforeLeave?.((event) => {
+    if (allowConfirmedCreateNavigation) return;
     persistCreateDraft();
     if (!shouldProtectUnsavedWork()) return;
     if (event.defaultPrevented) return;
@@ -1110,7 +1127,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                 // the save guard before invoking it so useBeforeLeave does not
                 // mistake this internal redirect for a user leaving mid-save.
                 setIsSaving(false);
-                props.onCreated?.(result);
+                navigateAfterConfirmedCreate(result);
               }
             }
             props.onAfterSave?.();
@@ -1446,7 +1463,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       if (!context.create && createdEntry() && unchanged) {
         clearCreateDraft();
         setDraftSessionFinished(true);
-        props.onCreated?.(result);
+        navigateAfterConfirmedCreate(result);
       }
       props.onAfterSave?.();
       if (context.create && unchanged) {
@@ -1455,7 +1472,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         // The route transition is part of the confirmed create. Release the
         // save guard before invoking it so useBeforeLeave allows the redirect.
         setIsSaving(false);
-        props.onCreated?.(result);
+        navigateAfterConfirmedCreate(result);
       }
     } catch (error) {
       if (mutationConfirmed) {
