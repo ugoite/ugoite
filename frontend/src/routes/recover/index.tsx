@@ -4,12 +4,15 @@ import { authApi } from "~/lib/auth-api";
 import { getSafeNextPath } from "~/lib/auth-route";
 import { t } from "~/lib/i18n";
 
+const readSingleSearchParam = (value: string | string[] | undefined) =>
+  typeof value === "string" ? value : value?.length === 1 ? value[0] : "";
+
 export default function RecoverRoute() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [token, setToken] = createSignal(
-    params.owner_approval_token ?? params.token ?? "",
-  );
+  const initialToken = readSingleSearchParam(params.owner_approval_token) ||
+    readSingleSearchParam(params.token);
+  const [token, setToken] = createSignal(initialToken);
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [result, setResult] = createSignal<

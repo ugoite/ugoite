@@ -1,10 +1,17 @@
 version: "0.2"
-updated: "2026-09-23"
+updated: "2026-12-28"
 page:
   id: space-entries-object
   title: Entries Compatibility Route
   route: /spaces/{space_id}/entries
-  implementation: unimplemented
+  implementation: implemented
 components:
+  shared:
+    - id: space-shell
+      type: persistent-workspace-navigation
+      reference: ../components/space-shell.yaml
   body: []
+redirect:
+  target_page: space-form-grid
+  history: replace
 notes: The Space exposes no standalone Entries destination. Forms are the entry point to Entries; each Form's current Entries live in its Form Entries workspace.
