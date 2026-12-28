@@ -12,7 +12,6 @@ requirements:
         implements:
         - spec:FEAT-FE-002#target.form-entry-browser
         - spec:FEAT-FE-004#target.create-dialogs
-        - spec:FEAT-FE-004#target.entry-dialog
         - spec:FEAT-FE-004#target.locale-dictionary
         - spec:FEAT-FE-004#target.search-bar
         - frontend/src/routes/step-up.tsx

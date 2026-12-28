@@ -28,7 +28,6 @@ features:
     targets:
       create-dialogs: frontend/src/components/create-dialogs.tsx#symbol=CreateFormDialog
       edit-form-dialog: frontend/src/components/create-dialogs.tsx#symbol=EditFormDialog
-      entry-dialog: frontend/src/components/create-dialogs.tsx#symbol=CreateEntryDialog
       locale-dictionary: frontend/src/lib/i18n.ts#symbol=t
       public-index-route: frontend/src/routes/index.tsx#symbol=IndexRoute
       public-locale-store: frontend/src/lib/preferences-store.ts#symbol=initializePortablePreferencesForPath

@@ -11,6 +11,8 @@ export interface ActionItem {
   accessibleName?: string;
   /** Per-action presentation override for mixed action bars. */
   presentation?: ActionPresentation;
+  /** Keep a stable toolbar slot while conditionally omitting the action. */
+  hidden?: boolean;
   href?: string;
   disabled?: boolean;
   /**
@@ -51,6 +53,8 @@ export interface ActionIconBarProps {
  * action bars do not scroll.
  * A nav target that is unavailable is omitted (never a disabled `<a>`);
  * a disabled action renders a true disabled `<button>`.
+ * Conditional actions keep their slot with `hidden` so changing visibility
+ * does not change the link or button kind at any position.
  *
  * Rows render through `Index` (positional, nodes never recreated): when an
  * action flips between disabled and enabled or busy and idle, the same
@@ -127,40 +131,42 @@ function ActionTile(props: {
   // is unavailable at creation is omitted (never a disabled `<a>`); a
   // disabled action renders a true disabled `<button>`.
   const initial = props.action();
-  if (initial.href !== undefined) {
-    if (initial.disabled) return null;
-    return (
-      <a
-        class={cls()}
-        classList={{ "tool-danger": item().danger }}
-        href={item().href as string}
-        title={accessibleName()}
-        aria-label={accessibleName()}
-        aria-busy={busy() || undefined}
-        onClick={item().onClick as JSX.EventHandlerUnion<
-          HTMLAnchorElement,
-          MouseEvent
-        >}
-      >
-        {content()}
-      </a>
-    );
-  }
   return (
-    <button
-      class={cls()}
-      classList={{ "tool-danger": item().danger }}
-      type="button"
-      title={accessibleName()}
-      aria-label={accessibleName()}
-      aria-busy={busy() || undefined}
-      disabled={item().disabled}
-      onClick={item().onClick as JSX.EventHandlerUnion<
-        HTMLButtonElement,
-        MouseEvent
-      >}
-    >
-      {content()}
-    </button>
+    <Show when={!item().hidden}>
+      {initial.href !== undefined
+        ? initial.disabled ? null : (
+          <a
+            class={cls()}
+            classList={{ "tool-danger": item().danger }}
+            href={item().href as string}
+            title={accessibleName()}
+            aria-label={accessibleName()}
+            aria-busy={busy() || undefined}
+            onClick={item().onClick as JSX.EventHandlerUnion<
+              HTMLAnchorElement,
+              MouseEvent
+            >}
+          >
+            {content()}
+          </a>
+        )
+        : (
+          <button
+            class={cls()}
+            classList={{ "tool-danger": item().danger }}
+            type="button"
+            title={accessibleName()}
+            aria-label={accessibleName()}
+            aria-busy={busy() || undefined}
+            disabled={item().disabled}
+            onClick={item().onClick as JSX.EventHandlerUnion<
+              HTMLButtonElement,
+              MouseEvent
+            >}
+          >
+            {content()}
+          </button>
+        )}
+    </Show>
   );
 }

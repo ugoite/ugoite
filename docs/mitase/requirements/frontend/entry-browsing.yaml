@@ -74,4 +74,3 @@ requirements:
     implements:
     - spec:FEAT-API-001#target.space-api
     - spec:FEAT-FE-004#target.create-dialogs
-    - spec:FEAT-FE-004#target.entry-dialog

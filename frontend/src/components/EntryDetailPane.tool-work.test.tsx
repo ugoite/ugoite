@@ -216,6 +216,24 @@ describe("Entry Detail Tool Work binding", () => {
     });
   });
 
+  it("places Open Tool between Save and the utility actions", async () => {
+    renderToolEntry(bind());
+    await screen.findByRole("button", { name: "Open Tool" });
+
+    const toolbar = screen.getByRole("toolbar", { name: "Entry actions" });
+    const actions = Array.from(
+      toolbar.querySelectorAll(":scope > button, :scope > a"),
+      (action) => action.getAttribute("aria-label"),
+    );
+    expect(actions).toEqual([
+      "Save",
+      "Open Tool",
+      "History & recovery",
+      "Info",
+      "Delete entry",
+    ]);
+  });
+
   it("applies a file proposal as dirty Work and publishes it through normal Save", async () => {
     const context = bind();
     renderToolEntry(context);
