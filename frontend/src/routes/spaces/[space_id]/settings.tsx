@@ -730,7 +730,7 @@ export default function SpaceSettingsRoute() {
                           {t("settings.memberState")}
                         </th>
                         <th class="ui-table-header-cell" scope="col">
-                          {t("formTable.actions")}
+                          {t("settings.actions")}
                         </th>
                       </tr>
                     </thead>

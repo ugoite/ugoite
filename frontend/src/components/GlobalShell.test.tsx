@@ -77,15 +77,12 @@ describe("GlobalShell account menu", () => {
     expect(within(menu).queryByText("Account")).not.toBeInTheDocument();
   });
 
-  it("keeps Spaces in one mobile navigation location", () => {
+  it("keeps Spaces in the mobile navigation", () => {
     const { container } = render(() => (
       <GlobalShell>
         <p>Content</p>
       </GlobalShell>
     ));
-    const topbar = container.querySelector(".topbar");
-    expect(topbar?.querySelector(".mobileMenu")).toBeNull();
-    expect(topbar?.querySelector(".assistantDot")).toBeNull();
     expect(container.querySelectorAll(".globalBottomNav a")).toHaveLength(1);
   });
 

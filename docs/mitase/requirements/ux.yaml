@@ -239,7 +239,6 @@ requirements:
         - POL-UI-002#rule.default
         - POL-UI-007#rule.default
         implements:
-        - spec:FEAT-UX-010#target.form-table-error
         - spec:FEAT-UX-010#target.history-detail-dialog
         - spec:FEAT-UX-010#target.shared-icon-button
       confirmation-action-required:
@@ -272,12 +271,6 @@ requirements:
         governed_by:
         - POL-UI-007#rule.default
         implements: spec:FEAT-UX-010#target.history-detail-dialog
-      inline-error-dismissal:
-        statement: The FormTable error alert exposes an accessible Close control and is removed when that control is activated.
-        governed_by:
-        - POL-UI-002#rule.default
-        - POL-UI-007#rule.default
-        implements: spec:FEAT-UX-010#target.form-table-error
   REQ-UX-PAGINATION-001:
     criteria:
       directional-control-presentation:
@@ -312,7 +305,7 @@ requirements:
         - POL-UI-007#rule.default
         implements: spec:FEAT-UX-011#target.shared-pagination
       surface-owner-behavior:
-        statement: FormTable delegates page changes to its existing controller.
+        statement: EntryBrowser delegates page changes to its existing controller.
         governed_by:
         - POL-UI-007#rule.default
         implements: spec:FEAT-UX-011#target.shared-pagination

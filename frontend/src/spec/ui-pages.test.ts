@@ -387,13 +387,12 @@ describe("UI spec YAML registry", () => {
   it("validates indexed component reference paths", () => {
     const resultTablePath = path.join(componentsDir, "result-table.yaml");
     const entryBrowserPath = path.join(componentsDir, "entry-browser.yaml");
-    const formTablePath = path.join(componentsDir, "form-table.yaml");
     const uiIndex = readFileSync(
       path.join(repoRoot, "docs/spec/ui/index.md"),
       "utf8",
     );
     for (
-      const componentPath of [resultTablePath, entryBrowserPath, formTablePath]
+      const componentPath of [resultTablePath, entryBrowserPath]
     ) {
       expect(statSync(componentPath).isFile()).toBe(true);
       const relativePath = path.relative(componentsDir, componentPath);

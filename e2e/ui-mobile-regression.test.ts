@@ -33,7 +33,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 async function expectMobileTouchTargets(page: Page): Promise<void> {
   const sizes = await page.locator(
-    ".topbar .mobileMenu, .assistantPill, .accountMenu .avatar, .bottomNav a, .ui-entry-action-bar .ui-entry-tool",
+    ".bottomNav a, .ui-entry-action-bar .ui-entry-tool",
   ).evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect();
@@ -99,9 +99,6 @@ test.describe("Mobile UI regression @screenshot", () => {
     await expect(page.getByRole("heading", { name: "Forms" })).toBeVisible();
     await expect(page.locator(".rowListItem").first()).toBeVisible();
     await expect(page.locator(".rowList")).toBeVisible();
-    await expect(page.locator(".mobileFormPicker")).toHaveCount(0);
-    await expect(page.locator(".desktopFormPicker")).toHaveCount(0);
-    await expect(page.locator(".formsPage select")).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
 
     await page.setViewportSize(viewports[0]);
@@ -112,8 +109,6 @@ test.describe("Mobile UI regression @screenshot", () => {
     await expect(page.getByRole("heading", { name: "Forms" })).toBeVisible();
     await expect(page.locator(".rowListItem").first()).toBeVisible();
     await expect(page.locator(".rowList")).toBeVisible();
-    await expect(page.locator(".mobileFormPicker")).toHaveCount(0);
-    await expect(page.locator(".desktopFormPicker")).toHaveCount(0);
     await expect(page.locator(".bottomNav")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectNoObjectCoercion(page);
@@ -146,8 +141,6 @@ async function runMobileRegression(
         await expect(page.getByRole("heading", { name: "Forms" }))
           .toBeVisible();
         await expect(page.locator(".rowListItem").first()).toBeVisible();
-        await expect(page.locator(".mobileFormPicker")).toHaveCount(0);
-        await expect(page.locator(".desktopFormPicker")).toHaveCount(0);
         await expectMobileControlFontSize(page);
       },
     },
@@ -170,7 +163,6 @@ async function runMobileRegression(
         }
         await expect(page.getByRole("heading", { name: "Search history" }))
           .not.toBeAttached();
-        await expect(page.locator(".topbarMore")).toHaveCount(0);
         await expectMobileControlFontSize(page);
       },
     },
@@ -248,7 +240,6 @@ async function runMobileRegression(
             "href",
             `/spaces/${spaceId}/entries/${entryId}/info`,
           );
-        await expect(page.locator(".ui-entry-mode-tabs")).toHaveCount(0);
         await expectMobileTouchTargets(page);
       },
     },

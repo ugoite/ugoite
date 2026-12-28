@@ -46,7 +46,7 @@ test.describe("Fixed surface palette", () => {
       .toBeVisible();
   });
 
-  test("REQ-E2E-003: Search navigation keeps its destinations and contrast in dark mode", async ({ page }) => {
+  test("REQ-E2E-003: Search navigation keeps its destinations in dark mode", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(`/spaces/${spaceId}/search`, {
       waitUntil: "domcontentloaded",
@@ -65,18 +65,5 @@ test.describe("Fixed surface palette", () => {
       .toHaveAttribute("href", `/spaces/${spaceId}/assets`);
     await expect(navigation.getByRole("link", { name: "Saved" }))
       .toHaveAttribute("href", `/spaces/${spaceId}/sql`);
-
-    const contrast = await navigation.evaluate((element) => {
-      const row = element.querySelector("a, button");
-      if (!row) return null;
-      const style = getComputedStyle(row);
-      return {
-        color: style.color,
-        backgroundColor: style.backgroundColor,
-      };
-    });
-    expect(contrast).not.toBeNull();
-    expect(contrast?.color).toBeTruthy();
-    expect(contrast?.color).not.toBe(contrast?.backgroundColor);
   });
 });

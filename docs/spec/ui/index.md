@@ -18,18 +18,16 @@ The global `/spaces` list and create surface, including the boundary between
 user-chosen slugs and internal Space UIDs, is specified in
 `components/space-selection.yaml`.
 
-FormTable's Form-field columns, optional timestamps, and accessible column
-picker are described in `components/form-table.yaml`. The Form-owned asset
-reference field's human labels and hidden Asset ID boundary are described in
-`components/asset-field.yaml`. The shared visual and accessibility contract for
-source-native Entry and SQL result tables is in `components/result-table.yaml`.
+The Form-owned asset reference field's human labels and hidden Asset ID
+boundary are described in `components/asset-field.yaml`. The shared visual and
+accessibility contract for source-native Entry and SQL result tables is in
+`components/result-table.yaml`.
 The shared SQL editing, parameter, preview, and result contract is in
 `components/sql-workspace.yaml`. The page screenshot E2E captures every
 screenshot-enabled route at 1440px, 390px, and 320px and checks page-level
-horizontal overflow at both mobile widths. The
-[compact-control browser evidence](compact-controls-evidence.md) separately
-records 9 tested surfaces at 320px effective width (200% zoom) and the remaining
-manual screen-reader gap.
+horizontal overflow at both mobile widths. Compact-control browser tests cover
+narrow-width navigation and keyboard behavior; manual screen-reader review
+remains tracked separately.
 
 The current browser is server-backed and authenticated. Shared navigation and
 the Browser Konase panel reference are described in
@@ -49,8 +47,7 @@ identifier disclosure are described in `components/account-security.yaml`; the
 `/step-up` CLI approval task and its opaque challenge boundary are described in
 `components/step-up.yaml`. The shared compact utility toolbar is described in
 `components/action-icon-bar.yaml`; the EntryBrowser result-table contract is in
-`components/entry-browser.yaml`, and the editable Form-scoped table contract is
-in `components/form-table.yaml`. Row Reference selected and candidate labels and
+`components/entry-browser.yaml`. Row Reference selected and candidate labels and
 their stable-ID boundary are described in
 `components/row-reference-select.yaml`. Tool launch and host-owned rendering are
 described in `components/tool-dialog.yaml`. The invitation Join surface is

@@ -165,9 +165,6 @@ describe("Forms list", () => {
       name: "Projects",
       allow_extra_attributes: "deny" as const,
     }]);
-    expect(document.querySelector(".mobileFormPicker")).toBeNull();
-    expect(document.querySelector(".desktopFormPicker")).toBeNull();
-    expect(document.querySelector("select")).toBeNull();
     expect(screen.getAllByRole("list")).toHaveLength(1);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });

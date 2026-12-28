@@ -731,7 +731,6 @@ export default function SpaceSqlDetailRoute() {
             <ActionIconBar
               label={t("sqlPage.detailActions")}
               actions={[{
-                id: "delete-saved-sql",
                 icon: "trash",
                 label: t("sqlPage.delete"),
                 danger: true,

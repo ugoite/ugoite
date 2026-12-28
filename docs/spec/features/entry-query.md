@@ -3,9 +3,9 @@ title: 'Canonical EntryQuery'
 ---
 
 `EntryQuery` is the shared logical contract for Entry browsing, structured
-filtering, text search, FormTable reads, row-reference selection, CLI listing,
-and MCP Entry reads. It is a domain query, not a SQL string and not a storage
-engine plan.
+filtering, text search, Form-scoped EntryBrowser reads, row-reference selection,
+CLI listing, and MCP Entry reads. It is a domain query, not a SQL string and not
+a storage engine plan.
 
 An `EntryQuery` contains a scope, optional text, logical filters, and ordered
 sort clauses. Property fields are valid only for a Form-scoped query. All Forms

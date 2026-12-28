@@ -53,7 +53,7 @@ describe("Entry Info identity disclosure", () => {
     });
   });
 
-  it("REQ-UX-FORMTABLE-001: keeps Entry IDs in advanced Info details and copies the exact ID", async () => {
+  it("keeps Entry IDs in advanced Info details and copies the exact ID", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     render(() => <SpaceEntryInfoRoute />);

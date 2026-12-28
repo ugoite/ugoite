@@ -1,6 +1,0 @@
-features:
-  FEAT-UX-017:
-    description: Keep stable Entry IDs out of primary desktop and mobile FormTable content while retaining access
-      and copy through advanced Entry Info details; mobile edit controls also carry Form field context.
-    targets:
-      form-table-component-contract: docs/spec/ui/components/form-table.yaml

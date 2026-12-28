@@ -141,7 +141,6 @@ export default function SpaceAssetDetailRoute() {
             label={t("assetDetail.heading")}
             actions={[
               {
-                id: "delete",
                 icon: "trash",
                 label: t("assetDetail.delete"),
                 accessibleName: t("assetDetail.delete"),
@@ -190,7 +189,6 @@ export default function SpaceAssetDetailRoute() {
               presentation="icon-label"
               actions={[
                 {
-                  id: "download",
                   icon: "download",
                   label: t("assetDetail.download"),
                   presentation: "icon-only",
@@ -199,7 +197,6 @@ export default function SpaceAssetDetailRoute() {
                   onClick: () => void download(),
                 },
                 {
-                  id: "delete",
                   icon: "trash",
                   label: t("assetDetail.delete"),
                   accessibleName: isReferenced()

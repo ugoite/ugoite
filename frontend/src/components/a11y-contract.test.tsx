@@ -35,8 +35,8 @@ describe("#2842 automated accessibility contract", () => {
         <ActionIconBar
           label="Entry actions"
           actions={[
-            { id: "save", icon: "save", label: "Save" },
-            { id: "history", icon: "history", label: "History", href: "/h" },
+            { icon: "save", label: "Save" },
+            { icon: "history", label: "History", href: "/h" },
           ]}
         />
       </div>
@@ -81,7 +81,6 @@ describe("#2842 automated accessibility contract", () => {
         label="Entry actions"
         actions={[
           {
-            id: "history",
             icon: "history",
             label: "History",
             href: "/history",
@@ -95,18 +94,15 @@ describe("#2842 automated accessibility contract", () => {
     expect(container.querySelector('[aria-disabled="true"]')).toBeNull();
   });
 
-  it("keeps aria-label off generic spans and removes the decorative Konase marker", () => {
+  it("keeps aria-label off generic spans", () => {
     const { container } = render(() => (
       <GlobalShell authenticated={false}>
         <p>content</p>
       </GlobalShell>
     ));
 
-    // Global navigation does not add a decorative, non-operable Konase
-    // marker. The generic span itself carries no (bogus) aria-label either.
     expect(container.querySelector("span[aria-label]")).toBeNull();
     expect(screen.queryByText("Konase")).not.toBeInTheDocument();
-    expect(container.querySelector(".assistantDot")).toBeNull();
   });
 
   it("REQ-UX-NAV-001: declares 44px targets and a visible focus ring for icon-only links", () => {
@@ -139,9 +135,6 @@ describe("#2842 automated accessibility contract", () => {
     );
     expect(css).toMatch(
       /\.result-pagination\.history-detail-pagination\s*\{[^}]*justify-content:\s*flex-start;[^}]*margin-top:\s*10px;/,
-    );
-    expect(css).toMatch(
-      /\.result-pagination\.form-table-pagination\s*\{[^}]*justify-content:\s*flex-end;[^}]*margin-top:\s*24px;/,
     );
   });
 

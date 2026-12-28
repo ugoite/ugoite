@@ -42,11 +42,4 @@ Deno.test("authority gate permits presentation-only Markdown compatibility modul
     ),
     undefined,
   );
-  assertEquals(
-    findEntryAuthorityViolations(
-      "frontend/src/components/FormTable.tsx",
-      "updateH2Section(markdown, field, value)",
-    ),
-    undefined,
-  );
 });
