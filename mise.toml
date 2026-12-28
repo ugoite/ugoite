@@ -484,7 +484,7 @@ run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2
 [tasks."test:e2e:ui-pages"]
 description = "Capture and verify every implemented UI page at desktop and mobile sizes"
 env = { PLAYWRIGHT_JUNIT_OUTPUT_FILE = "test-results/ui-pages-junit.xml", PLAYWRIGHT_OUTPUT_DIR = "test-results/ui-pages-results" }
-run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task --cwd e2e screenshot"
+run = "docker image inspect \"${UGOITE_IMAGE_TAG:-ugoite:e2e}\" >/dev/null && E2E_BUILD_IMAGES=false deno task e2e:screenshot"
 
 [tasks."test:e2e:owner-recovery"]
 description = "Run the required owner-approved Space access recovery E2E"
