@@ -244,7 +244,7 @@ fn test_extract_properties_precedence() {
 /// Entry validation is advisory on read: an entry missing optional
 /// sections remains accessible.
 #[test]
-fn test_validate_properties_missing_required() {
+fn test_entry_without_required_sections_remains_readable() {
     let dir = tempfile::tempdir().unwrap();
     let config_path = init_canonical_space(&dir, "val-space");
 
