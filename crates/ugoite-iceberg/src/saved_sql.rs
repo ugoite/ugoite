@@ -382,6 +382,34 @@ fn normalize_sql_variables(value: Option<&Value>) -> Result<Value> {
     Ok(Value::Array(normalized))
 }
 
+/// Reject ambiguous duplicate variable names. New writes must be
+/// unambiguous regardless of defaults; historical revisions stay readable
+/// through tolerant normalization and fail closed only at execution
+/// resolution, which also calls this check.
+fn ensure_unique_sql_variable_names(variables: &Value) -> Result<()> {
+    let Some(items) = variables.as_array() else {
+        return Ok(());
+    };
+    let mut seen = BTreeSet::new();
+    for item in items {
+        let Some(name) = item.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        if !seen.insert(name) {
+            return Err(validation_error(format!(
+                "variables.name must be unique: {name}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn normalize_sql_variables_for_write(value: Option<&Value>) -> Result<Value> {
+    let normalized = normalize_sql_variables(value)?;
+    ensure_unique_sql_variable_names(&normalized)?;
+    Ok(normalized)
+}
+
 fn sql_variable_definitions(variables: &Value) -> Result<Value> {
     let mut definitions = variables
         .as_array()
@@ -510,7 +538,7 @@ fn is_sql_variable_name(name: &str) -> bool {
 
 #[cfg(test)]
 mod variable_default_tests {
-    use super::normalize_sql_variables;
+    use super::{normalize_sql_variables, normalize_sql_variables_for_write};
     use serde_json::{json, Value};
 
     #[test]
@@ -580,6 +608,10 @@ mod variable_default_tests {
             normalize_sql_variables(Some(&duplicate_without_defaults)).unwrap(),
             duplicate_without_defaults,
             "legacy variable declarations without defaults remain readable"
+        );
+        assert!(
+            normalize_sql_variables_for_write(Some(&duplicate_without_defaults)).is_err(),
+            "new writes must reject duplicate names even without defaults"
         );
     }
 }
@@ -1017,6 +1049,9 @@ pub(crate) async fn read_sql_revision(
         fields.get("variables"),
         extra.get(SQL_VARIABLE_DEFAULTS_KEY),
     )?;
+    // Execution resolution fails closed on ambiguous historical declarations
+    // instead of reducing duplicate names to an arbitrary effective type.
+    ensure_unique_sql_variable_names(&variables)?;
     let metadata = extra
         .get("metadata")
         .filter(|value| !value.is_null())
@@ -1158,7 +1193,7 @@ pub(crate) async fn create_sql_with_bindings<I: IntegrityProvider>(
     normalized_payload.sql =
         index::normalize_sql_template(&payload.sql).map_err(validation_error)?;
     validate_sql_metadata(&normalized_payload)?;
-    let variables = normalize_sql_variables(Some(&payload.variables))?;
+    let variables = normalize_sql_variables_for_write(Some(&payload.variables))?;
     validate_sql_payload(op, ws_path, &normalized_payload.sql, &variables).await?;
     let guards = normalized_payload
         .metadata
@@ -1308,7 +1343,7 @@ pub(crate) async fn update_sql_with_bindings<I: IntegrityProvider>(
     let mut normalized_payload = payload.clone();
     normalized_payload.sql =
         index::normalize_sql_template(&payload.sql).map_err(validation_error)?;
-    let variables = normalize_sql_variables(Some(&normalized_payload.variables))?;
+    let variables = normalize_sql_variables_for_write(Some(&normalized_payload.variables))?;
     validate_sql_metadata(&normalized_payload)?;
     validate_sql_payload(op, ws_path, &normalized_payload.sql, &variables).await?;
     let current_entry = sql_entry_from_row(&row)?;
