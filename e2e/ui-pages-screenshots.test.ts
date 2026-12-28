@@ -177,6 +177,7 @@ test.describe("UI page screenshot export @screenshot", () => {
     const specs = (await loadUiPageSpecs()).filter((spec) =>
       spec.implementation === "implemented"
     );
+    await fs.rm(screenshotDir, { recursive: true, force: true });
     await fs.mkdir(screenshotDir, { recursive: true });
     await fs.mkdir(path.join(screenshotDir, "mobile"), { recursive: true });
 
@@ -262,10 +263,16 @@ test.describe("UI page screenshot export @screenshot", () => {
     await page.goto(`/spaces/${spaceId}/dashboard`, {
       waitUntil: "domcontentloaded",
     });
-    await page.locator("button.mobileMenu").click();
+    const moreMenu = page.locator("details.moreMenu");
+    await moreMenu.locator("summary").click();
+    await expect(moreMenu).toHaveAttribute("open", "");
     await page.waitForTimeout(150);
     await page.screenshot({
-      path: path.join(screenshotDir, "mobile", "space-mobile-drawer.png"),
+      path: path.join(
+        screenshotDir,
+        "mobile",
+        "space-mobile-more-menu-and-selector.png",
+      ),
       fullPage: false,
     });
 
