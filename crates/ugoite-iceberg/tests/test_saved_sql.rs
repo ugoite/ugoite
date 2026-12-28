@@ -196,6 +196,70 @@ async fn saved_sql_rejects_duplicate_variable_names_before_committing() -> anyho
         .await?
         .is_empty());
 
+    // Defaultless duplicates are ambiguous too and must not commit on
+    // create or update, even though tolerant normalization reads them back.
+    let defaultless_duplicates = SqlPayload {
+        name: Some("Ambiguous defaults".to_string()),
+        kind: SqlKind::UserQuery,
+        metadata: None,
+        sql: "SELECT $status".to_string(),
+        variables: json!([
+            {"type": "string", "name": "status", "description": ""},
+            {"type": "integer", "name": "status", "description": ""}
+        ]),
+    };
+    assert!(saved_sql::create_sql(
+        &op,
+        ws_path,
+        "sql-duplicate-defaultless-1",
+        &defaultless_duplicates,
+        "author",
+        &integrity,
+    )
+    .await
+    .is_err());
+    assert!(
+        saved_sql::get_sql(&op, ws_path, "sql-duplicate-defaultless-1")
+            .await
+            .is_err()
+    );
+
+    let valid = SqlPayload {
+        name: Some("Ambiguous defaults".to_string()),
+        kind: SqlKind::UserQuery,
+        metadata: None,
+        sql: "SELECT $status".to_string(),
+        variables: json!([
+            {"type": "string", "name": "status", "description": "", "default": "open"}
+        ]),
+    };
+    let created = saved_sql::create_sql(
+        &op,
+        ws_path,
+        "sql-duplicate-defaultless-1",
+        &valid,
+        "author",
+        &integrity,
+    )
+    .await?;
+    let revision_id = created["revision_id"]
+        .as_str()
+        .expect("created revision id")
+        .to_string();
+    assert!(saved_sql::update_sql(
+        &op,
+        ws_path,
+        "sql-duplicate-defaultless-1",
+        &defaultless_duplicates,
+        &revision_id,
+        "author",
+        &integrity,
+    )
+    .await
+    .is_err());
+    let fetched = saved_sql::get_sql(&op, ws_path, "sql-duplicate-defaultless-1").await?;
+    assert_eq!(fetched["variables"], valid.variables);
+
     Ok(())
 }
 

@@ -382,6 +382,35 @@ fn normalize_sql_variables(value: Option<&Value>) -> Result<Value> {
     Ok(Value::Array(normalized))
 }
 
+/// Reject ambiguous duplicate variable names. New writes must be
+/// unambiguous regardless of defaults; historical revisions stay readable
+/// through tolerant normalization and fail closed only at execution
+/// resolution, which also calls this check.
+fn ensure_unique_sql_variable_names(variables: &Value) -> Result<()> {
+    let items = variables
+        .as_array()
+        .ok_or_else(|| validation_error("variables must be an array"))?;
+    let mut seen = BTreeSet::new();
+    for item in items {
+        let name = item
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or_else(|| validation_error("variables.name must be a string"))?;
+        if !seen.insert(name) {
+            return Err(validation_error(format!(
+                "variables.name must be unique: {name}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn normalize_sql_variables_for_write(value: Option<&Value>) -> Result<Value> {
+    let normalized = normalize_sql_variables(value)?;
+    ensure_unique_sql_variable_names(&normalized)?;
+    Ok(normalized)
+}
+
 fn sql_variable_definitions(variables: &Value) -> Result<Value> {
     let mut definitions = variables
         .as_array()
@@ -510,7 +539,7 @@ fn is_sql_variable_name(name: &str) -> bool {
 
 #[cfg(test)]
 mod variable_default_tests {
-    use super::normalize_sql_variables;
+    use super::{normalize_sql_variables, normalize_sql_variables_for_write};
     use serde_json::{json, Value};
 
     #[test]
@@ -580,6 +609,10 @@ mod variable_default_tests {
             normalize_sql_variables(Some(&duplicate_without_defaults)).unwrap(),
             duplicate_without_defaults,
             "legacy variable declarations without defaults remain readable"
+        );
+        assert!(
+            normalize_sql_variables_for_write(Some(&duplicate_without_defaults)).is_err(),
+            "new writes must reject duplicate names even without defaults"
         );
     }
 }
@@ -1017,6 +1050,9 @@ pub(crate) async fn read_sql_revision(
         fields.get("variables"),
         extra.get(SQL_VARIABLE_DEFAULTS_KEY),
     )?;
+    // Execution resolution fails closed on ambiguous historical declarations
+    // instead of reducing duplicate names to an arbitrary effective type.
+    ensure_unique_sql_variable_names(&variables)?;
     let metadata = extra
         .get("metadata")
         .filter(|value| !value.is_null())
@@ -1158,7 +1194,7 @@ pub(crate) async fn create_sql_with_bindings<I: IntegrityProvider>(
     normalized_payload.sql =
         index::normalize_sql_template(&payload.sql).map_err(validation_error)?;
     validate_sql_metadata(&normalized_payload)?;
-    let variables = normalize_sql_variables(Some(&payload.variables))?;
+    let variables = normalize_sql_variables_for_write(Some(&payload.variables))?;
     validate_sql_payload(op, ws_path, &normalized_payload.sql, &variables).await?;
     let guards = normalized_payload
         .metadata
@@ -1308,7 +1344,7 @@ pub(crate) async fn update_sql_with_bindings<I: IntegrityProvider>(
     let mut normalized_payload = payload.clone();
     normalized_payload.sql =
         index::normalize_sql_template(&payload.sql).map_err(validation_error)?;
-    let variables = normalize_sql_variables(Some(&normalized_payload.variables))?;
+    let variables = normalize_sql_variables_for_write(Some(&normalized_payload.variables))?;
     validate_sql_metadata(&normalized_payload)?;
     validate_sql_payload(op, ws_path, &normalized_payload.sql, &variables).await?;
     let current_entry = sql_entry_from_row(&row)?;
@@ -2055,5 +2091,109 @@ mod name_field_tests {
             saved_sql_name(&json!({}), &SqlKind::SearchHistory, None, Some(&title)),
             None
         );
+    }
+}
+
+#[cfg(test)]
+mod duplicate_resolution_tests {
+    use super::*;
+    use crate::integrity::FakeIntegrityProvider;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn historical_duplicate_variables_read_back_but_fail_execution_resolution(
+    ) -> anyhow::Result<()> {
+        let op = opendal::Operator::new(opendal::services::Memory::default())?;
+        crate::space::create_space(&op, "sql-duplicate-history", "/tmp").await?;
+        let ws_path = "spaces/sql-duplicate-history";
+        let form_def = ensure_sql_form(&op, ws_path).await?;
+
+        // Simulate a historical revision written before duplicate names were
+        // rejected on write: append it directly, bypassing create validation.
+        let variables = json!([
+            {"type": "string", "name": "status", "description": ""},
+            {"type": "integer", "name": "status", "description": ""},
+        ]);
+        let payload = SqlPayload {
+            name: Some("Historical duplicates".to_string()),
+            kind: SqlKind::UserQuery,
+            metadata: None,
+            sql: "SELECT $status".to_string(),
+            variables: variables.clone(),
+        };
+        let integrity = FakeIntegrityProvider;
+        let integrity_payload = sql_integrity_payload(&integrity, &payload, &variables);
+        let timestamp = entry::now_ts();
+        let revision_id = uuid::Uuid::new_v4().to_string();
+        let mut fields = Map::new();
+        fields.insert(
+            "name".to_string(),
+            Value::String("Historical duplicates".to_string()),
+        );
+        fields.insert("sql".to_string(), Value::String(payload.sql.clone()));
+        fields.insert(
+            "variables".to_string(),
+            sql_variable_definitions(&variables)?,
+        );
+        let extra_attributes = sql_extra_attributes(&payload, &variables)?;
+        let row = entry::EntryRow {
+            entry_id: "sql-duplicate-history-1".to_string(),
+            form: SQL_FORM_NAME.to_string(),
+            tags: Vec::new(),
+            created_at: timestamp,
+            updated_at: timestamp,
+            fields: Value::Object(fields),
+            extra_attributes: extra_attributes.clone(),
+            revision_id: revision_id.clone(),
+            parent_revision_id: None,
+            integrity: integrity_payload.clone(),
+            deleted: false,
+            deleted_at: None,
+            author: "author".to_string(),
+            updated_by: "author".to_string(),
+            deleted_by: None,
+            entry_version: 1,
+            legacy_columns: BTreeMap::new(),
+        };
+        let revision = entry::RevisionRow {
+            revision_id: revision_id.clone(),
+            change_id: revision_id.clone(),
+            entry_id: row.entry_id.clone(),
+            parent_revision_id: None,
+            timestamp,
+            author: "author".to_string(),
+            updated_by: "author".to_string(),
+            deleted_by: None,
+            fields: row.fields.clone(),
+            extra_attributes: row.extra_attributes.clone(),
+            markdown_checksum: integrity_payload.checksum.clone(),
+            integrity: integrity_payload,
+            restored_from: None,
+            form_version: form_def.get("version").and_then(Value::as_u64).unwrap_or(1) as u32,
+            state: Some(row.clone()),
+            entry_version: row.entry_version,
+            operation: "upsert".to_string(),
+            source_kind: "api".to_string(),
+            source_id: None,
+            extension_metadata: Value::Object(Map::new()),
+        };
+        entry::append_revision_row_for_form(&op, ws_path, SQL_FORM_NAME, &revision, &form_def)
+            .await?;
+
+        // Tolerant read paths keep the historical revision readable.
+        let read_back = get_sql(&op, ws_path, "sql-duplicate-history-1").await?;
+        assert_eq!(read_back["variables"].as_array().map(Vec::len), Some(2));
+
+        // Execution resolution fails closed instead of picking a type.
+        assert!(read_sql_revision(
+            &op,
+            ws_path,
+            "sql-duplicate-history-1",
+            &revision_id,
+            &integrity,
+        )
+        .await
+        .is_err());
+        Ok(())
     }
 }
