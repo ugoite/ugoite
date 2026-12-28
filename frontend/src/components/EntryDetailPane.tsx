@@ -1106,6 +1106,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
               if (context.create) {
                 setDraftSessionFinished(true);
                 clearCreateDraft();
+                // The route transition is part of the confirmed create. Release
+                // the save guard before invoking it so useBeforeLeave does not
+                // mistake this internal redirect for a user leaving mid-save.
+                setIsSaving(false);
                 props.onCreated?.(result);
               }
             }
@@ -1448,6 +1452,9 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       if (context.create && unchanged) {
         setDraftSessionFinished(true);
         clearCreateDraft();
+        // The route transition is part of the confirmed create. Release the
+        // save guard before invoking it so useBeforeLeave allows the redirect.
+        setIsSaving(false);
         props.onCreated?.(result);
       }
     } catch (error) {

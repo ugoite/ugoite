@@ -754,7 +754,18 @@ describe("EntryDetailPane safety/recovery", () => {
         resolveCreate = resolve;
       })
     );
-    const onCreated = vi.fn();
+    let createNavigationPrevented = true;
+    const onCreated = vi.fn(() => {
+      let prevented = false;
+      capturedBeforeLeave!({
+        defaultPrevented: false,
+        preventDefault: () => {
+          prevented = true;
+        },
+        retry: vi.fn(),
+      });
+      createNavigationPrevented = prevented;
+    });
 
     render(() => (
       <EntryDetailPane
@@ -791,5 +802,6 @@ describe("EntryDetailPane safety/recovery", () => {
         revision_id: "rev-1",
       })
     );
+    expect(createNavigationPrevented).toBe(false);
   });
 });
