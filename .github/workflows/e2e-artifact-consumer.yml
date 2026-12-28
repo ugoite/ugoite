@@ -135,6 +135,7 @@ jobs:
           name: ugoite-e2e-${{ inputs.lane_name }}-${{ github.run_id }}
           path: |
             target/e2e/login-responsive/
+            target/ui-screenshots/
             e2e/test-results/
           if-no-files-found: warn
           retention-days: 14

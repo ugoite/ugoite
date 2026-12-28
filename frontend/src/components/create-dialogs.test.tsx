@@ -766,14 +766,18 @@ describe("CreateEntryDialog", () => {
 
     const firstControl = screen.getByRole("combobox", { name: "Form *" });
     const cancel = screen.getByRole("button", { name: "Cancel" });
+    const submit = screen.getByRole("button", { name: "Create" });
     cancel.focus();
     fireEvent.keyDown(cancel, { key: "Tab" });
+    expect(submit).toHaveFocus();
+
+    fireEvent.keyDown(submit, { key: "Tab" });
     expect(firstControl).toHaveFocus();
 
     fireEvent.keyDown(firstControl, { key: "Tab", shiftKey: true });
-    expect(cancel).toHaveFocus();
+    expect(submit).toHaveFocus();
 
-    fireEvent.keyDown(cancel, { key: "Escape" });
+    fireEvent.keyDown(submit, { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
   });
 

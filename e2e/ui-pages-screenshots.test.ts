@@ -206,11 +206,22 @@ test.describe("UI page screenshot export @screenshot", () => {
             waitUntil: "domcontentloaded",
             timeout: 20_000,
           });
+          await page.locator("h1").first().waitFor({
+            state: "attached",
+            timeout: 8_000,
+          });
           await page.waitForTimeout(350);
           const heading = await page.locator("h1").first().innerText().catch(
             () => "<no heading>",
           );
-          if (heading === "Page not found") {
+          const routeNotFound = response?.status() === 404 ||
+            heading === "Page not found";
+          const headingMissing = heading === "<no heading>" ||
+            heading.trim().length === 0;
+          if (routeNotFound) {
+            failedPages.push(
+              `${viewport.id}: ${spec.id} resolved to the 404 page (${targetPath})`,
+            );
             console.warn(
               `screenshot route resolved to the 404 page: ${viewport.id} ${spec.id} ${targetPath} (HTTP ${
                 response?.status() ?? "unknown"
@@ -224,11 +235,23 @@ test.describe("UI page screenshot export @screenshot", () => {
               );
             }
           }
+          if (headingMissing) {
+            failedPages.push(
+              `${viewport.id}: ${spec.id} rendered without a page heading (${targetPath})`,
+            );
+          }
+          if (browserDiagnostics.length > 0) {
+            failedPages.push(
+              `${viewport.id}: ${spec.id} browser errors: ${browserDiagnostics.join(" | ")}`,
+            );
+          }
           const targetFile = viewport.id === "mobile"
             ? path.join(screenshotDir, "mobile", `${spec.id}.png`)
             : path.join(screenshotDir, `${spec.id}.png`);
           await page.screenshot({ path: targetFile, fullPage: false });
-          captured += 1;
+          if (!routeNotFound && !headingMissing && browserDiagnostics.length === 0) {
+            captured += 1;
+          }
         } catch {
           failedPages.push(`${viewport.id}: ${spec.id} (${targetPath})`);
         }
@@ -273,14 +296,11 @@ test.describe("UI page screenshot export @screenshot", () => {
     );
     await request.delete(getBackendUrl(`/spaces/${spaceId}/sql/${sqlId}`));
 
-    if (failedPages.length > 0) {
-      console.warn(
-        `screenshot export skipped pages: ${failedPages.join(", ")}`,
-      );
-    }
-
-    expect(captured + failedPages.length).toBe(specs.length * viewports.length);
-    expect(captured).toBeGreaterThan(0);
+    expect(
+      failedPages,
+      `UI pages failed to render cleanly:\n${failedPages.join("\n")}`,
+    ).toEqual([]);
+    expect(captured).toBe(specs.length * viewports.length);
   });
 });
 

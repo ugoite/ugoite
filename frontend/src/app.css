@@ -740,24 +740,6 @@ code {
   letter-spacing: var(--ui-letter-spacing-normal);
   line-height: var(--ui-line-content);
 }
-.grid3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.grid4 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.grid3 > * + *,
-.grid4 > * + * {
-  border-left: 1px solid var(--line);
-}
 .ui-stack {
   display: grid;
   gap: 18px;
@@ -782,8 +764,7 @@ code {
 .surface,
 .ui-card,
 .card,
-.rowBtn,
-.tile {
+.rowBtn {
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container-lowest);
   border-radius: var(--ui-shape-medium);
@@ -1025,16 +1006,14 @@ textarea:focus,
   background: var(--md-sys-color-surface-container-lowest);
 }
 .cardBtn b,
-.rowBtn b,
-.tile b {
+.rowBtn b {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .cardBtn small,
-.rowBtn small,
-.tile small {
+.rowBtn small {
   display: block;
   color: var(--muted);
   white-space: nowrap;
@@ -1075,23 +1054,6 @@ textarea:focus,
 }
 .rowBtn:first-child {
   border-top: 1px solid var(--line);
-}
-.tile {
-  min-height: 70px;
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 16px;
-  border-width: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.tile .glyph {
-  width: 27px;
-  height: 27px;
-  border-radius: var(--ui-shape-small);
-  background: var(--md-sys-color-surface-container-lowest);
 }
 .tinyToolbar {
   display: flex;
@@ -2339,10 +2301,6 @@ textarea {
   .ui-page-title {
     font-size: var(--ui-type-title);
   }
-  .grid3,
-  .grid4 {
-    grid-template-columns: 1fr;
-  }
   .split,
   .formsLayout,
   .newEntryLayout,
@@ -2660,11 +2618,6 @@ textarea {
   .heroLine {
     align-items: flex-start;
     flex-direction: column;
-  }
-  .grid3 > * + *,
-  .grid4 > * + * {
-    border-left: 0;
-    border-top: 1px solid var(--line);
   }
   .listPane,
   .formPicker {
@@ -3792,7 +3745,6 @@ a.tool {
 }
 
 .cardBtn:hover,
-.tile:hover,
 .rowBtn:hover {
   background: var(--md-sys-color-surface-container-low);
 }

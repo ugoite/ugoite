@@ -63,6 +63,7 @@ const allowedComponentTypes = new Set([
   "typed-variable-list",
   "history",
   "shared-sql-workspace",
+  "primary-action",
 ]);
 
 const allowedSharedComponentTypes = new Set([
@@ -93,6 +94,7 @@ const allowedSharedComponentTypes = new Set([
   "top-bar",
   "typed-form-field",
   "utility-panel",
+  "redirect-fallback",
 ]);
 
 const collectYamlFiles = (dir: string): string[] => {
