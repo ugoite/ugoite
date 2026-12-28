@@ -1,13 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@solidjs/testing-library";
+import { render, screen } from "@solidjs/testing-library";
 import type { RouteSectionProps } from "@solidjs/router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import SpaceEntriesRoute from "./entries";
 
-const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
-
 vi.mock("@solidjs/router", () => ({
-  useNavigate: () => navigateMock,
   useParams: () => ({ space_id: "demo" }),
 }));
 
@@ -33,21 +30,7 @@ vi.mock("~/lib/recoverable-resource", () => ({
   },
 }));
 
-describe("Space Entries compatibility route", () => {
-  beforeEach(() => navigateMock.mockReset());
-
-  it("redirects the standalone Entries URL to Forms", async () => {
-    render(() =>
-      SpaceEntriesRoute({ children: undefined } as RouteSectionProps)
-    );
-
-    await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith("/spaces/demo/forms", {
-        replace: true,
-      });
-    });
-  });
-
+describe("Space Entries route layout", () => {
   it("keeps nested Entry routes mounted", () => {
     render(() =>
       SpaceEntriesRoute({
@@ -56,6 +39,5 @@ describe("Space Entries compatibility route", () => {
     );
 
     expect(screen.getByText("Nested Entry route")).toBeInTheDocument();
-    expect(navigateMock).not.toHaveBeenCalled();
   });
 });

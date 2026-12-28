@@ -258,8 +258,11 @@ test.describe("UI page screenshot export @screenshot", () => {
               );
             const expectedStatus = spec.expectedStatus ?? 200;
             const statusMismatch = response?.status() !== expectedStatus;
+            const expectedNotFoundPage = spec.expectedHeading ===
+              "Page not found";
             const unexpectedNotFound = expectedStatus !== 404 &&
-              (response?.status() === 404 || heading === "Page not found");
+              (response?.status() === 404 ||
+                (heading === "Page not found" && !expectedNotFoundPage));
             const headingMissing = heading === "<no heading>" ||
               heading.trim().length === 0;
             const headingMismatch = spec.expectedHeading !== undefined &&

@@ -1,28 +1,20 @@
-import { useNavigate, useParams } from "@solidjs/router";
+import { useParams } from "@solidjs/router";
 import type { RouteSectionProps } from "@solidjs/router";
-import { createMemo, onMount } from "solid-js";
+import { createMemo } from "solid-js";
 import { EntriesRouteContext } from "~/lib/entries-route-context";
 import { formApi } from "~/lib/ugoite-client";
 import { createEntryStore } from "~/lib/entry-store";
 import { createSpaceStore } from "~/lib/space-store";
 import { createResource } from "~/lib/recoverable-resource";
 import { spaceRoute } from "~/lib/space-shell-route";
-import { spaceFormsPath } from "~/lib/space-path";
 
 export const route = spaceRoute({ navigation: "forms" });
 
 export default function SpaceEntriesRoute(props: RouteSectionProps) {
   const params = useParams<{ space_id: string }>();
-  const navigate = useNavigate();
   const spaceStore = createSpaceStore();
   const spaceId = () => params.space_id || "";
   const entryStore = createEntryStore(spaceId);
-
-  onMount(() => {
-    if (props.children == null && spaceId()) {
-      navigate(spaceFormsPath(spaceId()), { replace: true });
-    }
-  });
 
   const [metadata, { refetch: refetchMetadata }] = createResource(
     () => {

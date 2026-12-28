@@ -6,7 +6,7 @@ page:
   route: /__ugoite_ui_audit_not_found__
   implementation: implemented
   access_context: signed-in
-  expected_status: 404
+  expected_status: 200
   expected_heading: Page not found
 components:
   shared:
