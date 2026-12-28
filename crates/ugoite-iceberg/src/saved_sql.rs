@@ -2124,7 +2124,7 @@ mod duplicate_resolution_tests {
         let integrity = FakeIntegrityProvider;
         let integrity_payload = sql_integrity_payload(&integrity, &payload, &variables);
         let timestamp = entry::now_ts();
-        let revision_id = "sql-duplicate-history-rev-1".to_string();
+        let revision_id = uuid::Uuid::new_v4().to_string();
         let mut fields = Map::new();
         fields.insert(
             "name".to_string(),
