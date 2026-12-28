@@ -4,6 +4,7 @@ import type { AssetReference } from "../types";
 import {
   exactIntegerSourceValue,
   parseJsonWithNumberSources,
+  rawIntegerToken,
 } from "../exact-integer";
 import {
   classifyMutationOutcome,
@@ -172,13 +173,52 @@ const decodeFieldMapIntegers = (
     if (Number.isSafeInteger(number)) return;
     parent[key] = exactIntegerSourceValue(parent, key, source);
   };
+  // Nested values (for example ObjectList entries) stay opaque as values,
+  // but unsafe integers inside them keep their exact source token as a raw
+  // JSON number so an unrelated save cannot round a value nobody edited.
+  const decodeNested = (parent: Record<string, unknown>, key: string): void => {
+    const value = parent[key];
+    if (typeof value === "number") {
+      if (Number.isSafeInteger(value)) return;
+      const token = source(parent, key);
+      if (!token || !/^-?(?:0|[1-9]\d*)$/.test(token)) return;
+      try {
+        parent[key] = rawIntegerToken(
+          exactIntegerSourceValue(parent, key, source),
+        );
+      } catch {
+        // Outside the i64 range: keep the parsed number rather than
+        // failing the whole read for one opaque nested value.
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach((_item, index) =>
+        decodeNested(
+          value as unknown as Record<string, unknown>,
+          String(index),
+        )
+      );
+    } else if (isRecord(value)) {
+      Object.keys(value).forEach((childKey) => decodeNested(value, childKey));
+    }
+  };
   for (const [key, field] of Object.entries(fields)) {
     if (Array.isArray(field)) {
-      field.forEach((_item, index) =>
-        decode(field as unknown as Record<string, unknown>, String(index))
-      );
+      field.forEach((_item, index) => {
+        if (typeof _item === "number") {
+          decode(field as unknown as Record<string, unknown>, String(index));
+        } else {
+          decodeNested(
+            field as unknown as Record<string, unknown>,
+            String(index),
+          );
+        }
+      });
+    } else if (isRecord(field)) {
+      decodeNested(fields, key);
     } else {
-      // Scalars decode here; objects and structured values remain opaque.
+      // Scalars decode here; structured values recurse above.
       decode(fields, key);
     }
   }
@@ -198,14 +238,33 @@ export type KonaseProtocolAction =
   | "konase.validate_mutation_receipt"
   | "konase.resolve_effect";
 
-/** Invoke the portable Konase control-plane protocol in Rust/WASM. */
+const KONASE_ACTIONS: ReadonlySet<string> = new Set([
+  "konase.version",
+  "konase.new",
+  "konase.step",
+  "konase.context",
+  "konase.preview_write",
+  "konase.validate_mutation_receipt",
+  "konase.resolve_effect",
+]);
+
+/**
+ * Invoke the portable Konase control-plane protocol in Rust/WASM.
+ *
+ * JavaScript callers can bypass the TypeScript union at runtime, so reject
+ * unsupported actions at this boundary instead of forwarding them.
+ */
 export const invokeKonase = async <T = unknown>(
   action: KonaseProtocolAction,
   value?: unknown,
-): Promise<T> =>
-  await invokeProtocol<T>(
+): Promise<T> => {
+  if (!KONASE_ACTIONS.has(action)) {
+    throw new TypeError(`Unsupported Konase action: ${String(action)}`);
+  }
+  return await invokeProtocol<T>(
     value === undefined ? { action } : { action, value },
   );
+};
 
 export const getWasmSupportedOperations = async (): Promise<
   UgoiteApiOperation[]

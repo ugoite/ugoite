@@ -1,4 +1,5 @@
-import { createSignal, For, Show, type Accessor } from "solid-js";
+import { type Accessor, createSignal, For, Show } from "solid-js";
+import { rawIntegerToken } from "~/lib/exact-integer";
 import { t } from "~/lib/i18n";
 import { ListEditor } from "~/components/ListEditor";
 
@@ -48,6 +49,13 @@ function commitTextEdit(raw: string, previous: unknown): unknown {
   }
   if (raw.trim() === "") return raw;
   if (previous !== null && typeof previous === "object") {
+    const trimmed = raw.trim();
+    if (
+      /^-?(?:0|[1-9]\d*)$/.test(trimmed) &&
+      !Number.isSafeInteger(Number(trimmed))
+    ) {
+      return rawIntegerToken(trimmed);
+    }
     try {
       return JSON.parse(raw);
     } catch {

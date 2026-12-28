@@ -29,6 +29,14 @@ export const exactIntegerJsonValue = (value: string | number): unknown => {
   return rawJson(integer.toString());
 };
 
+/**
+ * Preserve an exact integer token as a raw JSON number in opaque nested
+ * values. Falls back to the token string where raw JSON is unavailable;
+ * typed scalar fields use `exactIntegerSourceValue` strings instead.
+ */
+export const rawIntegerToken = (token: string): unknown =>
+  rawJson ? rawJson(token) : token;
+
 export type ExactJsonParseResult<T> = {
   value: T;
   integerSource(parent: object, key: string): string | undefined;

@@ -6,6 +6,7 @@ import {
   collectSqlFormNameReferences,
   encodeSpreadsheetCsv,
   getWasmSupportedOperations,
+  invokeKonase,
   parseSqlDocument,
   prepareApiRequest,
   protocolFetch,
@@ -212,7 +213,9 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     }>("entry.get", { space_id: "demo", entry_id: "entry-1" });
     expect(entry.fields.count).toBe("9007199254740993");
     expect(entry.fields.counts).toEqual(["9007199254740995", 7]);
-    expect(entry.fields.objects).toEqual([{ count: 9007199254740997 }]);
+    expect(JSON.stringify(entry.fields.objects)).toBe(
+      '[{"count":9007199254740997}]',
+    );
     expect(entry.fields.decimal).toBe(1.25);
     expect(entry.fields.exponent).toBe(1e20);
     expect(entry.extra_attributes.count).toBe(9007199254740999);
@@ -228,6 +231,9 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
       decimal: 1.25,
       exponent: 1e20,
     });
+    // The parsed expectation above cannot distinguish rounding; the raw
+    // nested token must survive the unrelated update byte-for-byte.
+    expect(update.body).toContain('"count":9007199254740997');
 
     server.use(
       http.get(
@@ -244,6 +250,15 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
         entry_id: "entry-empty",
       }),
     ).resolves.toEqual({ id: "entry-empty" });
+  });
+
+  it("rejects unsupported Konase actions at the JavaScript boundary", async () => {
+    await expect(
+      invokeKonase("konase.bogus" as never),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      invokeKonase("konase.bogus" as never),
+    ).rejects.toThrow("Unsupported Konase action: konase.bogus");
   });
 
   it("preserves unsafe typed integers in Tool Entry reads and query rows", async () => {
