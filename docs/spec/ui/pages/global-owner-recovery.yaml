@@ -1,0 +1,14 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-owner-recovery
+  title: Owner-approved Space Recovery
+  route: /recover
+  implementation: implemented
+  access_context: signed-out
+components:
+  shared:
+    - id: owner-space-recovery-task
+      type: form
+      reference: ../components/space-access-recovery.yaml
+  body: []

@@ -2,7 +2,8 @@ import { createSignal, Show } from "solid-js";
 import { render } from "solid-js/web";
 import "./src/app.css";
 import { ToolDialog } from "./src/components/ToolDialog";
-import { initializeLocale, t } from "./src/lib/i18n";
+import { ToolHostFallback } from "./src/components/ToolHostFallback";
+import { initializeLocale } from "./src/lib/i18n";
 import type { ToolPackageReference } from "./src/lib/tool-package";
 
 type ToolLaunch = {
@@ -119,22 +120,9 @@ render(() => (
     fallback={
       <Show
         when={failed()}
-        fallback={
-          <Show when={closed()}>
-            <main class="publicShell">
-              <section class="publicCard ui-stack-sm">
-                <h1 class="ui-page-title">{t("tool.host.closed")}</h1>
-                <a href="/spaces" class="btn primary">
-                  {t("tool.host.openUgoite")}
-                </a>
-              </section>
-            </main>
-          </Show>
-        }
+        fallback={<ToolHostFallback state={closed() ? "closed" : "loading"} />}
       >
-        <div class="ui-alert ui-alert-error" role="alert">
-          {t("tool.openError")}
-        </div>
+        <ToolHostFallback state="failed" />
       </Show>
     }
   >

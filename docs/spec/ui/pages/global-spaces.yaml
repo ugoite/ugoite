@@ -1,0 +1,14 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-spaces
+  title: Space Selection
+  route: /spaces
+  implementation: implemented
+  access_context: signed-in
+components:
+  shared:
+    - id: authorized-space-selection
+      type: list
+      reference: ../components/space-selection.yaml
+  body: []

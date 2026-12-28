@@ -1,0 +1,14 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-account-security
+  title: Account Security
+  route: /settings/security
+  implementation: implemented
+  access_context: signed-in
+components:
+  shared:
+    - id: account-security
+      type: tab-bar
+      reference: ../components/account-security.yaml
+  body: []

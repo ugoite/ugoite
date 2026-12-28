@@ -1,0 +1,14 @@
+version: "0.1"
+updated: "2026-12-28"
+page:
+  id: global-landing
+  title: Ugoite
+  route: /
+  implementation: implemented
+  access_context: signed-out
+components:
+  shared:
+    - id: public-login-task
+      type: primary-action
+      reference: ../components/public-landing.yaml
+  body: []

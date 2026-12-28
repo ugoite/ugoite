@@ -1,0 +1,19 @@
+version: "0.1"
+updated: "2026-12-28"
+component_group:
+  id: public-landing
+  title: Public Landing
+  routes: [/]
+components:
+  - id: public-login-task
+    type: single-task-surface
+    implementation: frontend/src/routes/index.tsx
+    tests: frontend/src/routes/public-pages.test.tsx
+    heading: Ugoite
+    action:
+      label: nav.login
+      destination: /login
+      visible_when: visitor-is-unauthenticated
+    authenticated_visitor: replace-route-with-spaces
+    session_check_failure: keep-login-action-available
+    supplementary_copy: none

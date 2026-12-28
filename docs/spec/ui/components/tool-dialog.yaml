@@ -55,6 +55,20 @@ component:
     error:
       content: localized-error
       recovery: retry-open-or-close
+  cli_host:
+    implementation: frontend/tool-host.tsx
+    tests: frontend/src/components/ToolHostFallback.test.tsx
+    fallback: frontend/src/components/ToolHostFallback.tsx
+    loading:
+      status: tool.host.loading
+      visible_copy: none
+    failed:
+      heading: tool.host.title
+      alert: tool.openError
+      recovery: tool.host.openUgoite
+    closed:
+      heading: tool.host.closed
+      recovery: tool.host.openUgoite
   boundary:
     tool_html_page: never-served
     tool_network: fixed-ugoite-api-only
