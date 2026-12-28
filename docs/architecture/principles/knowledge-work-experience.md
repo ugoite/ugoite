@@ -59,8 +59,3 @@ history from operator-controlled storage. Experience writes cannot bypass
 authorization or append-only publication rules. This is why generated tools do
 not copy Knowledge into an opaque application database and why a successful
 render is never evidence of durable persistence.
-
-The earlier Canvas and code-sandbox experiments are design history, not a
-request to restore those runtimes. They helped expose the durable requirement:
-Knowledge should remain user-owned while different tools can be built around
-it.
