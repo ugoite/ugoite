@@ -33,7 +33,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 async function expectMobileTouchTargets(page: Page): Promise<void> {
   const sizes = await page.locator(
-    ".bottomNav a, .ui-entry-action-bar .ui-entry-tool",
+    ".bottomNav a, .ui-entry-action-bar .ui-entry-tool, .topbar .pill.iconpill, .accountMenu .avatar",
   ).evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect();
