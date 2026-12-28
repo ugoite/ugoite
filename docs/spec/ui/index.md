@@ -24,10 +24,12 @@ reference field's human labels and hidden Asset ID boundary are described in
 `components/asset-field.yaml`. The shared visual and accessibility contract for
 source-native Entry and SQL result tables is in `components/result-table.yaml`.
 The shared SQL editing, parameter, preview, and result contract is in
-`components/sql-workspace.yaml`. These files do not imply manual screen-reader
-validation. The [compact-control browser evidence](compact-controls-evidence.md)
-records its 9 tested surfaces, the 320px effective-width proxy, and the
-remaining manual screen-reader gap.
+`components/sql-workspace.yaml`. The page screenshot E2E captures every
+screenshot-enabled route at 1440px, 390px, and 320px and checks page-level
+horizontal overflow at both mobile widths. The
+[compact-control browser evidence](compact-controls-evidence.md) separately
+records 9 tested surfaces at 320px effective width (200% zoom) and the remaining
+manual screen-reader gap.
 
 The current browser is server-backed and authenticated. Shared navigation and
 the Browser Konase panel reference are described in

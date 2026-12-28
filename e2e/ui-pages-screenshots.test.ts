@@ -24,6 +24,7 @@ const screenshotDir = path.resolve(process.cwd(), "../target/ui-screenshots");
 const viewports = [
   { id: "desktop", width: 1440, height: 900 },
   { id: "mobile", width: 390, height: 844 },
+  { id: "mobile-320", width: 320, height: 568 },
 ] as const;
 
 test.describe("UI page screenshot export @screenshot", () => {
@@ -197,6 +198,9 @@ test.describe("UI page screenshot export @screenshot", () => {
       await fs.rm(screenshotDir, { recursive: true, force: true });
       await fs.mkdir(screenshotDir, { recursive: true });
       await fs.mkdir(path.join(screenshotDir, "mobile"), { recursive: true });
+      await fs.mkdir(path.join(screenshotDir, "mobile", "320"), {
+        recursive: true,
+      });
 
       const failedPages: string[] = [];
       let captured = 0;
@@ -237,6 +241,17 @@ test.describe("UI page screenshot export @screenshot", () => {
               timeout: 8_000,
             });
             await targetPage.waitForTimeout(350);
+            if (viewport.id !== "desktop") {
+              const pageWidth = await targetPage.evaluate(() => ({
+                document: document.documentElement.scrollWidth,
+                viewport: document.documentElement.clientWidth,
+              }));
+              if (pageWidth.document > pageWidth.viewport + 1) {
+                failedPages.push(
+                  `${viewport.id}: ${spec.id} has horizontal overflow (${pageWidth.document}px in ${pageWidth.viewport}px)`,
+                );
+              }
+            }
             const heading = await targetPage.locator("h1").first().innerText()
               .catch(
                 () => "<no heading>",
@@ -282,7 +297,9 @@ test.describe("UI page screenshot export @screenshot", () => {
                 }`,
               );
             }
-            const targetFile = viewport.id === "mobile"
+            const targetFile = viewport.id === "mobile-320"
+              ? path.join(screenshotDir, "mobile", "320", `${spec.id}.png`)
+              : viewport.id === "mobile"
               ? path.join(screenshotDir, "mobile", `${spec.id}.png`)
               : path.join(screenshotDir, `${spec.id}.png`);
             await targetPage.screenshot({ path: targetFile, fullPage: false });
