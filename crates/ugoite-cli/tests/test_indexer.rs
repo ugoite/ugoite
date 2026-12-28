@@ -1,5 +1,5 @@
 //! Integration tests for indexer operations.
-//! REQ-SRCH-007, REQ-FORM-011, REQ-SRCH-006, REQ-ENTRY-004
+//! REQ-SRCH-007, REQ-SRCH-006, REQ-ENTRY-004
 
 use support::Command;
 
@@ -241,7 +241,8 @@ fn test_extract_properties_precedence() {
     assert!(get_output.status.success());
 }
 
-/// REQ-FORM-011: Validate entry properties - missing required fields detected.
+/// Entry validation is advisory on read: an entry missing optional
+/// sections remains accessible.
 #[test]
 fn test_validate_properties_missing_required() {
     let dir = tempfile::tempdir().unwrap();
@@ -272,10 +273,14 @@ fn test_validate_properties_missing_required() {
     let output = run_cli(&config_path, &["entry", "get", "no-title-entry"]);
 
     // Entry should still be accessible (validation is advisory)
-    assert!(output.status.success() || !output.status.success());
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
-/// REQ-FORM-011: Validate entry properties - valid entry passes validation.
+/// A valid entry passes validation and remains readable.
 #[test]
 fn test_validate_properties_valid() {
     let dir = tempfile::tempdir().unwrap();
