@@ -8,7 +8,7 @@ components:
   - id: public-login-task
     type: single-task-surface
     implementation: frontend/src/routes/index.tsx
-    tests: frontend/src/routes/public-pages.test.tsx
+    tests: frontend/src/routes/index.test.tsx
     heading: Ugoite
     action:
       label: nav.login

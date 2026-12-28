@@ -46,6 +46,7 @@ components:
         stable-fingerprint,
         allowlisted-route-family,
         source-kind-and-position,
+        sanitized-build-bundle-basename,
       ]
       excludes: [
         raw-message,
