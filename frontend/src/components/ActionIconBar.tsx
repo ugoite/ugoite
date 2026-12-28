@@ -4,9 +4,6 @@ import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { UiIcon, type UiIconName } from "~/components/UiIcon";
 
 export interface ActionItem {
-  /** Stable identity. `id` (PR2) and `key` (PR3) are aliases. */
-  id?: string;
-  key?: string;
   icon?: UiIconName;
   /** Short localized label; icon-only presentation keeps it screen-reader-only. */
   label: string;
@@ -17,13 +14,13 @@ export interface ActionItem {
   href?: string;
   disabled?: boolean;
   /**
-   * Busy state (PR4): the icon slot swaps to a fixed-size spinner and the
+   * Busy state: the icon slot swaps to a fixed-size spinner and the
    * control reports `aria-busy`. The visible label stays stable so the bar
    * never shifts layout mid-action.
    */
   busy?: boolean;
   danger?: boolean;
-  /** Extra classes appended to the rendered tool (legacy hooks). */
+  /** Extra classes for surface-specific tool styling. */
   class?: string;
   onClick?:
     | JSX.EventHandlerUnion<
@@ -33,9 +30,6 @@ export interface ActionItem {
     | (() => void);
 }
 
-/** PR3 alias kept for callers written against the stash version. */
-export type ActionBarItem = ActionItem;
-
 export type ActionPresentation = "icon-label" | "icon-only";
 
 export interface ActionIconBarProps {
@@ -43,11 +37,8 @@ export interface ActionIconBarProps {
   label?: string;
   /** Presentation default for every action; omitted means `icon-label`. */
   presentation?: ActionPresentation;
-  /** PR2 prop name. */
   actions?: ActionItem[];
-  /** PR3 prop name (alias for `actions`). */
-  items?: ActionItem[];
-  /** Extra classes appended to the bar (legacy hooks). */
+  /** Extra classes for surface-specific toolbar styling. */
   class?: string;
 }
 
@@ -62,25 +53,27 @@ export interface ActionIconBarProps {
  * a disabled action renders a true disabled `<button>`.
  *
  * Rows render through `Index` (positional, nodes never recreated): when an
- * action flips between weak/disabled and strong/enabled (PR4 save) or
- * busy/idle, the same button node updates in place, so focus is never
+ * action flips between disabled and enabled or busy and idle, the same
+ * button node updates in place, so focus is never
  * dropped and previously queried references stay attached.
  */
 export function ActionIconBar(props: ActionIconBarProps) {
-  const list = () => props.items ?? props.actions ?? [];
+  const list = () => props.actions ?? [];
   const barPresentation = () => props.presentation ?? "icon-label";
   const allIconOnly = () => {
     const actions = list();
-    return actions.length > 0 && actions.every((action) =>
-      (action.presentation ?? barPresentation()) === "icon-only"
-    );
+    return actions.length > 0 &&
+      actions.every((action) =>
+        (action.presentation ?? barPresentation()) === "icon-only"
+      );
   };
-  const barClass = () => [
-    "actionbar",
-    "compact-actions",
-    allIconOnly() ? "actionbar--icon-only" : "",
-    props.class ?? "",
-  ].filter(Boolean).join(" ");
+  const barClass = () =>
+    [
+      "actionbar",
+      "compact-actions",
+      allIconOnly() ? "actionbar--icon-only" : "",
+      props.class ?? "",
+    ].filter(Boolean).join(" ");
   return (
     <div
       class={barClass()}
@@ -101,8 +94,7 @@ function ActionTile(props: {
   defaultPresentation: () => ActionPresentation;
 }) {
   const item = () => props.action();
-  const accessibleName = () =>
-    item().accessibleName ?? item().label;
+  const accessibleName = () => item().accessibleName ?? item().label;
   const iconOnly = () =>
     (item().presentation ?? props.defaultPresentation()) === "icon-only";
   const cls = () =>
@@ -112,11 +104,13 @@ function ActionTile(props: {
   const busy = () => item().busy ?? false;
   const content = () => (
     <>
-      <Show when={busy()} fallback={
-        <Show when={item().icon}>
-          {(icon) => <UiIcon name={icon()} />}
-        </Show>
-      }
+      <Show
+        when={busy()}
+        fallback={
+          <Show when={item().icon}>
+            {(icon) => <UiIcon name={icon()} />}
+          </Show>
+        }
       >
         <ButtonSpinner />
       </Show>

@@ -380,7 +380,6 @@ describe("/spaces", () => {
     expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
     expect(within(spacesList).queryByText("Open")).not.toBeInTheDocument();
     // No boxed chevron and no in-row cards.
-    expect(spacesList.querySelector(".spacesOpen")).toBeNull();
     expect(spacesList.querySelector(".ui-card")).toBeNull();
     const chevron = spacesList.querySelector(".rowListChevron")!;
     expect(chevron.tagName).toBe("SPAN");

@@ -50,5 +50,5 @@ and schema.
 - Keep the Saved SQL primary action visibly labeled. Give icon-only actions
   accessible names, visible focus, and at least 44px targets. Disabled actions
   expose their reason accessibly.
-- EntryBrowser and FormTable retain their own search, filtering, sorting,
-  pagination, and column-selection controls.
+- EntryBrowser owns its search, filtering, sorting, pagination, and
+  column-selection controls.

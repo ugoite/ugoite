@@ -81,7 +81,6 @@ test.describe("Dynamic navigation traversal", () => {
 			const formEntriesPath = `/spaces/${spaceId}/forms/Entry/entries`;
 			const entryPath = `/spaces/${spaceId}/entries/${created.id}`;
 			await page.goto(formEntriesPath, { waitUntil: "domcontentloaded" });
-			await settleUiLoading(page);
 			const documentTimeOrigin = await page.evaluate(() => performance.timeOrigin);
 			const row = page.locator(`[data-entry-id="${created.id}"]`);
 			await expect(row).toBeVisible();
@@ -199,7 +198,6 @@ test.describe("Manifest-discovered route chunk recovery", () => {
 	test("REQ-E2E-004: recovers after a failed route chunk request", async ({ page }) => {
 		test.setTimeout(60_000);
 		await page.goto(`/spaces/${spaceId}/forms`, { waitUntil: "load" });
-		await settleUiLoading(page);
 
 		const routeChunkUrl = await findRouteChunkUrl(
 			page,
@@ -229,7 +227,6 @@ test.describe("Manifest-discovered route chunk recovery", () => {
 	test("REQ-E2E-004: bounds retries when the real route chunk keeps failing", async ({ page }) => {
 		test.setTimeout(60_000);
 		await page.goto(`/spaces/${spaceId}/forms`, { waitUntil: "load" });
-		await settleUiLoading(page);
 
 		const routeChunkUrl = await findRouteChunkUrl(
 			page,
@@ -270,7 +267,6 @@ test.describe("PWA update lifecycle", () => {
 
 		const formsPath = `/spaces/${spaceId}/forms`;
 		await page.goto(formsPath, { waitUntil: "load" });
-		await settleUiLoading(page);
 
 		await page.waitForFunction(async () => {
 			const registration = await navigator.serviceWorker.getRegistration();
@@ -328,7 +324,6 @@ test.describe("PWA update lifecycle", () => {
 		expect(originalWorker.ok).toBe(true);
 		const originalWorkerSource = await originalWorker.text();
 		await page.goto(`/spaces/${spaceId}/forms`, { waitUntil: "load" });
-		await settleUiLoading(page);
 		await page.waitForFunction(async () => {
 			const registration = await navigator.serviceWorker.getRegistration();
 			return registration?.active?.state === "activated";
@@ -498,7 +493,6 @@ type InternalLink = {
 async function visitPath(page: Page, path: string, consoleErrors: string[]): Promise<void> {
 	await page.goto(path, { waitUntil: "domcontentloaded" });
 	await expect(page.locator("body")).toBeVisible();
-	await settleUiLoading(page);
 	await expectAppHealthy(page, consoleErrors);
 	await expect(page.locator("body")).not.toContainText("Visit solidjs.com");
 	await expect(page.locator("body")).not.toContainText("NOT FOUND");
@@ -529,16 +523,6 @@ async function findRouteChunkUrl(page: Page, manifestKeyPart: string): Promise<s
 
 	expect(output, `the build manifest contains ${manifestKeyPart}`).toBeTruthy();
 	return new URL(output!, page.url()).href;
-}
-
-async function settleUiLoading(page: Page): Promise<void> {
-	await page.waitForTimeout(150);
-	await page
-		.waitForFunction(() => !document.querySelector(".ui-loading-bar"), undefined, {
-			timeout: 5_000,
-		})
-		.catch(() => undefined);
-	await page.waitForTimeout(150);
 }
 
 async function collectInternalLinks(page: Page, currentSpaceId: string): Promise<InternalLink[]> {

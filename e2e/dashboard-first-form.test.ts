@@ -1,19 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { getBackendUrl, getFrontendUrl, waitForServers } from "./lib/client.ts";
-
-async function settleUiLoading(page: Page): Promise<void> {
-	await page.waitForTimeout(150);
-	await page
-		.waitForFunction(
-			() => !document.querySelector(".ui-loading-bar"),
-			undefined,
-			{
-				timeout: 5_000,
-			},
-		)
-		.catch(() => undefined);
-	await page.waitForTimeout(150);
-}
 
 test.describe("Dashboard starter-entry onboarding", () => {
 	test.beforeAll(async ({ request }) => {
@@ -44,7 +30,6 @@ test.describe("Dashboard starter-entry onboarding", () => {
 			waitUntil: "domcontentloaded",
 		});
 		await expect(page.locator("body")).toBeVisible();
-		await settleUiLoading(page);
 
 		await expect(
 			page.getByRole("button", { name: "Entry", exact: true }),

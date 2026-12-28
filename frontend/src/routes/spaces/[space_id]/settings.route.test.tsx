@@ -472,7 +472,6 @@ describe("SpaceSettingsRoute", () => {
       );
       expect(node.closest("tr")).toBeNull();
     }
-    expect(container.querySelector(".membersSecondary")).toBeNull();
     expect(screen.getByText("invited")).toBeInTheDocument();
     // Exact IDs live in the advanced disclosure only.
     expect(screen.getByText("principal-2").closest("details")).not.toBeNull();
@@ -706,8 +705,6 @@ describe("SpaceSettingsRoute", () => {
     // Row + advanced disclosure.
     expect(untitled).toHaveLength(2);
 
-    // No duplicate: the row shows the fallback name, no secondary code.
-    expect(container.querySelector(".membersSecondary")).toBeNull();
     // The exact ID stays available in the advanced disclosure.
     const idNode = screen.getByText("principal-9");
     expect(idNode.closest("details")).not.toBeNull();

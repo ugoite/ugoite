@@ -44,14 +44,13 @@ features:
     targets:
       form-dialog-surface: frontend/src/components/create-dialogs.tsx
   FEAT-UX-010:
-    description: Use the shared close icon button to dismiss Space History detail and FormTable error alerts, preserving
-      accessible names and their existing focus and error behavior.
+    description: Use the shared close icon button to dismiss Space History detail while preserving its accessible name
+      and focus behavior.
     targets:
-      form-table-error: frontend/src/components/FormTable.tsx
       history-detail-dialog: frontend/src/routes/spaces/[space_id]/history.tsx
       shared-icon-button: frontend/src/components/IconButton.tsx
   FEAT-UX-011:
-    description: Use shared localized icon-only chevron controls for paged results while preserving FormTable and
+    description: Use shared localized icon-only chevron controls for paged results while preserving EntryBrowser and
       Space History cursor ownership and loading state.
     targets:
       shared-pagination: frontend/src/components/ResultPagination.tsx

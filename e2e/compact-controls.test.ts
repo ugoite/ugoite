@@ -4,9 +4,7 @@ import {
   type Locator,
   type Page,
   test,
-  type TestInfo,
 } from "@playwright/test";
-import { promises as fs } from "node:fs";
 import {
   ensureDefaultForm,
   getBackendUrl,
@@ -28,23 +26,11 @@ type Surface = {
   layout: "screen-head" | "entry-detail";
   backName: string;
 };
-type EvidenceResult = {
-  source_sha: string;
-  selector: string;
-  surface: string;
-  viewport: "390px" | "320px-effective@200%";
-  locale: string;
-  result: "passed";
-  artifact: string;
-  action_controls_count: number;
-  evidence_gap: string;
-};
-
 const viewports = [
-  { id: "390px", width: 390 },
+  { width: 390 },
   // Ugoite's existing responsive E2E convention uses a 320 CSS-pixel
   // viewport as the effective-width proxy for a 320px display at 200% zoom.
-  { id: "320px-effective@200%", width: 320 },
+  { width: 320 },
 ] as const;
 
 const surfaces: Surface[] = [
@@ -104,9 +90,6 @@ const surfaces: Surface[] = [
     path: (s) => `/spaces/${s.spaceId}/test-connection`,
   },
 ];
-
-const evidenceGap =
-  "Manual VoiceOver/NVDA reading-order and announcement evidence is unverified; automated accessible-name and keyboard-focus checks passed.";
 
 let seed: CompactControlSeed;
 let sqlCreated = false;
@@ -375,10 +358,9 @@ async function assertCompactHeader(
   }
 
   await focusBackLinkWithKeyboard(page, backLink);
-  return geometry.controls.length;
 }
 
-test.describe("compact BackLink header evidence", () => {
+test.describe("compact BackLink headers", () => {
   test.beforeAll(async ({ request }) => {
     test.setTimeout(180_000);
     seed = await seedCompactControlSurfaces(request);
@@ -400,17 +382,8 @@ test.describe("compact BackLink header evidence", () => {
 
   test(
     "REQ-UX-NAV-001: keeps nested compact headers visible and keyboard reachable",
-    async ({ page }, testInfo: TestInfo) => {
+    async ({ page }) => {
       test.setTimeout(180_000);
-      const sourceSha = process.env.UGOITE_SOURCE_SHA ??
-        process.env.GITHUB_SHA ??
-        "local-unreported";
-      const evidencePath = testInfo.outputPath(
-        "compact-controls-evidence.json",
-      );
-      const evidence: EvidenceResult[] = [];
-      await fs.mkdir(testInfo.outputDir, { recursive: true });
-
       for (const viewport of viewports) {
         await page.setViewportSize({ width: viewport.width, height: 844 });
         for (const surface of surfaces) {
@@ -421,50 +394,13 @@ test.describe("compact BackLink header evidence", () => {
             .toBeVisible({
               timeout: 15_000,
             });
-          const actionCount = await assertCompactHeader(
+          await assertCompactHeader(
             page,
             surface,
             viewport.width,
           );
-          const selectors = selectorsForSurface(surface);
-          const artifact = `${surface.id}-${viewport.id}.png`;
-          await page.screenshot({
-            path: testInfo.outputPath(artifact),
-            fullPage: false,
-          });
-          evidence.push({
-            source_sha: sourceSha,
-            selector: selectors.back,
-            surface: surface.id,
-            viewport: viewport.id,
-            locale: await page.locator("html").getAttribute("lang") ??
-              "unknown",
-            result: "passed",
-            artifact,
-            action_controls_count: actionCount,
-            evidence_gap: evidenceGap,
-          });
-          await fs.writeFile(
-            evidencePath,
-            `${
-              JSON.stringify(
-                {
-                  source_sha: sourceSha,
-                  results: evidence,
-                },
-                null,
-                2,
-              )
-            }\n`,
-          );
         }
       }
-
-      await testInfo.attach("compact-controls-evidence", {
-        path: evidencePath,
-        contentType: "application/json",
-      });
-      expect(evidence).toHaveLength(surfaces.length * viewports.length);
     },
   );
 

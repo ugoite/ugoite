@@ -10,7 +10,6 @@ const FORBIDDEN_SYMBOLS = [
 const COMPATIBILITY_MODULES = new Set([
   "frontend/src/lib/entry-input.ts",
   "frontend/src/lib/markdown.ts",
-  "frontend/src/components/FormTable.tsx",
 ]);
 
 function symbolPattern(symbol: string): RegExp {

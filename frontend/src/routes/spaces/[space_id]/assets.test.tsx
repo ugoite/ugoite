@@ -64,7 +64,6 @@ describe("/spaces/:space_id/assets", () => {
     expect(screen.getByText(/application\/pdf/)).toBeInTheDocument();
     // RowList rows: full-row activation, no raw IDs in rows.
     expect(container.querySelector(".rowList")).toBeInTheDocument();
-    expect(container.querySelector(".spaceAssetRow")).toBeNull();
     expect(screen.queryByText("01900000-0000-7000-8000-000000000001"))
       .toBeNull();
   });

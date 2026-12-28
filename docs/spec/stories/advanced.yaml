@@ -59,7 +59,7 @@ stories:
   related_apis:
   - rest: PUT /spaces/{space_id}/entries/{entry_id}
   - rest: POST /spaces/{space_id}/entries
-  requirements:
-  - REQ-FE-030
-  - REQ-FE-031
-  status: implemented
+  requirements: []
+  status: planned
+  implementation_notes: Current Form-scoped routes use EntryBrowser and EntryDetailPane. Spreadsheet grid editing,
+    rectangular range copy, and quick add are not part of the shipped browser experience.

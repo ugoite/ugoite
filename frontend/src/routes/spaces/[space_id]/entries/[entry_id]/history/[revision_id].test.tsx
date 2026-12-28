@@ -94,13 +94,7 @@ describe("entry revision review route", () => {
     expect(await screen.findByText("Original")).toBeInTheDocument();
     expect(container.querySelector("input, textarea, select")).toBeNull();
 
-    // No two-column compare, no raw dump, no heavy metadata.
-    expect(
-      container.querySelector(".ui-entry-history-section"),
-    ).not.toBeInTheDocument();
-    expect(
-      container.querySelector(".ui-entry-history-divider"),
-    ).not.toBeInTheDocument();
+    // No raw dump or heavy metadata.
     expect(container.querySelector("pre.code")).not.toBeInTheDocument();
     expect(container.querySelector(".ui-card")).not.toBeInTheDocument();
     expect(screen.queryByText("Current value")).not.toBeInTheDocument();

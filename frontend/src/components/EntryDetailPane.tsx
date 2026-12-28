@@ -171,7 +171,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   const [draftTags, setDraftTags] = createSignal<string[]>([]);
   const [isDirty, setIsDirty] = createSignal(false);
   const [isSaving, setIsSaving] = createSignal(false);
-  // Transient save confirmation for the detail view (PR4): the permanent
+  // Transient save confirmation for the detail view: the permanent
   // saved chip is gone; success surfaces once as a toast announcement and
   // then clears. The create flow keeps its inline save area instead.
   const [saveNotice, setSaveNotice] = createSignal<string | null>(null);
@@ -1846,7 +1846,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
             <Show when={!isCreateMode()}>
               {
                 /*
-                Single one-line action bar (PR4): save rides with
+                A single action bar: save rides with
                 history/info/delete instead of a separate header save area.
                 Save is filled/strong only when dirty and unblocked, weak and
                 disabled when clean. The permanent saved chip is gone; success
@@ -1857,9 +1857,8 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                 label={t("entryDetail.actionBarLabel")}
                 presentation="icon-label"
                 class="ui-entry-action-bar"
-                items={[
+                actions={[
                   {
-                    key: "save",
                     label: t("entryDetail.save"),
                     accessibleName: t("entryDetail.save"),
                     icon: "save",
@@ -1873,7 +1872,6 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     },
                   },
                   {
-                    key: "history",
                     label: t("entryDetail.action.historyShort"),
                     accessibleName: t("entryDetail.history"),
                     icon: "history",
@@ -1886,7 +1884,6 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     }/history`,
                   },
                   {
-                    key: "info",
                     label: t("entryDetail.action.infoShort"),
                     accessibleName: t("entryDetail.info"),
                     icon: "info",
@@ -1899,7 +1896,6 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     }/info`,
                   },
                   {
-                    key: "delete",
                     label: t("entryDetail.action.deleteShort"),
                     accessibleName: t("entryDetail.delete"),
                     icon: "trash",
@@ -1909,7 +1905,6 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                   },
                   ...(savedToolPackage()
                     ? [{
-                      key: "tool",
                       label: t("entryDetail.action.toolShort"),
                       accessibleName: t("entryDetail.openTool"),
                       icon: "play" as const,
@@ -1940,9 +1935,8 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
               <ActionIconBar
                 label={t("entryDetail.actionBarLabel")}
                 class="ui-entry-action-bar"
-                items={[
+                actions={[
                   {
-                    key: "save",
                     label: t("entryDetail.save"),
                     accessibleName: t("entryDetail.save"),
                     icon: "save",

@@ -10,7 +10,6 @@ describe("ActionIconBar", () => {
       <ActionIconBar
         actions={[
           {
-            id: "refresh",
             icon: "refresh",
             label: "Refresh",
             accessibleName: "Refresh entry",
@@ -34,14 +33,12 @@ describe("ActionIconBar", () => {
         presentation="icon-only"
         actions={[
           {
-            id: "history",
             icon: "history",
             label: "History",
             accessibleName: "History and recovery",
             href: "/history",
           },
           {
-            id: "refresh",
             icon: "refresh",
             label: "Refresh",
             accessibleName: "Refresh entry",
@@ -51,7 +48,8 @@ describe("ActionIconBar", () => {
       />
     ));
 
-    expect(container.querySelector(".actionbar--icon-only")).toBeInTheDocument();
+    expect(container.querySelector(".actionbar--icon-only"))
+      .toBeInTheDocument();
     const history = screen.getByRole("link", { name: "History and recovery" });
     expect(history).toHaveAttribute("title", "History and recovery");
     expect(history.querySelector(".toolLabel")).toHaveTextContent("History");
@@ -70,9 +68,8 @@ describe("ActionIconBar", () => {
         label="Entry actions"
         presentation="icon-label"
         actions={[
-          { id: "save", icon: "save", label: "Save" },
+          { icon: "save", label: "Save" },
           {
-            id: "history",
             icon: "history",
             label: "History",
             accessibleName: "History and recovery",
@@ -80,7 +77,6 @@ describe("ActionIconBar", () => {
             href: "/history",
           },
           {
-            id: "info",
             icon: "info",
             label: "Info",
             accessibleName: "Entry info",
@@ -88,7 +84,6 @@ describe("ActionIconBar", () => {
             href: "/info",
           },
           {
-            id: "delete",
             icon: "trash",
             label: "Delete",
             danger: true,
@@ -120,10 +115,10 @@ describe("ActionIconBar", () => {
       <ActionIconBar
         label="Entry actions"
         actions={[
-          { id: "refresh", icon: "refresh", label: "更新", onClick: onRefresh },
-          { id: "history", icon: "history", label: "履歴", href: "/history" },
-          { id: "info", icon: "info", label: "情報" },
-          { id: "delete", icon: "trash", label: "削除", danger: true },
+          { icon: "refresh", label: "更新", onClick: onRefresh },
+          { icon: "history", label: "履歴", href: "/history" },
+          { icon: "info", label: "情報" },
+          { icon: "trash", label: "削除", danger: true },
         ]}
       />
     ));
@@ -149,8 +144,8 @@ describe("ActionIconBar", () => {
       <ActionIconBar
         label="Entry actions"
         actions={[
-          { id: "missing", icon: "history", label: "履歴", href: "/history", disabled: true },
-          { id: "delete", icon: "trash", label: "削除", onClick: () => {} },
+          { icon: "history", label: "履歴", href: "/history", disabled: true },
+          { icon: "trash", label: "削除", onClick: () => {} },
         ]}
       />
     ));
@@ -163,7 +158,7 @@ describe("ActionIconBar", () => {
     render(() => (
       <ActionIconBar
         actions={[
-          { id: "delete", icon: "trash", label: "削除", disabled: true },
+          { icon: "trash", label: "削除", disabled: true },
         ]}
       />
     ));
@@ -176,7 +171,7 @@ describe("ActionIconBar", () => {
   it("keeps the interactive child as the accessible name owner", () => {
     const { container } = render(() => (
       <ActionIconBar
-        actions={[{ id: "info", icon: "info", label: "情報" }]}
+        actions={[{ icon: "info", label: "情報" }]}
       />
     ));
 
@@ -191,8 +186,8 @@ describe("ActionIconBar", () => {
       <ActionIconBar
         label="エントリー操作"
         actions={[
-          { id: "refresh", icon: "refresh", label: "更新" },
-          { id: "history", icon: "history", label: "履歴", href: "/history" },
+          { icon: "refresh", label: "更新" },
+          { icon: "history", label: "履歴", href: "/history" },
         ]}
       />
     ));

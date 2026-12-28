@@ -161,8 +161,6 @@ describe("v5 SpaceShell", () => {
       ".mobileSpaceSelect select",
     ) as HTMLSelectElement;
 
-    expect(container.querySelector(".loadingBar")).toBeNull();
-    expect(container.querySelector(".ui-loading-bar")).toBeNull();
     expect(
       within(mobileSelect).getByRole("option", {
         name: "Loading spaces...",
@@ -244,7 +242,7 @@ describe("v5 SpaceShell", () => {
     fireEvent.click(utility);
     expect(screen.getByLabelText("Model API key")).toHaveValue("test-key");
   });
-  it("keeps one clear mobile navigation owner and a visible Space switcher", () => {
+  it("keeps the Space switcher and named utility actions in the top bar", () => {
     const { container } = render(() => (
       <SpaceShell spaceId="my-space-uid" activeNavigation="home">
         <p>Content</p>
@@ -257,13 +255,10 @@ describe("v5 SpaceShell", () => {
     expect(assistant).toBeInTheDocument();
     expect(assistant).toHaveAttribute("aria-label", "Konase");
     expect(assistant!.querySelector("svg")).toBeInTheDocument();
-    expect(assistant!.querySelector(".assistantDot")).toBeNull();
     expect(topbar!.querySelector(".mobileSpaceSelect select")).toHaveAttribute(
       "aria-label",
       "Space",
     );
-    expect(topbar!.querySelector(".mobileMenu")).toBeNull();
-    expect(container.querySelector(".mobileDrawer")).toBeNull();
     const visibleKonase = [...topbar!.querySelectorAll("span")].filter(
       (el) =>
         !el.classList.contains("ui-sr-only") &&
@@ -274,15 +269,6 @@ describe("v5 SpaceShell", () => {
     expect(
       screen.getByRole("button", { name: "Account" }),
     ).toBeInTheDocument();
-  });
-  it("does not render a decorative topbar overflow control", () => {
-    const { container } = render(() => (
-      <SpaceShell spaceId="my-space-uid" activeNavigation="home">
-        <p>Content</p>
-      </SpaceShell>
-    ));
-
-    expect(container.querySelector(".topbarMore")).toBeNull();
   });
   it("keeps More destinations in a bounded popover above the bottom bar", () => {
     const { container } = render(() => (
@@ -325,8 +311,8 @@ describe("v5 SpaceShell", () => {
     expect(screen.getAllByRole("link", { name: "フォーム" }).length)
       .toBeGreaterThan(0);
   });
-  it("keeps shell and children mounted without a global loading bar", () => {
-    const { container } = render(() => (
+  it("keeps shell and children mounted", () => {
+    render(() => (
       <SpaceShell spaceId="my-space-uid" activeNavigation="home">
         <p>Child content</p>
       </SpaceShell>
@@ -334,8 +320,6 @@ describe("v5 SpaceShell", () => {
     expect(screen.getByText("Child content")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Home" })[0])
       .toBeInTheDocument();
-    expect(container.querySelector(".loadingBar")).toBeNull();
-    expect(container.querySelector(".ui-loading-bar")).toBeNull();
   });
   it("keeps the route space selected when the route changes", () => {
     const [spaceId, setSpaceId] = createSignal("my-space-uid");

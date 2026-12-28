@@ -18,16 +18,6 @@ import {
 } from "./lib/client.ts";
 import { expectNoObjectCoercion } from "./lib/ui-safety.ts";
 
-async function settleUiLoading(page: Page): Promise<void> {
-	await page.waitForTimeout(150);
-	await page
-		.waitForFunction(() => !document.querySelector(".ui-loading-bar"), undefined, {
-			timeout: 5_000,
-		})
-		.catch(() => undefined);
-	await page.waitForTimeout(150);
-}
-
 test.describe("Entries CRUD", () => {
 	let spaceId = "";
 
@@ -260,7 +250,6 @@ test.describe("Entries CRUD", () => {
 			},
 		);
 		await expect(page.locator("body")).toBeVisible();
-		await settleUiLoading(page);
 
 		await expect(page.getByRole("button", { name: "+ Entry" })).toBeEnabled();
 		await expect(
@@ -342,7 +331,6 @@ test.describe("Entries CRUD", () => {
 			),
 			{ waitUntil: "domcontentloaded" },
 		);
-		await settleUiLoading(page);
 		// Title-less structured create: no title input is rendered.
 		await expect(page.getByLabel("Title")).toHaveCount(0);
 		await page.getByLabel("test number").fill("0");
@@ -484,7 +472,6 @@ test.describe("Entries CRUD", () => {
 			},
 		);
 		await expect(page.locator("body")).toBeVisible();
-		await settleUiLoading(page);
 		await page.waitForLoadState("networkidle");
 
 		const newEntryButton = page.getByRole("button", { name: "+ Entry" });
@@ -903,11 +890,9 @@ test.describe("Entries CRUD", () => {
 
 		await page.goto(`/spaces/${spaceId}/entries/${created.id}`);
 		await page.waitForLoadState("networkidle");
-		await settleUiLoading(page);
 		// The simplified detail view offers no preview tab; raw markup stays
 		// inside editable controls and is never rendered as HTML.
 		await expect(page.getByRole("tab", { name: "Preview" })).toHaveCount(0);
-		await expect(page.locator(".ui-entry-mode-tabs")).toHaveCount(0);
 		await expect(page.locator(".ui-entry-main img")).toHaveCount(0);
 		await expect(
 			page.locator(".ui-entry-form-body textarea").first(),

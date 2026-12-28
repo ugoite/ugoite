@@ -33,11 +33,6 @@ features:
       public-index-route: frontend/src/routes/index.tsx#symbol=IndexRoute
       public-locale-store: frontend/src/lib/preferences-store.ts#symbol=initializePortablePreferencesForPath
       search-bar: frontend/src/components/SearchBar.tsx#symbol=SearchBar
-  FEAT-FE-005:
-    description: Connect the Form grid's canonical EntryQuery search, sorting, filtering, CSV export, Add Row flow,
-      and inline editing behavior to exact frontend verification evidence.
-    targets:
-      form-table: frontend/src/components/FormTable.tsx#symbol=FormTable
   FEAT-FE-011:
     description: Connect Material Design 3 semantic color roles, shared surface-token enforcement, and operating-system
       color mode to exact frontend implementation and verification evidence.
