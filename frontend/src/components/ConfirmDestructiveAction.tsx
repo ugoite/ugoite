@@ -1,4 +1,4 @@
-import { createUniqueId, type JSX, Show } from "solid-js";
+import { createEffect, createUniqueId, type JSX, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { handleDialogKeyDown, useDialogFocus } from "~/components/dialog-focus";
@@ -53,6 +53,26 @@ export function ConfirmDestructiveAction(
     props.onClose();
   };
 
+  // While pending, both actions disable and a focused button would drop
+  // focus to the page behind the modal. Keep focus on the dialog itself,
+  // then restore the safe action if the pending request settles open.
+  let wasBusy = false;
+  createEffect(() => {
+    const pending = busy();
+    if (pending && props.open) {
+      const active = document.activeElement;
+      const activeDisabled = active instanceof HTMLButtonElement &&
+        active.disabled;
+      if (!active || activeDisabled || !dialogRef?.contains(active)) {
+        dialogRef?.focus();
+      }
+    }
+    if (wasBusy && !pending && props.open) {
+      cancelRef?.focus();
+    }
+    wasBusy = pending;
+  });
+
   // Cancel is the default: focus lands on the safe action first.
   useDialogFocus(() => props.open, {
     dialog: () => dialogRef,
@@ -75,6 +95,7 @@ export function ConfirmDestructiveAction(
         >
           <div
             ref={dialogRef}
+            tabindex={-1}
             class="ui-dialog ui-confirm-destructive-dialog"
             role="dialog"
             aria-modal="true"

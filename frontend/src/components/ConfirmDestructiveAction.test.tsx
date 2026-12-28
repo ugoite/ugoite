@@ -151,4 +151,39 @@ describe("ConfirmDestructiveAction", () => {
       "Failed to delete the entry.",
     );
   });
+
+  it("keeps focus in the dialog while busy and restores Cancel after failure", async () => {
+    const [busy, setBusy] = createSignal(false);
+    const [error, setError] = createSignal<string | null>(null);
+    render(() => (
+      <div id="app">
+        <ConfirmDestructiveAction
+          open
+          title="Delete this entry?"
+          body="Are you sure you want to delete this entry?"
+          confirmLabel="Delete entry"
+          busy={busy()}
+          error={error()}
+          onConfirm={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </div>
+    ));
+    const dialog = screen.getByRole("dialog");
+    const confirm = screen.getByRole("button", { name: "Delete entry" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
+    );
+    confirm.focus();
+    expect(confirm).toHaveFocus();
+
+    setBusy(true);
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    setError("Failed to delete the entry.");
+    setBusy(false);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
+    );
+  });
 });
