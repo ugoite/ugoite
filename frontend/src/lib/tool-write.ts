@@ -62,9 +62,11 @@ export class ToolWriteOutcomeUnknownError extends Error {
   }
 }
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+// Mirror the Rust domain ID contract (ugoite-domain id.rs): bare Uuids in
+// any version/variant, and identifiers of 1-128 ASCII letters, digits,
+// '-' or '_' (a leading '-'/'_' is valid).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ENTRY_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);

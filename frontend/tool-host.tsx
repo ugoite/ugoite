@@ -15,8 +15,9 @@ type ToolLaunch = {
   draftPreview: boolean;
 };
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Mirror the Rust domain ID contract: FormId/RevisionId are bare Uuids, so
+// any parseable hyphenated UUID is valid regardless of version/variant bits.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROOT_DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

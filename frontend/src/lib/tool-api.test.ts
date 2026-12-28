@@ -141,4 +141,55 @@ describe("validateToolAccessScope", () => {
       })
     ).toThrow(/exceeds its read grant/i);
   });
+
+  it("accepts every ID the domain contract accepts", () => {
+    const nilFormId = "00000000-0000-0000-0000-000000000000";
+    const oddVersionFormId = "11111111-1111-f111-0111-111111111111";
+    const boundaryEntryIds = ["-leading", "_leading", "a".repeat(128)];
+    for (const boundaryFormId of [nilFormId, oddVersionFormId]) {
+      expect(validateToolAccessScope({
+        kind: "restricted",
+        forms: {
+          [boundaryFormId]: {
+            read: { kind: "only", entry_ids: boundaryEntryIds },
+            create: false,
+            update: { kind: "none" },
+          },
+        },
+      })).toEqual({
+        kind: "restricted",
+        forms: {
+          [boundaryFormId]: {
+            read: { kind: "only", entry_ids: boundaryEntryIds },
+            create: false,
+            update: { kind: "none" },
+          },
+        },
+      });
+    }
+    expect(() =>
+      validateToolAccessScope({
+        kind: "restricted",
+        forms: {
+          [formId]: {
+            read: { kind: "only", entry_ids: ["a".repeat(129)] },
+            create: false,
+            update: { kind: "none" },
+          },
+        },
+      })
+    ).toThrow(/Entry ID/i);
+    expect(() =>
+      validateToolAccessScope({
+        kind: "restricted",
+        forms: {
+          "not-a-uuid": {
+            read: { kind: "none" },
+            create: false,
+            update: { kind: "none" },
+          },
+        },
+      })
+    ).toThrow(/Form ID/i);
+  });
 });
