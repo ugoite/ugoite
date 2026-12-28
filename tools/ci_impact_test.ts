@@ -1,5 +1,10 @@
 import { assertEquals } from "@std/assert/equals";
-import { classifyPaths, makeImpactReport } from "./ci-impact.ts";
+import {
+  classifyPaths,
+  makeImpactReport,
+  MAX_STEP_SUMMARY_BYTES,
+  summaryMarkdown,
+} from "./ci-impact.ts";
 
 const baseSha = "a".repeat(40);
 const headSha = "b".repeat(40);
@@ -687,4 +692,19 @@ Deno.test("dependency and toolchain paths retain their required CI lanes", () =>
       );
     }
   }
+});
+
+Deno.test("CI impact step summary stays below GitHub's size limit", () => {
+  const report = makeImpactReport({
+    event: "x".repeat(MAX_STEP_SUMMARY_BYTES + 1),
+    baseSha,
+    headSha,
+    paths: ["docs/guide.md"],
+  });
+  const summary = summaryMarkdown(report);
+  assertEquals(
+    new TextEncoder().encode(summary).byteLength <= MAX_STEP_SUMMARY_BYTES,
+    true,
+  );
+  assertEquals(summary.includes("Summary truncated"), true);
 });

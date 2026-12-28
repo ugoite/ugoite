@@ -322,6 +322,31 @@ async function resolveCommit(reference: string): Promise<string> {
   return new TextDecoder().decode(output.stdout).trim();
 }
 
+/** GitHub rejects step summaries over 1 MiB; stay below it with margin. */
+export const MAX_STEP_SUMMARY_BYTES = 900_000;
+
+const SUMMARY_TRUNCATION_NOTE =
+  "\n\n_Summary truncated to fit GitHub's 1 MiB step-summary limit; the full report is uploaded as a workflow artifact._\n";
+
+export function summaryMarkdown(report: ImpactReport): string {
+  const rendered = markdown(report);
+  const encoder = new TextEncoder();
+  if (encoder.encode(rendered).byteLength <= MAX_STEP_SUMMARY_BYTES) {
+    return rendered;
+  }
+  const budget = MAX_STEP_SUMMARY_BYTES -
+    encoder.encode(SUMMARY_TRUNCATION_NOTE).byteLength;
+  let end = 0;
+  let bytes = 0;
+  for (const char of rendered) {
+    const charBytes = encoder.encode(char).byteLength;
+    if (bytes + charBytes > budget) break;
+    bytes += charBytes;
+    end += char.length;
+  }
+  return `${rendered.slice(0, end)}${SUMMARY_TRUNCATION_NOTE}`;
+}
+
 function markdown(report: ImpactReport): string {
   const categories = Object.entries(report.categories)
     .filter(([, enabled]) => enabled)
@@ -390,9 +415,13 @@ export async function runImpactCli(args = Deno.args): Promise<ImpactReport> {
   }
   const summaryPath = Deno.env.get("GITHUB_STEP_SUMMARY");
   if (summaryPath) {
-    await Deno.writeTextFile(summaryPath, `${markdown(report)}\n`, {
+    await Deno.writeTextFile(summaryPath, `${summaryMarkdown(report)}\n`, {
       append: true,
     });
+  }
+  const reportPath = Deno.env.get("CI_IMPACT_REPORT_PATH");
+  if (reportPath) {
+    await Deno.writeTextFile(reportPath, `${json}\n`);
   }
   console.log(json);
   return report;
