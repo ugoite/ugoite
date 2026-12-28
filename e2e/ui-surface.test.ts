@@ -5,10 +5,10 @@ import {
   waitForServers,
 } from "./lib/client.ts";
 
-async function navigationLinkContrastRatios(
-  navigation: Locator,
+async function linkContrastRatios(
+  links: Locator,
 ): Promise<Array<{ label: string; ratio: number }>> {
-  return await navigation.getByRole("link").evaluateAll((links) => {
+  return await links.evaluateAll((elements) => {
     const parseColor = (value: string) => {
       const channels = value.match(/[\d.]+/g)?.map(Number);
       if (!channels || channels.length < 3) return null;
@@ -33,7 +33,7 @@ async function navigationLinkContrastRatios(
       return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
     };
 
-    return links.map((link) => {
+    return elements.map((link) => {
       const foreground = parseColor(getComputedStyle(link).color);
       if (!foreground) {
         throw new Error("Navigation link has an unsupported text color");
@@ -49,17 +49,37 @@ async function navigationLinkContrastRatios(
         );
         if (background && background.alpha > 0) backgrounds.push(background);
       }
-      let background = { red: 255, green: 255, blue: 255, alpha: 1 };
+      let background: ReturnType<typeof parseColor> = null;
       for (const layer of backgrounds.reverse()) {
+        if (!background) {
+          if (layer.alpha === 1) background = { ...layer, alpha: 1 };
+          continue;
+        }
         background = {
-          red: layer.red * layer.alpha + background.red * (1 - layer.alpha),
+          red: layer.red * layer.alpha +
+            background.red * (1 - layer.alpha),
           green: layer.green * layer.alpha +
             background.green * (1 - layer.alpha),
-          blue: layer.blue * layer.alpha + background.blue * (1 - layer.alpha),
+          blue: layer.blue * layer.alpha +
+            background.blue * (1 - layer.alpha),
           alpha: 1,
         };
       }
-      const values = [luminance(foreground), luminance(background)].sort(
+      if (!background) {
+        throw new Error("Navigation link has no opaque background ancestor");
+      }
+      const effectiveForeground = {
+        red: foreground.red * foreground.alpha +
+          background.red * (1 - foreground.alpha),
+        green: foreground.green * foreground.alpha +
+          background.green * (1 - foreground.alpha),
+        blue: foreground.blue * foreground.alpha +
+          background.blue * (1 - foreground.alpha),
+      };
+      const values = [
+        luminance(effectiveForeground),
+        luminance(background),
+      ].sort(
         (left, right) => right - left,
       );
       return {
@@ -122,20 +142,46 @@ test.describe("Fixed surface palette", () => {
       "data-color-mode",
       "dark",
     );
-    const navigation = page.getByRole("navigation", { name: "Search" });
+    const navigation = page.getByRole("navigation", {
+      name: "Space navigation",
+    });
     await expect(navigation).toBeVisible();
-    const contrastRatios = await navigationLinkContrastRatios(navigation);
+    for (
+      const [name, destination] of [
+        ["Home", "dashboard"],
+        ["Assets", "assets"],
+        ["Forms", "forms"],
+        ["Search", "search"],
+        ["History", "history"],
+        ["Settings", "settings"],
+      ] as const
+    ) {
+      await expect(navigation.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        "/spaces/" + spaceId + "/" + destination,
+      );
+    }
+    const contrastRatios = await linkContrastRatios(
+      navigation.getByRole("link"),
+    );
     expect(contrastRatios.length).toBeGreaterThan(0);
     for (const { label, ratio } of contrastRatios) {
-      expect(ratio, `${label} foreground contrast in dark Search navigation`)
+      expect(ratio, label + " foreground contrast in dark Space navigation")
         .toBeGreaterThanOrEqual(4.5);
+    }
+    const savedQueries = page.getByRole("link", {
+      name: "Open saved queries",
+    });
+    await expect(savedQueries).toHaveAttribute(
+      "href",
+      "/spaces/" + spaceId + "/sql",
+    );
+    for (const { label, ratio } of await linkContrastRatios(savedQueries)) {
+      expect(ratio, label + " icon contrast in dark Search toolbar")
+        .toBeGreaterThanOrEqual(3);
     }
     await expect(page.getByLabel("Search keywords")).toBeVisible();
     await expect(page.getByRole("button", { name: "Search entries" }))
       .toBeVisible();
-    await expect(navigation.getByRole("link", { name: "Files" }))
-      .toHaveAttribute("href", `/spaces/${spaceId}/assets`);
-    await expect(navigation.getByRole("link", { name: "Saved" }))
-      .toHaveAttribute("href", `/spaces/${spaceId}/sql`);
   });
 });
