@@ -42,6 +42,14 @@ describe("/setup continuation", () => {
   it("keeps the protected route after setup strengthening", async () => {
     render(() => <SetupRoute />);
 
+    expect(screen.getByLabelText("Setup secret")).toHaveAttribute(
+      "type",
+      "password",
+    );
+    expect(screen.getByLabelText("Setup secret")).toHaveAttribute(
+      "autocomplete",
+      "off",
+    );
     fireEvent.input(screen.getByLabelText("Setup secret"), {
       target: { value: "setup-secret" },
     });

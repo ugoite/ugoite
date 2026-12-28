@@ -22,6 +22,7 @@ components:
         value: user-provided
         required: true
         input_presentation: monospace
+        autocomplete: off
       factors:
         order: [recovery-code, authenticator-code]
         fields:
@@ -29,6 +30,8 @@ components:
             label: accountRecovery.recoveryCode
             required: true
             input_presentation: monospace
+            autocomplete: off
+            autocapitalize: off
           authenticator-code:
             label: accountRecovery.authenticatorCode
             required: true

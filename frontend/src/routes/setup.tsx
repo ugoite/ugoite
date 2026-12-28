@@ -136,6 +136,7 @@ export default function SetupRoute() {
                 class="ui-input"
                 type="password"
                 autocomplete="off"
+                spellcheck={false}
                 value={secret()}
                 onInput={(event) => setSecret(event.currentTarget.value)}
                 required

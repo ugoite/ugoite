@@ -746,12 +746,14 @@ export function KonasePanel(props: KonasePanelProps) {
         fallback={
           <form class="ui-stack-sm" onSubmit={configure}>
             <p class="ui-muted">{t("konase.credentialsHint")}</p>
-            <label>
-              {t("konase.modelKey")}
+            <label class="ui-field">
+              <span class="ui-label">{t("konase.modelKey")}</span>
               <input
                 type="password"
+                class="ui-input"
                 value={modelApiKey()}
                 autocomplete="off"
+                spellcheck={false}
                 onInput={(event) => setModelApiKey(event.currentTarget.value)}
               />
             </label>

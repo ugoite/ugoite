@@ -47,8 +47,8 @@ export default function RecoverRoute() {
         </h1>
         <Show when={!result()}>
           <form class="ui-stack-sm" onSubmit={submit}>
-            <label class="ui-stack-sm">
-              <span>{t("ownerRecovery.tokenLabel")}</span>
+            <label class="ui-field">
+              <span class="ui-label">{t("ownerRecovery.tokenLabel")}</span>
               <input
                 class="ui-input font-mono"
                 type="password"
@@ -63,6 +63,7 @@ export default function RecoverRoute() {
               type="submit"
               class="ui-button ui-button-primary"
               disabled={busy()}
+              aria-busy={busy() || undefined}
             >
               {busy()
                 ? t("ownerRecovery.continuing")

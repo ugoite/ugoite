@@ -35,6 +35,10 @@ describe("/recover/account", () => {
     fireEvent.input(screen.getByLabelText("Authenticator code"), {
       target: { value: "123456" },
     });
+    expect(screen.getByLabelText("Recovery code")).toHaveAttribute(
+      "autocomplete",
+      "off",
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Register passkey" }),
     );

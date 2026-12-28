@@ -17,6 +17,7 @@ components:
           label: setup.secret
           input: password
           autocomplete: off
+          spellcheck: false
         - id: display-name
           label: setup.displayName
           input: text

@@ -66,6 +66,8 @@ export default function AccountRecoveryRoute() {
               <span class="ui-label">{t("accountRecovery.accountId")}</span>
               <input
                 class="ui-input font-mono"
+                autocomplete="off"
+                spellcheck={false}
                 value={accountId()}
                 onInput={(event) => setAccountId(event.currentTarget.value)}
                 required
@@ -75,6 +77,9 @@ export default function AccountRecoveryRoute() {
               <span class="ui-label">{t("accountRecovery.recoveryCode")}</span>
               <input
                 class="ui-input font-mono"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck={false}
                 value={recoveryCode()}
                 onInput={(event) => setRecoveryCode(event.currentTarget.value)}
                 required
