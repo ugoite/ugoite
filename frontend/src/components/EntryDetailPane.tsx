@@ -1872,6 +1872,15 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     },
                   },
                   {
+                    label: t("entryDetail.action.toolShort"),
+                    accessibleName: t("entryDetail.openTool"),
+                    icon: "play",
+                    class: "ui-entry-tool",
+                    hidden: !savedToolPackage(),
+                    disabled: !savedToolPackage() || isDirty() || isSaving(),
+                    onClick: () => setToolDialogOpen(true),
+                  },
+                  {
                     label: t("entryDetail.action.historyShort"),
                     accessibleName: t("entryDetail.history"),
                     icon: "history",
@@ -1903,16 +1912,6 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     class: "ui-entry-tool ui-entry-tool-danger",
                     onClick: openDeleteConfirm,
                   },
-                  ...(savedToolPackage()
-                    ? [{
-                      label: t("entryDetail.action.toolShort"),
-                      accessibleName: t("entryDetail.openTool"),
-                      icon: "play" as const,
-                      class: "ui-entry-tool",
-                      disabled: isDirty() || isSaving(),
-                      onClick: () => setToolDialogOpen(true),
-                    }]
-                    : []),
                 ]}
               />
               <Show when={isSaving() || saveNotice()}>

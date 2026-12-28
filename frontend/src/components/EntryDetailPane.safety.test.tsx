@@ -148,6 +148,7 @@ describe("EntryDetailPane safety/recovery", () => {
     }
     expect(remove).toHaveClass("tool-danger");
     expect(container.querySelectorAll(".actionbar")).toHaveLength(1);
+    expect(screen.queryByLabelText("Open Tool")).not.toBeInTheDocument();
   });
 
   it("uses the Entry's visible title field and keeps its stable ID hidden", async () => {

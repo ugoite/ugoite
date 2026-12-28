@@ -53,8 +53,9 @@ components:
       description: >-
         Save and Delete keep visible labels. History and Info use named icon-only utility controls.
         A saved Entry whose exact current revision has a `tool_package_profile: 1` Form with one
-        required string field marked `ugoite.tool.package` adds Open Tool; dirty Work disables the
-        saved-revision launch until saved. Delete retains danger styling and confirmation.
+        required string field marked `ugoite.tool.package` adds Open Tool immediately after Save;
+        dirty Work disables the saved-revision launch until saved. Delete retains danger styling and
+        confirmation.
       keyboard_shortcut_scope: Entry editor and associated action bar only; unrelated shell controls do not trigger or consume Save shortcuts.
       actions:
         - id: save
@@ -64,6 +65,12 @@ components:
           keyboard_shortcuts:
             macos: Cmd+S
             other: Ctrl+S
+        - id: open-tool
+          type: button
+          presentation: icon-label
+          visible_when: exact-current-revision-has-a-valid-tool-package-reference
+          source: entry.revision and captured Form profile and definition
+          opens: tool-dialog
         - id: history
           type: link
           presentation: icon-only
@@ -78,12 +85,6 @@ components:
           presentation: icon-label
           danger: true
           confirmation: required
-        - id: open-tool
-          type: button
-          presentation: icon-label
-          visible_when: exact-current-revision-has-a-valid-tool-package-reference
-          source: entry.revision and captured Form profile and definition
-          opens: tool-dialog
       save_status:
         id: entry-save-status
         role: status
