@@ -7,6 +7,8 @@ interface RowListProps {
   label: string;
   /** Reference an existing heading instead of repeating its text. */
   labelledBy?: string;
+  /** Optional scoped visual variant for a particular list surface. */
+  class?: string;
   children: JSX.Element;
 }
 
@@ -20,7 +22,7 @@ interface RowListProps {
 export function RowList(props: RowListProps) {
   return (
     <div
-      class="rowList"
+      class={props.class ? `rowList ${props.class}` : "rowList"}
       role="list"
       aria-label={props.labelledBy ? undefined : props.label}
       aria-labelledby={props.labelledBy}

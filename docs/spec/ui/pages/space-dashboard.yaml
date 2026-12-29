@@ -5,37 +5,54 @@ page:
   title: Space Dashboard
   route: /spaces/{space_id}/dashboard
   implementation: implemented
-  visible_heading: screen-reader-only
+  visible_heading: resolved-space-name-in-hero
 components:
   shared:
     - id: space-shell
       type: persistent-workspace-navigation
       reference: ../components/space-shell.yaml
   body:
-    - id: quick-actions
-      type: primary-action
+    - id: dashboard-hero
+      type: expressive-space-hero
+      identity: authorized-space-name
+      name_source: space.get
+      name_loading_or_failure: keep-heading-space-reserved-without-uid-fallback
+      brand_art:
+        source: Ugoite-mark
+        position: right-desktop
+        decorative: true
+        hidden_below: 900px
+      layout:
+        desktop_min_height: 168px
+        narrow_min_height: 140px
+        desktop_content_gutter: 32px
+        narrow_content_gutter: 16px
+        actions: one-row-from-360px-stack-below-360px
       items:
         - id: create-entry
           type: button
-          label: "New entry"
+          label: dashboard.newEntry
           when: has-creatable-forms
           target_page: space-entry-new
+          order: 1
         - id: create-first-form
           type: button
           label: "Create your first form"
           when: no-creatable-forms
           opens_dialog: create-form-dialog
+          order: 1
         - id: open-tools
           type: link
           label: tool.list.title
           target: /spaces/{space_id}/tools
+          order: 2
     - id: create-form-dialog
       type: dialog
       title: "Create New Form"
       trigger: create-first-form
       outcome: save-form-and-refresh-dashboard
     - id: recent-entries
-      type: list
+      type: grouped-expressive-row-list
       when: at-least-one-recent-entry-exists
       count:
         maximum: 5
@@ -50,4 +67,8 @@ components:
       visible_identifier: none
       route_identity: entry-id
       duplicate_label_policy: retain-distinct-entry-identities
+      group_shape: shared-expressive
+      row_shape: extra-small
+      row_min_height: 72px
+      row_horizontal_padding: 20px
       load_state: [loading, error-with-retry]

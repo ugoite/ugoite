@@ -9,7 +9,7 @@ import {
 import { createMemo, type JSX, Show } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
-import { entryApi, formApi } from "~/lib/ugoite-client";
+import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
 import type { Form } from "~/lib/types";
 import SpaceDashboardRoute from "./dashboard";
 
@@ -39,6 +39,7 @@ vi.mock(
   () => ({
     entryApi: { query: vi.fn() },
     formApi: { list: vi.fn(), listTypes: vi.fn(), create: vi.fn() },
+    spaceApi: { get: vi.fn() },
   }),
 );
 
@@ -50,6 +51,11 @@ describe("v5 space Home", () => {
     vi.mocked(entryApi.query).mockResolvedValue(emptyPage);
     vi.mocked(formApi.list).mockResolvedValue([]);
     vi.mocked(formApi.listTypes).mockResolvedValue([]);
+    vi.mocked(spaceApi.get).mockResolvedValue({
+      space_uid: "space-uid",
+      name: "Example Space",
+      created_at: "2026-01-01T00:00:00Z",
+    });
   });
   it("shows one creation action and omits fake Continue and Pinned sections", async () => {
     vi.mocked(formApi.list).mockResolvedValue([{
@@ -62,6 +68,12 @@ describe("v5 space Home", () => {
     render(() => <SpaceDashboardRoute />);
     expect(await screen.findByRole("heading", { name: "Home" }))
       .toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Example Space",
+      }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Recent" })).not
       .toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Continue" }))
@@ -73,6 +85,10 @@ describe("v5 space Home", () => {
       "href",
       "/spaces/default/tools",
     );
+    const actions = document.querySelector(".dashboardHeroActions")!;
+    expect(actions.children[0]).toHaveClass("dashboardPrimaryAction");
+    expect(actions.children[1]).toHaveClass("dashboardToolAction");
+    expect(document.querySelector(".dashboardHeroArt img")).toBeInTheDocument();
   });
   it("shows the latest query results without dropping distinct Entries", async () => {
     vi.mocked(formApi.list).mockResolvedValue([{
@@ -137,6 +153,9 @@ describe("v5 space Home", () => {
       .closest<HTMLElement>("section");
     expect(recentSection).not.toBeNull();
     const recent = within(recentSection!);
+    expect(recent.getByRole("list", { name: "Recent" })).toHaveClass(
+      "dashboardRecentRows",
+    );
     const recentLinks = recent.getAllByRole("link");
     expect(recentLinks).toHaveLength(5);
     expect(recentLinks.map((link) => link.getAttribute("href"))).toEqual([
@@ -185,6 +204,23 @@ describe("v5 space Home", () => {
         "href",
         "https://ugoite.github.io/ugoite/docs/get-started/quickstart",
       );
+    const actions = document.querySelector(".dashboardHeroActions")!;
+    expect(actions.children[0]).toHaveClass("dashboardPrimaryAction");
+    expect(actions.children[1]).toHaveClass("dashboardToolAction");
+  });
+  it("reserves the hero identity slot and never substitutes the Space ID", async () => {
+    vi.mocked(spaceApi.get).mockRejectedValue(new Error("space unavailable"));
+    const { container } = render(() => <SpaceDashboardRoute />);
+
+    await waitFor(() => {
+      expect(container.querySelector(".dashboardHero"))
+        .toHaveAttribute("aria-busy", "false");
+    });
+    expect(container.querySelector(".dashboardSpaceName"))
+      .toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain("default");
+    expect(screen.getByRole("link", { name: "Tools" })).toBeInTheDocument();
   });
   it("shows a loading state and keeps entry creation disabled until forms are ready", async () => {
     let resolveForms: (

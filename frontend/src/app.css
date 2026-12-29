@@ -4000,6 +4000,182 @@ a.tool {
   color: var(--ink);
 }
 
+/* Space dashboard: an identity-led Expressive hero keeps the two operative
+ * actions adjacent, then groups recent records into one selectable surface. */
+.dashboardHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 136px;
+  align-items: center;
+  gap: 24px;
+  min-height: 168px;
+  padding: 24px 32px;
+  border-radius: var(--ui-shape-expressive-hero);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  animation: ui-expressive-surface-enter var(--ui-motion-long)
+    var(--ui-motion-easing-emphasized-decelerate) both;
+}
+
+.dashboardHeroContent {
+  min-width: 0;
+}
+
+.dashboardSpaceName {
+  min-height: var(--ui-line-title);
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-type-title);
+  font-weight: var(--ui-font-weight-regular);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: var(--ui-line-title);
+}
+
+.dashboardHeroActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dashboardHero .btn {
+  min-width: 0;
+  padding-inline: 14px;
+}
+
+.dashboardPrimaryAction {
+  flex: 0 1 auto;
+}
+
+.dashboardToolAction {
+  flex: 0 0 auto;
+}
+
+.dashboardHeroArt {
+  display: grid;
+  place-items: center;
+}
+
+.dashboardHeroArt > .publicBrandArt {
+  width: 136px;
+  height: 120px;
+  border-radius: var(--ui-shape-expressive);
+  background: var(--md-sys-color-secondary-container);
+}
+
+.dashboardHeroArt .publicBrandArtGraphic {
+  width: 136px;
+  height: 120px;
+}
+
+.dashboardHeroArt .publicBrandMark {
+  width: 48px;
+  height: 72px;
+}
+
+.dashboardRecent {
+  margin-top: 24px;
+}
+
+.dashboardRecent .sectionHead {
+  margin-bottom: 16px;
+}
+
+.rowList.dashboardRecentRows {
+  display: grid;
+  gap: var(--ui-spacing-xs);
+  margin-top: 0;
+  padding: var(--ui-spacing-xs);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ui-shape-expressive);
+  background: var(--md-sys-color-surface-container);
+}
+
+.dashboardRecentRows .rowListItem {
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-shape-extra-small);
+  background: var(--md-sys-color-surface-container-lowest);
+  transition: background-color var(--ui-motion-fast)
+    var(--ui-motion-easing-standard);
+}
+
+.dashboardRecentRows .rowListItem:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.dashboardRecentRows .rowListMain {
+  min-height: 72px;
+  gap: 16px;
+  padding: 12px 20px;
+  border-radius: var(--ui-shape-extra-small);
+}
+
+.dashboardRecentRows .rowListPrimary {
+  gap: 16px;
+  font-size: var(--ui-type-content);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-line-content);
+}
+
+.dashboardRecentRows .rowListPrimary .glyph {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ui-shape-expressive);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.dashboardRecentEntryLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboardRecentRows .rowListChevron {
+  margin-left: 8px;
+}
+
+@media (max-width: 899px) {
+  .dashboardHero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 140px;
+    padding: 24px;
+  }
+
+  .dashboardHeroArt {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .dashboardHero {
+    padding: 20px 16px;
+  }
+
+  .dashboardRecentRows .rowListMain {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+
+  .dashboardRecentRows .rowListPrimary {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 359px) {
+  .dashboardHeroActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dashboardHero .btn {
+    width: 100%;
+  }
+}
+
 @media (max-width: 900px) {
   /* Keep the 48px action target inside the right edge of narrow tables. */
   .entry-browser-table .entry-browser-trailing-cell {
