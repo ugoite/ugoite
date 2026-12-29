@@ -695,16 +695,21 @@ Deno.test("dependency and toolchain paths retain their required CI lanes", () =>
 });
 
 Deno.test("CI impact step summary stays below GitHub's size limit", () => {
+  assertEquals(MAX_STEP_SUMMARY_BYTES < 1_048_576, true);
   const report = makeImpactReport({
-    event: "x".repeat(MAX_STEP_SUMMARY_BYTES + 1),
+    // Multi-byte characters prove the bound counts bytes, not code units.
+    event: "é".repeat(MAX_STEP_SUMMARY_BYTES + 1),
     baseSha,
     headSha,
     paths: ["docs/guide.md"],
   });
   const summary = summaryMarkdown(report);
+  // The caller appends one trailing newline on top of summaryMarkdown.
   assertEquals(
-    new TextEncoder().encode(summary).byteLength <= MAX_STEP_SUMMARY_BYTES,
+    new TextEncoder().encode(summary).byteLength + 1 <=
+      MAX_STEP_SUMMARY_BYTES,
     true,
   );
   assertEquals(summary.includes("Summary truncated"), true);
+  assertEquals(summary.includes("ci-impact-report"), true);
 });

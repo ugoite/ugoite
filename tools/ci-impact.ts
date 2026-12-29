@@ -326,16 +326,17 @@ async function resolveCommit(reference: string): Promise<string> {
 export const MAX_STEP_SUMMARY_BYTES = 900_000;
 
 const SUMMARY_TRUNCATION_NOTE =
-  "\n\n_Summary truncated to fit GitHub's 1 MiB step-summary limit; the full report is uploaded as a workflow artifact._\n";
+  "\n\n_Summary truncated to fit GitHub's 1 MiB step-summary limit; the full report is uploaded as the `ci-impact-report` workflow artifact._\n";
 
 export function summaryMarkdown(report: ImpactReport): string {
   const rendered = markdown(report);
   const encoder = new TextEncoder();
-  if (encoder.encode(rendered).byteLength <= MAX_STEP_SUMMARY_BYTES) {
+  // Reserve one byte for the trailing newline the caller appends.
+  const usable = MAX_STEP_SUMMARY_BYTES - 1;
+  if (encoder.encode(rendered).byteLength <= usable) {
     return rendered;
   }
-  const budget = MAX_STEP_SUMMARY_BYTES -
-    encoder.encode(SUMMARY_TRUNCATION_NOTE).byteLength;
+  const budget = usable - encoder.encode(SUMMARY_TRUNCATION_NOTE).byteLength;
   let end = 0;
   let bytes = 0;
   for (const char of rendered) {
