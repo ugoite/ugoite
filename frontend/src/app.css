@@ -1960,6 +1960,8 @@ textarea:focus,
     background: var(--md-sys-color-surface-container);
     box-shadow: var(--shadow);
     z-index: 45;
+  }
+  .moreMenu[open] .moreMenuItems {
     animation: ui-expressive-enter var(--ui-motion-medium)
       var(--ui-motion-easing-emphasized-decelerate) both;
   }
