@@ -41,7 +41,7 @@ components:
           empty-results-action: clear-query-preserve-form-reset-cursor-refocus-search
         create-entry:
           visible: current-active-membership-actions-includes-create
-          permission-source: space.members.list-actions
+          permission-source: space.members.list-is-current-and-actions
           unresolved-or-failed-permission: hide
       row:
         primary-action: open-entry-detail

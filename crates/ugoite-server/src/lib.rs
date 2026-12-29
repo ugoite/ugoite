@@ -8986,6 +8986,7 @@ async fn list_members(
     Path(space_id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let current_principal_id = principal_for_space(&state, &space_id, &identity).await?;
     let members = Authorizer::new(state.service.operator().clone())
         .with_state_lock(&space_id, |authorization| async move {
             Ok(authorization
@@ -9000,6 +9001,7 @@ async fn list_members(
                                 "principal": principal,
                                 "role": membership.role,
                                 "actions": role_actions(&membership.role),
+                                "is_current": membership.principal_id == current_principal_id,
                                 "created_at": membership.created_at,
                             })
                         })
@@ -13523,7 +13525,7 @@ mod canonical_entry_query_tests {
     use tower::ServiceExt;
 
     #[tokio::test]
-    async fn member_list_returns_canonical_role_actions() -> anyhow::Result<()> {
+    async fn member_list_returns_role_actions_and_marks_current_principal() -> anyhow::Result<()> {
         let state = AppState::new_for_tests("memory://server-member-role-actions")?;
         let owner = Uuid::from_u128(0x2976000);
         let space_id = state
@@ -13550,6 +13552,7 @@ mod canonical_entry_query_tests {
             .and_then(|members| members.first())
             .expect("owner membership should be returned");
         assert_eq!(owner_member["role"], "owner");
+        assert_eq!(owner_member["is_current"], true);
         assert!(owner_member["actions"]
             .as_array()
             .is_some_and(|actions| actions.iter().any(|action| action == "create")));

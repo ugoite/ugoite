@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createStore, reconcile } from "solid-js/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { authApi, entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
+import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
 import type { EntryRevisionContent, Form, SpaceMember } from "~/lib/types";
 import { setLocale } from "~/lib/i18n";
 import SpaceToolsRoute from "./tools";
@@ -78,6 +78,7 @@ const entry = (id: string, preview: string) => ({
 const spaceMember = (
   role: SpaceMember["role"],
   actions: SpaceMember["actions"],
+  isCurrent = true,
 ): SpaceMember => ({
   principal: {
     principal_id: "owner-one",
@@ -88,6 +89,7 @@ const spaceMember = (
   },
   role,
   actions,
+  is_current: isCurrent,
   created_at: "2026-01-01T00:00:00.000Z",
 });
 
@@ -109,10 +111,6 @@ describe("/spaces/:space_id/tools", () => {
     vi.spyOn(entryApi, "query").mockResolvedValue({
       rows: [entry("tool-entry", "Welcome")],
       has_more: false,
-    });
-    vi.spyOn(authApi, "getSession").mockResolvedValue({
-      authenticated: true,
-      account: { account_id: "owner-one", display_name: "Owner" },
     });
     vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
       spaceMember("owner", ["read", "create", "update", "delete", "share"]),
@@ -213,6 +211,26 @@ describe("/spaces/:space_id/tools", () => {
     });
     vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
       spaceMember("viewer", ["read"]),
+    ]);
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("heading", { name: "No accessible Tools" }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New Entry" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("hides New Entry when no current Space principal is returned", async () => {
+    vi.spyOn(entryApi, "query").mockResolvedValue({
+      rows: [],
+      has_more: false,
+    });
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember(
+        "owner",
+        ["read", "create", "update", "delete", "share"],
+        false,
+      ),
     ]);
     render(() => <SpaceToolsRoute />);
 

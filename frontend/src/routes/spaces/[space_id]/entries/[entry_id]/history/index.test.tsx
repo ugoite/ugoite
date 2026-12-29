@@ -153,6 +153,7 @@ describe("entry history route", () => {
         },
         role: "editor",
         actions: ["read", "create", "update"],
+        is_current: false,
         created_at: "2026-01-01T00:00:00Z",
       },
     ]);
@@ -189,6 +190,7 @@ describe("entry history route", () => {
         },
         role: "editor",
         actions: ["read", "create", "update"],
+        is_current: false,
         created_at: "2026-01-01T00:00:00Z",
       },
     ]);

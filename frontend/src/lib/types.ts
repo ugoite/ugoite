@@ -125,6 +125,7 @@ export interface SpaceMember {
   };
   role: "owner" | "editor" | "viewer";
   actions: SpaceAction[];
+  is_current: boolean;
   created_at: string;
 }
 

@@ -16,7 +16,7 @@ import {
 import { formatDateTimeLabel } from "~/lib/date-format";
 import { t } from "~/lib/i18n";
 import { createResource as createRecoverableResource } from "~/lib/recoverable-resource";
-import { authApi, entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
+import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
 import {
   spaceEntriesPath,
   spaceEntryPath,
@@ -101,13 +101,9 @@ export default function SpaceToolsRoute() {
   const [permissionResource] = createRecoverableResource(
     spaceId,
     async (requestedSpaceId) => {
-      const session = await authApi.getSession();
-      if (!session.authenticated || !session.account) {
-        return { spaceId: requestedSpaceId, canCreateEntry: false };
-      }
       const members = await spaceApi.listMembers(requestedSpaceId);
       const member = members.find((candidate) =>
-        candidate.principal.principal_id === session.account?.account_id &&
+        candidate.is_current &&
         candidate.principal.state === "active"
       );
       return {
