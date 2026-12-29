@@ -38,6 +38,11 @@ components:
           commit: explicit-submit
           deep-link: query.q
           history-navigation: synchronize-from-query-parameters
+          empty-results-action: clear-query-preserve-form-reset-cursor-refocus-search
+        create-entry:
+          visible: current-active-membership-actions-includes-create
+          permission-source: space.members.list-is-current-and-actions
+          unresolved-or-failed-permission: hide
       row:
         primary-action: open-entry-detail
         secondary-action: open-exact-query-revision-in-tool-dialog
@@ -52,7 +57,9 @@ components:
       states:
         - loading
         - empty-form-list-with-forms-link
-        - empty-results
+        - empty-results-with-create-action
+        - empty-results-without-create-action
+        - empty-search-results-with-clear-action
         - error-with-retry
         - changed-head-requires-refresh
         - invalid-form-query-requires-selection

@@ -2,8 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createStore, reconcile } from "solid-js/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { entryApi, formApi } from "~/lib/ugoite-client";
-import type { EntryRevisionContent, Form } from "~/lib/types";
+import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
+import type { EntryRevisionContent, Form, SpaceMember } from "~/lib/types";
 import { setLocale } from "~/lib/i18n";
 import SpaceToolsRoute from "./tools";
 
@@ -75,6 +75,24 @@ const entry = (id: string, preview: string) => ({
   preview,
 });
 
+const spaceMember = (
+  role: SpaceMember["role"],
+  actions: SpaceMember["actions"],
+  isCurrent = true,
+): SpaceMember => ({
+  principal: {
+    principal_id: "owner-one",
+    kind: "human",
+    display_name: "Owner",
+    state: "active",
+    created_at: "2026-01-01T00:00:00.000Z",
+  },
+  role,
+  actions,
+  is_current: isCurrent,
+  created_at: "2026-01-01T00:00:00.000Z",
+});
+
 describe("/spaces/:space_id/tools", () => {
   beforeEach(() => {
     setLocale("en");
@@ -94,6 +112,9 @@ describe("/spaces/:space_id/tools", () => {
       rows: [entry("tool-entry", "Welcome")],
       has_more: false,
     });
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember("owner", ["read", "create", "update", "delete", "share"]),
+    ]);
   });
 
   it("filters by the Tool Package profile and queries only that Form", async () => {
@@ -133,6 +154,127 @@ describe("/spaces/:space_id/tools", () => {
       "Needle",
     );
     expect(setSearchParams).toHaveBeenCalledWith({ form: "Beta", q: "Needle" });
+  });
+
+  it("clears an empty search while preserving the selected Form and focus", async () => {
+    setSearchParams({ form: "Tool", q: "missing" });
+    vi.spyOn(entryApi, "query")
+      .mockResolvedValueOnce({
+        rows: [entry("tool-entry", "First matching page")],
+        has_more: true,
+        next: "cursor-next",
+      })
+      .mockResolvedValueOnce({ rows: [], has_more: false })
+      .mockResolvedValueOnce({ rows: [], has_more: false });
+    render(() => <SpaceToolsRoute />);
+
+    await screen.findByRole("link", { name: /First matching page/ });
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Clear search" }),
+    );
+
+    const search = screen.getByRole("searchbox", { name: "Search Tools" });
+    expect(search).toHaveValue("");
+    expect(document.activeElement).toBe(search);
+    expect(setSearchParams).toHaveBeenCalledWith({
+      form: "Tool",
+      q: undefined,
+    });
+    await waitFor(() => expect(entryApi.query).toHaveBeenCalledTimes(3));
+    const secondPageRequest = vi.mocked(entryApi.query).mock.calls[1][1];
+    expect(secondPageRequest.after).toBe("cursor-next");
+    const clearedRequest = vi.mocked(entryApi.query).mock.calls[2][1];
+    expect(clearedRequest.query.scope).toEqual({
+      kind: "form",
+      form_id: "tool-form",
+    });
+    expect(clearedRequest.query.text).toBeUndefined();
+    expect(clearedRequest).not.toHaveProperty("after");
+  });
+
+  it("shows New Entry when the active membership includes create", async () => {
+    vi.spyOn(entryApi, "query").mockResolvedValue({
+      rows: [],
+      has_more: false,
+    });
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("link", { name: "New Entry" }))
+      .toHaveAttribute("href", "/spaces/space-one/entries/new?form=Tool");
+  });
+
+  it("hides New Entry when the active membership lacks create", async () => {
+    vi.spyOn(entryApi, "query").mockResolvedValue({
+      rows: [],
+      has_more: false,
+    });
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember("viewer", ["read"]),
+    ]);
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("heading", { name: "No accessible Tools" }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New Entry" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("hides New Entry when no current Space principal is returned", async () => {
+    vi.spyOn(entryApi, "query").mockResolvedValue({
+      rows: [],
+      has_more: false,
+    });
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember(
+        "owner",
+        ["read", "create", "update", "delete", "share"],
+        false,
+      ),
+    ]);
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("heading", { name: "No accessible Tools" }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New Entry" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("hides New Entry when the permission lookup fails", async () => {
+    vi.spyOn(entryApi, "query").mockResolvedValue({
+      rows: [],
+      has_more: false,
+    });
+    vi.spyOn(spaceApi, "listMembers").mockRejectedValue(
+      new Error("membership unavailable"),
+    );
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("heading", { name: "No accessible Tools" }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New Entry" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("keeps the Japanese no-match state and clear action concise", async () => {
+    setLocale("ja");
+    setSearchParams({ form: "Tool", q: "見つからない" });
+    vi.spyOn(entryApi, "query").mockResolvedValue({
+      rows: [],
+      has_more: false,
+    });
+    render(() => <SpaceToolsRoute />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "一致するツールがありません",
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "検索をクリア" }));
+    expect(setSearchParams).toHaveBeenCalledWith({
+      form: "Tool",
+      q: undefined,
+    });
   });
 
   it("opens the exact revision returned by the Entry query", async () => {

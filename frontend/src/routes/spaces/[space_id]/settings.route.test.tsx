@@ -200,6 +200,8 @@ describe("SpaceSettingsRoute", () => {
           state: "active",
         },
         role: "viewer",
+        actions: ["read"],
+        is_current: false,
       }])
     );
     render(() => <SpaceSettingsRoute />);
@@ -411,6 +413,8 @@ describe("SpaceSettingsRoute", () => {
         state: "active",
       },
       role: "owner",
+      actions: ["read", "create", "update", "delete", "share"],
+      is_current: false,
     }]);
     render(() => <SpaceSettingsRoute />);
     expect(await screen.findByRole("option", { name: /owner.*Owner/ }))
@@ -431,6 +435,8 @@ describe("SpaceSettingsRoute", () => {
           created_at: "2026-01-01T00:00:00Z",
         },
         role: "owner",
+        actions: ["read", "create", "update", "delete", "share"],
+        is_current: false,
         created_at: "2026-01-01T00:00:00Z",
       },
       {
@@ -442,6 +448,8 @@ describe("SpaceSettingsRoute", () => {
           created_at: "2026-01-02T00:00:00Z",
         },
         role: "editor",
+        actions: ["read", "create", "update"],
+        is_current: false,
         created_at: "2026-01-02T00:00:00Z",
       },
     ]);
@@ -497,6 +505,8 @@ describe("SpaceSettingsRoute", () => {
         created_at: "2026-01-02T00:00:00Z",
       },
       role: "editor",
+      actions: ["read", "create", "update"],
+      is_current: false,
       created_at: "2026-01-02T00:00:00Z",
     }]);
     vi.mocked(spaceApi.updateMemberRole).mockResolvedValue({
@@ -555,6 +565,8 @@ describe("SpaceSettingsRoute", () => {
         state: "active",
       },
       role: "viewer",
+      actions: ["read"],
+      is_current: false,
     }]);
     vi.mocked(spaceApi.updateMemberRole).mockResolvedValue({
       principal_id: "principal-2",
@@ -668,6 +680,8 @@ describe("SpaceSettingsRoute", () => {
         state: "active",
       },
       role: "editor",
+      actions: ["read", "create", "update"],
+      is_current: false,
     }]);
     vi.mocked(spaceApi.updateMemberRole).mockRejectedValue(
       new Error("offline"),
@@ -698,6 +712,8 @@ describe("SpaceSettingsRoute", () => {
         created_at: "2026-01-03T00:00:00Z",
       },
       role: "viewer",
+      actions: ["read"],
+      is_current: false,
       created_at: "2026-01-03T00:00:00Z",
     }]);
     const { container } = render(() => <SpaceSettingsRoute />);
@@ -723,6 +739,8 @@ describe("SpaceSettingsRoute", () => {
         created_at: "2026-01-01T00:00:00Z",
       },
       role: "owner",
+      actions: ["read", "create", "update", "delete", "share"],
+      is_current: false,
       created_at: "2026-01-01T00:00:00Z",
     }]);
     render(() => <SpaceSettingsRoute />);

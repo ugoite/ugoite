@@ -57,9 +57,10 @@ use ugoite_domain::id::{
     SpaceId,
 };
 use ugoite_domain::identity::{
-    AccessPolicy, AccountStatus, Action, Actor, AgentMode, AssuranceLevel, AuthenticatedSubject,
-    BindingMethod, CredentialConstraints, HumanAccount, NodeRole, PrincipalKind, PrincipalState,
-    RequestAuthenticationMethod, RequestIdentity, SpacePrincipal, SpaceRole,
+    role_actions, AccessPolicy, AccountStatus, Action, Actor, AgentMode, AssuranceLevel,
+    AuthenticatedSubject, BindingMethod, CredentialConstraints, HumanAccount, NodeRole,
+    PrincipalKind, PrincipalState, RequestAuthenticationMethod, RequestIdentity, SpacePrincipal,
+    SpaceRole,
 };
 use ugoite_domain::tool::{
     ToolAccessScope, ToolAction, ToolFieldValue, ToolRunCapabilityClaims, ToolRunContext,
@@ -8985,6 +8986,7 @@ async fn list_members(
     Path(space_id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
+    let current_principal_id = principal_for_space(&state, &space_id, &identity).await?;
     let members = Authorizer::new(state.service.operator().clone())
         .with_state_lock(&space_id, |authorization| async move {
             Ok(authorization
@@ -8998,6 +9000,8 @@ async fn list_members(
                             json!({
                                 "principal": principal,
                                 "role": membership.role,
+                                "actions": role_actions(&membership.role),
+                                "is_current": membership.principal_id == current_principal_id,
                                 "created_at": membership.created_at,
                             })
                         })
@@ -13519,6 +13523,54 @@ mod human_approval_tests {
 mod canonical_entry_query_tests {
     use super::*;
     use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn member_list_returns_role_actions_and_marks_current_principal() -> anyhow::Result<()> {
+        let state = AppState::new_for_tests("memory://server-member-role-actions")?;
+        let owner = Uuid::from_u128(0x2976000);
+        let account_id = Uuid::from_u128(0x2976001);
+        let space_id = state
+            .service
+            .create_space_for_principal("member-role-actions", owner, "Members")
+            .await?
+            .to_string();
+        let space_uid = state.service.space_uid(&space_id).await?;
+        state.initialize_node().await?;
+        state
+            .identity
+            .seed_test_recovery_accounts(&[(account_id, space_uid, owner)])
+            .await?;
+        let mut identity =
+            super::authentication_regression_tests::content_identity(owner, space_uid);
+        identity.account_id = account_id;
+        identity.request_identity.subject = AuthenticatedSubject::HumanAccount { account_id };
+        identity.request_identity.actor = Actor::Human { account_id };
+        identity.token_principal_id = None;
+        identity.token_actor_principal_id = None;
+        identity.token_space_uid = None;
+        identity.token_actions = None;
+        let route = Router::new()
+            .route("/spaces/{space_id}/members", get(list_members))
+            .layer(Extension(identity))
+            .with_state(state);
+
+        let response = route
+            .oneshot(Request::get(format!("/spaces/{space_id}/members")).body(Body::empty())?)
+            .await?;
+        assert_eq!(response.status(), StatusCode::OK);
+        let members = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+        let members: Value = serde_json::from_slice(&members)?;
+        let owner_member = members
+            .as_array()
+            .and_then(|members| members.first())
+            .expect("owner membership should be returned");
+        assert_eq!(owner_member["role"], "owner");
+        assert_eq!(owner_member["is_current"], true);
+        assert!(owner_member["actions"]
+            .as_array()
+            .is_some_and(|actions| actions.iter().any(|action| action == "create")));
+        Ok(())
+    }
 
     #[tokio::test]
     async fn newly_created_form_is_immediately_queryable() -> anyhow::Result<()> {

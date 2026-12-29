@@ -16,7 +16,7 @@ import {
 import { formatDateTimeLabel } from "~/lib/date-format";
 import { t } from "~/lib/i18n";
 import { createResource as createRecoverableResource } from "~/lib/recoverable-resource";
-import { entryApi, formApi } from "~/lib/ugoite-client";
+import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
 import {
   spaceEntriesPath,
   spaceEntryPath,
@@ -98,6 +98,20 @@ export default function SpaceToolsRoute() {
       forms: await formApi.list(requestedSpaceId),
     }),
   );
+  const [permissionResource] = createRecoverableResource(
+    spaceId,
+    async (requestedSpaceId) => {
+      const members = await spaceApi.listMembers(requestedSpaceId);
+      const member = members.find((candidate) =>
+        candidate.is_current &&
+        candidate.principal.state === "active"
+      );
+      return {
+        spaceId: requestedSpaceId,
+        canCreateEntry: member?.actions.includes("create") === true,
+      };
+    },
+  );
   const toolForms = createMemo<ToolForm[]>(() => {
     const current = formResource();
     if (!current || current.spaceId !== spaceId()) return [];
@@ -122,6 +136,14 @@ export default function SpaceToolsRoute() {
     formResource.loading ||
     (formResource() !== undefined && formResource()!.spaceId !== spaceId())
   );
+  const canCreateEntry = createMemo(() => {
+    const permission = permissionResource();
+    return permission?.spaceId === spaceId() && permission.canCreateEntry;
+  });
+  const permissionPending = createMemo(() =>
+    permissionResource.loading ||
+    (!permissionResource.error && permissionResource()?.spaceId !== spaceId())
+  );
   const controller = createEntryQueryController(
     spaceId,
     {
@@ -135,6 +157,7 @@ export default function SpaceToolsRoute() {
 
   let previousSpaceId = spaceId();
   let configuredRequestKey = "";
+  let searchInput: HTMLInputElement | undefined;
   createEffect(() => {
     const currentSpaceId = spaceId();
     if (currentSpaceId === previousSpaceId) return;
@@ -208,6 +231,13 @@ export default function SpaceToolsRoute() {
     const text = draftText().trim();
     setDraftText(text);
     setSearchParams({ form: form.name, q: text || undefined });
+  };
+  const clearSearch = () => {
+    const form = selectedForm();
+    if (!form) return;
+    setDraftText("");
+    setSearchParams({ form: form.name, q: undefined });
+    searchInput?.focus({ preventScroll: true });
   };
   const open = async (entry: EntryQueryResult) => {
     const form = selectedForm();
@@ -328,6 +358,7 @@ export default function SpaceToolsRoute() {
               <UiIcon name="search" />
               <input
                 id="tool-search"
+                ref={searchInput}
                 type="search"
                 disabled={!selectedForm()}
                 value={draftText()}
@@ -411,19 +442,39 @@ export default function SpaceToolsRoute() {
               {t(
                 controller.query().text
                   ? "tool.list.noMatches"
-                  : "tool.list.noTools",
+                  : canCreateEntry() || permissionPending()
+                  ? "tool.list.noTools"
+                  : "tool.list.noAccessibleTools",
               )}
             </h2>
-            <A
-              class="ui-button ui-button-primary"
-              href={spaceEntriesPath(
-                spaceId(),
-                `/new?form=${encodeURIComponent(selectedForm()?.name ?? "")}`,
-              )}
+            <Show
+              when={controller.query().text}
+              fallback={
+                <Show when={canCreateEntry()}>
+                  <A
+                    class="ui-button ui-button-primary"
+                    href={spaceEntriesPath(
+                      spaceId(),
+                      `/new?form=${
+                        encodeURIComponent(selectedForm()?.name ?? "")
+                      }`,
+                    )}
+                  >
+                    <UiIcon name="plus" />
+                    {t("tool.list.create")}
+                  </A>
+                </Show>
+              }
             >
-              <UiIcon name="plus" />
-              {t("tool.list.create")}
-            </A>
+              <button
+                class="ui-button ui-button-tonal"
+                type="button"
+                onClick={clearSearch}
+              >
+                <UiIcon name="close" />
+                {t("searchPage.clearSearch")}
+              </button>
+            </Show>
           </div>
         </Show>
         <Show when={newerEntryId()}>

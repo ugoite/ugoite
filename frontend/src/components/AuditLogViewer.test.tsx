@@ -218,6 +218,8 @@ describe("AuditLogViewer", () => {
           state: "active",
         },
         role: "owner",
+        actions: ["read", "create", "update", "delete", "share"],
+        is_current: false,
       },
     ]);
     render(() => <SpaceAuditLogViewer spaceId="space-1" />);
@@ -309,6 +311,8 @@ describe("AuditLogViewer", () => {
             state: "active",
           },
           role: "owner",
+          actions: ["read", "create", "update", "delete", "share"],
+          is_current: false,
         },
       ]);
       vi.mocked(spaceApi.listAudit).mockResolvedValue({
