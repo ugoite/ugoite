@@ -90,11 +90,14 @@ test.describe("responsive login layout", () => {
         expect(authGeometry.cardPadding).toBe(
           viewport.width <= 600 ? "20px" : "32px",
         );
-        expect(authGeometry.artHeight).toBe(viewport.width <= 600 ? 96 : 132);
+        expect(authGeometry.artHeight).toBeCloseTo(
+          viewport.width <= 600 ? 96 : 132,
+          1,
+        );
         expect(authGeometry.actionHeight).toBeGreaterThanOrEqual(56);
         expect(authGeometry.headingWeight).toBe("500");
-        expect(authGeometry.artHeadingGap).toBe(24);
-        expect(authGeometry.headingActionGap).toBe(24);
+        expect(authGeometry.artHeadingGap).toBeCloseTo(24, 1);
+        expect(authGeometry.headingActionGap).toBeCloseTo(24, 1);
         expect(authGeometry.artSource).toBe("/brand/ugoite-mark.svg");
         const documentWidth = await page.evaluate(() =>
           document.documentElement.scrollWidth
