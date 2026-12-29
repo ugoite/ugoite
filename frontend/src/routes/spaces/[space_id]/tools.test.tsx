@@ -6,6 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
 import type { EntryRevisionContent, Form, SpaceMember } from "~/lib/types";
 import { setLocale } from "~/lib/i18n";
+import {
+  consumeToolDraftTransfer,
+  peekToolDraftTransfer,
+  stageToolDraftTransfer,
+} from "~/lib/tool-draft-transfer";
 import SpaceToolsRoute from "./tools";
 
 const [searchParams, updateSearchParams] = createStore<
@@ -105,6 +110,7 @@ describe("/spaces/:space_id/tools", () => {
     setSearchParams.mockClear();
     navigate.mockClear();
     vi.restoreAllMocks();
+    consumeToolDraftTransfer("space-one", toolForm("Tool", "tool-form"));
     vi.spyOn(formApi, "list").mockResolvedValue([
       toolForm("Tool", "tool-form"),
       {
@@ -689,5 +695,102 @@ describe("/spaces/:space_id/tools", () => {
       .toBeInTheDocument();
     expect(vi.mocked(formApi.listTypes)).not.toHaveBeenCalled();
     expect(entryApi.query).not.toHaveBeenCalled();
+  });
+
+  it("continues an imported draft into the selected Form's canonical New Entry", async () => {
+    const file = new File(
+      ['<meta name="ugoite-api" content="1"><main>continued</main>'],
+      "index.html",
+      { type: "text/html" },
+    );
+    const bytes = new TextEncoder().encode(
+      '<meta name="ugoite-api" content="1"><main>continued</main>',
+    );
+    Object.defineProperty(file, "arrayBuffer", {
+      value: async () =>
+        bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength,
+        ),
+    });
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try draft" }));
+    const input = screen.getByLabelText("HTML file") as HTMLInputElement;
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [file],
+    });
+    fireEvent.change(input);
+    await screen.findByText("runtime/index.html");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue editing" }),
+    );
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        "/spaces/space-one/entries/new?form=Tool",
+      )
+    );
+    const transfer = peekToolDraftTransfer(
+      "space-one",
+      toolForm("Tool", "tool-form"),
+    );
+    expect(transfer?.entrypoint).toBe("runtime/index.html");
+    expect(
+      new TextDecoder().decode(transfer?.files.get("runtime/index.html")),
+    ).toContain("continued");
+    expect(consumeToolDraftTransfer(
+      "space-one",
+      toolForm("Tool", "tool-form"),
+    )).toBeDefined();
+  });
+
+  it("keeps Preview but hides Continue editing without create permission", async () => {
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember("viewer", ["read"]),
+    ]);
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try draft" }));
+    const input = screen.getByLabelText("HTML file") as HTMLInputElement;
+    const file = new File(["<main>draft</main>"], "index.html", {
+      type: "text/html",
+    });
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [file],
+    });
+    fireEvent.change(input);
+    await screen.findByText("runtime/index.html");
+
+    expect(screen.queryByRole("button", { name: "Continue editing" }))
+      .not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Try$/ })).toBeEnabled();
+  });
+
+  it("restores an unconsumed transfer when returning to Tools", async () => {
+    stageToolDraftTransfer(
+      "space-one",
+      toolForm("Tool", "tool-form"),
+      new Map([[
+        "runtime/index.html",
+        new TextEncoder().encode("<main>restored draft</main>"),
+      ]]),
+      "runtime/index.html",
+    );
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember("viewer", ["read"]),
+    ]);
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("dialog", { name: "Try draft" }))
+      .toBeInTheDocument();
+    expect(screen.getByText("runtime/index.html")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue editing" }))
+      .not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Try$/ })).toBeEnabled();
+    expect(consumeToolDraftTransfer(
+      "space-one",
+      toolForm("Tool", "tool-form"),
+    )).toBeDefined();
   });
 });

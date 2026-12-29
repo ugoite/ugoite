@@ -3580,6 +3580,15 @@ a.tool {
   .toolDraftOption {
     min-height: 56px;
   }
+
+  .toolDraftDialogActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolDraftDialogActions > .ui-button {
+    width: 100%;
+  }
 }
 
 .toolsUpdateNotice {

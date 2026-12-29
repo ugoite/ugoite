@@ -256,6 +256,46 @@ describe("Entry Detail Tool Work binding", () => {
       .toBeTruthy();
   });
 
+  it("installs transferred Work as isolated dirty Tool Work on New Entry", async () => {
+    const context = bind();
+    const sourceBytes = new TextEncoder().encode("<main>continued</main>");
+    render(() => (
+      <SpaceShellContext.Provider value={context.value}>
+        <EntryDetailPane
+          spaceId={() => "space-1"}
+          createForm={() => toolForm}
+          forms={() => [toolForm]}
+          initialToolPackageWork={{
+            spaceId: "space-1",
+            form: {
+              id: toolForm.id!,
+              name: toolForm.name,
+              version: toolForm.version,
+            },
+            files: new Map([["runtime/index.html", sourceBytes]]),
+            entrypoint: "runtime/index.html",
+          }}
+          onDeleted={vi.fn()}
+        />
+      </SpaceShellContext.Provider>
+    ));
+
+    await screen.findByLabelText("runtime/index.html");
+    await waitFor(() => expect(context.active()).toBeDefined());
+    const installedBytes = context.active()!.snapshot()!.files.get(
+      "runtime/index.html",
+    )!;
+    expect(installedBytes).not.toBe(sourceBytes);
+    expect(new TextDecoder().decode(installedBytes))
+      .toBe("<main>continued</main>");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+
+    sourceBytes.fill(0);
+    expect(new TextDecoder().decode(
+      context.active()!.snapshot()!.files.get("runtime/index.html"),
+    )).toBe("<main>continued</main>");
+  });
+
   it("adds and removes tags and saves them with the Tool Work change", async () => {
     mocks.get.mockResolvedValueOnce({
       id: "entry-1",

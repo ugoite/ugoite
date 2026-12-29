@@ -24,6 +24,14 @@ component:
     try:
       enabled: validated-work-and-exact-entrypoint
       action: open-tool-dialog-with-frozen-local-work
+    continue-editing:
+      visible: selected-eligible-tool-form-and-current-active-membership-includes-create
+      permission-source: space.members.list-is-current-and-actions
+      unresolved-or-failed-form-or-permission: hidden
+      enabled: validated-work-and-exact-entrypoint-and-no-transfer-in-progress
+      action: clone-work-to-same-tab-memory-and-open-exact-form-scoped-new-entry
+      pending: disable-import-entrypoint-preview-and-close-actions
+      failed-route-setup: keep-picker-work-and-show-retryable-error
   import:
     persistence: route-memory-only
     byte-limit: 32-MiB
@@ -43,6 +51,13 @@ component:
     knowledge-api: denied
     publish: none
     return: picker-remains-open-with-same-work
+  transfer:
+    scope: current-space-and-exact-form-id-name-version
+    storage: same-tab-memory-only
+    consume: once-after-exact-form-scoped-new-entry-resolves
+    copies: map-and-each-byte-array
+    mismatch-or-route-resolution-failure: preserve-unconsumed-transfer
+    return-after-failure: reopen-picker-with-preserved-work
   focus:
     initial: first-source-choice
     escape: close-picker
@@ -51,3 +66,4 @@ component:
     width: min(560px, viewport-minus-32px)
     inset: 16px
     narrow-width: 320px
+    narrow-footer: full-width-continue-editing-then-try
