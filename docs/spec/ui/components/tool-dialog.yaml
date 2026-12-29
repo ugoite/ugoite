@@ -10,9 +10,11 @@ component:
     action: Open Tool from the Entry detail or selected revision
     work_preview: frozen-local-Package-Work-through-the-same-Runner-without-package-read-or-Tool-API-access
     draft_preview: CLI-owned bounded Package bytes read only through fixed loopback revision routes
+    standalone_draft_preview: frozen-local-Work-auto-started-from-tool-draft-picker-without-Package-read-or-Tool-run
     historical_revision: opens read-only and never restores the revision
     historical_access: caller read-only or restricted read-only
     draft_preview_access: no ToolRunContext, no Knowledge API calls, no access-scope controls
+    standalone_draft_preview_access: no-ToolRunContext-no-Knowledge-API-access-no-access-scope-controls
     default_access: caller
     restricted_access: selected readable Forms and Entry grants within current user permissions
   states:

@@ -3306,6 +3306,137 @@ a.tool {
   }
 }
 
+.toolDraftActionRow {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px 0 12px;
+}
+
+.ui-dialog.toolDraftDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 24px;
+}
+
+.toolDraftDialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toolDraftOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.toolDraftOption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 14px 16px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--ui-shape-large) var(--ui-shape-small)
+    var(--ui-shape-large) var(--ui-shape-small);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.toolDraftOption:hover:not(:disabled) {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.toolDraftOption:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.toolDraftOption > .icon {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.toolDraftOption > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toolDraftEntrypoint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 16px;
+  border-radius: var(--ui-shape-medium);
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.toolDraftEntryFieldset {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.toolDraftEntrypoint > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toolDraftEntrypointSelect {
+  width: 100%;
+}
+
+.toolDraftLoading {
+  display: flex;
+  justify-content: center;
+  min-height: 24px;
+}
+
+.toolDraftError {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.toolDraftDialogActions {
+  margin-top: 2px;
+}
+
+@media (max-width: 600px) {
+  .ui-dialog.toolDraftDialog {
+    gap: 16px;
+    padding: 20px 16px;
+  }
+
+  .toolDraftOptions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .toolDraftOption {
+    min-height: 56px;
+  }
+}
+
 .toolsUpdateNotice {
   display: flex;
   align-items: center;

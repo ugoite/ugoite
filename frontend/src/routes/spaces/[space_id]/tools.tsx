@@ -5,7 +5,9 @@ import { IconButton } from "~/components/IconButton";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { ResultPagination } from "~/components/ResultPagination";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
+import { ToolDraftPickerDialog } from "~/components/ToolDraftPickerDialog";
 import { ToolDialog } from "~/components/ToolDialog";
+import type { ToolPackageRuntimeInput } from "~/components/ToolDialog";
 import { UiIcon } from "~/components/UiIcon";
 import { FormTargetSelect } from "~/components/FormTargetSelect";
 import {
@@ -97,6 +99,11 @@ export default function SpaceToolsRoute() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const spaceId = () => params.space_id || "";
+  const [draftPickerOpen, setDraftPickerOpen] = createSignal(false);
+  const [draftPreview, setDraftPreview] = createSignal<
+    ToolPackageRuntimeInput
+  >();
+  const [draftPreviewOpen, setDraftPreviewOpen] = createSignal(false);
   const [showToolFormDialog, setShowToolFormDialog] = createSignal(false);
   const [columnTypes, setColumnTypes] = createSignal<string[]>([]);
   const [formTypesLoading, setFormTypesLoading] = createSignal(false);
@@ -401,6 +408,16 @@ export default function SpaceToolsRoute() {
           <UiIcon name="tool" />
         </span>
       </div>
+      <div class="toolDraftActionRow">
+        <button
+          class="ui-button ui-button-tonal"
+          type="button"
+          onClick={() => setDraftPickerOpen(true)}
+        >
+          <UiIcon name="play" />
+          {t("toolDraft.tryDraft")}
+        </button>
+      </div>
       <Show when={formLoading() || toolForms().length > 0}>
         <div class="toolsToolbar">
           <Show
@@ -665,6 +682,30 @@ export default function SpaceToolsRoute() {
         onClose={() => setShowToolFormDialog(false)}
         onSubmit={createToolForm}
       />
+      <ToolDraftPickerDialog
+        open={draftPickerOpen()}
+        onClose={() => setDraftPickerOpen(false)}
+        onPreview={(preview) => {
+          setDraftPreview(preview);
+          setDraftPreviewOpen(true);
+        }}
+      />
+      <Show when={draftPreviewOpen() && draftPreview()}>
+        {(preview) => (
+          <ToolDialog
+            open
+            spaceId={spaceId()}
+            entryId="tool-draft-preview"
+            revisionId="tool-draft-preview"
+            toolName={t("toolDraft.title")}
+            workPreview={preview()}
+            draftPreview
+            autoStart
+            readOnly
+            onClose={() => setDraftPreviewOpen(false)}
+          />
+        )}
+      </Show>
     </div>
   );
 }

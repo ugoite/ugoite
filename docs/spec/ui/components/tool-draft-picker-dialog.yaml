@@ -1,0 +1,53 @@
+version: "0.1"
+updated: "2026-12-29"
+component:
+  id: tool-draft-picker-dialog
+  title: Try draft
+  implementation: implemented
+  host: space-tools-route
+  presentation: bounded-modal
+  controls:
+    source-choices:
+      arrangement: two-column-at-601px-or-wider-one-column-below-600px
+      items:
+        - id: html-file
+          accepts: one-html-file
+        - id: folder
+          accepts: folder-files
+        - id: zip-archive
+          accepts: zip-file
+        - id: oci-image-layout
+          accepts: oci-layout-directory
+    entrypoint:
+      ambiguous: searchable-selection-from-validated-html-candidates
+      resolved-by-config-or-index: no-selection-control
+    try:
+      enabled: validated-work-and-exact-entrypoint
+      action: open-tool-dialog-with-frozen-local-work
+  import:
+    persistence: route-memory-only
+    byte-limit: 32-MiB
+    file-limit: 256
+    config-limit: 16-KiB
+    validation:
+      - normalize-and-reject-unsafe-paths
+      - reject-case-folded-duplicate-paths
+      - validate-work-config-and-entrypoint
+      - verify-oci-digests-and-package-closure
+    failure: preserve-current-work-and-show-localized-error
+  preview:
+    component: tool-dialog
+    start: automatically-on-try
+    package-read: none
+    tool-run-context: none
+    knowledge-api: denied
+    publish: none
+    return: picker-remains-open-with-same-work
+  focus:
+    initial: first-source-choice
+    escape: close-picker
+    return-focus: try-draft-action
+  responsive:
+    width: min(560px, viewport-minus-32px)
+    inset: 16px
+    narrow-width: 320px

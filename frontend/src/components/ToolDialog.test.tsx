@@ -211,6 +211,61 @@ describe("ToolDialog", () => {
     })).rejects.toThrow("Tool preview cannot call the Knowledge API");
   });
 
+  it("auto-starts standalone draft Preview without a saved Package or run", async () => {
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-draft-preview"
+        revisionId="tool-draft-preview"
+        workPreview={{
+          entrypointPath: packageInput.entrypointPath,
+          entrypointHtml: packageInput.entrypointHtml,
+          runtimeFiles: packageInput.runtimeFiles,
+        }}
+        draftPreview
+        autoStart
+        readOnly
+        onClose={vi.fn()}
+      />
+    ));
+
+    await waitFor(() => expect(mocks.startToolRuntime).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Open Tool" }))
+      .not.toBeInTheDocument();
+    expect(mocks.loadAuthorizedToolPackage).not.toHaveBeenCalled();
+    expect(mocks.openToolRun).not.toHaveBeenCalled();
+    expect(mocks.listForms).not.toHaveBeenCalled();
+  });
+
+  it("leaves a failed auto-started draft Preview in its error state", async () => {
+    mocks.startToolRuntime.mockImplementationOnce(() => {
+      throw new Error("runtime unavailable");
+    });
+    render(() => (
+      <ToolDialog
+        open={true}
+        spaceId="space-1"
+        entryId="tool-draft-preview"
+        revisionId="tool-draft-preview"
+        workPreview={{
+          entrypointPath: packageInput.entrypointPath,
+          entrypointHtml: packageInput.entrypointHtml,
+          runtimeFiles: packageInput.runtimeFiles,
+        }}
+        draftPreview
+        autoStart
+        readOnly
+        onClose={vi.fn()}
+      />
+    ));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not open Tool.",
+    );
+    expect(mocks.startToolRuntime).toHaveBeenCalledTimes(1);
+  });
+
   it("does not start a runtime when the launch is closed while opening", async () => {
     let resolveRun!: (value: {
       spaceId: string;

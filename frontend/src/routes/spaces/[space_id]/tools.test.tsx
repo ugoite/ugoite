@@ -673,4 +673,21 @@ describe("/spaces/:space_id/tools", () => {
     expect(save).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it("offers draft Preview without a Tool Form or create permission", async () => {
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
+    ]);
+    vi.spyOn(formApi, "listTypes");
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember("viewer", ["read"]),
+    ]);
+    render(() => <SpaceToolsRoute />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Try draft" }));
+    expect(await screen.findByRole("dialog", { name: "Try draft" }))
+      .toBeInTheDocument();
+    expect(vi.mocked(formApi.listTypes)).not.toHaveBeenCalled();
+    expect(entryApi.query).not.toHaveBeenCalled();
+  });
 });

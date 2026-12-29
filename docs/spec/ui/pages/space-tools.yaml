@@ -17,6 +17,9 @@ components:
       visibility: viewport-at-least-900px
       accessibility: hidden-from-assistive-technology
   body:
+    - id: tool-draft-picker
+      type: bounded-modal
+      reference: ../components/tool-draft-picker-dialog.yaml
     - id: tool-list
       type: query-results
       source:
@@ -28,6 +31,15 @@ components:
         page-size: 20
         sort: updated-at-descending
       controls:
+        try-draft:
+          visible: always
+          permission: none-beyond-tools-route-read-access
+          opens: tool-draft-picker
+          sources: [single-html, folder, zip, oci-image-layout]
+          imported-work: route-memory-only
+          ambiguous-html: searchable-exact-entrypoint-selection
+          invalid-import: preserve-current-draft
+          preview: frozen-local-work-without-package-read-run-access-or-publish
         first-tool-form:
           visible: no-eligible-tool-form-and-current-active-membership-actions-includes-create
           permission-source: space.members.list-is-current-and-actions
@@ -72,6 +84,11 @@ components:
       pagination: shared-result-pagination
       states:
         - loading
+        - tool-draft-picker-with-four-import-sources
+        - tool-draft-importing
+        - tool-draft-ambiguous-entrypoint
+        - tool-draft-import-error-preserves-current-work
+        - tool-draft-preview-return-preserves-picker-work
         - empty-form-list-with-permission-gated-tool-form-creation-and-forms-link
         - form-types-loading-before-create-dialog
         - form-types-error-with-retry
@@ -86,3 +103,5 @@ responsive:
   desktop: persistent-space-shell-and-form-scoped-list
   mobile: tools-in-primary-bottom-navigation
   decorative-art-hidden-below: 900px
+  draft-picker: two-column-source-grid-at-601px-or-wider-one-column-below-600px
+  draft-picker-narrow-width: fits-at-320px-with-16px-inset

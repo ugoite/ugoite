@@ -5,6 +5,7 @@ import {
   For,
   onCleanup,
   Show,
+  untrack,
 } from "solid-js";
 import { Portal } from "solid-js/web";
 import { handleDialogKeyDown, useDialogFocus } from "~/components/dialog-focus";
@@ -55,6 +56,7 @@ export interface ToolDialogProps {
   packageReference?: ToolPackageReference;
   workPreview?: ToolPackageRuntimeInput;
   draftPreview?: boolean;
+  autoStart?: boolean;
   readOnly?: boolean;
   onClose: () => void;
 }
@@ -395,6 +397,10 @@ export function ToolDialog(props: ToolDialogProps) {
       setBusy(false);
     }
   };
+
+  createEffect(() => {
+    if (props.open && props.autoStart) untrack(() => void open());
+  });
 
   const sendEvent = (
     eventType: "click" | "change" | "input" | "submit",
