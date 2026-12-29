@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import type { JSX } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
@@ -18,6 +19,7 @@ const setSearchParams = vi.fn((next: Record<string, unknown>) =>
     >,
   ))
 );
+const navigate = vi.fn();
 let spaceId = "space-one";
 
 vi.mock("@solidjs/router", () => ({
@@ -25,7 +27,7 @@ vi.mock("@solidjs/router", () => ({
     props: {
       href: string;
       class?: string;
-      children: unknown;
+      children: JSX.Element;
       title?: string;
       id?: string;
       onClick?: (event: MouseEvent) => void;
@@ -46,6 +48,7 @@ vi.mock("@solidjs/router", () => ({
       return spaceId;
     },
   }),
+  useNavigate: () => navigate,
   useSearchParams: () => [searchParams, setSearchParams],
 }));
 
@@ -100,6 +103,7 @@ describe("/spaces/:space_id/tools", () => {
     window.history.replaceState(null, "");
     updateSearchParams(reconcile({}));
     setSearchParams.mockClear();
+    navigate.mockClear();
     vi.restoreAllMocks();
     vi.spyOn(formApi, "list").mockResolvedValue([
       toolForm("Tool", "tool-form"),
@@ -114,6 +118,11 @@ describe("/spaces/:space_id/tools", () => {
     });
     vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
       spaceMember("owner", ["read", "create", "update", "delete", "share"]),
+    ]);
+    vi.spyOn(formApi, "listTypes").mockResolvedValue([
+      "string",
+      "double",
+      "boolean",
     ]);
   });
 
@@ -411,5 +420,227 @@ describe("/spaces/:space_id/tools", () => {
     expect(await screen.findByRole("link", { name: "Forms" }))
       .toHaveAttribute("href", "/spaces/space-one/forms");
     expect(entryApi.query).not.toHaveBeenCalled();
+  });
+
+  it("creates a Tool Form from the first-run state and opens its new Entry", async () => {
+    const ordinaryForm: Form = {
+      id: "ordinary",
+      name: "Ordinary",
+      version: 1,
+      template: "# Ordinary\n",
+      fields: {},
+      allow_extra_attributes: "deny",
+    };
+    vi.spyOn(formApi, "list").mockResolvedValue([ordinaryForm]);
+    const save = vi.spyOn(formApi, "save").mockImplementation(
+      async (_requestedSpaceId, payload) => payload,
+    );
+    render(() => <SpaceToolsRoute />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    expect(await screen.findByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+    expect(
+      (screen.getAllByPlaceholderText("Column Name") as HTMLInputElement[])
+        .map((input) => input.value),
+    ).toEqual(["Name", "Description", "Tool"]);
+    expect(screen.queryByRole("button", { name: "Tool preset" }))
+      .not.toBeInTheDocument();
+
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "Tools_2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenCalledWith(
+      "space-one",
+      expect.objectContaining({
+        name: "Tools_2",
+        tool_package_profile: 1,
+        fields: expect.objectContaining({
+          Tool: {
+            type: "string",
+            required: true,
+            semantic_role: "ugoite.tool.package",
+            target_form: undefined,
+            items: undefined,
+          },
+        }),
+      }),
+    );
+    expect(navigate).toHaveBeenCalledWith(
+      "/spaces/space-one/entries/new?form=Tools_2",
+    );
+  });
+
+  it("rechecks every Form name before saving the Tool preset", async () => {
+    const ordinary = (name: string): Form => ({
+      id: `form-${name}`,
+      name,
+      version: 1,
+      template: `# ${name}\n`,
+      fields: {},
+      allow_extra_attributes: "deny",
+    });
+    vi.spyOn(formApi, "list")
+      .mockResolvedValueOnce([ordinary("Initial")])
+      .mockResolvedValueOnce([ordinary("Initial"), ordinary("Taken")]);
+    const save = vi.spyOn(formApi, "save");
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    await screen.findByRole("dialog", { name: "Create New Form" });
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "Taken" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog closed while Form types load and opens it after loading", async () => {
+    let resolveTypes: ((types: string[]) => void) | undefined;
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
+    ]);
+    vi.spyOn(formApi, "listTypes").mockImplementationOnce(() =>
+      new Promise((resolve) => resolveTypes = resolve)
+    );
+    render(() => <SpaceToolsRoute />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create Tool Form" }))
+      .not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    resolveTypes?.(["string"]);
+
+    expect(await screen.findByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+  });
+
+  it("offers a retry when Form types fail to load", async () => {
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
+    ]);
+    const listTypes = vi.spyOn(formApi, "listTypes")
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(["string"]);
+    render(() => <SpaceToolsRoute />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    expect(await screen.findByText("Could not load Form types."))
+      .toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+    expect(listTypes).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps first-run creation hidden without current create permission", async () => {
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
+    ]);
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember("viewer", ["read"]),
+    ]);
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("link", { name: "Forms" }))
+      .toHaveAttribute("href", "/spaces/space-one/forms");
+    expect(screen.queryByRole("button", { name: "Create Tool Form" }))
+      .not.toBeInTheDocument();
+    expect(formApi.listTypes).not.toHaveBeenCalled();
+  });
+
+  it("hides first-run creation for a stale Space principal", async () => {
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
+    ]);
+    vi.spyOn(spaceApi, "listMembers").mockResolvedValue([
+      spaceMember("owner", ["read", "create"], false),
+    ]);
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("link", { name: "Forms" }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create Tool Form" }))
+      .not.toBeInTheDocument();
+    expect(formApi.listTypes).not.toHaveBeenCalled();
+  });
+
+  it("hides first-run creation when membership lookup fails", async () => {
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
+    ]);
+    vi.spyOn(spaceApi, "listMembers").mockRejectedValue(
+      new Error("membership unavailable"),
+    );
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByRole("link", { name: "Forms" }))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create Tool Form" }))
+      .not.toBeInTheDocument();
+    expect(formApi.listTypes).not.toHaveBeenCalled();
+  });
+
+  it("keeps the first-run dialog open when the fresh Form list fails", async () => {
+    const ordinary: Form = {
+      id: "ordinary",
+      name: "Ordinary",
+      version: 1,
+      template: "# Ordinary\n",
+      fields: {},
+      allow_extra_attributes: "deny",
+    };
+    vi.spyOn(formApi, "list")
+      .mockResolvedValueOnce([ordinary])
+      .mockRejectedValueOnce(new Error("offline"));
+    const save = vi.spyOn(formApi, "save");
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    await screen.findByRole("dialog", { name: "Create New Form" });
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "NewTool" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("closes the first-run dialog without saving when cancelled", async () => {
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
+    ]);
+    const save = vi.spyOn(formApi, "save");
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    await screen.findByRole("dialog", { name: "Create New Form" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

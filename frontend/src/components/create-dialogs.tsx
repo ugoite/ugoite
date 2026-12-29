@@ -25,6 +25,27 @@ import { TOOL_PACKAGE_SEMANTIC_ROLE } from "~/lib/tool-package";
 
 const TOOL_PACKAGE_FIELD_OPTION = "__ugoite_tool_package__";
 
+type CreateFormFieldDraft = {
+  name: string;
+  type: string;
+  required: boolean;
+  toolPackage?: boolean;
+  targetForm?: string;
+  itemsType?: string;
+  itemsTargetForm?: string;
+};
+
+const toolPresetFields = (): CreateFormFieldDraft[] => [
+  { name: "Name", type: "string", required: true },
+  { name: "Description", type: "string", required: false },
+  {
+    name: "Tool",
+    type: "string",
+    required: true,
+    toolPackage: true,
+  },
+];
+
 const columnTypeSelectClass =
   "ui-input ui-input-sm min-w-0 w-full sm:w-auto sm:min-w-[10rem] sm:flex-shrink-0";
 const columnEditorRowClass = "flex flex-col gap-2 sm:flex-row sm:items-center";
@@ -136,6 +157,8 @@ function resolveSubmitErrorMessage(
 
 export interface CreateFormDialogProps {
   open: boolean;
+  /** Prefill this entry point with a supported Form preset. */
+  initialPreset?: "tool";
   columnTypes: string[];
   formNames: string[];
   onClose: () => void;
@@ -148,19 +171,9 @@ export interface CreateFormDialogProps {
 export function CreateFormDialog(props: CreateFormDialogProps) {
   const headingId = `create-form-heading-${createUniqueId()}`;
   const [name, setName] = createSignal("");
-  const [fields, setFields] = createSignal<
-    Array<
-      {
-        name: string;
-        type: string;
-        required: boolean;
-        toolPackage?: boolean;
-        targetForm?: string;
-        itemsType?: string;
-        itemsTargetForm?: string;
-      }
-    >
-  >([]);
+  const [fields, setFields] = createSignal<CreateFormFieldDraft[]>(
+    props.initialPreset === "tool" ? toolPresetFields() : [],
+  );
   const [submitError, setSubmitError] = createSignal<string | null>(null);
   const [isSubmitting, setIsSubmitting] = createSignal(false);
   let inputRef: HTMLInputElement | undefined;
@@ -311,16 +324,7 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
 
   const applyToolPreset = () => {
     setSubmitError(null);
-    setFields([
-      { name: "Name", type: "string", required: true },
-      { name: "Description", type: "string", required: false },
-      {
-        name: "Tool",
-        type: "string",
-        required: true,
-        toolPackage: true,
-      },
-    ]);
+    setFields(toolPresetFields());
   };
 
   const removeField = (index: number) => {

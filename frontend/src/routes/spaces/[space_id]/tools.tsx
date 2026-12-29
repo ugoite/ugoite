@@ -1,5 +1,6 @@
-import { A, useParams, useSearchParams } from "@solidjs/router";
+import { A, useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { CreateFormDialog } from "~/components/create-dialogs";
 import { IconButton } from "~/components/IconButton";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { ResultPagination } from "~/components/ResultPagination";
@@ -28,7 +29,11 @@ import {
   type ToolPackageReference,
   toolPackageReference,
 } from "~/lib/tool-package";
-import type { EntryRevisionContent, Form } from "~/lib/types";
+import type {
+  EntryRevisionContent,
+  Form,
+  FormCreatePayload,
+} from "~/lib/types";
 
 export const route = spaceRoute({ navigation: "tools" });
 
@@ -89,14 +94,31 @@ const isToolForm = (form: Form): form is ToolForm => {
 
 export default function SpaceToolsRoute() {
   const params = useParams<{ space_id: string }>();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const spaceId = () => params.space_id || "";
-  const [formResource, { refetch: refetchForms }] = createRecoverableResource(
+  const [showToolFormDialog, setShowToolFormDialog] = createSignal(false);
+  const [columnTypes, setColumnTypes] = createSignal<string[]>([]);
+  const [formTypesLoading, setFormTypesLoading] = createSignal(false);
+  const [formTypesError, setFormTypesError] = createSignal(false);
+  const [formResource, {
+    refetch: refetchForms,
+    mutate: updateFormResource,
+  }] = createRecoverableResource(
     spaceId,
     async (requestedSpaceId) => ({
       spaceId: requestedSpaceId,
       forms: await formApi.list(requestedSpaceId),
     }),
+  );
+  const allForms = createMemo(() => {
+    const current = formResource();
+    if (!current || current.spaceId !== spaceId()) return [];
+    return current.forms;
+  });
+  const toolForms = createMemo<ToolForm[]>(() =>
+    allForms().filter(isToolForm)
+      .sort((left, right) => left.name.localeCompare(right.name))
   );
   const [permissionResource] = createRecoverableResource(
     spaceId,
@@ -112,12 +134,6 @@ export default function SpaceToolsRoute() {
       };
     },
   );
-  const toolForms = createMemo<ToolForm[]>(() => {
-    const current = formResource();
-    if (!current || current.spaceId !== spaceId()) return [];
-    return current.forms.filter(isToolForm)
-      .sort((left, right) => left.name.localeCompare(right.name));
-  });
   const [draftText, setDraftText] = createSignal(searchParam(searchParams.q));
   const [openTool, setOpenTool] = createSignal<OpenTool>();
   const [openingEntryId, setOpeningEntryId] = createSignal<string>();
@@ -140,6 +156,22 @@ export default function SpaceToolsRoute() {
     const permission = permissionResource();
     return permission?.spaceId === spaceId() && permission.canCreateEntry;
   });
+  const requestToolFormCreation = async () => {
+    if (formTypesLoading()) return;
+    const requestedSpaceId = spaceId();
+    setFormTypesLoading(true);
+    setFormTypesError(false);
+    try {
+      const types = await formApi.listTypes(requestedSpaceId);
+      if (requestedSpaceId !== spaceId()) return;
+      setColumnTypes(types);
+      setShowToolFormDialog(true);
+    } catch {
+      if (requestedSpaceId === spaceId()) setFormTypesError(true);
+    } finally {
+      if (requestedSpaceId === spaceId()) setFormTypesLoading(false);
+    }
+  };
   const permissionPending = createMemo(() =>
     permissionResource.loading ||
     (!permissionResource.error && permissionResource()?.spaceId !== spaceId())
@@ -285,6 +317,24 @@ export default function SpaceToolsRoute() {
     setNewerEntryId(undefined);
     void controller.invalidate();
   };
+  const createToolForm = async (payload: FormCreatePayload) => {
+    const requestedSpaceId = spaceId();
+    const currentForms = await formApi.list(requestedSpaceId);
+    if (requestedSpaceId !== spaceId()) return;
+    updateFormResource({ spaceId: requestedSpaceId, forms: currentForms });
+    if (currentForms.some((form) => form.name === payload.name)) {
+      throw new Error(t("tool.list.formNameConflict"));
+    }
+    const created = await formApi.save(requestedSpaceId, payload);
+    if (requestedSpaceId !== spaceId()) return;
+    setShowToolFormDialog(false);
+    navigate(
+      spaceEntriesPath(
+        requestedSpaceId,
+        `/new?form=${encodeURIComponent(created.name)}`,
+      ),
+    );
+  };
   const invalidFormSelection = () =>
     searchParams.form !== undefined && !selectedForm() && !formLoading() &&
     !formResource.error && toolForms().length > 0;
@@ -401,16 +451,48 @@ export default function SpaceToolsRoute() {
         </div>
       </Show>
       <Show when={!formLoading() && !formResource.error && !toolForms().length}>
-        <div class="emptyState">
+        <div class="emptyState toolFirstRunState">
           <UiIcon name="tool" />
           <h2>{t("tool.list.noForms")}</h2>
-          <A
-            class="ui-button ui-button-primary"
-            href={spaceFormsPath(spaceId())}
-          >
-            <UiIcon name="forms" />
-            {t("tool.list.openForms")}
-          </A>
+          <div class="toolFirstRunActions">
+            <Show when={canCreateEntry()}>
+              <Show when={formTypesLoading()}>
+                <span aria-live="polite" aria-busy="true">
+                  <LocalBusyIndicator label={t("tool.list.formTypesLoading")} />
+                </span>
+              </Show>
+              <Show when={formTypesError()}>
+                <div class="toolFirstRunTypeError" role="alert">
+                  <span>{t("tool.list.formTypesError")}</span>
+                  <button
+                    class="ui-button ui-button-secondary"
+                    type="button"
+                    onClick={() => void requestToolFormCreation()}
+                  >
+                    <UiIcon name="refresh" />
+                    {t("common.retry")}
+                  </button>
+                </div>
+              </Show>
+              <Show when={!formTypesLoading() && !formTypesError()}>
+                <button
+                  class="ui-button ui-button-primary"
+                  type="button"
+                  onClick={() => void requestToolFormCreation()}
+                >
+                  <UiIcon name="plus" />
+                  {t("tool.list.createForm")}
+                </button>
+              </Show>
+            </Show>
+            <A
+              class="ui-button ui-button-secondary"
+              href={spaceFormsPath(spaceId())}
+            >
+              <UiIcon name="forms" />
+              {t("tool.list.openForms")}
+            </A>
+          </div>
         </div>
       </Show>
       <Show when={selectedForm() && !formResource.error}>
@@ -554,6 +636,14 @@ export default function SpaceToolsRoute() {
           />
         )}
       </Show>
+      <CreateFormDialog
+        open={showToolFormDialog()}
+        initialPreset="tool"
+        columnTypes={columnTypes()}
+        formNames={allForms().map((form) => form.name)}
+        onClose={() => setShowToolFormDialog(false)}
+        onSubmit={createToolForm}
+      />
     </div>
   );
 }
