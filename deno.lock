@@ -74,8 +74,8 @@
     "npm:radix3@^1.1.2": "1.1.2",
     "npm:redent@4": "4.0.0",
     "npm:rettime@0.11.13": "0.11.13",
-    "npm:seroval-plugins@1.9.1": "1.9.1_seroval@1.9.6",
-    "npm:seroval@1.9.6": "1.9.6",
+    "npm:seroval-plugins@1.9.2": "1.9.2_seroval@1.9.9",
+    "npm:seroval@1.9.9": "1.9.9",
     "npm:sharp@0.35.6": "0.35.6",
     "npm:shiki@4.8.2": "4.8.2",
     "npm:solid-js@^1.9.10": "1.9.13",
@@ -3125,8 +3125,8 @@
         "error-stack-parser",
         "html-to-image",
         "radix3",
-        "seroval@1.9.6",
-        "seroval-plugins@1.9.1_seroval@1.9.5",
+        "seroval@1.9.9",
+        "seroval-plugins@1.9.2_seroval@1.9.9",
         "shiki@1.29.2",
         "source-map-js",
         "terracotta",
@@ -8087,20 +8087,17 @@
         "seroval@1.5.4"
       ]
     },
-    "seroval-plugins@1.9.1_seroval@1.9.5": {
-      "integrity": "sha512-tu5L02e0+ebhJpw7ODw10mUvGiRiAJxswfW8qqNEyCA+FjXGOutG48e3sp/kkMY9Fs9xrBVs+JI94SNstRTpDw=="
-    },
-    "seroval-plugins@1.9.1_seroval@1.9.6": {
-      "integrity": "sha512-tu5L02e0+ebhJpw7ODw10mUvGiRiAJxswfW8qqNEyCA+FjXGOutG48e3sp/kkMY9Fs9xrBVs+JI94SNstRTpDw==",
+    "seroval-plugins@1.9.2_seroval@1.9.9": {
+      "integrity": "sha512-om5I0C5EGnCLYNjUbuP52vQjjP+3HPoeaw8WB2U6lmdbAY9SW9g7DyZVEzdJr60yzImfDSdEVwmE/cfB5G9S5w==",
       "dependencies": [
-        "seroval@1.9.6"
+        "seroval@1.9.9"
       ]
     },
     "seroval@1.5.4": {
       "integrity": "sha512-46uFvgrXTVxZcUorgSSRZ4y+ieqLLQRMlG4bnCZKW3qI6BZm7Rg4ntMW4p1mILEEBZWrFlcpp0AyIIlM6jD9iw=="
     },
-    "seroval@1.9.6": {
-      "integrity": "sha512-sB5G7jhKffvevGY3+6uljNunyWXi+dYDuDFlYt6/s2To1NQzotXo/8WG3qI42EkE8C7qyQf2gSjtZo+ryBx/rQ=="
+    "seroval@1.9.9": {
+      "integrity": "sha512-C1fhNOb6VQXButnD/W9EXi4JhCzBBgHqL+oYObvdF2FGjsmIkJDBO5TNn3E60qlOcUCtuByi+ioG3ph9Iy1E9w=="
     },
     "serve-placeholder@2.0.2": {
       "integrity": "sha512-/TMG8SboeiQbZJWRlfTCqMs2DD3SZgWp0kDQePz9yUuCnDfDh/92gf7/PxGhzXTKBIPASIHxFcZndoNbp6QOLQ==",
@@ -9858,8 +9855,8 @@
           "npm:radix3@^1.1.2",
           "npm:redent@4",
           "npm:rettime@0.11.13",
-          "npm:seroval-plugins@1.9.1",
-          "npm:seroval@1.9.6",
+          "npm:seroval-plugins@1.9.2",
+          "npm:seroval@1.9.9",
           "npm:solid-js@^1.9.10",
           "npm:solid-refresh@~0.7.8",
           "npm:statuses@3",
