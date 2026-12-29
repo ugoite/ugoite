@@ -98,6 +98,32 @@ components:
         - typed-form-fields-except-tool-package
       description: Form fields only. A Form-defined Title or Name renders as a normal field with no Entry-level semantics; a Markdown field stays multiline and adds an icon-only preview dialog. Row Reference feedback uses a resolved Form name or localized unknown-Form label for wrong-Form and unavailable-target states; it never renders an unresolved stable Form UUID or stable Entry ID.
       field_controls:
+        tool_package:
+          component: ToolPackageField
+          role: ugoite.tool.package
+          saved_display: file-work-editor-with-entrypoint-marker
+          editing: same-entry-work-with-editable-runtime-and-optional-source-files
+          default_work: runtime-index-html-with-version-1-api-declaration
+          file_actions: [
+            add,
+            replace,
+            rename,
+            remove,
+            select-entrypoint,
+            import-folder,
+            import-zip,
+            import-oci-layout,
+          ]
+          add_path_collision: normalized-path-conflicts-require-explicit-replace-or-cancel; replace-applies-the-staged-selection-atomically; cancel-preserves-work
+          rename_collision: inline-error-preserves-work-and-entrypoint
+          entrypoint: existing-runtime-html-only; missing-state-is-inline-and-recoverable; removal-or-ineligible-rename-clears-without-promotion; preview-requires-valid-entrypoint
+          binary_file_display: path-and-byte-size-without-text-editor
+          import_validation: normalize-all-paths-and-resolve-runtime-entrypoint-before-replacing-work
+          preview: same-runner-from-validated-local-Work-without-Package-read-or-Tool-API-access
+          konase: icon-only-action-binds-this-Work-to-the-existing-SpaceShell-panel
+          save: one-entry-save-publishes-package-and-commits-one-change
+          dirty_state: shared-with-normal-fields-and-tags
+          raw_digest: hidden-from-normal-field-rendering
         asset_reference:
           component: AssetField
           reference: ../components/asset-field.yaml

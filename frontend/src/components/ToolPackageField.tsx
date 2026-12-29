@@ -1,4 +1,12 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+} from "solid-js";
+import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
 import { IconButton } from "~/components/IconButton";
 import { UiIcon } from "~/components/UiIcon";
 import { t } from "~/lib/i18n";
@@ -32,13 +40,45 @@ const safeRuntimePath = (name: string): string => {
     : `runtime/${parts.join("/")}`;
 };
 
+const isRuntimeHtmlPath = (path: string) =>
+  path.startsWith("runtime/") && path.toLowerCase().endsWith(".html");
+
+const normalizedPathKey = (path: string) => path.toLocaleLowerCase("en-US");
+
+const findPathCollision = (
+  path: string,
+  existingPaths: Iterable<string>,
+  excludePath?: string,
+) => {
+  const key = normalizedPathKey(path);
+  for (const existingPath of existingPaths) {
+    if (
+      existingPath !== excludePath && normalizedPathKey(existingPath) === key
+    ) return existingPath;
+  }
+  return undefined;
+};
+
+interface StagedFileAdd {
+  baseFiles: Map<string, Uint8Array>;
+  entrypoint: string;
+  writes: Array<{ targetPath: string; bytes: Uint8Array }>;
+  collisionPaths: string[];
+}
+
 /** File-only Work editor for the Form's Tool Package field. */
 export function ToolPackageField(props: ToolPackageFieldProps) {
+  const renameErrorId = `tool-package-path-error-${createUniqueId()}`;
   const [selectedPath, setSelectedPath] = createSignal<string>();
   const [renamePath, setRenamePath] = createSignal("");
+  const [renameError, setRenameError] = createSignal<string>();
   const [error, setError] = createSignal<string>();
+  const [pendingFileAdd, setPendingFileAdd] = createSignal<StagedFileAdd>();
   let importMenuRef: HTMLDetailsElement | undefined;
   const paths = createMemo(() => [...props.files.keys()].sort());
+  const hasValidEntrypoint = createMemo(() =>
+    isRuntimeHtmlPath(props.entrypoint) && props.files.has(props.entrypoint)
+  );
   const selectedFile = createMemo(() => {
     const requested = selectedPath();
     const path = requested && props.files.has(requested)
@@ -49,10 +89,11 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
     if (!path) return undefined;
     const bytes = props.files.get(path);
     if (!bytes) return undefined;
+    if (bytes.some((byte) => byte === 0)) return { path, bytes, text: null };
     try {
-      return { path, text: decoder.decode(bytes) };
+      return { path, bytes, text: decoder.decode(bytes) };
     } catch {
-      return { path, text: null };
+      return { path, bytes, text: null };
     }
   });
 
@@ -74,27 +115,67 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
   ) => {
     props.onChange(next, entrypoint);
     setError(undefined);
+    setRenameError(undefined);
+  };
+
+  const applyFileAdd = (staged: StagedFileAdd) => {
+    const next = new Map(staged.baseFiles);
+    for (const write of staged.writes) {
+      next.set(write.targetPath, write.bytes);
+    }
+    replaceFiles(next, staged.entrypoint);
+    setPendingFileAdd(undefined);
   };
 
   const addFiles = async (input: HTMLInputElement) => {
     const selected = [...(input.files ?? [])];
     if (selected.length === 0) return;
-    const next = new Map(props.files);
-    let nextEntrypoint = props.entrypoint;
     try {
+      const baseFiles = new Map(props.files);
+      const writes: StagedFileAdd["writes"] = [];
+      const batchKeys = new Set<string>();
+      const collisionPaths = new Set<string>();
       for (const file of selected) {
         const path = safeRuntimePath(file.webkitRelativePath || file.name);
-        next.set(path, new Uint8Array(await file.arrayBuffer()));
-        if (!nextEntrypoint && path.toLowerCase().endsWith(".html")) {
-          nextEntrypoint = path;
+        const key = normalizedPathKey(path);
+        if (batchKeys.has(key)) {
+          setError(t("toolPackage.duplicatePath"));
+          return;
         }
+        batchKeys.add(key);
+        const collision = findPathCollision(path, baseFiles.keys());
+        if (collision) collisionPaths.add(collision);
+        writes.push({
+          targetPath: collision ?? path,
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        });
       }
-      replaceFiles(next, nextEntrypoint);
+      const staged: StagedFileAdd = {
+        baseFiles,
+        entrypoint: props.entrypoint,
+        writes,
+        collisionPaths: [...collisionPaths].sort(),
+      };
+      setError(undefined);
+      if (staged.collisionPaths.length > 0) {
+        setPendingFileAdd(staged);
+      } else {
+        applyFileAdd(staged);
+      }
     } catch {
       setError(t("toolPackage.invalidPath"));
     } finally {
       input.value = "";
     }
+  };
+
+  const confirmFileAdd = () => {
+    const staged = pendingFileAdd();
+    if (staged) applyFileAdd(staged);
+  };
+
+  const cancelFileAdd = () => {
+    setPendingFileAdd(undefined);
   };
 
   const importFiles = async (
@@ -126,6 +207,7 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
       props.onChange(imported.files, imported.entrypoint);
       setSelectedPath(imported.entrypoint);
       setRenamePath(imported.entrypoint);
+      setRenameError(undefined);
       setError(undefined);
     } catch {
       setError(t("toolPackage.importFailed"));
@@ -148,8 +230,8 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
     if (!file || !renamePath().trim()) return;
     try {
       const nextPath = safeRuntimePath(renamePath().trim());
-      if (props.files.has(nextPath) && nextPath !== file.path) {
-        setError(t("toolPackage.duplicatePath"));
+      if (findPathCollision(nextPath, props.files.keys(), file.path)) {
+        setRenameError(t("toolPackage.duplicatePath"));
         return;
       }
       const next = new Map(props.files);
@@ -158,12 +240,15 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
       next.set(nextPath, bytes);
       replaceFiles(
         next,
-        props.entrypoint === file.path ? nextPath : props.entrypoint,
+        props.entrypoint === file.path
+          ? isRuntimeHtmlPath(nextPath) ? nextPath : ""
+          : props.entrypoint,
       );
       setSelectedPath(nextPath);
-      setRenamePath("");
+      setRenamePath(nextPath);
+      setRenameError(undefined);
     } catch {
-      setError(t("toolPackage.invalidPath"));
+      setRenameError(t("toolPackage.invalidPath"));
     }
   };
 
@@ -188,8 +273,7 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
             <button
               type="button"
               class="ui-button ui-button-secondary ui-button-sm"
-              disabled={props.disabled || props.files.size === 0 ||
-                !props.entrypoint}
+              disabled={props.disabled || !hasValidEntrypoint()}
               onClick={() => props.onPreview?.()}
             >
               <UiIcon name="play" />
@@ -272,6 +356,7 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
                 onClick={() => {
                   setSelectedPath(path);
                   setRenamePath(path);
+                  setRenameError(undefined);
                 }}
               >
                 <UiIcon name={path === props.entrypoint ? "play" : "entry"} />
@@ -282,14 +367,34 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
         </nav>
         <Show
           when={selectedFile()}
-          fallback={<div class="tool-package-field__empty" />}
+          fallback={
+            <div class="tool-package-field__empty">
+              <Show when={!hasValidEntrypoint()}>
+                <div
+                  class="tool-package-field__entrypoint-missing"
+                  role="status"
+                >
+                  <UiIcon name="info" />
+                  <span>{t("toolPackage.missingEntrypoint")}</span>
+                </div>
+              </Show>
+            </div>
+          }
         >
           {(file) => (
             <div class="tool-package-field__editor">
+              <Show when={!hasValidEntrypoint()}>
+                <div
+                  class="tool-package-field__entrypoint-missing"
+                  role="status"
+                >
+                  <UiIcon name="info" />
+                  <span>{t("toolPackage.missingEntrypoint")}</span>
+                </div>
+              </Show>
               <div class="tool-package-field__actions">
                 <Show
-                  when={file().path.startsWith("runtime/") &&
-                    file().path.toLowerCase().endsWith(".html")}
+                  when={isRuntimeHtmlPath(file().path)}
                 >
                   <IconButton
                     icon="play"
@@ -301,18 +406,35 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
                       replaceFiles(new Map(props.files), file().path)}
                   />
                 </Show>
-                <input
-                  class="ui-input"
-                  aria-label={t("toolPackage.filePath")}
-                  value={renamePath() || file().path}
-                  disabled={props.disabled}
-                  onInput={(event) => setRenamePath(event.currentTarget.value)}
-                />
+                <div class="tool-package-field__path-control">
+                  <input
+                    class="ui-input"
+                    aria-label={t("toolPackage.filePath")}
+                    aria-describedby={renameError() ? renameErrorId : undefined}
+                    aria-invalid={renameError() ? "true" : undefined}
+                    value={renamePath() || file().path}
+                    disabled={props.disabled}
+                    onInput={(event) => {
+                      setRenamePath(event.currentTarget.value);
+                      setRenameError(undefined);
+                    }}
+                  />
+                  <Show when={renameError()}>
+                    <span
+                      id={renameErrorId}
+                      class="tool-package-field__rename-error"
+                      role="alert"
+                    >
+                      {renameError()}
+                    </span>
+                  </Show>
+                </div>
                 <IconButton
                   icon="edit"
                   label={t("toolPackage.rename")}
                   title={t("toolPackage.rename")}
-                  disabled={props.disabled || renamePath() === file().path}
+                  disabled={props.disabled ||
+                    (renamePath() || file().path) === file().path}
                   onClick={renameSelected}
                 />
                 <IconButton
@@ -325,7 +447,19 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
               </div>
               <Show
                 when={file().text !== null}
-                fallback={<p>{t("toolPackage.binary")}</p>}
+                fallback={
+                  <div class="tool-package-field__binary-info" role="status">
+                    <UiIcon name="entry" />
+                    <span class="tool-package-field__binary-path">
+                      {file().path}
+                    </span>
+                    <span class="tool-package-field__binary-size">
+                      {t("toolPackage.fileSize", {
+                        count: file().bytes.byteLength,
+                      })}
+                    </span>
+                  </div>
+                }
               >
                 <textarea
                   class="ui-input tool-package-field__text"
@@ -342,6 +476,30 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
       <Show when={error()}>
         <p role="alert">{error()}</p>
       </Show>
+      <ConfirmDestructiveAction
+        open={pendingFileAdd() !== undefined}
+        title={t("toolPackage.replaceFilesTitle")}
+        body={t("toolPackage.replaceFilesBody")}
+        confirmTone="primary"
+        confirmLabel={t("toolPackage.replaceFiles")}
+        cancelLabel={t("common.cancel")}
+        dialogClass="tool-package-field__replace-dialog"
+        onConfirm={confirmFileAdd}
+        onClose={cancelFileAdd}
+      >
+        <ul
+          class="tool-package-field__replace-paths"
+          aria-label={t("toolPackage.replaceFilesBody")}
+        >
+          <For each={pendingFileAdd()?.collisionPaths ?? []}>
+            {(path) => (
+              <li>
+                <code>{path}</code>
+              </li>
+            )}
+          </For>
+        </ul>
+      </ConfirmDestructiveAction>
     </section>
   );
 }

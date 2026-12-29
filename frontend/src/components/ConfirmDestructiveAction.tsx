@@ -17,6 +17,8 @@ export interface ConfirmDestructiveActionProps {
   confirmTone?: "danger" | "primary";
   /** Consent review uses the larger responsive expressive dialog composition. */
   presentation?: "expressive-consent";
+  /** Optional surface class for specialized confirmation content. */
+  dialogClass?: string;
   /** Safe label. Defaults to Cancel and always receives initial focus. */
   cancelLabel?: string;
   /** While true, both actions disable and Escape/backdrop dismiss is held. */
@@ -106,7 +108,9 @@ export function ConfirmDestructiveAction(
           <div
             ref={dialogRef}
             tabindex={-1}
-            class="ui-dialog ui-confirm-destructive-dialog"
+            class={`ui-dialog ui-confirm-destructive-dialog ${
+              props.dialogClass ?? ""
+            }`}
             classList={{
               "ui-consent-review-dialog":
                 props.presentation === "expressive-consent",

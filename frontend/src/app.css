@@ -2995,6 +2995,112 @@ textarea {
     flex: 1 1 0;
   }
 }
+
+.tool-package-field__actions {
+  flex-wrap: wrap;
+}
+
+.tool-package-field__path-control {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.tool-package-field__actions .tool-package-field__path-control .ui-input {
+  width: 100%;
+  flex: none;
+}
+
+.tool-package-field__rename-error {
+  color: var(--ui-danger);
+  font-size: var(--ui-type-caption);
+  overflow-wrap: anywhere;
+}
+
+.tool-package-field__entrypoint-missing {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--ui-control-height);
+  margin: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--ui-shape-medium);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.tool-package-field__entrypoint-missing .icon {
+  flex: 0 0 auto;
+}
+
+.tool-package-field__binary-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border-top: 1px solid var(--ui-border);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.tool-package-field__binary-info .icon {
+  flex: 0 0 auto;
+}
+
+.tool-package-field__binary-path {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tool-package-field__binary-size {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: var(--ui-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-package-field__replace-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+.tool-package-field__replace-paths {
+  display: grid;
+  gap: 0.5rem;
+  max-height: min(34dvh, 280px);
+  overflow: auto;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--ui-shape-medium);
+  background: var(--md-sys-color-surface-container-low);
+  list-style: none;
+}
+
+.tool-package-field__replace-paths li + li {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--ui-border);
+}
+
+.tool-package-field__replace-paths code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 380px) {
+  .tool-package-field__replace-dialog .ui-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tool-package-field__replace-dialog .ui-dialog-actions .ui-button {
+    width: 100%;
+  }
+}
+
 .ui-entry-info-list {
   gap: 0;
   max-width: 100%;
