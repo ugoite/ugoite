@@ -25,6 +25,10 @@ components:
           label: "Create your first form"
           when: no-creatable-forms
           opens_dialog: create-form-dialog
+        - id: open-tools
+          type: link
+          label: tool.list.title
+          target: /spaces/{space_id}/tools
     - id: create-form-dialog
       type: dialog
       title: "Create New Form"

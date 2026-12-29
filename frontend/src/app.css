@@ -2812,6 +2812,61 @@ a.tool {
   border-bottom: 1px solid var(--line);
 }
 
+.toolsPage {
+  min-width: 0;
+}
+
+.toolsPage > .ui-page-title {
+  margin: 8px 0 20px;
+}
+
+.toolsToolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+
+.toolsFormSelect {
+  flex: 0 1 260px;
+  min-width: 160px;
+}
+
+.toolsFormSelect select {
+  width: 100%;
+}
+
+.toolsFormName {
+  flex: 0 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toolsSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.toolsSearch .searchBox {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--ui-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.toolsPage .emptyState {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: 24px;
+}
+
 .entriesSearch {
   position: relative;
   flex: 1 1 260px;
@@ -3579,6 +3634,20 @@ a.tool {
 @media (max-width: 900px) {
   .entriesToolbar {
     align-items: stretch;
+  }
+
+  .toolsToolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .toolsFormSelect,
+  .toolsFormName {
+    flex: 1 1 100%;
+  }
+
+  .toolsSearch {
+    flex-basis: 100%;
   }
 
   .entriesSearch {

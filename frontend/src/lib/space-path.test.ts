@@ -11,6 +11,7 @@ import {
   spacePath,
   spaceSearchPath,
   spaceSettingsPath,
+  spaceToolsPath,
 } from "./space-path";
 
 const ENCODED_FIXTURE = "space%2Fwith%20space";
@@ -41,6 +42,7 @@ describe("space-path segment helper (#2849)", () => {
       "/spaces/default/entries/entry-1",
     );
     expect(spaceSearchPath("default")).toBe("/spaces/default/search");
+    expect(spaceToolsPath("default")).toBe("/spaces/default/tools");
     expect(spaceHistoryPath("default")).toBe("/spaces/default/history");
     expect(spaceSettingsPath("default")).toBe("/spaces/default/settings");
   });
@@ -74,6 +76,9 @@ describe("space-path segment helper (#2849)", () => {
     );
     expect(spaceHistoryPath(spaceId)).toBe(
       `/spaces/${ENCODED_FIXTURE}/history`,
+    );
+    expect(spaceToolsPath(spaceId, "?form=My%20Tool&q=notes")).toBe(
+      `/spaces/${ENCODED_FIXTURE}/tools?form=My%20Tool&q=notes`,
     );
   });
 });

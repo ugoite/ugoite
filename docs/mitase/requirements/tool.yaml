@@ -20,6 +20,17 @@ requirements:
         - spec:FEAT-TOOL-001#target.domain-profile
         - spec:FEAT-TOOL-001#target.package-storage
         - spec:FEAT-TOOL-001#target.frontend-tool-entry
+        - spec:FEAT-TOOL-001#target.frontend-tool-list
+      tool-discovery-and-exact-launch:
+        statement: The browser discovers Tool Entries through the immutable Tool Package Form profile and launches only after reading and classifying the selected Entry's exact Revision; ordinary Entry navigation remains available from each row.
+        governed_by:
+        - POL-002#rule.default
+        - POL-006#rule.default
+        - POL-011#rule.default
+        - POL-UI-006#rule.default
+        - POL-UI-009#rule.default
+        implements:
+        - spec:FEAT-TOOL-001#target.frontend-tool-list
       atomic-authorized-publication:
         statement: Publication binds the actor, exact Form coordinates, Entry or new Entry, parent revision, full ordinary draft, exact manifest, and authorized reuse sources; uploads accept only declared missing blobs, finalization rechecks authorization and commits one Entry Change, and status reconciles its exact Change without inferring from latest head.
         governed_by:

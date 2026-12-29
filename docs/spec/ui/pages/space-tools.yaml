@@ -1,0 +1,43 @@
+version: "0.1"
+updated: "2026-12-29"
+page:
+  id: space-tools
+  title: tool.list.title
+  route: /spaces/{space_id}/tools
+  implementation: implemented
+  visible_heading: screen-reader-only
+components:
+  shared:
+    - id: space-shell
+      type: persistent-workspace-navigation
+      reference: ../components/space-shell.yaml
+  body:
+    - id: tool-list
+      type: form-scoped-query-list
+      source:
+        forms: form.list
+        eligibility: immutable-tool-package-profile-and-unique-package-role
+        entries: entry.query
+        scope: selected-form
+        projection: preview
+        page-size: 20
+        sort: updated-at-descending
+      controls:
+        form-selector:
+          visible: multiple-eligible-forms
+          initial-selection: exact-query-name-then-first-name-sorted-form
+          change: reset-query-and-pagination
+        search:
+          commit: explicit-submit
+          deep-link: query.q
+      row:
+        primary-action: open-entry-detail
+        secondary-action: open-exact-query-revision-in-tool-dialog
+        label: preview-or-localized-entry
+        metadata: localized-updated-time
+        identifiers: hidden
+      pagination: shared-result-pagination
+      states: [loading, empty-form-list-with-forms-link, empty-results, error-with-retry]
+responsive:
+  desktop: persistent-space-shell-and-form-scoped-list
+  mobile: tools-in-primary-bottom-navigation

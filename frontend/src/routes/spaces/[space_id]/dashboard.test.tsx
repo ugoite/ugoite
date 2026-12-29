@@ -69,6 +69,10 @@ describe("v5 space Home", () => {
     expect(screen.queryByRole("heading", { name: "Pinned" }))
       .not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Entry" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Tools" })).toHaveAttribute(
+      "href",
+      "/spaces/default/tools",
+    );
   });
   it("shows the latest query results without dropping distinct Entries", async () => {
     vi.mocked(formApi.list).mockResolvedValue([{

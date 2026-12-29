@@ -18,6 +18,9 @@ The global `/spaces` list and create surface, including the boundary between
 user-chosen slugs and internal Space UIDs, is specified in
 `components/space-selection.yaml`.
 
+The Space-scoped Tool discovery route and its exact-revision launch action are
+specified in `pages/space-tools.yaml`.
+
 The Form-owned asset reference field's human labels and hidden Asset ID
 boundary are described in `components/asset-field.yaml`. The shared visual and
 accessibility contract for source-native Entry and SQL result tables is in

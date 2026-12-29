@@ -157,6 +157,12 @@ selected revision's `runtime/` and `source/` files without executing build
 scripts. Opening a saved Tool uses the same runner and selected CLI
 credentials.
 
+The Space Tools route lists Entries scoped to Forms with the immutable Tool
+Package profile. A Tool launch reads the selected Entry's exact Revision and
+classifies its captured Form definition and Package reference before mounting
+the existing host dialog. Each row also retains ordinary Entry navigation.
+The route owns no Tool-specific durable collection or publication operation.
+
 ## Space portability
 
 Complete Space backups include all Package manifests and blobs reachable from

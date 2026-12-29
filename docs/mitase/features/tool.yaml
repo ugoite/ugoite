@@ -11,6 +11,7 @@ features:
       server-run-open: crates/ugoite-server/src/lib.rs#symbol=tool_runs_open
       server-package-read: crates/ugoite-server/src/lib.rs#symbol=tool_package_manifest
       frontend-tool-entry: frontend/src/components/ToolPackageField.tsx#symbol=ToolPackageField
+      frontend-tool-list: frontend/src/routes/spaces/[space_id]/tools.tsx#symbol=SpaceToolsRoute
       frontend-tool-dialog: frontend/src/components/ToolDialog.tsx#symbol=ToolDialog
       package-runtime: frontend/src/lib/tool-runtime/runner.html
       cli-tool: crates/ugoite-cli/src/commands/tool.rs#symbol=ToolCmd
