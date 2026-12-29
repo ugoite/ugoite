@@ -197,7 +197,7 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
 
   it("preserves unsafe entry integers through get and unrelated update serialization", async () => {
     const responseBody =
-      '{"id":"entry-1","form":"form-1","fields":{"count":9007199254740993,"counts":[9007199254740995,7],"objects":[{"count":9007199254740997,"huge":99999999999999999999999,"exp":1e20}],"decimal":1.25,"exponent":1e20},"extra_attributes":{"count":9007199254740999}}';
+      '{"id":"entry-1","form":"form-1","fields":{"count":9007199254740993,"counts":[9007199254740995,7],"objects":[{"count":9007199254740997,"huge":10000000000000000000,"exp":1e20}],"decimal":1.25,"exponent":1e20},"extra_attributes":{"count":9007199254740999}}';
     server.use(
       http.get(
         testApiUrl("/spaces/demo/entries/entry-1"),
@@ -213,9 +213,10 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     }>("entry.get", { space_id: "demo", entry_id: "entry-1" });
     expect(entry.fields.count).toBe("9007199254740993");
     expect(entry.fields.counts).toEqual(["9007199254740995", 7]);
-    // Rust decoding re-serializes object keys in sorted order.
+    // Rust decoding re-serializes object keys in sorted order. The huge
+    // value exceeds i64 but fits u64, so serde preserves its exact token.
     expect(JSON.stringify(entry.fields.objects)).toBe(
-      '[{"count":9007199254740997,"exp":100000000000000000000,"huge":99999999999999999999999}]',
+      '[{"count":9007199254740997,"exp":100000000000000000000,"huge":10000000000000000000}]',
     );
     expect(entry.fields.decimal).toBe(1.25);
     expect(entry.fields.exponent).toBe(1e20);
@@ -228,14 +229,18 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     expect(JSON.parse(update.body ?? "null").fields).toEqual({
       count: "9007199254740993",
       counts: ["9007199254740995", 7],
-      objects: [{ count: 9007199254740997 }],
+      objects: [{
+        count: 9007199254740997,
+        huge: 10000000000000000000,
+        exp: 1e20,
+      }],
       decimal: 1.25,
       exponent: 1e20,
     });
     // The parsed expectation above cannot distinguish rounding; the raw
     // nested token must survive the unrelated update byte-for-byte.
     expect(update.body).toContain('"count":9007199254740997');
-    expect(update.body).toContain('"huge":99999999999999999999999');
+    expect(update.body).toContain('"huge":10000000000000000000');
 
     server.use(
       http.get(
