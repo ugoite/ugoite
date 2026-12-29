@@ -22,6 +22,9 @@ components:
         - Allow Preview and Source editing through the same tabs as Entry Detail.
         - Create the entry through the entry API when Save is pressed.
         - Navigate to the created Entry Detail route after a successful save.
+        - Consume matching Tool Work once only after the exact requested Form resolves.
+        - Deep-copy transferred Package files and bytes into the Tool Work editor.
+        - Keep unmatched Tool Work in same-tab memory when Form resolution fails.
       create_only_actions:
         - cancel
       hidden_entry_actions:

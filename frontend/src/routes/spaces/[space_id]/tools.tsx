@@ -27,6 +27,12 @@ import {
 } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
 import {
+  discardToolDraftTransfer,
+  peekToolDraftTransfer,
+  stageToolDraftTransfer,
+  type ToolDraftTransfer,
+} from "~/lib/tool-draft-transfer";
+import {
   toolPackageField,
   type ToolPackageReference,
   toolPackageReference,
@@ -100,6 +106,9 @@ export default function SpaceToolsRoute() {
   const [searchParams, setSearchParams] = useSearchParams();
   const spaceId = () => params.space_id || "";
   const [draftPickerOpen, setDraftPickerOpen] = createSignal(false);
+  const [draftPickerRestore, setDraftPickerRestore] = createSignal<
+    ToolDraftTransfer | undefined
+  >();
   const [draftPreview, setDraftPreview] = createSignal<
     ToolPackageRuntimeInput
   >();
@@ -204,6 +213,43 @@ export default function SpaceToolsRoute() {
     permissionResource.loading ||
     (!permissionResource.error && permissionResource()?.spaceId !== spaceId())
   );
+  let restoredDraftIdentity: string | undefined;
+  createEffect(() => {
+    if (formLoading()) return;
+    const form = selectedForm();
+    if (!form) return;
+    const transfer = peekToolDraftTransfer(spaceId(), form);
+    if (!transfer) return;
+    const identity = JSON.stringify([
+      transfer.spaceId,
+      transfer.form.id,
+      transfer.form.name,
+      transfer.form.version,
+    ]);
+    if (identity === restoredDraftIdentity) return;
+    restoredDraftIdentity = identity;
+    setDraftPickerRestore(transfer);
+    setDraftPickerOpen(true);
+  });
+  const canContinueDraft = () =>
+    !formLoading() && !permissionPending() && !!selectedForm() &&
+    canCreateEntry();
+  const continueDraftEditing = (work: {
+    files: Map<string, Uint8Array>;
+    entrypoint: string;
+  }) => {
+    const form = selectedForm();
+    if (!form || !canContinueDraft()) throw new Error("Tool Form unavailable");
+    if (!stageToolDraftTransfer(spaceId(), form, work.files, work.entrypoint)) {
+      throw new Error("Tool draft transfer unavailable");
+    }
+    navigate(
+      spaceEntriesPath(
+        spaceId(),
+        `/new?form=${encodeURIComponent(form.name)}`,
+      ),
+    );
+  };
   const controller = createEntryQueryController(
     spaceId,
     {
@@ -684,7 +730,15 @@ export default function SpaceToolsRoute() {
       />
       <ToolDraftPickerDialog
         open={draftPickerOpen()}
-        onClose={() => setDraftPickerOpen(false)}
+        onClose={() => {
+          const form = selectedForm();
+          if (form) discardToolDraftTransfer(spaceId(), form);
+          setDraftPickerRestore(undefined);
+          setDraftPickerOpen(false);
+        }}
+        canContinueEditing={canContinueDraft()}
+        onContinueEditing={continueDraftEditing}
+        restoreWork={() => draftPickerRestore()}
         onPreview={(preview) => {
           setDraftPreview(preview);
           setDraftPreviewOpen(true);

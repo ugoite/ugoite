@@ -182,4 +182,113 @@ describe("ToolDraftPickerDialog", () => {
     expect(screen.getByRole("button", { name: /^Try$/ }))
       .toBeEnabled();
   });
+
+  it("hands a cloned draft to Continue editing and keeps Preview available", async () => {
+    const onContinueEditing = vi.fn();
+    const build = vi.spyOn(toolPackageApi, "buildToolPackageWork")
+      .mockResolvedValue({
+        rootDigest: `sha256:${"a".repeat(64)}`,
+        manifestBytes: new Uint8Array(),
+        config: {
+          format_version: 1,
+          runtime_root: "runtime/",
+          entrypoint: "index.html",
+        },
+        descriptors: [],
+        blobs: new Map(),
+      });
+    render(() => (
+      <ToolDraftPickerDialog
+        open={true}
+        canContinueEditing={true}
+        onContinueEditing={onContinueEditing}
+        onClose={vi.fn()}
+        onPreview={vi.fn()}
+      />
+    ));
+    setFiles(
+      screen.getByLabelText("HTML file") as HTMLInputElement,
+      [makeFile("index.html", toolHtml)],
+    );
+    await screen.findByText("runtime/index.html");
+    expect(screen.getByRole("button", { name: "Continue editing" }))
+      .toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Try$/ })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue editing" }));
+    await waitFor(() => expect(onContinueEditing).toHaveBeenCalledTimes(1));
+    const transferred = onContinueEditing.mock.calls[0][0];
+    const bytes = transferred.files.get("runtime/index.html")!;
+    expect(transferred.entrypoint).toBe("runtime/index.html");
+    expect(new TextDecoder().decode(bytes)).toBe(toolHtml);
+    bytes.fill(0);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Try$/ }));
+    await waitFor(() => expect(build).toHaveBeenCalledTimes(1));
+    expect(
+      new TextDecoder().decode(
+        build.mock.calls[0][0].get("runtime/index.html"),
+      ),
+    ).toBe(toolHtml);
+  });
+
+  it("keeps the draft when Continue editing cannot set up its route", async () => {
+    const onContinueEditing = vi.fn().mockRejectedValue(new Error("route"));
+    render(() => (
+      <ToolDraftPickerDialog
+        open={true}
+        canContinueEditing={true}
+        onContinueEditing={onContinueEditing}
+        onClose={vi.fn()}
+        onPreview={vi.fn()}
+      />
+    ));
+    setFiles(
+      screen.getByLabelText("HTML file") as HTMLInputElement,
+      [makeFile("index.html", toolHtml)],
+    );
+    await screen.findByText("runtime/index.html");
+    fireEvent.click(screen.getByRole("button", { name: "Continue editing" }));
+
+    expect(await screen.findByRole("alert"))
+      .toHaveTextContent("Could not open the Entry editor");
+    expect(screen.getByRole("dialog", { name: "Try draft" }))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Try$/ })).toBeEnabled();
+    expect(screen.getByText("runtime/index.html")).toBeInTheDocument();
+  });
+
+  it("blocks repeated handoffs while Continue editing is pending", async () => {
+    let finish: (() => void) | undefined;
+    const onContinueEditing = vi.fn(() =>
+      new Promise<void>((resolve) => finish = resolve)
+    );
+    render(() => (
+      <ToolDraftPickerDialog
+        open={true}
+        canContinueEditing={true}
+        onContinueEditing={onContinueEditing}
+        onClose={vi.fn()}
+        onPreview={vi.fn()}
+      />
+    ));
+    setFiles(
+      screen.getByLabelText("HTML file") as HTMLInputElement,
+      [makeFile("index.html", toolHtml)],
+    );
+    await screen.findByText("runtime/index.html");
+    const continueButton = screen.getByRole("button", {
+      name: "Continue editing",
+    });
+    fireEvent.click(continueButton);
+
+    await waitFor(() => expect(continueButton).toBeDisabled());
+    expect(screen.getByRole("button", { name: /^Try$/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
+    fireEvent.click(continueButton);
+    expect(onContinueEditing).toHaveBeenCalledTimes(1);
+
+    finish?.();
+    await waitFor(() => expect(continueButton).toBeEnabled());
+  });
 });

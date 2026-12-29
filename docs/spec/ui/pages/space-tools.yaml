@@ -40,6 +40,13 @@ components:
           ambiguous-html: searchable-exact-entrypoint-selection
           invalid-import: preserve-current-draft
           preview: frozen-local-work-without-package-read-run-access-or-publish
+          continue-editing:
+            visible: selected-eligible-tool-form-and-current-active-membership-actions-includes-create
+            permission-source: space.members.list-is-current-and-actions
+            unresolved-or-failed-permission: hide
+            route: canonical-form-scoped-new-entry
+            transfer: exact-form-same-tab-memory-one-shot
+            route-failure: preserve-transfer-and-picker-work
         first-tool-form:
           visible: no-eligible-tool-form-and-current-active-membership-actions-includes-create
           permission-source: space.members.list-is-current-and-actions

@@ -3,6 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore, reconcile } from "solid-js/store";
 import type { Form, Space } from "~/lib/types";
+import {
+  consumeToolDraftTransfer,
+  peekToolDraftTransfer,
+  stageToolDraftTransfer,
+} from "~/lib/tool-draft-transfer";
 import { formApi, spaceApi } from "~/lib/ugoite-client";
 import NewEntryRoute from "./new";
 
@@ -22,6 +27,12 @@ vi.mock("~/components/SpaceShell", () => ({
 vi.mock("~/components/EntryDetailPane", () => ({
   EntryDetailPane: (props: {
     createForm?: () => Form | undefined;
+    initialToolPackageWork?: {
+      spaceId: string;
+      form: { id: string; name: string; version: number };
+      files: Map<string, Uint8Array>;
+      entrypoint: string;
+    };
     onCreateFormChange?: (name: string) => void;
     onCreated?: (result: { id: string; revision_id: string }) => void;
     onDeleted: () => void;
@@ -30,6 +41,13 @@ vi.mock("~/components/EntryDetailPane", () => ({
       <p>Shared entry editor: {props.createForm?.()?.name}</p>
       <output data-testid="selected-form-schema">
         {JSON.stringify(props.createForm?.()?.fields)}
+      </output>
+      <output data-testid="transferred-tool-work">
+        {props.initialToolPackageWork
+          ? new TextDecoder().decode(
+            props.initialToolPackageWork.files.get("runtime/index.html"),
+          )
+          : ""}
       </output>
       <button
         type="button"
@@ -62,6 +80,7 @@ const forms: Form[] = [
     allow_extra_attributes: "deny" as const,
   },
   {
+    id: "form-meeting",
     name: "Meeting",
     version: 1,
     template: "",
@@ -198,6 +217,44 @@ describe("NewEntryRoute", () => {
     await waitFor(() =>
       expect(screen.getByText("Shared entry editor: Notes")).toBeInTheDocument()
     );
+  });
+
+  it("consumes a transferred draft once after the exact Form resolves", async () => {
+    const bytes = new TextEncoder().encode("<main>transferred</main>");
+    stageToolDraftTransfer(
+      "default",
+      forms[1],
+      new Map([["runtime/index.html", bytes]]),
+      "runtime/index.html",
+    );
+    setSearchParams("form", "Meeting");
+    render(() => <NewEntryRoute />);
+
+    expect(await screen.findByTestId("transferred-tool-work"))
+      .toHaveTextContent("<main>transferred</main>");
+    expect(consumeToolDraftTransfer("default", forms[1]))
+      .toBeUndefined();
+  });
+
+  it("preserves a transfer when the requested Form cannot be resolved", async () => {
+    stageToolDraftTransfer(
+      "default",
+      forms[1],
+      new Map([[
+        "runtime/index.html",
+        new TextEncoder().encode("<main>waiting</main>"),
+      ]]),
+      "runtime/index.html",
+    );
+    setSearchParams("form", "Missing");
+    render(() => <NewEntryRoute />);
+
+    expect(await screen.findByText(/No such form “Missing”/))
+      .toBeInTheDocument();
+    expect(peekToolDraftTransfer("default", forms[1])?.entrypoint)
+      .toBe("runtime/index.html");
+    expect(consumeToolDraftTransfer("default", forms[1]))
+      .toBeDefined();
   });
 
   it("navigates to the created entry and returns to Forms on cancel", async () => {

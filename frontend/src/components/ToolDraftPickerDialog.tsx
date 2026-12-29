@@ -1,4 +1,10 @@
-import { createMemo, createSignal, createUniqueId, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  Show,
+} from "solid-js";
 import { IconButton } from "~/components/IconButton";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { FormTargetSelect } from "~/components/FormTargetSelect";
@@ -16,6 +22,7 @@ import {
 } from "~/lib/tool-package-import";
 import { parseToolPackageDocument } from "~/lib/tool-runtime/markup";
 import type { ToolPackageRuntimeInput } from "~/components/ToolDialog";
+import type { ToolDraftTransfer } from "~/lib/tool-draft-transfer";
 
 type ImportSource = "html" | "folder" | "zip" | "oci";
 
@@ -23,6 +30,12 @@ export interface ToolDraftPickerDialogProps {
   open: boolean;
   onClose: () => void;
   onPreview: (preview: ToolPackageRuntimeInput) => void;
+  canContinueEditing?: boolean;
+  onContinueEditing?: (work: {
+    files: Map<string, Uint8Array>;
+    entrypoint: string;
+  }) => void | Promise<void>;
+  restoreWork?: () => ToolDraftTransfer | undefined;
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -35,6 +48,7 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
   const [entrypoint, setEntrypoint] = createSignal("");
   const [importing, setImporting] = createSignal(false);
   const [previewing, setPreviewing] = createSignal(false);
+  const [continuing, setContinuing] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const hasWork = createMemo(() => files().size > 0);
   let dialogRef: HTMLDialogElement | undefined;
@@ -43,6 +57,7 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
   let folderInput: HTMLInputElement | undefined;
   let zipInput: HTMLInputElement | undefined;
   let ociInput: HTMLInputElement | undefined;
+  let restoredIdentity: string | undefined;
 
   useDialogFocus(() => props.open, {
     dialog: () => dialogRef,
@@ -51,8 +66,50 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
     onClose: props.onClose,
   });
 
+  createEffect(() => {
+    const transfer = props.restoreWork?.();
+    if (!props.open || !transfer) return;
+    const identity = JSON.stringify([
+      transfer.spaceId,
+      transfer.form.id,
+      transfer.form.name,
+      transfer.form.version,
+    ]);
+    if (identity === restoredIdentity) return;
+    restoredIdentity = identity;
+    setFiles(
+      new Map(
+        [...transfer.files].map(([path, bytes]) => [path, bytes.slice()]),
+      ),
+    );
+    setEntrypointOptions([transfer.entrypoint]);
+    setEntrypoint(transfer.entrypoint);
+    setError(undefined);
+  });
+
   const close = () => {
-    if (!importing() && !previewing()) props.onClose();
+    if (!importing() && !previewing() && !continuing()) props.onClose();
+  };
+
+  const continueEditing = async () => {
+    if (
+      !props.canContinueEditing || !props.onContinueEditing || !hasWork() ||
+      !entrypoint() || importing() || previewing() || continuing()
+    ) return;
+    setContinuing(true);
+    setError(undefined);
+    try {
+      await props.onContinueEditing({
+        files: new Map(
+          [...files()].map(([path, bytes]) => [path, bytes.slice()]),
+        ),
+        entrypoint: entrypoint(),
+      });
+    } catch {
+      setError(t("toolDraft.continueFailed"));
+    } finally {
+      setContinuing(false);
+    }
   };
 
   const importSelection = async (
@@ -155,7 +212,7 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
         }}
         type="button"
         class="toolDraftOption"
-        disabled={importing() || previewing()}
+        disabled={importing() || previewing() || continuing()}
         onClick={() => input()?.click()}
       >
         <UiIcon name={icon} />
@@ -203,7 +260,7 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
               icon="close"
               label={t("common.close")}
               title={t("common.close")}
-              disabled={importing() || previewing()}
+              disabled={importing() || previewing() || continuing()}
               onClick={close}
             />
           </div>
@@ -247,7 +304,7 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
 
           <fieldset
             class="toolDraftEntryFieldset"
-            disabled={importing() || previewing()}
+            disabled={importing() || previewing() || continuing()}
           >
             <Show when={entrypointOptions().length > 1}>
               <FormTargetSelect
@@ -280,19 +337,30 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
           </Show>
 
           <div class="ui-dialog-actions toolDraftDialogActions">
-            <button
-              type="button"
-              class="ui-button ui-button-secondary"
-              disabled={importing() || previewing()}
-              onClick={close}
+            <Show
+              when={hasWork() && props.canContinueEditing &&
+                props.onContinueEditing}
             >
-              {t("common.close")}
-            </button>
-            <Show when={hasWork()}>
               <button
                 type="button"
                 class="ui-button ui-button-primary"
-                disabled={!entrypoint() || importing() || previewing()}
+                disabled={!entrypoint() || importing() || previewing() ||
+                  continuing()}
+                aria-busy={continuing() ? "true" : undefined}
+                onClick={() => void continueEditing()}
+              >
+                <Show when={continuing()} fallback={<UiIcon name="edit" />}>
+                  <LocalBusyIndicator label={t("toolDraft.continuing")} />
+                </Show>
+                {t("toolDraft.continueEditing")}
+              </button>
+            </Show>
+            <Show when={hasWork()}>
+              <button
+                type="button"
+                class="ui-button ui-button-secondary"
+                disabled={!entrypoint() || importing() || previewing() ||
+                  continuing()}
                 onClick={() => void preview()}
               >
                 <UiIcon name="play" />

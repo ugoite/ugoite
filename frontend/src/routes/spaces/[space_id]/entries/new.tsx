@@ -12,6 +12,10 @@ import {
   spaceFormsPath,
 } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
+import {
+  consumeToolDraftTransfer,
+  type ToolDraftTransfer,
+} from "~/lib/tool-draft-transfer";
 
 export const route = spaceRoute({ navigation: "forms" });
 
@@ -79,6 +83,29 @@ export default function NewEntryRoute() {
       : available().find((form) => form.name === selectedFormName()) ??
         available().find((form) => form.name === preselectedForm())
   );
+  const [transferredToolWork, setTransferredToolWork] = createSignal<
+    ToolDraftTransfer | undefined
+  >();
+  let checkedTransferIdentity: string | undefined;
+  createEffect(() => {
+    if (
+      space.loading || forms.loading || space.error || forms.error ||
+      !space() ||
+      !hasRequestedForm()
+    ) return;
+    const form = selectedForm();
+    if (!form?.id || form.name !== requestedForm()) return;
+    const identity = JSON.stringify([
+      spaceId(),
+      form.id,
+      form.name,
+      form.version,
+    ]);
+    if (identity === checkedTransferIdentity) return;
+    checkedTransferIdentity = identity;
+    const transfer = consumeToolDraftTransfer(spaceId(), form);
+    if (transfer) setTransferredToolWork(transfer);
+  });
   const returnToForms = () => searchParams.returnTo === "forms";
   const formsHref = () => {
     const formName = selectedFormName() ?? selectedForm()?.name;
@@ -148,6 +175,7 @@ export default function NewEntryRoute() {
                 spaceId={spaceId}
                 forms={available}
                 createForm={() => form()}
+                initialToolPackageWork={transferredToolWork()}
                 onCreateFormChange={(name) =>
                   setSelection({
                     routeKey: routeSelectionKey(),

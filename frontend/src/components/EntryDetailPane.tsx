@@ -83,6 +83,7 @@ import {
   type CreateEntryDraftState,
   getCreateEntryDraftSession,
 } from "~/lib/create-entry-draft-session";
+import type { ToolDraftTransfer } from "~/lib/tool-draft-transfer";
 
 export interface EntryDetailPaneProps {
   spaceId: Accessor<string>;
@@ -90,6 +91,8 @@ export interface EntryDetailPaneProps {
   forms?: Accessor<Form[]>;
   /** A form turns the pane into the new-entry editor without creating a server record first. */
   createForm?: Accessor<Form | undefined>;
+  /** One-shot Tool Work already matched to the exact Form-scoped route. */
+  initialToolPackageWork?: ToolDraftTransfer;
   onCreateFormChange?: (formName: string) => void;
   onDeleted: () => void;
   onCreated?: (result: { id: string; revision_id: string }) => void;
@@ -345,6 +348,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     createSignal<string | undefined>();
   let activeToolWorkBinding: KonaseToolWork | undefined;
   let activeToolWorkIdentity: string | undefined;
+  let installedInitialToolWorkIdentity: string | undefined;
   createEffect(() => {
     const revision = toolRevision();
     const reference = savedToolPackage();
@@ -492,6 +496,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   createEffect(() => {
     const nextKey = currentPackageDraftKey();
     const previousKey = activeToolPackageDraftKey();
+    const form = currentForm() ?? props.createForm?.();
     if (!nextKey) {
       if (previousKey) {
         toolPackageDrafts.set(previousKey, {
@@ -502,6 +507,51 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         setActiveToolPackageDraftKey(undefined);
         setToolPackageGeneration((version) => version + 1);
       }
+      return;
+    }
+    const initialTransfer = props.initialToolPackageWork;
+    const initialTransferIdentity = initialTransfer
+      ? JSON.stringify([
+        initialTransfer.spaceId,
+        initialTransfer.form.id,
+        initialTransfer.form.name,
+        initialTransfer.form.version,
+      ])
+      : undefined;
+    const matchesInitialTransfer = !!initialTransfer && !!form &&
+      initialTransfer.spaceId === props.spaceId() &&
+      initialTransfer.form.id === form.id &&
+      initialTransfer.form.name === form.name &&
+      initialTransfer.form.version === form.version;
+    if (
+      isCreateMode() && initialTransfer &&
+      matchesInitialTransfer &&
+      initialTransferIdentity !== installedInitialToolWorkIdentity
+    ) {
+      if (previousKey && previousKey !== nextKey) {
+        toolPackageDrafts.set(previousKey, {
+          files: new Map(toolPackageFiles()),
+          entrypoint: toolPackageEntrypoint(),
+          dirty: toolPackageWorkDirty(),
+        });
+      }
+      if (previousKey !== nextKey) setActiveToolPackageDraftKey(nextKey);
+      const files = new Map(
+        [...initialTransfer.files].map(([path, bytes]) => [
+          path,
+          bytes.slice(),
+        ]),
+      );
+      const entrypoint = initialTransfer.entrypoint;
+      installedInitialToolWorkIdentity = initialTransferIdentity;
+      setToolPackageFiles(files);
+      setToolPackageEntrypoint(entrypoint);
+      setToolPackageWorkDirty(true);
+      setHasUserEdited(true);
+      setIsDirty(true);
+      toolPackageDrafts.set(nextKey, { files, entrypoint, dirty: true });
+      setToolPackageGeneration((version) => version + 1);
+      persistCreateDraft();
       return;
     }
     if (nextKey === previousKey) return;
