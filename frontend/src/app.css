@@ -3804,8 +3804,8 @@ a.tool {
   border-spacing: 0;
 }
 
-.entry-browser-trailing-cell,
-.entry-browser-trailing-header {
+.entry-browser-table .entry-browser-trailing-cell,
+.entry-browser-table .entry-browser-trailing-header {
   position: sticky;
   right: 0;
   width: 52px;
@@ -3988,7 +3988,7 @@ a.tool {
 
 @media (max-width: 900px) {
   /* Keep the 44px action target inside the right edge of narrow tables. */
-  .entry-browser-trailing-cell {
+  .entry-browser-table .entry-browser-trailing-cell {
     padding-right: 10px;
     text-align: right;
   }
