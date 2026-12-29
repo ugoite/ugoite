@@ -142,7 +142,7 @@ describe("validateToolAccessScope", () => {
     ).toThrow(/exceeds its read grant/i);
   });
 
-  it("accepts every ID the domain contract accepts", () => {
+  it("accepts domain-contract boundary IDs and rejects malformed ones", () => {
     const nilFormId = "00000000-0000-0000-0000-000000000000";
     const oddVersionFormId = "11111111-1111-f111-0111-111111111111";
     const boundaryEntryIds = ["-leading", "_leading", "a".repeat(128)];
@@ -179,6 +179,20 @@ describe("validateToolAccessScope", () => {
         },
       })
     ).toThrow(/Entry ID/i);
+    for (const malformedEntryId of ["", ".", "..", "%2e%2e", "a/b", "a b"]) {
+      expect(() =>
+        validateToolAccessScope({
+          kind: "restricted",
+          forms: {
+            [formId]: {
+              read: { kind: "only", entry_ids: [malformedEntryId] },
+              create: false,
+              update: { kind: "none" },
+            },
+          },
+        })
+      ).toThrow(/Entry ID/i);
+    }
     expect(() =>
       validateToolAccessScope({
         kind: "restricted",
