@@ -1222,31 +1222,29 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         return;
       }
       packageFieldName = packageFields[0][0];
-      if (!publishJournal) {
-        try {
-          const exactSavedWork = requestSavedPackage?.packageWork;
-          packageWork = !requestToolWorkDirty && exactSavedWork &&
-              exactSavedWork.rootDigest === requestSavedToolRoot
-            ? exactSavedWork
-            : await buildToolPackageWork(
-              requestToolFiles,
-              requestToolEntrypoint.replace(/^runtime\//, ""),
-            );
-          fields[packageFieldName] = packageWork.rootDigest;
-        } catch (error) {
-          setIsSaving(false);
-          if (
-            routeIdentity() === capturedRouteIdentity &&
-            saveIdentity() === capturedSaveIdentity
-          ) {
-            setConflictMessage(formatUserFacingError(
-              error,
-              "entryDetail.saveFailed",
-              "entry.update",
-            ));
-          }
-          return;
+      try {
+        const exactSavedWork = requestSavedPackage?.packageWork;
+        packageWork = !requestToolWorkDirty && exactSavedWork &&
+            exactSavedWork.rootDigest === requestSavedToolRoot
+          ? exactSavedWork
+          : await buildToolPackageWork(
+            requestToolFiles,
+            requestToolEntrypoint.replace(/^runtime\//, ""),
+          );
+        fields[packageFieldName] = packageWork.rootDigest;
+      } catch (error) {
+        setIsSaving(false);
+        if (
+          routeIdentity() === capturedRouteIdentity &&
+          saveIdentity() === capturedSaveIdentity
+        ) {
+          setConflictMessage(formatUserFacingError(
+            error,
+            "entryDetail.saveFailed",
+            "entry.update",
+          ));
         }
+        return;
       }
     }
 
@@ -1263,52 +1261,50 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     // Pre-save Rust validation: same classification as the server mutation.
     // On conflict the Rust result wins over any TypeScript hint. Bridge
     // failures must never leave the save lock stuck.
-    if (!publishJournal && formDef && formName) {
-      let precheck;
-      try {
-        precheck = await validateEntryDraftViaWasm(formDef, {
-          tags: requestTags,
-          fields,
-        }, props.forms?.() ?? []);
-      } catch (error) {
-        setIsSaving(false);
-        if (
-          routeIdentity() === capturedRouteIdentity &&
-          saveIdentity() === capturedSaveIdentity
-        ) {
-          showRustValidationFailure(
-            t("entryDetail.saveFailed"),
-            [formatUserFacingError(
-              error,
-              "entryDetail.saveFailed",
-              "entry.create",
-            )],
-            [],
-          );
-        }
-        return;
-      }
+    let precheck;
+    try {
+      precheck = await validateEntryDraftViaWasm(formDef, {
+        tags: requestTags,
+        fields,
+      }, props.forms?.() ?? []);
+    } catch (error) {
+      setIsSaving(false);
       if (
-        routeIdentity() !== capturedRouteIdentity ||
-        saveIdentity() !== capturedSaveIdentity
+        routeIdentity() === capturedRouteIdentity &&
+        saveIdentity() === capturedSaveIdentity
       ) {
-        setIsSaving(false);
-        return;
+        showRustValidationFailure(
+          t("entryDetail.saveFailed"),
+          [formatUserFacingError(
+            error,
+            "entryDetail.saveFailed",
+            "entry.create",
+          )],
+          [],
+        );
       }
-      if (!precheck.ok) {
-        setIsSaving(false);
-        const parsed = parseEntryValidationError(precheck.error);
-        if (parsed) {
-          showRustValidationFailure(parsed.title, parsed.items, parsed.fields);
-        } else {
-          showRustValidationFailure(
-            t("entryDetail.validationFailed"),
-            [precheck.message],
-            precheck.invalidFields,
-          );
-        }
-        return;
+      return;
+    }
+    if (
+      routeIdentity() !== capturedRouteIdentity ||
+      saveIdentity() !== capturedSaveIdentity
+    ) {
+      setIsSaving(false);
+      return;
+    }
+    if (!precheck.ok) {
+      setIsSaving(false);
+      const parsed = parseEntryValidationError(precheck.error);
+      if (parsed) {
+        showRustValidationFailure(parsed.title, parsed.items, parsed.fields);
+      } else {
+        showRustValidationFailure(
+          t("entryDetail.validationFailed"),
+          [precheck.message],
+          precheck.invalidFields,
+        );
       }
+      return;
     }
 
     if (saveIdentity() !== capturedSaveIdentity) {
@@ -1331,13 +1327,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       ),
       tags: JSON.stringify(draftTags()),
     });
-    const reconcilingExistingAttempt = Boolean(publishJournal);
     let newlyPreparedJournal: ToolPackagePublishJournal | undefined;
     let mutationConfirmed = false;
     try {
-      const result = publishJournal
-        ? await reconcileToolPackagePublish(publishJournal)
-        : packageWork && packageFieldName
+      const result = packageWork && packageFieldName
         ? await publishToolPackage({
           spaceId: context.wsId,
           formId: formDef.id!,
@@ -1383,16 +1376,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         saveIdentity() !== capturedSaveIdentity
       ) return;
       const committedFields = fields;
-      const committedTags = requestTags;
       const committedJournal = newlyPreparedJournal;
-      const recoveredAfterReload = reconcilingExistingAttempt &&
-        pendingWorkGeneration === undefined && !hasUserEdited() &&
-        !toolPackageWorkDirty();
-      if (recoveredAfterReload) {
-        setDraftFields(committedFields);
-        setDraftTags(committedTags);
-        setHasUserEdited(false);
-      }
       const committedPackageRoot = packageFieldName &&
           typeof committedFields[packageFieldName] === "string"
         ? committedFields[packageFieldName] as string
@@ -1400,10 +1384,8 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       const packageWorkUnchanged = !packageFieldName ||
         (packageWork
           ? toolPackageGeneration() === requestToolWorkGeneration
-          : recoveredAfterReload || (
-            pendingWorkGeneration !== undefined &&
-            toolPackageGeneration() === pendingWorkGeneration
-          ));
+          : pendingWorkGeneration !== undefined &&
+            toolPackageGeneration() === pendingWorkGeneration);
       if (committedPackageRoot && packageFieldName) {
         if (committedPackageRoot !== savedToolPackage()?.rootDigest) {
           setSavedPackageSnapshot(undefined);
@@ -1425,19 +1407,9 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       setServerRevisionId(null);
       setLatestEntry(null);
       setShowLatest(false);
-      const committedSnapshot = {
-        fields: JSON.stringify(committedFields),
-        tags: JSON.stringify(committedTags),
-      };
-      const unchanged = reconcilingExistingAttempt
-        ? recoveredAfterReload || (
-          JSON.stringify(currentSnapshot()) ===
-            JSON.stringify(committedSnapshot) &&
-          packageWorkUnchanged
-        )
-        : JSON.stringify(currentSnapshot()) ===
-            JSON.stringify(requestSnapshot) &&
-          packageWorkUnchanged;
+      const unchanged = JSON.stringify(currentSnapshot()) ===
+          JSON.stringify(requestSnapshot) &&
+        packageWorkUnchanged;
       setIsDirty(!unchanged);
       if (committedJournal) {
         try {
