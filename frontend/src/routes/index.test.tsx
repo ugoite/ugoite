@@ -34,6 +34,8 @@ describe("root route", () => {
 
     expect(screen.getByRole("heading", { name: "Ugoite" }))
       .toBeInTheDocument();
+    expect(document.querySelector(".publicBrandArt"))
+      .toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("status")).toBeInTheDocument();
 
     const login = screen.getByRole("link", { name: "Login" });
@@ -42,7 +44,7 @@ describe("root route", () => {
     expect(login).toHaveClass("btn", "primary");
     expect(document.querySelectorAll(".loginPanel > .btn.primary"))
       .toHaveLength(1);
-    expect(document.querySelectorAll(".loginPanel > *")).toHaveLength(3);
+    expect(document.querySelectorAll(".loginPanel > *")).toHaveLength(4);
 
     resolveSession({ authenticated: false });
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());

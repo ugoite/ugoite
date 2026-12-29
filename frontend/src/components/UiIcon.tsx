@@ -18,6 +18,7 @@ export type UiIconName =
   | "credential"
   | "storage"
   | "appearance"
+  | "translate"
   | "history"
   | "refresh"
   | "save"
@@ -145,6 +146,13 @@ const paths: Record<UiIconName, () => JSX.Element> = {
       <path d="M4 8h10M18 8h2M4 16h4M12 16h8" />
       <circle cx="16" cy="8" r="2" />
       <circle cx="10" cy="16" r="2" />
+    </>
+  ),
+  translate: () => (
+    <>
+      <path d="M3 5h11M8.5 3v2c0 5-2.3 8-5.5 10" />
+      <path d="M5 9c1.5 2.1 3.4 3.8 6 5" />
+      <path d="m14 21 4-12 4 12M15.5 17h5" />
     </>
   ),
   history: () => (

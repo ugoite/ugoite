@@ -20,6 +20,7 @@ const allNames: UiIconName[] = [
   "credential",
   "storage",
   "appearance",
+  "translate",
   "history",
   "refresh",
   "edit",

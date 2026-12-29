@@ -35,6 +35,8 @@ describe("/recover owner-approved Space access", () => {
   it("REQ-UX-RECOVERY-001: masks the owner token and names the action", () => {
     render(() => <RecoverRoute />);
 
+    expect(document.querySelector(".publicBrandArt"))
+      .toHaveAttribute("aria-hidden", "true");
     expect(screen.getByLabelText("Owner recovery token")).toHaveAttribute(
       "type",
       "password",

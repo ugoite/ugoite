@@ -42,6 +42,8 @@ describe("/setup continuation", () => {
   it("keeps the protected route after setup strengthening", async () => {
     render(() => <SetupRoute />);
 
+    expect(document.querySelector(".publicBrandArt"))
+      .toHaveAttribute("aria-hidden", "true");
     expect(screen.getByLabelText("Setup secret")).toHaveAttribute(
       "type",
       "password",

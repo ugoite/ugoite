@@ -1,5 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { PublicBrandArt } from "~/components/PublicBrandArt";
+import { PublicLocaleButton } from "~/components/PublicLocaleButton";
 import { authApi } from "~/lib/ugoite-client";
 import { t } from "~/lib/i18n";
 
@@ -23,10 +25,11 @@ export default function IndexRoute() {
   });
 
   return (
-    <main class="loginShell">
-      <section class="loginPanel">
+    <main class="publicShell expressiveAuthShell">
+      <PublicLocaleButton />
+      <section class="publicCard expressiveAuthCard loginPanel">
+        <PublicBrandArt />
         <h1 class="loginBrand">
-          <img class="brandMark" src="/brand/ugoite-mark.svg" alt="" />
           Ugoite
         </h1>
         <Show when={checkingSession()}>

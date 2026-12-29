@@ -10,6 +10,24 @@ components:
     type: single-task-surface
     implementation: frontend/src/routes/recover/account.tsx
     tests: frontend/src/routes/recover/account.test.tsx
+    presentation:
+      layout: top-aligned-expressive-auth-card
+      top_offset: 8vh
+      card_width: 480px
+      card_padding: 32px
+      narrow_card_padding: 20px
+      card_outline: none
+      brand_art: primary-container-tile-with-white-medallion-and-original-brand-dots
+      brand_art_height: 132px
+      narrow_brand_art_height: 96px
+      art_to_heading_gap: 24px
+      field_and_action_gap: 16px
+      heading_weight: 500
+      input_and_primary_action_height: 56px
+      narrow_breakpoint: 600px
+      shapes: shared-expressive-surface-and-brand-art
+      action: full-width-pill
+      input_shape: expressive-rounded
     heading:
       initial: accountRecovery.title
       code-handoff: accountRecovery.saveCodesTitle

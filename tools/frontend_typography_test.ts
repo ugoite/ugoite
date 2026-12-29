@@ -37,6 +37,7 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
       "--ui-shape-medium: 16px;",
       "--ui-shape-large: 24px;",
       "--ui-shape-extra-large: 32px;",
+      "--ui-shape-brand-inner: calc(var(--ui-shape-extra-small) * 2);",
       "--ui-shape-expressive: 28px 16px 28px 16px;",
       "--ui-shape-expressive-hero: 40px 24px 40px 24px;",
       "--ui-shape-full: 999px;",
