@@ -65,10 +65,17 @@ Deno.test("toolchain authorities stay consistent across manifests", async () => 
     false,
     "Docker rustup bootstrap must not hardcode a second toolchain version",
   );
+  // split(/^FROM /m) strips the FROM delimiter, so the fragment starts at
+  // the image reference itself.
   assertEquals(
-    /^FROM rust:/m.test(rustBuildStage),
+    /^rust:/m.test(rustBuildStage),
     false,
     "Docker rust-build stage must bootstrap the rust-toolchain.toml channel instead of a versioned rust image tag",
+  );
+  assertEquals(
+    /(?:^|\s)channel\s*=\s*"\d/.test(rustBuildStage),
+    false,
+    "Docker rust-build stage must read the channel from rust-toolchain.toml, not hardcode it",
   );
   assertEquals(
     rustBuildStage.includes('--default-toolchain "$channel"'),
