@@ -83,6 +83,14 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
     [".ui-label", "font-weight: var(--ui-font-weight-medium);"],
     [".ui-dialog-title", "font-size: var(--ui-type-content);"],
     [".publicCard h1", "font-size: var(--ui-type-display);"],
+    [
+      ".ui-consent-review-dialog .ui-dialog-title",
+      "font-size: var(--ui-type-title-large);",
+    ],
+    [
+      ".ui-consent-review-dialog .ui-confirm-destructive-body",
+      "font-size: var(--ui-type-content);",
+    ],
   ] as const;
 
   for (const [selector, declaration] of sharedRules) {
@@ -92,6 +100,33 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
       `${selector} must include ${declaration}`,
     );
   }
+
+  assertEquals(
+    ruleBody(".ui-consent-review-dialog")
+      .includes("width: min(560px, calc(100vw - 32px));"),
+    true,
+    "consent review uses the planned desktop width",
+  );
+  assertEquals(
+    ruleBody(".ui-consent-review-dialog")
+      .includes("border-radius: var(--ui-shape-extra-large);"),
+    true,
+    "consent review uses the shared expressive shape token",
+  );
+  assertEquals(
+    stylesheet.includes(
+      ".ui-consent-review-backdrop {\n    place-items: stretch;",
+    ),
+    true,
+    "consent review becomes a full-screen mobile surface",
+  );
+  assertEquals(
+    stylesheet.includes(
+      ".ui-consent-review-dialog .ui-dialog-actions {\n    flex-direction: column;\n    align-items: stretch;\n    margin-top: auto;",
+    ),
+    true,
+    "consent actions stay at the end of the full-screen mobile surface",
+  );
 
   assertEquals(/font-weight:\s*\d{3}\s*;/.test(stylesheet), false);
   const fontSizes = [...stylesheet.matchAll(/font-size:\s*([^;]+);/g)].map((

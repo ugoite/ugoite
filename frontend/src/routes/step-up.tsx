@@ -1,5 +1,7 @@
 import { createSignal, onMount, Show } from "solid-js";
 import { useNavigate, useSearchParams } from "@solidjs/router";
+import { PublicBrandArt } from "~/components/PublicBrandArt";
+import { PublicLocaleButton } from "~/components/PublicLocaleButton";
 import { authApi } from "~/lib/auth-api";
 import { t } from "~/lib/i18n";
 import { protocolFetch, UgoiteApiError } from "~/lib/ugoite-client/protocol";
@@ -122,8 +124,10 @@ export default function StepUpApprovalRoute() {
   };
 
   return (
-    <main class="publicShell">
-      <section class="publicCard ui-stack">
+    <main class="publicShell expressiveAuthShell">
+      <PublicLocaleButton />
+      <section class="publicCard expressiveAuthCard ui-stack">
+        <PublicBrandArt />
         <h1 class="ui-page-title">{t("stepUpPage.title")}</h1>
         <Show
           when={view() !== "missing"}

@@ -15,6 +15,8 @@ export interface ConfirmDestructiveActionProps {
   confirmLabel: string;
   /** Use a primary action for high-impact confirmations that are not destructive. */
   confirmTone?: "danger" | "primary";
+  /** Consent review uses the larger responsive expressive dialog composition. */
+  presentation?: "expressive-consent";
   /** Safe label. Defaults to Cancel and always receives initial focus. */
   cancelLabel?: string;
   /** While true, both actions disable and Escape/backdrop dismiss is held. */
@@ -93,6 +95,10 @@ export function ConfirmDestructiveAction(
       <Show when={props.open}>
         <div
           class="ui-backdrop"
+          classList={{
+            "ui-consent-review-backdrop":
+              props.presentation === "expressive-consent",
+          }}
           onClick={(event) => {
             if (event.target === event.currentTarget) close();
           }}
@@ -101,6 +107,10 @@ export function ConfirmDestructiveAction(
             ref={dialogRef}
             tabindex={-1}
             class="ui-dialog ui-confirm-destructive-dialog"
+            classList={{
+              "ui-consent-review-dialog":
+                props.presentation === "expressive-consent",
+            }}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -114,6 +124,13 @@ export function ConfirmDestructiveAction(
               {props.body}
             </p>
             {props.children}
+            <Show
+              when={props.presentation === "expressive-consent" && props.error}
+            >
+              <p class="ui-alert ui-alert-error mt-3" role="alert">
+                {props.error}
+              </p>
+            </Show>
             <div class="ui-dialog-actions">
               <button
                 ref={cancelRef}
@@ -141,7 +158,9 @@ export function ConfirmDestructiveAction(
                 {props.confirmLabel}
               </button>
             </div>
-            <Show when={props.error}>
+            <Show
+              when={props.presentation !== "expressive-consent" && props.error}
+            >
               <p class="ui-alert ui-alert-error mt-3" role="alert">
                 {props.error}
               </p>

@@ -47,3 +47,20 @@ components:
       visible_content: none
       accessible_names: none
     persistent_explanatory_copy: none
+    presentation:
+      layout: top-aligned-expressive-auth-card
+      top_offset: 8vh
+      card_width: 480px
+      card_padding: 32px
+      narrow_card_padding: 20px
+      card_outline: none
+      brand_art: primary-container-tile-with-white-medallion-and-original-brand-dots
+      brand_art_height: 132px
+      narrow_brand_art_height: 96px
+      art_to_heading_gap: 24px
+      heading_weight: 500
+      field_and_action_gap: 16px
+      primary_action_height: 56px
+      narrow_breakpoint: 600px
+      shapes: shared-expressive-surface-and-brand-art
+      action: full-width-pill
