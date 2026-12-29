@@ -48,7 +48,7 @@ Deno.test("toolchain authorities stay consistent across manifests", async () => 
   assertEquals(dockerfile.includes("rust-toolchain.toml"), true);
   const rustBuildStage =
     dockerfile.split(/^FROM /m).find((stage) =>
-      /^rust:\S+\s+AS rust-build/m.test(stage)
+      /^.*\sAS rust-build$/m.test(stage)
     ) ?? "";
   const rustToolchainCopyIndex = rustBuildStage.indexOf(
     "COPY rust-toolchain.toml ./",
@@ -64,6 +64,23 @@ Deno.test("toolchain authorities stay consistent across manifests", async () => 
     /--default-toolchain \d+\.\d+/.test(dockerfile),
     false,
     "Docker rustup bootstrap must not hardcode a second toolchain version",
+  );
+  // split(/^FROM /m) strips the FROM delimiter, so the fragment starts at
+  // the image reference itself.
+  assertEquals(
+    /^rust:/m.test(rustBuildStage),
+    false,
+    "Docker rust-build stage must bootstrap the rust-toolchain.toml channel instead of a versioned rust image tag",
+  );
+  assertEquals(
+    /(?:^|\s)channel\s*=\s*"\d/.test(rustBuildStage),
+    false,
+    "Docker rust-build stage must read the channel from rust-toolchain.toml, not hardcode it",
+  );
+  assertEquals(
+    rustBuildStage.includes('--default-toolchain "$channel"'),
+    true,
+    "Docker rust-build stage must install the channel read from rust-toolchain.toml",
   );
 
   // Dependency installs must stay frozen against the committed lockfiles.

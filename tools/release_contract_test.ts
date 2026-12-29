@@ -83,7 +83,8 @@ Deno.test("public npm package exposes the installer command", async () => {
 Deno.test("source Docker build includes the frontend brand asset manifest", async () => {
   const dockerfile = await readText("Dockerfile");
   const frontendBuildStart = dockerfile.indexOf("FROM denoland/deno:");
-  const rustBuildStart = dockerfile.indexOf("\nFROM rust:", frontendBuildStart);
+  const rustBuildStart = dockerfile.indexOf("\nFROM ", frontendBuildStart + 1);
+  assertEquals(rustBuildStart > frontendBuildStart, true);
   const frontendBuild = dockerfile.slice(frontendBuildStart, rustBuildStart);
   const assetsCopy = frontendBuild.indexOf(
     "COPY docs/brand/assets ./docs/brand/assets",
