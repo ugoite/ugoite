@@ -1855,6 +1855,9 @@ textarea {
 .ui-consent-review-dialog .ui-dialog-actions .ui-button {
   min-height: var(--ui-auth-control-height, 56px);
 }
+.ui-consent-review-backdrop {
+  z-index: 90;
+}
 @media (max-width: 600px) {
   .ui-consent-review-backdrop {
     place-items: stretch;

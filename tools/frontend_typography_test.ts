@@ -114,6 +114,11 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
     "consent review uses the shared expressive shape token",
   );
   assertEquals(
+    ruleBody(".ui-consent-review-backdrop").includes("z-index: 90;"),
+    true,
+    "consent review covers the fixed locale control and page scrim",
+  );
+  assertEquals(
     stylesheet.includes(
       ".ui-consent-review-backdrop {\n    place-items: stretch;",
     ),
