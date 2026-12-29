@@ -127,11 +127,34 @@ test.describe("responsive login layout", () => {
     await page.goto("/recover/account");
     await expect(page.locator("html")).toHaveAttribute("lang", "ja");
     await expect(page.getByRole("button", { name: "英語" })).toBeVisible();
-    for (const route of ["/", "/setup", "/recover"]) {
+    for (const route of ["/", "/recover"]) {
       await page.goto(route);
       await expect(page.locator("html")).toHaveAttribute("lang", "ja");
       await expect(page.getByRole("button", { name: "英語" })).toBeVisible();
     }
+
+    await page.unroute("**/api/auth/config");
+    await page.route("**/api/auth/config", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "uninitialized",
+          node_id: "login-responsive-test",
+          issuer: "http://localhost",
+          rp_id: "localhost",
+          passkey: true,
+          oidc: false,
+        }),
+      }));
+    await page.route("**/api/auth/session", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ authenticated: false }),
+      }));
+    await page.goto("/setup");
+    await expect(page.locator(".expressiveAuthCard input[autocomplete='off']"))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "英語" })).toBeVisible();
     expect(preferenceRequests).toEqual([]);
   });
 
