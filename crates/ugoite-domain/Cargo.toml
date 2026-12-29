@@ -19,12 +19,12 @@ url = "2.5.0"
 uuid = { version = "1.23.2", features = ["serde"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-oxc_ast = "0.164.0"
-oxc_ast_visit = "0.164.0"
-oxc_allocator = "0.164.0"
-oxc_parser = "0.164.0"
-oxc_semantic = "0.164.0"
-oxc_span = "0.164.0"
-oxc_lexer = "0.164.0"
+oxc_ast = "0.165.0"
+oxc_ast_visit = "0.165.0"
+oxc_allocator = "0.165.0"
+oxc_parser = "0.165.0"
+oxc_semantic = "0.165.0"
+oxc_span = "0.165.0"
+oxc_lexer = "0.165.0"
 tree-sitter = { version = "0.27.3", default-features = false, features = ["std"] }
 tree-sitter-javascript = "0.25.0"
