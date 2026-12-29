@@ -70,6 +70,7 @@ describe("v5 SpaceShell", () => {
       ["Home", "/spaces/my-space-uid/dashboard"],
       ["Assets", "/spaces/my-space-uid/assets"],
       ["Forms", "/spaces/my-space-uid/forms"],
+      ["Tools", "/spaces/my-space-uid/tools"],
       ["Search", "/spaces/my-space-uid/search"],
       ["History", "/spaces/my-space-uid/history"],
       ["Settings", "/spaces/my-space-uid/settings"],
@@ -81,17 +82,16 @@ describe("v5 SpaceShell", () => {
         expect(link).toHaveAttribute("href", href);
       }
     }
-    // Forms is a primary destination: desktop sidebar plus the mobile
-    // bottom navigation each link to the Forms workspace.
+    // Forms and Tools are primary destinations in the persistent shell.
     const bottomNav = container.querySelector(".bottomNav");
     expect(bottomNav).toBeInTheDocument();
     const primaryLabels = [...bottomNav!.querySelectorAll("a")].map((link) =>
       link.textContent
     );
     expect(primaryLabels).toEqual(
-      expect.arrayContaining(["Home", "Forms", "Search", "History"]),
+      expect.arrayContaining(["Home", "Forms", "Tools", "Search"]),
     );
-    // Desktop groups Knowledge/Explore/Recovery; mobile More holds the rest.
+    // Desktop groups Knowledge/Explore/Recovery; mobile More holds history.
     expect(screen.getByText("Knowledge")).toBeInTheDocument();
     expect(screen.getByText("Explore")).toBeInTheDocument();
     expect(screen.getByText("Recovery")).toBeInTheDocument();
@@ -299,6 +299,16 @@ describe("v5 SpaceShell", () => {
     expect(container.querySelector(".moreMenu > summary"))
       .toHaveClass("active");
   });
+  it("shows More as the current destination for History", () => {
+    const { container } = render(() => (
+      <SpaceShell spaceId="my-space-uid" activeNavigation="history">
+        <p>Content</p>
+      </SpaceShell>
+    ));
+
+    expect(container.querySelector(".moreMenu > summary"))
+      .toHaveClass("active");
+  });
   it("localizes navigation", () => {
     setLocale("ja");
     render(() => (
@@ -309,6 +319,8 @@ describe("v5 SpaceShell", () => {
     expect(screen.getAllByRole("link", { name: "ホーム" }).length)
       .toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "フォーム" }).length)
+      .toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "ツール" }).length)
       .toBeGreaterThan(0);
   });
   it("keeps shell and children mounted", () => {

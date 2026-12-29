@@ -21,7 +21,9 @@ components:
       controller: EntryQueryController
       description: The Form's Entries workspace loads current Entries through a Form-scoped server query. New Entry creation retains the selected Form, and the browser is hidden for unknown or reserved metadata Forms.
       states: [loading, complete, empty, error-with-retry]
-      actions: [create-entry]
+      actions:
+        - create-entry
+        - tool-list-when-tool-package-profile-is-selected
 responsive:
   desktop: horizontally-scrollable-table-with-sticky-trailing-action
   mobile: horizontally-scrollable-table-with-sticky-trailing-action

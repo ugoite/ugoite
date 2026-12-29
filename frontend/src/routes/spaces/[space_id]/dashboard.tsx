@@ -10,7 +10,11 @@ import { filterCreatableEntryForms } from "~/lib/metadata-forms";
 import { entryApi, formApi } from "~/lib/ugoite-client";
 import type { EntryQueryResult } from "~/lib/entry-query";
 import type { FormCreatePayload } from "~/lib/types";
-import { spaceEntriesPath, spaceEntryPath } from "~/lib/space-path";
+import {
+  spaceEntriesPath,
+  spaceEntryPath,
+  spaceToolsPath,
+} from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
 
 export const route = spaceRoute({ navigation: "home" });
@@ -94,6 +98,10 @@ export default function SpaceDashboardRoute() {
     <>
       <h1 class="ui-sr-only">{t("dashboard.home")}</h1>
       <div class="homehead justify-end">
+        <A class="btn" href={spaceToolsPath(spaceId())}>
+          <UiIcon name="tool" />
+          {t("tool.list.title")}
+        </A>
         <Show
           when={formReadiness() === "empty"}
           fallback={

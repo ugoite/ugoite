@@ -63,6 +63,8 @@ export const spaceFormsPath = (spaceId: string, query = "") =>
  */
 export const spaceFormEntriesPath = (spaceId: string, formRef: string) =>
   `${spaceBase(spaceId)}/forms/${encodeURIComponent(formRef)}/entries`;
+export const spaceToolsPath = (spaceId: string, query = "") =>
+  spacePath(spaceId, query ? `tools${query}` : "tools");
 export const spaceAssetsPath = (spaceId: string) =>
   spacePath(spaceId, "assets");
 export const spaceSearchPath = (spaceId: string) =>

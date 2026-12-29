@@ -1,8 +1,9 @@
-import { useNavigate, useParams } from "@solidjs/router";
+import { A, useNavigate, useParams } from "@solidjs/router";
 import { createEffect, createMemo, Show } from "solid-js";
 import { EntryBrowser } from "~/components/EntryBrowser";
 import { BackLink } from "~/components/BackLink";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { UiIcon } from "~/components/UiIcon";
 import {
   createEntryQueryController,
   type EntryProjection,
@@ -21,8 +22,10 @@ import {
   spaceEntriesPath,
   spaceEntryPath,
   spaceFormsPath,
+  spaceToolsPath,
 } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
+import { toolPackageField } from "~/lib/tool-package";
 
 export const route = spaceRoute({ navigation: "forms" });
 
@@ -146,6 +149,18 @@ export default function SpaceFormEntriesPane() {
         </Show>
         <Show when={!!selectedCreatableForm()?.id}>
           <div class="entriesCreateRow">
+            <Show when={toolPackageField(selectedCreatableForm())}>
+              <A
+                class="ui-button ui-button-secondary text-sm"
+                href={spaceToolsPath(
+                  spaceId(),
+                  `?form=${encodeURIComponent(selectedCreatableForm()!.name)}`,
+                )}
+              >
+                <UiIcon name="tool" />
+                {t("tool.list.title")}
+              </A>
+            </Show>
             <button
               type="button"
               class="ui-button ui-button-primary text-sm"

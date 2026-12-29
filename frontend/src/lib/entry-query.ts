@@ -382,6 +382,34 @@ export function createEntryQueryController(
     await loadAt(undefined, [undefined]);
   };
 
+  const restore = async (
+    nextQuery: EntryQuery,
+    nextProjection: EntryProjection,
+    requestedCursorStack: readonly (string | undefined)[],
+  ) => {
+    const validStack = requestedCursorStack.length > 0 &&
+      requestedCursorStack.length <= 200 &&
+      requestedCursorStack[0] === undefined &&
+      requestedCursorStack.slice(1).every((cursor) =>
+        typeof cursor === "string" && cursor.length > 0
+      );
+    const restoredStack = validStack ? [...requestedCursorStack] : [undefined];
+    cancel();
+    setQuery(nextQuery);
+    setProjection(nextProjection);
+    setRows([]);
+    setError(null);
+    setHasMore(false);
+    setNextCursor(undefined);
+    setCurrentStart(undefined);
+    setCursorStack(restoredStack);
+    const after = restoredStack[restoredStack.length - 1];
+    await loadAt(after, restoredStack, after === undefined);
+    if (after !== undefined && untrack(error)) {
+      await loadAt(undefined, [undefined]);
+    }
+  };
+
   return {
     query,
     projection,
@@ -399,6 +427,7 @@ export function createEntryQueryController(
     invalidate,
     next,
     previous,
+    restore,
     setText,
     setFilters,
     setSort,

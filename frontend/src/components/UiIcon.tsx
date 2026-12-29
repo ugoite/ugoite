@@ -3,6 +3,7 @@ import type { JSX } from "solid-js";
 export type UiIconName =
   | "home"
   | "forms"
+  | "tool"
   | "search"
   | "settings"
   | "spaces"
@@ -56,6 +57,12 @@ const paths: Record<UiIconName, () => JSX.Element> = {
     <>
       <rect x="4" y="4" width="16" height="16" rx="2" />
       <path d="M8 9h8M8 12h8M8 15h5" />
+    </>
+  ),
+  tool: () => (
+    <>
+      <rect x="3.5" y="4" width="17" height="16" rx="4" />
+      <path d="m10 8 6 4-6 4z" />
     </>
   ),
   search: () => (

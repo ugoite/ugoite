@@ -259,4 +259,30 @@ describe("/spaces/:space_id/forms/:form_ref/entries", () => {
       ).length,
     ).toBeGreaterThan(0);
   });
+
+  it("links a Tool Form's Entry list to the Space Tool list", () => {
+    params.form_ref = "Tools";
+    const form: Form = {
+      id: "tool-form",
+      name: "Tools",
+      version: 1,
+      template: "",
+      tool_package_profile: 1,
+      fields: {
+        Name: { type: "string", required: true },
+        Package: {
+          type: "string",
+          required: true,
+          semantic_role: "ugoite.tool.package",
+        },
+      },
+      allow_extra_attributes: "deny",
+    };
+    renderRoute([form]);
+
+    expect(screen.getByRole("link", { name: "Tools" })).toHaveAttribute(
+      "href",
+      "/spaces/default/tools?form=Tools",
+    );
+  });
 });

@@ -94,6 +94,8 @@ function RowListMainContent(props: RowListMainProps) {
 
 interface RowListLinkProps extends RowListMainProps {
   href: string;
+  id?: string;
+  onClick?: JSX.EventHandlerUnion<HTMLAnchorElement, MouseEvent>;
 }
 
 /** Full-row link activation: the whole row navigates, no Open column. */
@@ -101,9 +103,11 @@ export function RowListLink(props: RowListLinkProps) {
   return (
     <A
       href={props.href}
+      id={props.id}
       class="rowListMain"
       aria-label={props.ariaLabel}
       title={props.title}
+      onClick={props.onClick}
     >
       <RowListMainContent
         primary={props.primary}
