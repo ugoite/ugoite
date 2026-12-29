@@ -115,6 +115,7 @@ components:
             import-oci-layout,
           ]
           add_path_collision: normalized-path-conflicts-require-explicit-replace-or-cancel; replace-applies-the-staged-selection-atomically; cancel-preserves-work
+          pending_add: work-change-invalidates-staged-add; focus-returns-to-visible-add-action
           rename_collision: inline-error-preserves-work-and-entrypoint
           entrypoint: existing-runtime-html-only; missing-state-is-inline-and-recoverable; removal-or-ineligible-rename-clears-without-promotion; preview-requires-valid-entrypoint
           binary_file_display: path-and-byte-size-without-text-editor

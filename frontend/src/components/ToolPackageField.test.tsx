@@ -20,6 +20,7 @@ describe("ToolPackageField controls", () => {
     render(() => (
       <ToolPackageField
         label="Tool Package"
+        workIdentity="test-entry"
         files={files}
         entrypoint="runtime/index.html"
         onPreview={vi.fn()}
@@ -52,6 +53,7 @@ describe("ToolPackageField controls", () => {
     render(() => (
       <ToolPackageField
         label="Tool Package"
+        workIdentity="test-entry"
         files={files}
         entrypoint="runtime/index.html"
         onChange={onChange}
@@ -86,17 +88,23 @@ describe("ToolPackageField controls", () => {
       .toBe("new style");
     expect(new TextDecoder().decode(nextFiles.get("runtime/old.css")))
       .toBe("old style");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add Package files" }))
+        .toHaveFocus();
+    });
   });
 
   it("cancels a staged replacement without changing Work", async () => {
     setLocale("en");
     const onChange = vi.fn();
+    const files = new Map([
+      ["runtime/index.html", new TextEncoder().encode("old entry")],
+    ]);
     render(() => (
       <ToolPackageField
         label="Tool Package"
-        files={new Map([
-          ["runtime/index.html", new TextEncoder().encode("old entry")],
-        ])}
+        workIdentity="test-entry"
+        files={files}
         entrypoint="runtime/index.html"
         onChange={onChange}
       />
@@ -113,6 +121,8 @@ describe("ToolPackageField controls", () => {
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Add Package files" }))
+      .toHaveFocus();
   });
 
   it("keeps Work unchanged and shows an inline error for rename collisions", () => {
@@ -121,6 +131,7 @@ describe("ToolPackageField controls", () => {
     render(() => (
       <ToolPackageField
         label="Tool Package"
+        workIdentity="test-entry"
         files={new Map([
           ["runtime/index.html", new TextEncoder().encode("entry")],
           ["runtime/other.html", new TextEncoder().encode("other")],
@@ -160,6 +171,7 @@ describe("ToolPackageField controls", () => {
       return (
         <ToolPackageField
           label="Tool Package"
+          workIdentity="test-entry"
           files={state().files}
           entrypoint={state().entrypoint}
           onPreview={vi.fn()}
@@ -216,6 +228,7 @@ describe("ToolPackageField controls", () => {
       return (
         <ToolPackageField
           label="Tool Package"
+          workIdentity="test-entry"
           files={state().files}
           entrypoint={state().entrypoint}
           onPreview={vi.fn()}
@@ -255,6 +268,7 @@ describe("ToolPackageField controls", () => {
     render(() => (
       <ToolPackageField
         label="Tool Package"
+        workIdentity="test-entry"
         files={initialFiles}
         entrypoint=""
         onPreview={vi.fn()}
@@ -272,6 +286,54 @@ describe("ToolPackageField controls", () => {
     expect(nextEntrypoint).toBe("");
   });
 
+  it("invalidates staged files when the active Work changes", async () => {
+    setLocale("en");
+    const initialFiles = new Map([
+      ["runtime/index.html", new TextEncoder().encode("first entry")],
+    ]);
+    const onChange = vi.fn();
+    let switchWork: () => void = () => {};
+    render(() => {
+      const [work, setWork] = createSignal({
+        files: initialFiles,
+        entrypoint: "runtime/index.html",
+        identity: "first-entry",
+      });
+      switchWork = () => {
+        setWork({
+          files: initialFiles,
+          entrypoint: "runtime/index.html",
+          identity: "second-entry",
+        });
+      };
+      return (
+        <ToolPackageField
+          label="Tool Package"
+          workIdentity={work().identity}
+          files={work().files}
+          entrypoint={work().entrypoint}
+          onChange={onChange}
+        />
+      );
+    });
+
+    fireEvent.change(screen.getByLabelText("Add Package files"), {
+      target: { files: [new File(["replacement"], "index.html")] },
+    });
+    await screen.findByRole("dialog", { name: "Replace existing files?" });
+
+    switchWork();
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Tool Work changed. Select the files again.",
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText("runtime/index.html")).toBeVisible();
+  });
+
   it("shows binary paths and sizes without a text editor", () => {
     setLocale("en");
     const files = new Map([
@@ -281,6 +343,7 @@ describe("ToolPackageField controls", () => {
     render(() => (
       <ToolPackageField
         label="Tool Package"
+        workIdentity="test-entry"
         files={files}
         entrypoint=""
         onPreview={vi.fn()}
@@ -308,6 +371,7 @@ describe("ToolPackageField controls", () => {
     render(() => (
       <ToolPackageField
         label="Tool Package"
+        workIdentity="test-entry"
         files={new Map([
           ["runtime/index.html", new TextEncoder().encode("entry")],
         ])}

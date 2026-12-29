@@ -2217,6 +2217,11 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                       >
                         <ToolPackageField
                           label={packageField()[1].label || packageField()[0]}
+                          workIdentity={JSON.stringify([
+                            props.spaceId(),
+                            createdEntry()?.id ?? props.entryId?.() ?? "draft",
+                            packageField()[0],
+                          ])}
                           files={toolPackageFiles()}
                           entrypoint={toolPackageEntrypoint()}
                           disabled={isSaving()}

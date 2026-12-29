@@ -19,6 +19,7 @@ import {
 
 export interface ToolPackageFieldProps {
   label: string;
+  workIdentity: string;
   files: ReadonlyMap<string, Uint8Array>;
   entrypoint: string;
   disabled?: boolean;
@@ -60,7 +61,8 @@ const findPathCollision = (
 };
 
 interface StagedFileAdd {
-  baseFiles: Map<string, Uint8Array>;
+  workIdentity: string;
+  sourceFiles: ReadonlyMap<string, Uint8Array>;
   entrypoint: string;
   writes: Array<{ targetPath: string; bytes: Uint8Array }>;
   collisionPaths: string[];
@@ -74,6 +76,8 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
   const [renameError, setRenameError] = createSignal<string>();
   const [error, setError] = createSignal<string>();
   const [pendingFileAdd, setPendingFileAdd] = createSignal<StagedFileAdd>();
+  let addFilesButton: HTMLButtonElement | undefined;
+  let addFilesInput: HTMLInputElement | undefined;
   let importMenuRef: HTMLDetailsElement | undefined;
   const paths = createMemo(() => [...props.files.keys()].sort());
   const hasValidEntrypoint = createMemo(() =>
@@ -109,6 +113,19 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
     }
   });
 
+  createEffect(() => {
+    const staged = pendingFileAdd();
+    if (
+      staged &&
+      (props.workIdentity !== staged.workIdentity ||
+        props.files !== staged.sourceFiles ||
+        props.entrypoint !== staged.entrypoint)
+    ) {
+      setPendingFileAdd(undefined);
+      setError(t("toolPackage.workChanged"));
+    }
+  });
+
   const replaceFiles = (
     next: Map<string, Uint8Array>,
     entrypoint = props.entrypoint,
@@ -119,7 +136,16 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
   };
 
   const applyFileAdd = (staged: StagedFileAdd) => {
-    const next = new Map(staged.baseFiles);
+    if (
+      props.workIdentity !== staged.workIdentity ||
+      props.files !== staged.sourceFiles ||
+      props.entrypoint !== staged.entrypoint
+    ) {
+      setPendingFileAdd(undefined);
+      setError(t("toolPackage.workChanged"));
+      return;
+    }
+    const next = new Map(props.files);
     for (const write of staged.writes) {
       next.set(write.targetPath, write.bytes);
     }
@@ -131,7 +157,10 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
     const selected = [...(input.files ?? [])];
     if (selected.length === 0) return;
     try {
-      const baseFiles = new Map(props.files);
+      const sourceFiles = props.files;
+      const workIdentity = props.workIdentity;
+      const entrypoint = props.entrypoint;
+      const baseFiles = new Map(sourceFiles);
       const writes: StagedFileAdd["writes"] = [];
       const batchKeys = new Set<string>();
       const collisionPaths = new Set<string>();
@@ -151,8 +180,9 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
         });
       }
       const staged: StagedFileAdd = {
-        baseFiles,
-        entrypoint: props.entrypoint,
+        workIdentity,
+        sourceFiles,
+        entrypoint,
         writes,
         collisionPaths: [...collisionPaths].sort(),
       };
@@ -328,17 +358,24 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
             </div>
           </details>
         </div>
-        <label class="ui-button ui-button-secondary ui-button-sm">
+        <button
+          ref={(element) => addFilesButton = element}
+          type="button"
+          class="ui-button ui-button-secondary ui-button-sm"
+          disabled={props.disabled}
+          onClick={() => addFilesInput?.click()}
+        >
           <UiIcon name="plus" />
           <span>{t("toolPackage.addFiles")}</span>
-          <input
-            type="file"
-            multiple
-            disabled={props.disabled}
-            aria-label={t("toolPackage.addFiles")}
-            onChange={(event) => void addFiles(event.currentTarget)}
-          />
-        </label>
+        </button>
+        <input
+          type="file"
+          multiple
+          disabled={props.disabled}
+          aria-label={t("toolPackage.addFiles")}
+          ref={(input) => addFilesInput = input}
+          onChange={(event) => void addFiles(event.currentTarget)}
+        />
       </header>
       <div class="tool-package-field__body">
         <nav
@@ -484,6 +521,7 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
         confirmLabel={t("toolPackage.replaceFiles")}
         cancelLabel={t("common.cancel")}
         dialogClass="tool-package-field__replace-dialog"
+        returnFocus={() => addFilesButton}
         onConfirm={confirmFileAdd}
         onClose={cancelFileAdd}
       >
