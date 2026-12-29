@@ -9,8 +9,9 @@ exists under `frontend/src/routes`; it does not imply browser-local persistence.
 The global account Security surface is specified in
 `components/account-security.yaml`.
 
-Shared browser color, state, shape, and typography rules are governed by Mitase
-`POL-UI-012` and `POL-UI-013`. Route and component contracts describe
+Every frontend route uses the same Material Design 3 Expressive foundation.
+Shared browser color, state, shape, typography, and motion rules are governed by
+Mitase `POL-UI-012` and `POL-UI-013`. Route and component contracts describe
 information ownership and interaction behavior; they do not add feature-owned
 palette or typography variants.
 
@@ -21,16 +22,15 @@ user-chosen slugs and internal Space UIDs, is specified in
 The Space-scoped Tool discovery route and its exact-revision launch action are
 specified in `pages/space-tools.yaml`.
 
-The Form-owned asset reference field's human labels and hidden Asset ID
-boundary are described in `components/asset-field.yaml`. The shared visual and
+The Form-owned asset reference field's human labels and hidden Asset ID boundary
+are described in `components/asset-field.yaml`. The shared visual and
 accessibility contract for source-native Entry and SQL result tables is in
-`components/result-table.yaml`.
-The shared SQL editing, parameter, preview, and result contract is in
-`components/sql-workspace.yaml`. The page screenshot E2E captures every
-screenshot-enabled route at 1440px, 390px, and 320px and checks page-level
-horizontal overflow at both mobile widths. Compact-control browser tests cover
-narrow-width navigation and keyboard behavior; manual screen-reader review
-remains tracked separately.
+`components/result-table.yaml`. The shared SQL editing, parameter, preview, and
+result contract is in `components/sql-workspace.yaml`. The page screenshot E2E
+captures every screenshot-enabled route at 1440px, 390px, and 320px and checks
+page-level horizontal overflow at both mobile widths. Compact-control browser
+tests cover narrow-width navigation and keyboard behavior; manual screen-reader
+review remains tracked separately.
 
 The current browser is server-backed and authenticated. Shared navigation and
 the Browser Konase panel reference are described in

@@ -116,6 +116,17 @@ describe("Material Design 3 system", () => {
     expect(bottomNavHeightRules).toHaveLength(1);
     expect(bottomNavHeightRules[0]).toMatch(/height:\s*calc\(66px/);
   });
+  it("provides one expressive shape and motion system for shared surfaces", () => {
+    expect(css).toContain("--ui-shape-expressive: 28px 16px 28px 16px");
+    expect(css).toContain("--ui-shape-expressive-hero: 40px 24px 40px 24px");
+    expect(css).toContain("--ui-motion-medium: 240ms");
+    expect(css).toContain(
+      "--ui-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1)",
+    );
+    expect(css).toContain("@keyframes ui-expressive-enter");
+    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+    expect(css).not.toContain("Quiet Motion");
+  });
   it("does not import the retired theme stylesheets", () => {
     expect(css).not.toContain("themes/classic.css");
     expect(css).not.toContain("themes/materialize.css");

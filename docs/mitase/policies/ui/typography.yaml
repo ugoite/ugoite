@@ -1,12 +1,12 @@
 policies:
   POL-UI-013:
-    description: 'Shared interface primitives use Material Design 3 type roles with restrained weight.
+    description: 'Shared interface primitives use Material Design 3 Expressive type roles with restrained weight.
 
 
       Shared page and dialog titles, section headings, action controls, and field labels use the fixed Material Design 3
-      typography tokens. Interface text uses regular and medium weights only; hierarchy comes from size, spacing, and
-      placement rather than bold weight or compressed tracking.'
-    statement: Shared titles, section headings, action controls, and field labels use the fixed Material Design 3 type roles, regular or medium weight, and normal letter spacing.
+      Expressive typography tokens. Interface text uses regular and medium weights only; hierarchy comes from scale,
+      spacing, placement, and line breaks rather than bold weight or compressed tracking.'
+    statement: Shared titles, section headings, action controls, and field labels use the fixed Material Design 3 Expressive type roles, regular or medium weight, and normal letter spacing.
     level: must
     governed_by:
     - PHIL-INTERACTION-001#principle.structure-before-explanation
