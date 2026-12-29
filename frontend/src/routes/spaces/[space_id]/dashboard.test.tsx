@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@solidjs/testing-library";
-import { createMemo, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, type JSX, Show } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
 import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
@@ -14,9 +14,14 @@ import type { Form } from "~/lib/types";
 import SpaceDashboardRoute from "./dashboard";
 
 const navigate = vi.fn();
+const [activeSpaceId, setActiveSpaceId] = createSignal("default");
 vi.mock("@solidjs/router", () => ({
   useNavigate: () => navigate,
-  useParams: () => ({ space_id: "default" }),
+  useParams: () => ({
+    get space_id() {
+      return activeSpaceId();
+    },
+  }),
   A: (props: { href: string; class?: string; children: JSX.Element }) => (
     <a href={props.href} class={props.class}>{props.children}</a>
   ),
@@ -47,6 +52,7 @@ describe("v5 space Home", () => {
   const emptyPage = { rows: [], has_more: false };
   beforeEach(() => {
     navigate.mockReset();
+    setActiveSpaceId("default");
     setLocale("en");
     vi.mocked(entryApi.query).mockResolvedValue(emptyPage);
     vi.mocked(formApi.list).mockResolvedValue([]);
@@ -221,6 +227,55 @@ describe("v5 space Home", () => {
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
     expect(container.textContent).not.toContain("default");
     expect(screen.getByRole("link", { name: "Tools" })).toBeInTheDocument();
+  });
+  it("does not retain a previous Space name while the route Space is loading", async () => {
+    let resolveNextSpace: (space: {
+      space_uid: string;
+      name: string;
+      created_at: string;
+    }) => void;
+    vi.mocked(spaceApi.get).mockImplementation((requestedSpaceId) => {
+      if (requestedSpaceId === "default") {
+        return Promise.resolve({
+          space_uid: "space-uid",
+          name: "Example Space",
+          created_at: "2026-01-01T00:00:00Z",
+        });
+      }
+      return new Promise((resolve) => {
+        resolveNextSpace = resolve;
+      });
+    });
+    const { container } = render(() => <SpaceDashboardRoute />);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Example Space",
+      }),
+    ).toBeInTheDocument();
+    setActiveSpaceId("other");
+
+    await waitFor(() => {
+      expect(spaceApi.get).toHaveBeenCalledWith("other");
+    });
+    expect(container.querySelector(".dashboardHero"))
+      .toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("heading", { name: "Example Space" }))
+      .not.toBeInTheDocument();
+    expect(container.textContent).not.toContain("Example Space");
+
+    resolveNextSpace!({
+      space_uid: "other-uid",
+      name: "Other Space",
+      created_at: "2026-01-02T00:00:00Z",
+    });
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Other Space",
+      }),
+    ).toBeInTheDocument();
   });
   it("shows a loading state and keeps entry creation disabled until forms are ready", async () => {
     let resolveForms: (

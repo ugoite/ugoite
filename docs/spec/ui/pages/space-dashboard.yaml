@@ -14,9 +14,9 @@ components:
   body:
     - id: dashboard-hero
       type: expressive-space-hero
-      identity: authorized-space-name
+      identity: authorized-space-name-matching-route
       name_source: space.get
-      name_loading_or_failure: keep-heading-space-reserved-without-uid-fallback
+      name_loading_or_failure: reserve-heading-without-showing-uid-or-stale-name
       brand_art:
         source: Ugoite-mark
         position: right-desktop

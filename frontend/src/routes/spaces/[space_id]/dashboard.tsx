@@ -31,7 +31,10 @@ export default function SpaceDashboardRoute() {
   const navigate = useNavigate();
   const spaceId = () => params.space_id;
   const [showFormDialog, setShowFormDialog] = createSignal(false);
-  const [space] = createResource(spaceId, spaceApi.get);
+  const [space] = createResource(spaceId, async (requestedSpaceId) => ({
+    spaceId: requestedSpaceId,
+    value: await spaceApi.get(requestedSpaceId),
+  }));
   const [forms, { refetch: refetchForms }] = createResource(
     spaceId,
     formApi.list,
@@ -74,8 +77,15 @@ export default function SpaceDashboardRoute() {
     return null;
   });
   const recentEntries = () => entryPage()?.page.rows ?? [];
+  const currentSpace = createMemo(() => {
+    const loaded = space();
+    return loaded?.spaceId === spaceId() ? loaded.value : undefined;
+  });
+  const spaceBusy = createMemo(() =>
+    space.loading || (!space.error && currentSpace() === undefined)
+  );
   const spaceName = createMemo(() => {
-    const currentName = space()?.name;
+    const currentName = currentSpace()?.name;
     return currentName?.trim() ? currentName : undefined;
   });
   const entryLabel = (entry: EntryQueryResult) =>
@@ -104,7 +114,7 @@ export default function SpaceDashboardRoute() {
   return (
     <>
       <h1 class="ui-sr-only">{t("dashboard.home")}</h1>
-      <section class="dashboardHero" aria-busy={space.loading}>
+      <section class="dashboardHero" aria-busy={spaceBusy()}>
         <div class="dashboardHeroContent">
           <h2
             class="dashboardSpaceName"
