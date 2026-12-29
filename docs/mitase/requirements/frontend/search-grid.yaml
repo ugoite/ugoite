@@ -32,7 +32,7 @@ requirements:
         implements: spec:FEAT-FE-003#target.shared-field-input
       confirm-action:
         statement: In row_reference selection mode, each result row uses the shared compact chevron action with
-          a localized accessible confirmation name and 44px target; activating it preserves the existing confirm-only
+          a localized accessible confirmation name and 48px target; activating it preserves the existing confirm-only
           selection flow.
         governed_by:
         - POL-006#rule.default

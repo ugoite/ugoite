@@ -293,7 +293,7 @@ export function EntryBrowser(props: EntryBrowserProps) {
               <span class="ui-sr-only">{t("entryBrowser.textLabel")}</span>
               <input
                 type="search"
-                class="ui-input"
+                class="ui-input ui-search-input"
                 value={currentText()}
                 placeholder={t("entryBrowser.textPlaceholder")}
                 onInput={(event) =>

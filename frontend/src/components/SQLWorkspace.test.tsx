@@ -270,7 +270,7 @@ describe("SQLWorkspace", () => {
     expect(screen.getByText("The query returned no rows.")).toBeInTheDocument();
   });
 
-  it("REQ-FE-081: uses 16px inputs and 44px action targets", () => {
+  it("REQ-FE-081: uses 16px inputs and 48px action targets", () => {
     const stylesheet = readFileSync(join(__dirname, "..", "app.css"), "utf8");
     expect(stylesheet).toMatch(
       /\.sql-workspace \.ui-sql-editor,[\s\S]*?font-size:\s*var\(--ui-type-content\)/,
@@ -282,13 +282,13 @@ describe("SQLWorkspace", () => {
       /\.sql-workspace__editor\s*\{[^}]*overflow:\s*hidden/s,
     );
     expect(stylesheet).toMatch(
-      /\.sql-workspace__preview-action \.btn\s*\{[^}]*min-height:\s*44px/s,
+      /\.sql-workspace__preview-action \.btn\s*\{[^}]*min-height:\s*var\(--ui-control-height\)/s,
     );
     expect(stylesheet).toMatch(
-      /\.sql-workspace__result-controls \.btn\s*\{[^}]*min-height:\s*44px/s,
+      /\.sql-workspace__result-controls \.btn\s*\{[^}]*min-height:\s*var\(--ui-control-height\)/s,
     );
     expect(stylesheet).toMatch(
-      /\.icononly\s*\{[^}]*min-width:\s*44px/s,
+      /\.icononly\s*\{[^}]*min-width:\s*var\(--ui-control-height\)/s,
     );
   });
 

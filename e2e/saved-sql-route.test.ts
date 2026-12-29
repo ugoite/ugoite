@@ -122,8 +122,8 @@ test.describe("Saved SQL route", () => {
       expect(layout.resultRight).toBeLessThanOrEqual(layout.viewport + 1);
       expect(layout.runRight).toBeLessThanOrEqual(layout.viewport + 1);
       expect(layout.formActionRight).toBeLessThanOrEqual(layout.viewport + 1);
-      expect(layout.formActionWidth).toBeGreaterThanOrEqual(44);
-      expect(layout.formActionHeight).toBeGreaterThanOrEqual(44);
+      expect(layout.formActionWidth).toBeGreaterThanOrEqual(48);
+      expect(layout.formActionHeight).toBeGreaterThanOrEqual(48);
       expect(layout.resultScrollWidth).toBeGreaterThan(
         layout.resultClientWidth,
       );
@@ -797,8 +797,8 @@ test.describe("Saved SQL route", () => {
         dimensions.viewportWidth + 1,
       );
       expect(dimensions.editorFontSize).toBeGreaterThanOrEqual(16);
-      expect(dimensions.formWidth).toBeGreaterThanOrEqual(44);
-      expect(dimensions.formHeight).toBeGreaterThanOrEqual(44);
+      expect(dimensions.formWidth).toBeGreaterThanOrEqual(48);
+      expect(dimensions.formHeight).toBeGreaterThanOrEqual(48);
       await expect(form).toBeVisible();
     }
   });

@@ -1,5 +1,5 @@
 // #2842 automated contract only: icon-only accessible names, disabled
-// anchor no-activation, no bogus aria-label on generic spans, and the 44px
+// anchor no-activation, no bogus aria-label on generic spans, and the 48px
 // target / 390px single-row CSS rules. Real-device iPhone Safari remains an
 // optional manual checklist, never a gate.
 import "@testing-library/jest-dom/vitest";
@@ -58,13 +58,13 @@ describe("#2842 automated accessibility contract", () => {
     }
   });
 
-  it("REQ-UX-ACTION-001: keeps icon-only utilities at 44px with visible focus", () => {
+  it("REQ-UX-ACTION-001: keeps icon-only utilities at 48px with visible focus", () => {
     const css = stylesheet();
     const tool = css.match(/\.tool\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(tool).toMatch(/min-width:\s*44px/);
-    expect(tool).toMatch(/min-height:\s*44px/);
+    expect(tool).toMatch(/min-width:\s*var\(--ui-control-height\)/);
+    expect(tool).toMatch(/min-height:\s*var\(--ui-control-height\)/);
     expect(css).toMatch(
-      /\.tool--icon-only\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;[^}]*padding:\s*0;/,
+      /\.tool--icon-only\s*\{[^}]*width:\s*var\(--ui-control-height\);[^}]*height:\s*var\(--ui-control-height\);[^}]*padding:\s*0;/,
     );
     expect(css).toMatch(
       /\.tool:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus,\s*var\(--brand\)\);[^}]*outline-offset:\s*-3px;/,
@@ -72,7 +72,9 @@ describe("#2842 automated accessibility contract", () => {
     expect(css).toMatch(
       /\.actionbar\.compact-actions\.actionbar--icon-only\s*\{[^}]*display:\s*flex;[^}]*flex-flow:\s*row nowrap;[^}]*overflow-x:\s*auto;[^}]*overflow-y:\s*hidden;/,
     );
-    expect(css).toMatch(/\.tool--icon-only\s*\{[^}]*flex:\s*0 0 44px;/);
+    expect(css).toMatch(
+      /\.tool--icon-only\s*\{[^}]*flex:\s*0 0 var\(--ui-control-height\);/,
+    );
   });
 
   it("never renders a disabled anchor: unavailable nav targets are omitted", () => {
@@ -105,7 +107,7 @@ describe("#2842 automated accessibility contract", () => {
     expect(screen.queryByText("Konase")).not.toBeInTheDocument();
   });
 
-  it("REQ-UX-NAV-001: declares at least 44px targets and a visible focus ring for icon-only links", () => {
+  it("REQ-UX-NAV-001: declares 48px targets and a visible focus ring for icon-only links", () => {
     const css = stylesheet();
     const block = (selector: string): string => {
       const start = css.indexOf(selector);
@@ -124,10 +126,10 @@ describe("#2842 automated accessibility contract", () => {
     ) {
       const declarations = block(selector);
       expect(declarations, `${selector} min-width`).toMatch(
-        /min-width:\s*(?:44|48)px/,
+        /min-width:\s*(?:48px|var\(--ui-control-height\))/,
       );
       expect(declarations, `${selector} min-height`).toMatch(
-        /min-height:\s*(?:44|48)px/,
+        /min-height:\s*(?:48px|var\(--ui-control-height\))/,
       );
     }
     expect(css).toMatch(
@@ -138,7 +140,7 @@ describe("#2842 automated accessibility contract", () => {
     );
   });
 
-  it("REQ-UX-DISMISS-001: keeps close controls at least 44px with a visible focus ring", () => {
+  it("REQ-UX-DISMISS-001: keeps close controls at least 48px with a visible focus ring", () => {
     const { container } = render(() => (
       <IconButton
         icon="close"
@@ -158,14 +160,18 @@ describe("#2842 automated accessibility contract", () => {
     const open = css.indexOf("{", start);
     const close = css.indexOf("}", open);
     const declarations = css.slice(open, close);
-    expect(declarations).toMatch(/min-width:\s*(?:44|48)px/);
-    expect(declarations).toMatch(/min-height:\s*(?:44|48)px/);
+    expect(declarations).toMatch(
+      /min-width:\s*(?:48px|var\(--ui-control-height\))/,
+    );
+    expect(declarations).toMatch(
+      /min-height:\s*(?:48px|var\(--ui-control-height\))/,
+    );
     expect(css).toMatch(
       /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--md-sys-color-primary\);[^}]*outline-offset:\s*2px;/,
     );
   });
 
-  it("REQ-UX-PAGINATION-001: keeps page chevrons at least 44px with a visible focus ring", () => {
+  it("REQ-UX-PAGINATION-001: keeps page chevrons at least 48px with a visible focus ring", () => {
     render(() => (
       <ResultPagination
         canPrevious
@@ -195,8 +201,12 @@ describe("#2842 automated accessibility contract", () => {
     const open = css.indexOf("{", start);
     const close = css.indexOf("}", open);
     const declarations = css.slice(open, close);
-    expect(declarations).toMatch(/min-width:\s*(?:44|48)px/);
-    expect(declarations).toMatch(/min-height:\s*(?:44|48)px/);
+    expect(declarations).toMatch(
+      /min-width:\s*(?:48px|var\(--ui-control-height\))/,
+    );
+    expect(declarations).toMatch(
+      /min-height:\s*(?:48px|var\(--ui-control-height\))/,
+    );
     expect(css).toMatch(
       /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--md-sys-color-primary\);[^}]*outline-offset:\s*2px;/,
     );

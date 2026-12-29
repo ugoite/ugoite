@@ -16,7 +16,7 @@ requirements:
         implements: spec:FEAT-UX-003#target.action-bar-surface
       icon-only-accessibility:
         statement: Icon-only actions keep the localized label screen-reader-only, expose the matching accessible
-          name and title on the interactive control, preserve a visible keyboard focus indicator, and retain a 44px
+          name and title on the interactive control, preserve a visible keyboard focus indicator, and retain a 48px
           target.
         governed_by:
         - POL-UI-007#rule.default
@@ -25,7 +25,7 @@ requirements:
         - spec:FEAT-UX-003#target.action-bar-surface
       icon-only-overflow:
         statement: An all-icon-only action bar stays on one row at narrow widths; excess actions remain available
-          by horizontally scrolling within the toolbar, preserving every 44px target and revealing keyboard-focused
+          by horizontally scrolling within the toolbar, preserving every 48px target and revealing keyboard-focused
           actions.
         governed_by:
         - POL-UI-007#rule.default

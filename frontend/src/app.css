@@ -158,7 +158,9 @@
   --ui-shape-expressive-hero: 40px 24px 40px 24px;
   --ui-shape-dialog: var(--ui-shape-extra-large);
   --ui-shape-full: 999px;
-  --ui-control-height: 40px;
+  --ui-control-height: 48px;
+  --ui-input-height: 56px;
+  --ui-auth-control-height: 56px;
   --ui-state-hover: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
   --ui-state-focus: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
   --ui-state-pressed: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
@@ -859,9 +861,9 @@ code {
 .ui-button {
   border: 1px solid var(--md-sys-color-outline);
   background: var(--md-sys-color-surface-container-lowest);
-  border-radius: var(--ui-shape-small);
+  border-radius: var(--ui-shape-full);
   min-height: var(--ui-control-height);
-  padding: 0 13px;
+  padding: 0 18px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -953,8 +955,8 @@ code {
 }
 .ui-button-sm {
   min-height: var(--ui-control-height);
-  padding: 0 10px;
-  border-radius: var(--ui-shape-medium);
+  padding: 0 12px;
+  border-radius: var(--ui-shape-full);
 }
 .pill,
 .ui-pill {
@@ -1003,13 +1005,18 @@ code {
 .settingsMain textarea,
 .settingsMain select {
   width: 100%;
-  min-height: var(--ui-control-height);
+  min-height: var(--ui-input-height);
   border: 1px solid var(--md-sys-color-outline);
   background: var(--md-sys-color-surface-container-lowest);
   border-radius: var(--ui-shape-small);
-  padding: 8px 10px;
+  padding: 8px 16px;
   min-width: 0;
   outline: 0;
+}
+.ui-search-input {
+  min-height: var(--ui-control-height);
+  border-radius: var(--ui-shape-full);
+  background: var(--md-sys-color-surface-container-high);
 }
 .ui-input:focus,
 .ui-select:focus,
@@ -1025,7 +1032,7 @@ textarea:focus,
   resize: vertical;
 }
 .ui-textarea-auto {
-  min-height: 38px;
+  min-height: var(--ui-input-height);
   overflow-y: hidden;
   resize: none;
 }
@@ -1210,11 +1217,11 @@ textarea {
 }
 .filterStrip select,
 .filterStrip input {
-  min-height: var(--ui-control-height);
+  min-height: var(--ui-input-height);
   border: 1px solid var(--line);
   background: var(--md-sys-color-surface-container-lowest);
-  border-radius: var(--ui-shape-medium);
-  padding: 0 10px;
+  border-radius: var(--ui-shape-small);
+  padding: 0 16px;
 }
 .auditViewer {
   display: grid;
@@ -1299,9 +1306,11 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.membersTable .btn,
+.membersTable .btn {
+  min-height: var(--ui-control-height);
+}
 .membersTable select {
-  min-height: 44px;
+  min-height: var(--ui-input-height);
 }
 .membersTable .membersActionProgress {
   display: inline-flex;
@@ -1343,10 +1352,11 @@ textarea {
 }
 
 .searchBox {
-  height: 50px;
+  min-height: var(--ui-control-height);
+  height: var(--ui-control-height);
   border: 1px solid var(--line2);
-  background: var(--md-sys-color-surface-container-lowest);
-  border-radius: var(--ui-shape-large);
+  background: var(--md-sys-color-surface-container-high);
+  border-radius: var(--ui-shape-full);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1605,8 +1615,8 @@ textarea {
   gap: 12px;
 }
 .tool-dialog-close {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   padding: 0;
   font-size: var(--ui-type-title);
 }
@@ -1773,8 +1783,7 @@ textarea {
 }
 .ui-dialog-form-content > .ui-dialog-actions > .ui-button {
   flex: 0 0 auto;
-  min-height: 38px;
-  height: 38px;
+  min-height: var(--ui-control-height);
 }
 .ui-dialog-header {
   display: flex;
@@ -1859,11 +1868,16 @@ textarea {
 }
 .publicCard input,
 .publicCard select {
-  min-height: var(--ui-control-height);
+  min-height: var(--ui-input-height);
   border: 1px solid var(--line);
-  border-radius: var(--ui-shape-medium);
-  padding: 11px;
+  border-radius: var(--ui-shape-small);
+  padding: 8px 16px;
   background: var(--md-sys-color-surface-container-lowest);
+}
+.publicCard .ui-button,
+.publicCard > .btn,
+.publicCard > .tonal {
+  min-height: var(--ui-auth-control-height);
 }
 
 .code {
@@ -1952,7 +1966,7 @@ textarea {
     margin-bottom: 12px;
   }
   .settingsMenuButton {
-    min-height: 44px;
+    min-height: var(--ui-control-height);
   }
   .settingsNavPanel {
     display: none;
@@ -2315,15 +2329,15 @@ textarea {
   border-bottom: 1px solid var(--line);
 }
 .ui-entry-tool {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: var(--ui-shape-small);
+  border-radius: var(--ui-shape-full);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -2488,10 +2502,10 @@ textarea {
   flex: 0 0 auto;
 }
 .ui-asset-icon-button {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
+  width: var(--ui-control-height);
+  min-width: var(--ui-control-height);
+  height: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   padding: 0;
 }
 .ui-asset-icon-button .icon {
@@ -2546,7 +2560,7 @@ textarea {
   justify-items: start;
 }
 .ui-asset-pdf-fallback .ui-button {
-  min-height: 44px;
+  min-height: var(--ui-control-height);
 }
 .ui-asset-pdf-name {
   margin: 0;
@@ -2603,7 +2617,7 @@ textarea {
 }
 
 .ui-entry-history-restore {
-  min-height: 44px;
+  min-height: var(--ui-control-height);
 }
 
 .ui-entry-detail-list {
@@ -2650,7 +2664,7 @@ textarea {
   border-bottom: 1px solid var(--ui-border);
 }
 .tool-package-field__header .ui-button {
-  min-height: 44px;
+  min-height: var(--ui-control-height);
 }
 
 .tool-package-field__import {
@@ -2685,7 +2699,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: var(--ui-control-height);
   padding: 0 10px;
   border-radius: var(--ui-shape-medium);
   color: var(--ink);
@@ -2865,8 +2879,8 @@ textarea {
 
 /* PR2 icon-system contract: square icon slot, icon-only pill, compact grid. */
 .pill.iconpill {
-  min-width: 48px;
-  min-height: 48px;
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2887,10 +2901,10 @@ button.pill.iconpill[aria-expanded="true"] {
   background: var(--md-sys-color-surface-container-lowest);
 }
 .icononly {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   padding: 0;
 }
 a.pill.iconpill {
@@ -2902,7 +2916,7 @@ a.pill.iconpill {
 .actionbar.compact-actions {
   min-width: 0;
   max-width: 100%;
-  min-height: 38px;
+  min-height: var(--ui-control-height);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 72px));
   gap: 8px;
@@ -2920,8 +2934,8 @@ a.pill.iconpill {
   overscroll-behavior-x: contain;
 }
 .tool {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -2929,7 +2943,7 @@ a.pill.iconpill {
   gap: 2px;
   padding: 8px 6px;
   border: 1px solid transparent;
-  border-radius: var(--ui-shape-medium);
+  border-radius: var(--ui-shape-full);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -2953,9 +2967,9 @@ a.tool {
   outline-offset: -3px;
 }
 .tool--icon-only {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
+  flex: 0 0 var(--ui-control-height);
   justify-self: center;
   gap: 0;
   padding: 0;
@@ -3299,11 +3313,11 @@ a.tool {
 }
 .entry-browser-search-submit {
   display: grid;
-  flex: 0 0 44px;
+  flex: 0 0 var(--ui-control-height);
   place-items: center;
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  width: var(--ui-control-height);
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   padding: 0;
 }
 .entry-browser-display-actions {
@@ -3316,9 +3330,9 @@ a.tool {
 }
 .entry-browser-display-button {
   position: relative;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  width: var(--ui-control-height);
+  min-width: var(--ui-control-height);
+  height: var(--ui-control-height);
   padding: 0;
 }
 .entry-browser-display-button .icon {
@@ -3335,11 +3349,11 @@ a.tool {
 }
 .entry-browser-sql-link {
   display: grid;
-  flex: 0 0 44px;
+  flex: 0 0 var(--ui-control-height);
   place-items: center;
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  width: var(--ui-control-height);
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   padding: 0;
 }
 .entry-browser-sql-link:focus-visible {
@@ -3409,8 +3423,8 @@ a.tool {
   flex: 0 0 auto;
 }
 .entry-browser-dialog-close {
-  width: 38px;
-  min-width: 38px;
+  width: var(--ui-control-height);
+  min-width: var(--ui-control-height);
   padding: 0;
 }
 .entry-browser-dialog-content {
@@ -3428,7 +3442,7 @@ a.tool {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 38px;
+  min-height: var(--ui-control-height);
 }
 .entry-browser-column-row,
 .entry-browser-filter-row,
@@ -3450,7 +3464,7 @@ a.tool {
 }
 .entry-browser-column-order .ui-button,
 .entry-browser-sort-order .ui-button {
-  min-width: 38px;
+  min-width: var(--ui-control-height);
   padding: 0 8px;
 }
 .entry-browser-filter-row > label,
@@ -3626,7 +3640,7 @@ a.tool {
 }
 
 .result-pagination-button {
-  min-height: 44px;
+  min-height: var(--ui-control-height);
 }
 
 .result-pagination.history-detail-pagination {
@@ -3760,8 +3774,8 @@ a.tool {
 .history-change-open {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
   padding: 0;
   border: 0;
   border-radius: var(--ui-shape-small);
@@ -3828,8 +3842,8 @@ a.tool {
 .entry-browser-open {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
   padding: 0;
   border: 0;
   border-radius: var(--ui-shape-small);
@@ -3862,8 +3876,8 @@ a.tool {
 
 .formRowEdit {
   flex: 0 0 auto;
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--ui-control-height);
+  min-width: var(--ui-control-height);
 }
 
 /* Shared row-list primitive (UX PR-3): border-separated rows, no cards,
@@ -3892,7 +3906,7 @@ a.tool {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: var(--ui-control-height);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -3970,8 +3984,8 @@ a.tool {
 .rowListIconButton {
   display: inline-grid;
   place-items: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   padding: 0 6px;
   border: 0;
   border-radius: var(--ui-shape-small);
@@ -3987,7 +4001,7 @@ a.tool {
 }
 
 @media (max-width: 900px) {
-  /* Keep the 44px action target inside the right edge of narrow tables. */
+  /* Keep the 48px action target inside the right edge of narrow tables. */
   .entry-browser-table .entry-browser-trailing-cell {
     padding-right: 10px;
     text-align: right;
@@ -4080,7 +4094,9 @@ a.tool {
 
 .loginError summary {
   width: fit-content;
-  min-height: 32px;
+  min-height: var(--ui-control-height);
+  padding-block: 12px;
+  line-height: var(--ui-line-body);
   cursor: pointer;
 }
 
@@ -4120,8 +4136,8 @@ a.tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--ui-control-height);
+  min-height: var(--ui-control-height);
   margin-top: 10px;
   color: var(--brand-ink);
   font-size: var(--ui-type-body);
@@ -4207,7 +4223,7 @@ a.tool {
   }
 
   .ui-asset-item-actions .ui-button {
-    min-height: 44px;
+    min-height: var(--ui-control-height);
   }
 
   .ui-asset-dialog-backdrop {
@@ -4293,7 +4309,7 @@ a.tool {
   margin-top: 4px;
 }
 .revision-restore-row .btn {
-  min-height: 44px;
+  min-height: var(--ui-control-height);
 }
 /* PR4: restore confirmation dialog (append-only semantics stated before the
  * destructive-adjacent action runs) and the advanced technical disclosure
@@ -4338,8 +4354,8 @@ a.tool {
 }
 
 .sql-workspace__actions > .pill {
-  flex: 0 0 44px;
-  width: 44px;
+  flex: 0 0 var(--ui-control-height);
+  width: var(--ui-control-height);
 }
 
 @media (max-width: 390px) {
@@ -4364,7 +4380,7 @@ a.tool {
 .sql-workspace__variable .ui-input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--ui-input-height);
   font-size: var(--ui-type-content);
 }
 
@@ -4392,7 +4408,7 @@ a.tool {
 }
 
 .sql-workspace__preview-action .btn {
-  min-height: 44px;
+  min-height: var(--ui-control-height);
 }
 
 .sql-workspace__check-columns {
@@ -4409,7 +4425,7 @@ a.tool {
 }
 
 .sql-workspace__result-controls .btn {
-  min-height: 44px;
+  min-height: var(--ui-control-height);
 }
 
 .sql-workspace__results .result-table-viewport {
@@ -4555,8 +4571,8 @@ a.tool {
 }
 
 .expressiveAuthCard .ui-input {
-  min-height: 56px;
-  border-radius: var(--ui-shape-medium);
+  min-height: var(--ui-input-height);
+  border-radius: var(--ui-shape-small);
   padding-inline: 16px;
   background: var(--md-sys-color-surface-container-low);
 }
@@ -4565,7 +4581,7 @@ a.tool {
 .expressiveAuthCard.loginPanel > .btn,
 .expressiveAuthCard.loginPanel > .tonal,
 .expressiveAuthCard .loginError > .btn {
-  min-height: 56px;
+  min-height: var(--ui-auth-control-height);
   border-radius: var(--ui-shape-full);
 }
 

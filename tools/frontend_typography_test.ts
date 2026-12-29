@@ -3,6 +3,13 @@ import { assertEquals } from "@std/assert/equals";
 const stylesheet = await Deno.readTextFile(
   new URL("../frontend/src/app.css", import.meta.url),
 );
+const searchSurfaceSources = await Promise.all([
+  "../frontend/src/components/SearchBar.tsx",
+  "../frontend/src/components/EntryBrowser.tsx",
+  "../frontend/src/components/konase/KonasePanel.tsx",
+  "../frontend/src/routes/spaces/[space_id]/forms/index.tsx",
+  "../frontend/src/routes/spaces/[space_id]/history.tsx",
+].map((path) => Deno.readTextFile(new URL(path, import.meta.url))));
 
 function ruleBody(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -170,4 +177,77 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
     false,
     "surface styles must use shared semantic color roles",
   );
+});
+
+Deno.test("REQ-FE-041: shared expressive control dimensions", () => {
+  for (
+    const token of [
+      "--ui-control-height: 48px;",
+      "--ui-input-height: 56px;",
+      "--ui-auth-control-height: 56px;",
+    ]
+  ) {
+    assertEquals(stylesheet.includes(token), true, token);
+  }
+
+  const sharedRules = [
+    [".btn, .ui-button", "min-height: var(--ui-control-height);"],
+    [".btn, .ui-button", "border-radius: var(--ui-shape-full);"],
+    [".ui-button-sm", "min-height: var(--ui-control-height);"],
+    [
+      ".ui-input, .ui-select, .settingsMain input, .settingsMain textarea, .settingsMain select",
+      "min-height: var(--ui-input-height);",
+    ],
+    [
+      ".ui-input, .ui-select, .settingsMain input, .settingsMain textarea, .settingsMain select",
+      "border-radius: var(--ui-shape-small);",
+    ],
+    [
+      ".publicCard input, .publicCard select",
+      "min-height: var(--ui-input-height);",
+    ],
+    [
+      ".publicCard .ui-button, .publicCard > .btn, .publicCard > .tonal",
+      "min-height: var(--ui-auth-control-height);",
+    ],
+    [".searchBox", "height: var(--ui-control-height);"],
+    [".searchBox", "border-radius: var(--ui-shape-full);"],
+    [".ui-search-input", "min-height: var(--ui-control-height);"],
+    [".ui-search-input", "border-radius: var(--ui-shape-full);"],
+    [
+      ".ui-search-input",
+      "background: var(--md-sys-color-surface-container-high);",
+    ],
+    [".searchBox", "background: var(--md-sys-color-surface-container-high);"],
+    [
+      ".sql-workspace__actions > .pill",
+      "flex: 0 0 var(--ui-control-height);",
+    ],
+    [
+      ".sql-workspace__actions > .pill",
+      "width: var(--ui-control-height);",
+    ],
+    [
+      ".loginError summary",
+      "min-height: var(--ui-control-height);",
+    ],
+    [".loginError summary", "line-height: var(--ui-line-body);"],
+    [".loginError summary", "padding-block: 12px;"],
+  ] as const;
+
+  for (const [selector, declaration] of sharedRules) {
+    assertEquals(
+      ruleBody(selector).includes(declaration),
+      true,
+      `${selector} must include ${declaration}`,
+    );
+  }
+
+  for (const [index, source] of searchSurfaceSources.entries()) {
+    assertEquals(
+      source.includes("ui-search-input"),
+      true,
+      `search surface source ${index + 1} must use the shared search control`,
+    );
+  }
 });

@@ -84,7 +84,7 @@ export default function SpaceFormsIndexPane() {
                 <input
                   type="search"
                   aria-label={t("formsPage.find")}
-                  class="ui-input"
+                  class="ui-input ui-search-input"
                   placeholder={t("formsPage.searchPlaceholder")}
                   value={query()}
                   onInput={(event) => setQuery(event.currentTarget.value)}

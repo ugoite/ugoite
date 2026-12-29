@@ -108,7 +108,7 @@ describe("ActionIconBar", () => {
     );
   });
 
-  it("renders short-labelled actions with 44px tool targets", () => {
+  it("renders short-labelled actions with 48px tool targets", () => {
     setLocale("en");
     const onRefresh = vi.fn();
     const { container } = render(() => (

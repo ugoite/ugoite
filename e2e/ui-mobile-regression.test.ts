@@ -43,8 +43,8 @@ async function expectMobileTouchTargets(page: Page): Promise<void> {
 
   expect(sizes.length).toBeGreaterThan(0);
   for (const size of sizes) {
-    expect(size.width).toBeGreaterThanOrEqual(44);
-    expect(size.height).toBeGreaterThanOrEqual(44);
+    expect(size.width).toBeGreaterThanOrEqual(48);
+    expect(size.height).toBeGreaterThanOrEqual(48);
   }
 }
 
@@ -228,8 +228,8 @@ async function runMobileRegression(
         await expect(toolbarControls).toHaveCount(4);
         for (const control of await toolbarControls.all()) {
           const bounds = await control.boundingBox();
-          expect(bounds?.width).toBeGreaterThanOrEqual(44);
-          expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          expect(bounds?.width).toBeGreaterThanOrEqual(48);
+          expect(bounds?.height).toBeGreaterThanOrEqual(48);
         }
         await expect(page.getByRole("heading", { name: "Search history" }))
           .not.toBeAttached();

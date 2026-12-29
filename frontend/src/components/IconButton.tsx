@@ -23,7 +23,7 @@ interface IconButtonProps {
 }
 
 /**
- * Shared 44px icon-only button. Button-only: navigation uses `IconLink`.
+ * Shared 48px icon-only button. Button-only: navigation uses `IconLink`.
  * The visible content is the icon slot only; `label` is exposed via
  * `aria-label` on the button itself (no wrapper aria-label).
  */

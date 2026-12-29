@@ -19,7 +19,7 @@ requirements:
         - spec:FEAT-UX-007#target.sql-variables-route
         - spec:FEAT-UX-007#target.storage-test-route
       back-control-leading-position:
-        statement: At narrow widths, nested screen headers place the BackLink at the leading edge before the title, with a 44px target that remains keyboard reachable.
+        statement: At narrow widths, nested screen headers place the BackLink at the leading edge before the title, with a 48px target that remains keyboard reachable.
         governed_by:
         - POL-UI-001#rule.default
         - POL-UI-002#rule.default
@@ -35,7 +35,7 @@ requirements:
         - spec:FEAT-UX-007#target.storage-test-route
       back-control-presentation:
         statement: When the page context already establishes its hierarchical destination, the shared back control
-          presents a 44px circular chevron-left link without visible Back copy and keeps the destination-specific
+          presents a 48px circular chevron-left link without visible Back copy and keeps the destination-specific
           name available to assistive technology and on hover.
         governed_by:
         - POL-UI-001#rule.default
@@ -49,7 +49,7 @@ requirements:
         - POL-UI-002#rule.default
         implements: spec:FEAT-UX-007#target.back-link-control
       back-control-size-focus:
-        statement: The shared icon-only back link meets the 44px target size and displays a visible keyboard focus ring.
+        statement: The shared icon-only back link meets the 48px target size and displays a visible keyboard focus ring.
         governed_by:
         - POL-UI-002#rule.default
         - POL-UI-007#rule.default
@@ -234,7 +234,7 @@ requirements:
   REQ-UX-DISMISS-001:
     criteria:
       close-control-presentation:
-        statement: Dismiss controls use the shared 44px icon-only button with a visible keyboard focus ring and the close icon, distinct from hierarchical back navigation.
+        statement: Dismiss controls use the shared 48px icon-only button with a visible keyboard focus ring and the close icon, distinct from hierarchical back navigation.
         governed_by:
         - POL-UI-002#rule.default
         - POL-UI-007#rule.default
@@ -284,7 +284,7 @@ requirements:
         - spec:FEAT-UX-011#target.shared-pagination
         - docs/spec/ui/pages/space-sql-results.yaml
       directional-control-size-focus:
-        statement: Previous and Next chevron controls meet the 44px target size and have visible keyboard focus rings.
+        statement: Previous and Next chevron controls meet the 48px target size and have visible keyboard focus rings.
         governed_by:
         - POL-UI-002#rule.default
         - POL-UI-007#rule.default

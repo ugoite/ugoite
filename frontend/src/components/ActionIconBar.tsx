@@ -46,7 +46,7 @@ export interface ActionIconBarProps {
 
 /**
  * Shared compact action strip. Primary actions stay in the page header;
- * secondary actions live here with 44px targets and long accessible names.
+ * secondary actions live here with 48px targets and long accessible names.
  * The bar defaults to visible short labels; a bar or an individual utility
  * action can opt into icon-only presentation. Icon-only bars stay on one row
  * and scroll horizontally when their actions exceed the available width; other

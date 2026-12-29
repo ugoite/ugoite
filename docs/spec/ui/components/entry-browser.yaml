@@ -75,7 +75,7 @@ components:
         accessible_name: localized-confirm-entry-name
         title: localized-confirm-entry-name
         icon_component: RowListChevron
-        target_size: 44px
+        target_size: 48px
         keyboard: enter-activates
     responsive:
       page_horizontal_overflow: false

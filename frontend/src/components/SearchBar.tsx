@@ -90,7 +90,7 @@ export function SearchBar(props: SearchBarProps) {
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             placeholder={props.placeholder || t("searchBar.placeholder")}
-            class="ui-input w-full pl-10 pr-20"
+            class="ui-input ui-search-input w-full pl-10 pr-20"
           />
 
           {/* Clear Button */}
