@@ -53,9 +53,21 @@ export function ConfirmDestructiveAction(
     props.onClose();
   };
 
+  // Cancel is the default: focus lands on the safe action first.
+  useDialogFocus(() => props.open, {
+    dialog: () => dialogRef,
+    initialFocus: () => cancelRef,
+    returnFocus: () => props.returnFocus?.(),
+    onClose: close,
+  });
+
   // While pending, both actions disable and a focused button would drop
   // focus to the page behind the modal. Keep focus on the dialog itself,
   // then restore the safe action if the pending request settles open.
+  // Declared after useDialogFocus so its opener capture (which reads
+  // document.activeElement) runs before this effect moves focus here;
+  // the queued initial-focus microtask still loses to the synchronous
+  // dialog focus because Cancel is disabled while busy.
   let wasBusy = false;
   createEffect(() => {
     const pending = busy();
@@ -71,14 +83,6 @@ export function ConfirmDestructiveAction(
       cancelRef?.focus();
     }
     wasBusy = pending;
-  });
-
-  // Cancel is the default: focus lands on the safe action first.
-  useDialogFocus(() => props.open, {
-    dialog: () => dialogRef,
-    initialFocus: () => cancelRef,
-    returnFocus: () => props.returnFocus?.(),
-    onClose: close,
   });
 
   const handleKeyDown = (event: KeyboardEvent) =>

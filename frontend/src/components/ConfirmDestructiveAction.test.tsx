@@ -186,4 +186,67 @@ describe("ConfirmDestructiveAction", () => {
       expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
     );
   });
+
+  it("returns focus to the opener after a pending success closes the dialog", async () => {
+    const [open, setOpen] = createSignal(true);
+    const [busy, setBusy] = createSignal(false);
+    render(() => (
+      <div id="app">
+        <button type="button" onClick={() => setOpen(true)}>
+          Open delete
+        </button>
+        <ConfirmDestructiveAction
+          open={open()}
+          title="Delete this entry?"
+          body="Are you sure you want to delete this entry?"
+          confirmLabel="Delete entry"
+          busy={busy()}
+          onConfirm={vi.fn()}
+          onClose={() => setOpen(false)}
+        />
+      </div>
+    ));
+    const opener = screen.getByRole("button", { name: "Open delete" });
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
+    );
+    screen.getByRole("button", { name: "Delete entry" }).focus();
+    setBusy(true);
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    setBusy(false);
+    setOpen(false);
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("returns focus to the opener when opened while already busy", async () => {
+    const [open, setOpen] = createSignal(false);
+    const [busy, setBusy] = createSignal(true);
+    render(() => (
+      <div id="app">
+        <button type="button" onClick={() => setOpen(true)}>
+          Open delete
+        </button>
+        <ConfirmDestructiveAction
+          open={open()}
+          title="Delete this entry?"
+          body="Are you sure you want to delete this entry?"
+          confirmLabel="Delete entry"
+          busy={busy()}
+          onConfirm={vi.fn()}
+          onClose={() => setOpen(false)}
+        />
+      </div>
+    ));
+    const opener = screen.getByRole("button", { name: "Open delete" });
+    opener.focus();
+    setOpen(true);
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    setBusy(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
 });
