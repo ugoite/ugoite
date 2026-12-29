@@ -3807,9 +3807,7 @@ a.tool {
 .entry-browser-trailing-cell,
 .entry-browser-trailing-header {
   position: sticky;
-  /* Keep the 44px action inside the scrollport's client edge when the
-     narrow viewport has a scrollbar or border rounding. */
-  right: 5px;
+  right: 0;
   width: 52px;
   min-width: 52px;
   padding: 2px 4px;
@@ -3989,6 +3987,12 @@ a.tool {
 }
 
 @media (max-width: 900px) {
+  /* Keep the 44px sticky action inside the client edge of narrow scrollports. */
+  .entry-browser-trailing-cell,
+  .entry-browser-trailing-header {
+    right: 5px;
+  }
+
   .entriesToolbar {
     align-items: stretch;
   }
