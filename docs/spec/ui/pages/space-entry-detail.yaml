@@ -162,7 +162,7 @@ components:
         save: one-entry-save-publishes-package-and-commits-one-change
         dirty_state: shared-with-entry-fields-and-tags
         raw_digest: hidden-from-normal-field-rendering
-        file_editor_layout: two-column-at-container-width-34rem-or-more
+        file_editor_layout: two-column-at-container-width-30rem-or-more
 responsive:
   desktop: tool-entry-uses-equal-two-column-workspace; other-forms-remain-single-column
   mobile: entry-fields-then-tags-then-tool-work

@@ -2559,8 +2559,8 @@ textarea {
   align-items: center;
   gap: 3px;
   max-width: 100%;
-  min-height: 34px;
-  padding: 2px 4px 2px 12px;
+  min-height: var(--ui-control-height);
+  padding: 0 4px 0 12px;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--ui-shape-full);
   background: var(--md-sys-color-secondary-container);
@@ -2574,8 +2574,8 @@ textarea {
 .ui-entry-tag__remove {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
   flex: 0 0 auto;
   border: 0;
   border-radius: var(--ui-shape-full);
@@ -2963,7 +2963,7 @@ textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@container (max-width: 34rem) {
+@container (max-width: 30rem) {
   .tool-package-field__body {
     grid-template-columns: 1fr;
   }
