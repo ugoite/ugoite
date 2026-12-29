@@ -130,6 +130,20 @@ test.describe("Mobile UI regression @screenshot", () => {
       ),
     ).toBeCloseTo(58, 1);
 
+    await page.setViewportSize({ width: 900, height: 600 });
+    const desktopSidebar = page.locator(".sidebar");
+    const sidebarMetrics = await desktopSidebar.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      overflowY: getComputedStyle(element).overflowY,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(sidebarMetrics.overflowY).toBe("auto");
+    expect(sidebarMetrics.scrollHeight).toBeGreaterThan(
+      sidebarMetrics.clientHeight,
+    );
+    await desktopSidebar.locator(".sideFoot a").scrollIntoViewIfNeeded();
+    await expect(desktopSidebar.locator(".sideFoot a")).toBeInViewport();
+
     await page.setViewportSize({ width: 899, height: 800 });
     await expect(page.locator(".sidebar .navGroup")).toBeHidden();
     await expect(page.locator(".sidebar .brand")).toBeHidden();

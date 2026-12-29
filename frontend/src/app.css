@@ -400,6 +400,7 @@ code {
   position: fixed;
   inset: 0 auto 0 0;
   width: 228px;
+  overflow-y: auto;
   background: var(--md-sys-color-surface-container-lowest);
   color: var(--ink);
   padding: 20px 14px 16px;
@@ -4444,10 +4445,11 @@ a.tool {
   cursor: pointer;
   transition:
     background-color var(--ui-motion-fast, 120ms)
-      var(--ui-motion-easing-standard, ease-out),
-    color var(--ui-motion-fast, 120ms) var(--ui-motion-easing-standard, ease-out),
+    var(--ui-motion-easing-standard, ease-out),
+    color var(--ui-motion-fast, 120ms) var(--ui-motion-easing-standard,
+    ease-out),
     border-radius var(--ui-motion-medium, 240ms)
-      var(--ui-motion-easing-emphasized, ease-out);
+    var(--ui-motion-easing-emphasized, ease-out);
 }
 
 .publicLocaleButton:hover {
