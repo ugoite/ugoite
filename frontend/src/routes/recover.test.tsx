@@ -127,4 +127,45 @@ describe("/recover owner-approved Space access", () => {
       replace: true,
     });
   });
+
+  it("REQ-UX-RECOVERY-001: removes the owner token from the URL after capture", () => {
+    window.history.pushState(
+      null,
+      "",
+      "/recover?owner_approval_token=owner-token&next=%2Fspaces%2Fdemo",
+    );
+    const historyLengthBefore = window.history.length;
+    render(() => <RecoverRoute />);
+
+    expect(screen.getByLabelText("Owner recovery token")).toHaveValue(
+      "owner-token",
+    );
+    expect(window.location.search).not.toContain("owner-token");
+    expect(window.location.search).not.toContain("owner_approval_token");
+    expect(new URL(window.location.href).searchParams.get("next")).toBe(
+      "/spaces/demo",
+    );
+    // replaceState swaps the landed entry instead of pushing a new one.
+    expect(window.history.length).toBe(historyLengthBefore);
+  });
+
+  it("REQ-UX-RECOVERY-001: removes the legacy token alias from the URL after capture", () => {
+    searchParams.owner_approval_token = "";
+    searchParams.token = "owner-token";
+    window.history.pushState(
+      null,
+      "",
+      "/recover?token=owner-token&next=%2Fspaces%2Fdemo",
+    );
+    render(() => <RecoverRoute />);
+
+    expect(screen.getByLabelText("Owner recovery token")).toHaveValue(
+      "owner-token",
+    );
+    expect(window.location.search).not.toContain("owner-token");
+    expect(window.location.search).not.toContain("token=");
+    expect(new URL(window.location.href).searchParams.get("next")).toBe(
+      "/spaces/demo",
+    );
+  });
 });

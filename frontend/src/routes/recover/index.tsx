@@ -12,6 +12,20 @@ export default function RecoverRoute() {
   const [params] = useSearchParams();
   const initialToken = readSingleSearchParam(params.owner_approval_token) ||
     readSingleSearchParam(params.token);
+  // The one-time token must not linger in the address bar or history entry
+  // after capture; the safe `next` continuation stays in the URL. Scrub by
+  // key presence so empty or duplicated token params are removed too.
+  if (typeof window !== "undefined") {
+    const url = new URL(window.location.href);
+    if (
+      url.searchParams.has("owner_approval_token") ||
+      url.searchParams.has("token")
+    ) {
+      url.searchParams.delete("owner_approval_token");
+      url.searchParams.delete("token");
+      window.history.replaceState(window.history.state, "", url.toString());
+    }
+  }
   const [token, setToken] = createSignal(initialToken);
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
