@@ -10,6 +10,23 @@ components:
     implementation: frontend/src/routes/index.tsx
     tests: frontend/src/routes/index.test.tsx
     heading: Ugoite
+    presentation:
+      layout: top-aligned-expressive-auth-card
+      top_offset: 8vh
+      card_width: 480px
+      card_padding: 32px
+      narrow_card_padding: 20px
+      card_outline: none
+      brand_art: primary-container-tile-with-white-medallion-and-original-brand-dots
+      brand_art_height: 132px
+      narrow_brand_art_height: 96px
+      art_to_heading_gap: 24px
+      heading_to_primary_action_gap: 24px
+      input_and_primary_action_height: 56px
+      narrow_breakpoint: 600px
+      shapes: shared-expressive-surface-and-brand-art
+      action: full-width-pill
+      supplementary_copy: none
     action:
       label: nav.login
       destination: /login

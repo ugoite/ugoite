@@ -91,7 +91,7 @@ test.describe("Public page stability", () => {
 			await expect(page.locator(".loginPanel > .btn.primary"))
 				.toHaveCount(1);
 			await expect(page.locator(".loginPanel > a")).toHaveCount(1);
-			await expect(page.locator(".loginPanel > *")).toHaveCount(2);
+			await expect(page.locator(".loginPanel > *")).toHaveCount(3);
 		} finally {
 			await context.close();
 		}
@@ -166,7 +166,7 @@ test.describe("Public page stability", () => {
 				.toBeVisible();
 			await expect(page.locator(".loginPanel > .btn.primary"))
 				.toHaveCount(1);
-			await expect(page.locator(".loginPanel > *")).toHaveCount(2);
+			await expect(page.locator(".loginPanel > *")).toHaveCount(3);
 		} finally {
 			await context.close();
 		}

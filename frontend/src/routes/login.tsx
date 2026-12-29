@@ -1,5 +1,7 @@
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, For, onMount, Show } from "solid-js";
+import { PublicBrandArt } from "~/components/PublicBrandArt";
+import { PublicLocaleButton } from "~/components/PublicLocaleButton";
 import {
   authApi,
   type AuthConfig,
@@ -146,10 +148,11 @@ export default function LoginRoute() {
   };
 
   return (
-    <main class="loginShell">
-      <section class="loginPanel">
+    <main class="publicShell expressiveAuthShell">
+      <PublicLocaleButton />
+      <section class="publicCard expressiveAuthCard loginPanel">
+        <PublicBrandArt />
         <h1 class="loginBrand">
-          <img class="brandMark" src="/brand/ugoite-mark.svg" alt="" />
           Ugoite
         </h1>
 

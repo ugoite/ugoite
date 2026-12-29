@@ -184,7 +184,9 @@ describe("/login continuation", () => {
     expect(document.querySelectorAll(".loginPanel > .btn.primary"))
       .toHaveLength(1);
     expect(document.querySelector(".loginStatement")).toBeNull();
-    expect(document.querySelectorAll(".loginPanel > *")).toHaveLength(3);
+    expect(document.querySelector(".publicBrandArt"))
+      .toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelectorAll(".loginPanel > *")).toHaveLength(4);
   });
 
   it("REQ-FE-069: lets users retry when authentication options fail to load", async () => {

@@ -4,7 +4,7 @@ component_group:
   id: login
   title: Login
   routes: [/login]
-  notes: GlobalShell owns site navigation. This route owns one authentication task; Space selection follows authentication. Normal rendering has no explanatory copy, and provider identifiers stay out of visible and accessible labels.
+  notes: GlobalShell owns site navigation. This route owns one authentication task; Space selection follows authentication. Normal rendering has no explanatory copy, and provider identifiers stay out of visible and accessible labels. The top-aligned expressive card uses the existing Ugoite mark over a semantic primary-container tile, one visible product heading, and full-width pill actions.
 components:
   - id: login-task
     type: single-task-surface
@@ -14,6 +14,24 @@ components:
       text: Ugoite
       logo_alt: ""
       visible_headings: 1
+    presentation:
+      layout: top-aligned-expressive-auth-card
+      top_offset: 8vh
+      card_width: 480px
+      card_padding: 32px
+      narrow_card_padding: 20px
+      card_outline: none
+      brand_art: primary-container-tile-with-white-medallion-and-original-brand-dots
+      brand_art_height: 132px
+      narrow_brand_art_height: 96px
+      art_to_heading_gap: 24px
+      heading_to_primary_action_gap: 24px
+      field_and_action_gap: 16px
+      heading_weight: 500
+      input_and_primary_action_height: 56px
+      narrow_breakpoint: 600px
+      shapes: shared-expressive-surface-and-brand-art
+      action: full-width-pill
     action_order: [passkey, configured-oidc, account-recovery]
     persistent_explanatory_copy: none
     primary_action:

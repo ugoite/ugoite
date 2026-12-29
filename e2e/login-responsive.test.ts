@@ -37,10 +37,12 @@ test.describe("responsive login layout", () => {
         const brand = page.getByRole("heading", { name: "Ugoite" });
         const passkey = page.locator(".loginPanel > .btn.primary");
         const recovery = page.getByRole("link", { name: /passkey/i });
-        const shell = page.locator(".loginShell");
+        const localeButton = page.getByRole("button", { name: "日本語" });
+        const shell = page.locator(".expressiveAuthShell");
         await expect(brand).toBeVisible();
         await expect(passkey).toBeVisible();
         await expect(recovery).toBeVisible();
+        await expect(localeButton).toBeVisible();
         await expect(passkey).toHaveAccessibleName(/passkey/i);
         await expect(page.locator(".loginPanel > .btn.primary"))
           .toHaveCount(1);
@@ -53,12 +55,47 @@ test.describe("responsive login layout", () => {
         );
         expect(columns).toHaveLength(1);
 
-        await expectControlFits(
-          passkey,
-          viewport.width,
-          48,
-        );
+        await expectControlFits(passkey, viewport.width, 56);
         await expectControlFits(recovery, viewport.width, 44);
+        await expectControlFits(localeButton, viewport.width, 48);
+        const authGeometry = await page.evaluate(() => {
+          const card = document.querySelector<HTMLElement>(
+            ".expressiveAuthCard",
+          );
+          const art = document.querySelector<HTMLElement>(".publicBrandArt");
+          const heading = document.querySelector<HTMLElement>(".loginBrand");
+          const action = document.querySelector<HTMLElement>(
+            ".loginPanel > .btn.primary",
+          );
+          if (!card || !art || !heading || !action) {
+            throw new Error("Auth surface missing");
+          }
+          const artBounds = art.getBoundingClientRect();
+          const headingBounds = heading.getBoundingClientRect();
+          const actionBounds = action.getBoundingClientRect();
+          return {
+            cardWidth: card.getBoundingClientRect().width,
+            cardPadding: getComputedStyle(card).paddingLeft,
+            artHeight: art.getBoundingClientRect().height,
+            actionHeight: action.getBoundingClientRect().height,
+            headingWeight: getComputedStyle(heading).fontWeight,
+            artHeadingGap: headingBounds.top - artBounds.bottom,
+            headingActionGap: actionBounds.top - headingBounds.bottom,
+            artSource: art.querySelector(".publicBrandMark")?.getAttribute(
+              "src",
+            ),
+          };
+        });
+        expect(authGeometry.cardWidth).toBeLessThanOrEqual(480);
+        expect(authGeometry.cardPadding).toBe(
+          viewport.width <= 600 ? "20px" : "32px",
+        );
+        expect(authGeometry.artHeight).toBe(viewport.width <= 600 ? 96 : 132);
+        expect(authGeometry.actionHeight).toBeGreaterThanOrEqual(56);
+        expect(authGeometry.headingWeight).toBe("500");
+        expect(authGeometry.artHeadingGap).toBe(24);
+        expect(authGeometry.headingActionGap).toBe(24);
+        expect(authGeometry.artSource).toBe("/brand/ugoite-mark.svg");
         const documentWidth = await page.evaluate(() =>
           document.documentElement.scrollWidth
         );
@@ -73,6 +110,30 @@ test.describe("responsive login layout", () => {
       },
     );
   }
+
+  test("REQ-FE-064: public locale control persists without portable API access", async ({ page }) => {
+    await installAuthConfig(page, []);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const preferenceRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/api/preferences/me")) {
+        preferenceRequests.push(request.method());
+      }
+    });
+    await page.goto("/login");
+
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+    await page.goto("/recover/account");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+    await expect(page.getByRole("button", { name: "英語" })).toBeVisible();
+    for (const route of ["/", "/setup", "/recover"]) {
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+      await expect(page.getByRole("button", { name: "英語" })).toBeVisible();
+    }
+    expect(preferenceRequests).toEqual([]);
+  });
 
   test(
     "one configured OIDC provider follows passkey and precedes recovery",
@@ -95,8 +156,8 @@ test.describe("responsive login layout", () => {
       await expect(passkey).toBeVisible();
       await expect(provider).toBeVisible();
       await expect(recovery).toBeVisible();
-      await expectControlFits(passkey, 390, 48);
-      await expectControlFits(provider, 390, 48);
+      await expectControlFits(passkey, 390, 56);
+      await expectControlFits(provider, 390, 56);
       const order = await page.locator(".loginPanel").evaluate((panel) => {
         const all = [...panel.querySelectorAll("*")];
         return [
@@ -136,8 +197,8 @@ test.describe("responsive login layout", () => {
     await expect(actions.nth(1)).toHaveAccessibleName(/identity\.example/);
     await expect(actions.nth(2)).toHaveAccessibleName(/identity-two\.example/);
     const recovery = page.getByRole("link", { name: /passkey/i });
-    await expectControlFits(actions.nth(1), 320, 48);
-    await expectControlFits(actions.nth(2), 320, 48);
+    await expectControlFits(actions.nth(1), 320, 56);
+    await expectControlFits(actions.nth(2), 320, 56);
     await expect(recovery).toBeVisible();
     const order = await page.locator(".loginPanel").evaluate((panel) => {
       const elements = [
@@ -209,7 +270,7 @@ test.describe("responsive login layout", () => {
     await expect(brand).toBeVisible();
     await expect(primary).toBeVisible();
     await expect(primary).toHaveAccessibleName(/passkey/i);
-    await expectControlFits(primary, 320, 48);
+    await expectControlFits(primary, 320, 56);
     await expect.poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth)
     ).toBeLessThanOrEqual(320);

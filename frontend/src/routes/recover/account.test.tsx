@@ -26,6 +26,8 @@ describe("/recover/account", () => {
     });
     render(() => <AccountRecoveryRoute />);
 
+    expect(document.querySelector(".publicBrandArt"))
+      .toHaveAttribute("aria-hidden", "true");
     fireEvent.input(screen.getByLabelText("Account ID"), {
       target: { value: "account-1" },
     });

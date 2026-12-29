@@ -1,5 +1,7 @@
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { PublicBrandArt } from "~/components/PublicBrandArt";
+import { PublicLocaleButton } from "~/components/PublicLocaleButton";
 import { authApi } from "~/lib/auth-api";
 import { getSafeNextPath } from "~/lib/auth-route";
 import { t } from "~/lib/i18n";
@@ -59,11 +61,13 @@ export default function SetupRoute() {
   };
 
   return (
-    <main class="publicShell">
+    <main class="publicShell expressiveAuthShell">
+      <PublicLocaleButton />
       <section
-        class="publicCard ui-stack"
+        class="publicCard expressiveAuthCard ui-stack"
         aria-labelledby="setup-title"
       >
+        <PublicBrandArt />
         <h1 id="setup-title" class="ui-page-title">
           {hasInitialPasskey()
             ? strengthComplete()

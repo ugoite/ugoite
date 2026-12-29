@@ -1,5 +1,7 @@
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createSignal, For, Show } from "solid-js";
+import { PublicBrandArt } from "~/components/PublicBrandArt";
+import { PublicLocaleButton } from "~/components/PublicLocaleButton";
 import { authApi } from "~/lib/auth-api";
 import { getSafeNextPath } from "~/lib/auth-route";
 import { t } from "~/lib/i18n";
@@ -55,8 +57,10 @@ export default function RecoverRoute() {
       : t("ownerRecovery.auditPending");
 
   return (
-    <main class="publicShell">
-      <section class="publicCard ui-stack">
+    <main class="publicShell expressiveAuthShell">
+      <PublicLocaleButton />
+      <section class="publicCard expressiveAuthCard ui-stack">
+        <PublicBrandArt />
         <h1 id="recovery-title" class="ui-page-title">
           {result()
             ? t("ownerRecovery.saveCodesTitle")

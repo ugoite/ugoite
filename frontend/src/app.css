@@ -3824,41 +3824,25 @@ a.tool {
   border-bottom: 1px solid var(--line);
 }
 
-.loginShell {
-  min-height: 100vh;
-  min-height: 100svh;
-  box-sizing: border-box;
-  background: var(--md-sys-color-surface-container-lowest);
-  display: grid;
-  place-items: center;
-  padding: max(24px, env(safe-area-inset-top, 0px))
-    max(16px, env(safe-area-inset-right, 0px))
-    max(24px, env(safe-area-inset-bottom, 0px))
-    max(16px, env(safe-area-inset-left, 0px));
-}
-
 .loginPanel {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   box-sizing: border-box;
   min-width: 0;
-  width: min(100%, 360px);
+  width: min(100%, 480px);
   margin: 0 auto;
-  padding: 24px 0;
+  padding: 16px;
   text-align: center;
 }
 
 .loginBrand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 38px;
-  margin: 0 0 36px;
-  font-size: var(--ui-type-content);
+  display: block;
+  margin: 0 0 16px;
+  font-size: var(--ui-type-title);
   font-weight: var(--ui-font-weight-regular);
   letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: var(--ui-line-title);
 }
 
 .loginStatus {
@@ -3901,6 +3885,7 @@ a.tool {
   width: 100%;
   max-width: 100%;
   min-height: 48px;
+  border-radius: var(--ui-shape-full);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -3914,6 +3899,7 @@ a.tool {
   width: 100%;
   min-height: 48px;
   margin-top: 8px;
+  border-radius: var(--ui-shape-full);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -4211,4 +4197,178 @@ a.tool {
 .sql-workspace__status,
 .sql-workspace__error {
   margin: 0;
+}
+
+/* Public authentication surfaces use the same expressive composition on every
+ * signed-out route: one asymmetrical brand tile, one task, and no extra copy. */
+.expressiveAuthShell {
+  min-height: 100vh;
+  min-height: 100svh;
+  align-items: start;
+  justify-items: center;
+  padding: max(8svh, calc(64px + env(safe-area-inset-top, 0px)))
+    max(24px, env(safe-area-inset-right, 0px))
+    max(24px, env(safe-area-inset-bottom, 0px))
+    max(24px, env(safe-area-inset-left, 0px));
+  background: var(--md-sys-color-surface);
+}
+
+.publicLocaleButton {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-shape-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  transition:
+    background-color var(--ui-motion-fast, 120ms)
+      var(--ui-motion-easing-standard, ease-out),
+    color var(--ui-motion-fast, 120ms) var(--ui-motion-easing-standard, ease-out),
+    border-radius var(--ui-motion-medium, 240ms)
+      var(--ui-motion-easing-emphasized, ease-out);
+}
+
+.publicLocaleButton:hover {
+  background: var(--ui-state-hover);
+  color: var(--md-sys-color-on-surface);
+}
+
+.publicLocaleButton:active {
+  border-radius: var(--ui-shape-medium, 12px);
+  background: var(--ui-state-pressed);
+}
+
+.publicLocaleButton:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.expressiveAuthCard {
+  width: min(480px, 100%);
+  padding: 32px;
+  border: 0;
+  border-radius: var(--ui-shape-extra-large, 28px);
+  background: var(--md-sys-color-surface-container-lowest);
+  box-shadow: var(--shadow);
+}
+
+.expressiveAuthCard.ui-stack,
+.expressiveAuthCard.loginPanel {
+  gap: 24px;
+}
+
+.publicBrandArt {
+  height: 132px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 24px 24px 8px 8px;
+  background: var(--md-sys-color-primary-container);
+}
+
+.publicBrandArtGraphic {
+  position: relative;
+  width: min(288px, 100%);
+  height: 132px;
+  display: grid;
+  place-items: center;
+}
+
+.publicBrandArtShapes {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.publicBrandMark {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 80px;
+  object-fit: contain;
+}
+
+.expressiveAuthCard .ui-page-title,
+.expressiveAuthCard .loginBrand {
+  margin: 0;
+  text-align: center;
+  font-size: var(--ui-type-display);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-line-display);
+}
+
+.expressiveAuthCard .loginBrand {
+  margin-bottom: 0;
+}
+
+.expressiveAuthCard .loginStatus,
+.expressiveAuthCard .loginError {
+  margin: 0;
+}
+
+.expressiveAuthCard .loginLink {
+  margin-top: 0;
+}
+
+.expressiveAuthCard .ui-field {
+  gap: 6px;
+  margin-top: 0;
+}
+
+.expressiveAuthCard form.ui-stack-sm {
+  gap: 16px;
+}
+
+.expressiveAuthCard .ui-input {
+  min-height: 56px;
+  border-radius: var(--ui-shape-medium, 12px);
+  padding-inline: 16px;
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.expressiveAuthCard .ui-button,
+.expressiveAuthCard.loginPanel > .btn,
+.expressiveAuthCard.loginPanel > .tonal,
+.expressiveAuthCard .loginError > .btn {
+  min-height: 56px;
+  border-radius: var(--ui-shape-full);
+}
+
+@media (max-width: 600px) {
+  .expressiveAuthShell {
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+  }
+
+  .expressiveAuthCard,
+  .loginPanel {
+    padding: 20px;
+    border-radius: var(--ui-shape-extra-large, 28px);
+  }
+
+  .publicBrandArt {
+    height: 96px;
+    border-radius: 24px 24px 8px 8px;
+  }
+
+  .publicBrandArtGraphic {
+    width: min(198px, 100%);
+    height: 96px;
+  }
+
+  .publicBrandMark {
+    width: 40px;
+    height: 58px;
+  }
 }

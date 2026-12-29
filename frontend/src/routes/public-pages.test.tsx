@@ -71,6 +71,6 @@ describe("concept public pages", () => {
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(document.querySelectorAll(".loginPanel > .btn.primary"))
       .toHaveLength(1);
-    expect(document.querySelectorAll(".loginPanel > *")).toHaveLength(2);
+    expect(document.querySelectorAll(".loginPanel > *")).toHaveLength(3);
   });
 });
