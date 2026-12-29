@@ -2820,6 +2820,75 @@ a.tool {
   margin: 8px 0 20px;
 }
 
+.toolsBrandPanel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 152px;
+  margin-bottom: 20px;
+  overflow: hidden;
+  border-radius: var(--ui-shape-extra-large) var(--ui-shape-medium)
+    var(--ui-shape-extra-large) var(--ui-shape-medium);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.toolsBrandOrbit {
+  position: absolute;
+  top: 50%;
+  width: 112px;
+  height: 112px;
+  border-radius: 50% 50% 12% 50%;
+  transform: translateY(-50%);
+}
+
+.toolsBrandOrbitPrimary {
+  left: calc(50% - 108px);
+  background: var(--md-sys-color-primary-container);
+}
+
+.toolsBrandOrbitSecondary {
+  right: calc(50% - 108px);
+  border-radius: 50% 50% 50% 12%;
+  background: var(--md-sys-color-secondary-container);
+}
+
+.toolsBrandMark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 104px;
+  height: 104px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.toolsBrandMark img {
+  width: 74px;
+  height: 74px;
+}
+
+.toolsBrandTool {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% + 20px);
+  left: calc(50% + 16px);
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: var(--ui-shape-large) var(--ui-shape-extra-large)
+    var(--ui-shape-extra-large) var(--ui-shape-extra-large);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  transform: translate(-50%, -50%);
+}
+
+.toolsBrandTool svg {
+  width: 24px;
+  height: 24px;
+}
+
 .toolsToolbar {
   display: flex;
   align-items: center;
@@ -2828,12 +2897,12 @@ a.tool {
   min-width: 0;
 }
 
-.toolsFormSelect {
+.toolsToolbar .formTargetSelect {
   flex: 0 1 260px;
   min-width: 160px;
 }
 
-.toolsFormSelect select {
+.toolsFormSelect {
   width: 100%;
 }
 
@@ -2865,6 +2934,29 @@ a.tool {
   gap: 16px;
   min-height: 112px;
   padding: 24px;
+}
+
+.toolsUpdateNotice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: var(--ui-shape-large) var(--ui-shape-small)
+    var(--ui-shape-large) var(--ui-shape-small);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.toolsUpdateNotice > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toolsUpdateNotice > .ui-button {
+  flex: 0 0 auto;
 }
 
 .entriesSearch {
@@ -3641,7 +3733,7 @@ a.tool {
     gap: 8px;
   }
 
-  .toolsFormSelect,
+  .toolsToolbar .formTargetSelect,
   .toolsFormName {
     flex: 1 1 100%;
   }
@@ -3662,6 +3754,12 @@ a.tool {
     overflow-x: clip;
   }
 
+}
+
+@media (max-width: 899px) {
+  .toolsBrandPanel {
+    display: none;
+  }
 }
 
 .assetEmpty {

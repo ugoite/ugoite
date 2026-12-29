@@ -1,4 +1,5 @@
 import type { JSX } from "solid-js";
+import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { UiIcon, type UiIconName } from "~/components/UiIcon";
 
 interface IconButtonProps {
@@ -8,6 +9,8 @@ interface IconButtonProps {
   /** Optional hover/AT description, e.g. a blocked-action reason. */
   title?: string;
   disabled?: boolean;
+  /** Keep the control disabled and show a fixed-size progress glyph. */
+  busy?: boolean;
   /** Block activation while retaining the control as the focus owner. */
   ariaDisabled?: boolean;
   active?: boolean;
@@ -45,7 +48,8 @@ export function IconButton(props: IconButtonProps) {
       aria-expanded={props.ariaExpanded}
       aria-controls={props.ariaControls}
       title={props.title}
-      disabled={props.disabled}
+      disabled={props.disabled || props.busy}
+      aria-busy={props.busy || undefined}
       aria-disabled={props.ariaDisabled || undefined}
       onClick={(event) => {
         if (props.ariaDisabled) {
@@ -58,7 +62,7 @@ export function IconButton(props: IconButtonProps) {
         else if (handler) handler[0](handler[1], event);
       }}
     >
-      <UiIcon name={props.icon} />
+      {props.busy ? <ButtonSpinner /> : <UiIcon name={props.icon} />}
       <span class="ui-sr-only">{props.label}</span>
     </button>
   );

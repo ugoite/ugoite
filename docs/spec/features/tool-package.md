@@ -158,10 +158,14 @@ scripts. Opening a saved Tool uses the same runner and selected CLI
 credentials.
 
 The Space Tools route lists Entries scoped to Forms with the immutable Tool
-Package profile. A Tool launch reads the selected Entry's exact Revision and
-classifies its captured Form definition and Package reference before mounting
-the existing host dialog. Each row also retains ordinary Entry navigation.
-The route owns no Tool-specific durable collection or publication operation.
+Package profile. Before launch, it compares the current Entry head to the
+revision returned by the query; a newer head requires an explicit list refresh.
+It then reads and classifies the exact captured Form definition and Package
+reference before mounting the existing host dialog. Each row also retains
+ordinary Entry navigation. Form and search selection follow the URL, and the
+selected list page, scroll position, and focus row return through browser
+history. The route owns no Tool-specific durable collection or publication
+operation.
 
 ## Space portability
 

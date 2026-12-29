@@ -22,7 +22,7 @@ requirements:
         - spec:FEAT-TOOL-001#target.frontend-tool-entry
         - spec:FEAT-TOOL-001#target.frontend-tool-list
       tool-discovery-and-exact-launch:
-        statement: The browser discovers Tool Entries through the immutable Tool Package Form profile and launches only after reading and classifying the selected Entry's exact Revision; ordinary Entry navigation remains available from each row.
+        statement: The browser discovers Tool Entries through the immutable Tool Package Form profile, compares the selected Entry's current head with the queried revision, and launches only after reading and classifying that exact Revision; ordinary Entry navigation remains available from each row.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default

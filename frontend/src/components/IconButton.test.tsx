@@ -28,6 +28,18 @@ describe("IconButton", () => {
     expect(container.querySelector(".icononly")).toBeInTheDocument();
   });
 
+  it("keeps its label and reports a busy state while showing a spinner", () => {
+    const { container } = render(() => (
+      <IconButton icon="settings" label="Settings" busy />
+    ));
+
+    const button = screen.getByRole("button", { name: "Settings" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(container.querySelector(".btnSpinner")).toBeInTheDocument();
+    expect(container.querySelector("svg.icon")).not.toBeInTheDocument();
+  });
+
   it("forwards bound click handlers with their data", () => {
     const calls: string[] = [];
     const onClick = (value: string) => calls.push(value);

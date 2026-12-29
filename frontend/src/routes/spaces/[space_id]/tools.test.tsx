@@ -1,23 +1,43 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { createStore, reconcile } from "solid-js/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { entryApi, formApi } from "~/lib/ugoite-client";
 import type { EntryRevisionContent, Form } from "~/lib/types";
 import { setLocale } from "~/lib/i18n";
 import SpaceToolsRoute from "./tools";
 
-const searchParams: Record<string, string | string[] | undefined> = {};
-const setSearchParams = vi.fn((next: Record<string, unknown>) => {
-  for (const key of Object.keys(searchParams)) delete searchParams[key];
-  Object.assign(searchParams, next);
-});
+const [searchParams, updateSearchParams] = createStore<
+  Record<string, string | string[] | undefined>
+>({});
+const setSearchParams = vi.fn((next: Record<string, unknown>) =>
+  updateSearchParams(reconcile(
+    next as Record<
+      string,
+      string | string[] | undefined
+    >,
+  ))
+);
 let spaceId = "space-one";
 
 vi.mock("@solidjs/router", () => ({
   A: (
-    props: { href: string; class?: string; children: unknown; title?: string },
+    props: {
+      href: string;
+      class?: string;
+      children: unknown;
+      title?: string;
+      id?: string;
+      onClick?: (event: MouseEvent) => void;
+    },
   ) => (
-    <a href={props.href} class={props.class} title={props.title}>
+    <a
+      href={props.href}
+      class={props.class}
+      title={props.title}
+      id={props.id}
+      onClick={props.onClick}
+    >
       {props.children}
     </a>
   ),
@@ -59,7 +79,8 @@ describe("/spaces/:space_id/tools", () => {
   beforeEach(() => {
     setLocale("en");
     spaceId = "space-one";
-    for (const key of Object.keys(searchParams)) delete searchParams[key];
+    window.history.replaceState(null, "");
+    updateSearchParams(reconcile({}));
     setSearchParams.mockClear();
     vi.restoreAllMocks();
     vi.spyOn(formApi, "list").mockResolvedValue([
@@ -95,9 +116,11 @@ describe("/spaces/:space_id/tools", () => {
     render(() => <SpaceToolsRoute />);
     await screen.findByRole("link", { name: /Welcome/ });
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Tool Form" }), {
-      target: { value: "form-b" },
+    const formSelector = screen.getByRole("combobox", { name: "Tool Form" });
+    fireEvent.input(formSelector, {
+      target: { value: "Beta" },
     });
+    fireEvent.click(await screen.findByRole("option", { name: "Beta" }));
     await waitFor(() => expect(entryApi.query).toHaveBeenCalledTimes(2));
     expect(vi.mocked(entryApi.query).mock.calls[1][1].query.scope)
       .toEqual({ kind: "form", form_id: "form-b" });
@@ -120,6 +143,12 @@ describe("/spaces/:space_id/tools", () => {
       fields: { Package: `sha256:${"a".repeat(64)}` },
       markdown: "",
     };
+    vi.spyOn(entryApi, "get").mockResolvedValue({
+      id: "tool-entry",
+      revision_id: "revision-tool-entry",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    });
     vi.spyOn(entryApi, "getRevision").mockResolvedValue(revision);
     render(() => <SpaceToolsRoute />);
 
@@ -135,6 +164,100 @@ describe("/spaces/:space_id/tools", () => {
     );
     expect(await screen.findByRole("dialog", { name: "Tool" }))
       .toBeInTheDocument();
+  });
+
+  it("asks for a list refresh when the Entry head changed", async () => {
+    vi.spyOn(entryApi, "get").mockResolvedValue({
+      id: "tool-entry",
+      revision_id: "revision-newer",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-02T00:00:00.000Z",
+    });
+    const getRevision = vi.spyOn(entryApi, "getRevision");
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open Tool Welcome" }),
+    );
+
+    expect(await screen.findByText("A newer version is available."))
+      .toBeInTheDocument();
+    expect(getRevision).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh list" }));
+    await waitFor(() => expect(entryApi.query).toHaveBeenCalledTimes(2));
+  });
+
+  it("follows form and search state changes from browser history", async () => {
+    render(() => <SpaceToolsRoute />);
+    await screen.findByRole("link", { name: /Welcome/ });
+    setSearchParams({ form: "Tool", q: "newer" });
+
+    await waitFor(() => expect(entryApi.query).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(entryApi.query).mock.calls[1][1].query.text).toBe("newer");
+
+    setSearchParams({ form: "Tool", q: undefined });
+    await waitFor(() => expect(entryApi.query).toHaveBeenCalledTimes(3));
+    expect(vi.mocked(entryApi.query).mock.calls[2][1].query.text)
+      .toBeUndefined();
+  });
+
+  it("uses the Form in browser history without querying the prior Form", async () => {
+    vi.spyOn(formApi, "list").mockResolvedValue([
+      toolForm("Alpha", "form-a"),
+      toolForm("Beta", "form-b"),
+    ]);
+    render(() => <SpaceToolsRoute />);
+    await screen.findByRole("link", { name: /Welcome/ });
+    setSearchParams({ form: "Beta" });
+
+    await waitFor(() => expect(entryApi.query).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(entryApi.query).mock.calls[1][1].query.scope)
+      .toEqual({ kind: "form", form_id: "form-b" });
+  });
+
+  it("does not silently select a different Form from an invalid deep link", async () => {
+    setSearchParams({ form: "Missing" });
+    render(() => <SpaceToolsRoute />);
+
+    expect(await screen.findByText("Choose a Tool Form")).toBeInTheDocument();
+    expect(entryApi.query).not.toHaveBeenCalled();
+    expect(screen.getByRole("combobox", { name: "Tool Form" }))
+      .toHaveValue("");
+  });
+
+  it("restores a history entry's page cursor before returning focus to its Entry", async () => {
+    window.history.replaceState({
+      ugoiteToolsList: {
+        spaceId: "space-one",
+        formId: "tool-form",
+        text: "",
+        cursorStack: [undefined, "cursor-page-two"],
+        scrollY: 180,
+        focusEntryId: "tool-entry",
+      },
+    }, "");
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(() => <SpaceToolsRoute />);
+
+    const row = await screen.findByRole("link", { name: /Welcome/ });
+    await waitFor(() =>
+      expect(vi.mocked(entryApi.query).mock.calls[0][1].after)
+        .toBe("cursor-page-two")
+    );
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 180);
+  });
+
+  it("saves list state on the current history entry before opening an Entry", async () => {
+    render(() => <SpaceToolsRoute />);
+    const row = await screen.findByRole("link", { name: /Welcome/ });
+    fireEvent.click(row);
+
+    expect(window.history.state.ugoiteToolsList).toMatchObject({
+      spaceId: "space-one",
+      formId: "tool-form",
+      text: "",
+      focusEntryId: "tool-entry",
+    });
   });
 
   it("shows the Forms action when no Tool Form is available", async () => {

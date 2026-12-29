@@ -6,8 +6,10 @@ import { ResultPagination } from "~/components/ResultPagination";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { ToolDialog } from "~/components/ToolDialog";
 import { UiIcon } from "~/components/UiIcon";
+import { FormTargetSelect } from "~/components/FormTargetSelect";
 import {
   createEntryQueryController,
+  type EntryQuery,
   type EntryQueryResult,
   previewProjection,
 } from "~/lib/entry-query";
@@ -38,6 +40,43 @@ type OpenTool = {
   reference: ToolPackageReference;
 };
 
+type ToolListHistoryState = {
+  spaceId: string;
+  formId: string;
+  text: string;
+  cursorStack: (string | undefined)[];
+  scrollY: number;
+  focusEntryId: string;
+};
+
+const readToolListHistoryState = (): ToolListHistoryState | undefined => {
+  if (typeof window === "undefined") return undefined;
+  const historyState = window.history.state;
+  if (!historyState || typeof historyState !== "object") return undefined;
+  const state = (historyState as Record<string, unknown>).ugoiteToolsList;
+  if (!state || typeof state !== "object") return undefined;
+  const value = state as Record<string, unknown>;
+  const cursors = value.cursorStack;
+  if (
+    typeof value.spaceId !== "string" || typeof value.formId !== "string" ||
+    typeof value.text !== "string" || !Array.isArray(cursors) ||
+    cursors.length === 0 || cursors.length > 200 ||
+    cursors[0] !== undefined ||
+    !cursors.slice(1).every((cursor) =>
+      typeof cursor === "string" && cursor.length > 0
+    ) || typeof value.scrollY !== "number" || !Number.isFinite(value.scrollY) ||
+    value.scrollY < 0 || typeof value.focusEntryId !== "string"
+  ) return undefined;
+  return {
+    spaceId: value.spaceId,
+    formId: value.formId,
+    text: value.text,
+    cursorStack: cursors as (string | undefined)[],
+    scrollY: value.scrollY,
+    focusEntryId: value.focusEntryId,
+  };
+};
+
 const searchParam = (value: string | string[] | undefined): string =>
   typeof value === "string" ? value.trim() : "";
 
@@ -65,13 +104,19 @@ export default function SpaceToolsRoute() {
     return current.forms.filter(isToolForm)
       .sort((left, right) => left.name.localeCompare(right.name));
   });
-  const [selectedFormId, setSelectedFormId] = createSignal("");
   const [draftText, setDraftText] = createSignal(searchParam(searchParams.q));
   const [openTool, setOpenTool] = createSignal<OpenTool>();
   const [openingEntryId, setOpeningEntryId] = createSignal<string>();
   const [openError, setOpenError] = createSignal<string>();
+  const [newerEntryId, setNewerEntryId] = createSignal<string>();
+  let pendingHistoryRestore = readToolListHistoryState();
   const selectedForm = createMemo(() =>
-    toolForms().find((form) => form.id === selectedFormId())
+    searchParams.form === undefined
+      ? toolForms()[0]
+      : toolForms().find((form) => {
+        const requestedForm = searchParam(searchParams.form);
+        return form.name === requestedForm || form.id === requestedForm;
+      })
   );
   const formLoading = createMemo(() =>
     formResource.loading ||
@@ -89,48 +134,70 @@ export default function SpaceToolsRoute() {
   );
 
   let previousSpaceId = spaceId();
-  let configuredFormId = "";
+  let configuredRequestKey = "";
   createEffect(() => {
     const currentSpaceId = spaceId();
     if (currentSpaceId === previousSpaceId) return;
     previousSpaceId = currentSpaceId;
-    configuredFormId = "";
+    configuredRequestKey = "";
+    pendingHistoryRestore = undefined;
     controller.cancel();
-    setSelectedFormId("");
     setDraftText("");
     setOpenTool(undefined);
     setOpenError(undefined);
+    setNewerEntryId(undefined);
     setOpeningEntryId(undefined);
   });
 
   createEffect(() => {
-    if (formLoading() || formResource.error) return;
-    const forms = toolForms();
-    if (forms.some((form) => form.id === selectedFormId())) return;
-    const requestedForm = searchParam(searchParams.form);
-    const requested = forms.find((form) =>
-      form.name === requestedForm || form.id === requestedForm
-    );
-    setSelectedFormId((requested ?? forms[0])?.id ?? "");
-  });
-
-  createEffect(() => {
     const form = selectedForm();
-    if (!form || form.id === configuredFormId) return;
-    configuredFormId = form.id;
     const initialText = searchParam(searchParams.q);
+    const requestKey = JSON.stringify([form?.id ?? "", initialText]);
+    if (requestKey === configuredRequestKey) return;
+    configuredRequestKey = requestKey;
     setDraftText(initialText);
-    void controller.configure({
+    setOpenError(undefined);
+    setNewerEntryId(undefined);
+    if (!form) {
+      controller.cancel();
+      return;
+    }
+    const query: EntryQuery = {
       scope: { kind: "form", form_id: form.id },
       ...(initialText ? { text: initialText } : {}),
       filters: [],
       sort: [{ field: { kind: "updated_at" }, direction: "desc" }],
-    }, previewProjection());
+    };
+    const restored = pendingHistoryRestore;
+    pendingHistoryRestore = undefined;
+    if (
+      restored?.spaceId === spaceId() && restored.formId === form.id &&
+      restored.text === initialText
+    ) {
+      void controller.restore(query, previewProjection(), restored.cursorStack)
+        .then(() => {
+          if (typeof window === "undefined") return;
+          requestAnimationFrame(() => {
+            window.scrollTo(0, restored.scrollY);
+            const focusedRow = document.getElementById(
+              `tools-entry-${restored.focusEntryId}`,
+            );
+            if (focusedRow instanceof HTMLElement) {
+              focusedRow.focus({ preventScroll: true });
+            } else {
+              document.getElementById("tool-search")?.focus({
+                preventScroll: true,
+              });
+            }
+          });
+        });
+      return;
+    }
+    void controller.configure(query, previewProjection());
   });
 
   const selectForm = (form: ToolForm) => {
-    if (form.id === selectedFormId()) return;
-    setSelectedFormId(form.id);
+    if (form.id === selectedForm()?.id && !searchParam(searchParams.q)) return;
     setDraftText("");
     setSearchParams({ form: form.name, q: undefined });
   };
@@ -141,7 +208,6 @@ export default function SpaceToolsRoute() {
     const text = draftText().trim();
     setDraftText(text);
     setSearchParams({ form: form.name, q: text || undefined });
-    controller.setText(text);
   };
   const open = async (entry: EntryQueryResult) => {
     const form = selectedForm();
@@ -149,7 +215,14 @@ export default function SpaceToolsRoute() {
     const requestedSpaceId = spaceId();
     setOpeningEntryId(entry.id);
     setOpenError(undefined);
+    setNewerEntryId(undefined);
     try {
+      const currentEntry = await entryApi.get(requestedSpaceId, entry.id);
+      if (requestedSpaceId !== spaceId()) return;
+      if (currentEntry.revision_id !== entry.revision_id) {
+        setNewerEntryId(entry.id);
+        return;
+      }
       const revision: EntryRevisionContent = await entryApi.getRevision(
         requestedSpaceId,
         entry.id,
@@ -172,40 +245,80 @@ export default function SpaceToolsRoute() {
         setOpenError(t("tool.list.openError"));
       }
     } finally {
-      setOpeningEntryId(undefined);
+      if (requestedSpaceId === spaceId() && openingEntryId() === entry.id) {
+        setOpeningEntryId(undefined);
+      }
     }
   };
   const retryEntries = () => void controller.retry();
+  const refreshEntries = () => {
+    setNewerEntryId(undefined);
+    void controller.invalidate();
+  };
+  const invalidFormSelection = () =>
+    searchParams.form !== undefined && !selectedForm() && !formLoading() &&
+    !formResource.error && toolForms().length > 0;
+  const rememberEntryNavigation = (
+    event: MouseEvent,
+    entryId: string,
+  ) => {
+    if (
+      typeof window === "undefined" || event.defaultPrevented ||
+      event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey ||
+      event.altKey
+    ) return;
+    const form = selectedForm();
+    if (!form) return;
+    const currentState = window.history.state &&
+        typeof window.history.state === "object" &&
+        !Array.isArray(window.history.state)
+      ? window.history.state as Record<string, unknown>
+      : {};
+    window.history.replaceState({
+      ...currentState,
+      ugoiteToolsList: {
+        spaceId: spaceId(),
+        formId: form.id,
+        text: controller.query().text ?? "",
+        cursorStack: controller.cursorStack(),
+        scrollY: window.scrollY,
+        focusEntryId: entryId,
+      } satisfies ToolListHistoryState,
+    }, "");
+  };
 
   return (
     <div class="mx-auto max-w-6xl toolsPage">
       <h1 class="ui-sr-only">{t("tool.list.title")}</h1>
+      <div class="toolsBrandPanel" aria-hidden="true">
+        <span class="toolsBrandOrbit toolsBrandOrbitPrimary" />
+        <span class="toolsBrandOrbit toolsBrandOrbitSecondary" />
+        <span class="toolsBrandMark">
+          <img src="/brand/ugoite-mark.svg" alt="" />
+        </span>
+        <span class="toolsBrandTool">
+          <UiIcon name="tool" />
+        </span>
+      </div>
       <Show when={formLoading() || toolForms().length > 0}>
         <div class="toolsToolbar">
           <Show
-            when={toolForms().length > 1}
+            when={toolForms().length > 1 || invalidFormSelection()}
             fallback={
               <span class="toolsFormName">{selectedForm()?.name ?? ""}</span>
             }
           >
-            <label class="toolsFormSelect">
-              <span class="ui-sr-only">{t("tool.list.form")}</span>
-              <select
-                class="ui-input"
-                aria-label={t("tool.list.form")}
-                value={selectedFormId()}
-                onChange={(event) => {
-                  const form = toolForms().find((item) =>
-                    item.id === event.currentTarget.value
-                  );
-                  if (form) selectForm(form);
-                }}
-              >
-                <For each={toolForms()}>
-                  {(form) => <option value={form.id}>{form.name}</option>}
-                </For>
-              </select>
-            </label>
+            <FormTargetSelect
+              label={t("tool.list.form")}
+              value={selectedForm()?.name ?? ""}
+              options={toolForms().map((form) => form.name)}
+              placeholder={t("tool.list.chooseForm")}
+              inputClass="ui-input toolsFormSelect"
+              onChange={(name) => {
+                const form = toolForms().find((item) => item.name === name);
+                if (form) selectForm(form);
+              }}
+            />
           </Show>
           <form class="toolsSearch" role="search" onSubmit={submitSearch}>
             <label class="ui-sr-only" for="tool-search">
@@ -216,6 +329,7 @@ export default function SpaceToolsRoute() {
               <input
                 id="tool-search"
                 type="search"
+                disabled={!selectedForm()}
                 value={draftText()}
                 onInput={(event) => setDraftText(event.currentTarget.value)}
               />
@@ -223,9 +337,17 @@ export default function SpaceToolsRoute() {
             <IconButton
               icon="search"
               label={t("tool.list.search")}
+              disabled={!selectedForm()}
               type="submit"
             />
           </form>
+        </div>
+      </Show>
+
+      <Show when={invalidFormSelection()}>
+        <div class="toolsUpdateNotice" role="status">
+          <UiIcon name="info" />
+          <span>{t("tool.list.chooseForm")}</span>
         </div>
       </Show>
 
@@ -304,6 +426,20 @@ export default function SpaceToolsRoute() {
             </A>
           </div>
         </Show>
+        <Show when={newerEntryId()}>
+          <div class="toolsUpdateNotice" role="status">
+            <UiIcon name="refresh" />
+            <span>{t("tool.list.newerRevision")}</span>
+            <button
+              class="ui-button ui-button-tonal"
+              type="button"
+              onClick={refreshEntries}
+            >
+              <UiIcon name="refresh" />
+              {t("tool.list.refresh")}
+            </button>
+          </div>
+        </Show>
         <RowList label={t("tool.list.title")}>
           <For each={controller.rows()}>
             {(entry) => {
@@ -314,6 +450,7 @@ export default function SpaceToolsRoute() {
                 <RowListItem
                   main={
                     <RowListLink
+                      id={`tools-entry-${entry.id}`}
                       href={spaceEntryPath(spaceId(), entry.id)}
                       primary={label()}
                       secondary={formatDateTimeLabel(
@@ -321,6 +458,8 @@ export default function SpaceToolsRoute() {
                       )}
                       chevron
                       title={label()}
+                      onClick={(event) =>
+                        rememberEntryNavigation(event, entry.id)}
                     />
                   }
                   actions={
@@ -328,6 +467,7 @@ export default function SpaceToolsRoute() {
                       icon="play"
                       label={t("tool.list.openNamed", { name: label() })}
                       disabled={!!openingEntryId()}
+                      busy={openingEntryId() === entry.id}
                       onClick={() => void open(entry)}
                     />
                   }
