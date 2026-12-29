@@ -75,6 +75,9 @@ provide a local authentication bypass.
 
 Space CRUD, membership, Entries, Forms, Saved SQL, Assets, search, query, SQL
 sessions, MCP, agents, and resource policies are represented in OpenAPI. The
+`GET /spaces/{space_id}/members` response includes each membership's `actions`,
+derived from the canonical Space role actions, so clients can present actions
+that the current membership permits without maintaining their own role map. The
 `POST /spaces` request separates the human-facing `name` from the mutable,
 human-readable ASCII `slug`: `name` may contain Unicode, while `slug` is
 restricted to the storage-safe identifier characters. The response also includes

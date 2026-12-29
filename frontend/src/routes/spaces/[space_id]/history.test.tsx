@@ -111,6 +111,7 @@ describe("space history list", () => {
     vi.mocked(spaceApi.listMembers).mockResolvedValue([{
       principal: { principal_id: "human:editor", display_name: "Ada Example", kind: "human", state: "active" },
       role: "owner",
+      actions: ["read", "create", "update", "delete", "share"],
     }]);
     vi.mocked(changeApi.query).mockResolvedValue({
       changes: [row("change-1", 100, "run-1"), row("change-2", 40, "run-1")],
@@ -740,6 +741,7 @@ describe("space history list", () => {
         state: "active",
       },
       role: "owner",
+      actions: ["read", "create", "update", "delete", "share"],
     }]);
     vi.mocked(changeApi.query).mockResolvedValue({
       changes: [unresolvedRow],

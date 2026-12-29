@@ -6,6 +6,7 @@ import { UgoiteApiError } from "~/lib/ugoite-client/protocol";
 import { setLocale } from "~/lib/i18n";
 import { accessApi } from "~/lib/access-api";
 import { spaceApi } from "~/lib/ugoite-client";
+import type { SpaceMember } from "~/lib/types";
 import { AccessPolicyEditor } from "./AccessPolicyEditor";
 
 vi.mock("~/lib/access-api", () => ({
@@ -25,7 +26,7 @@ const member = (
   id: string,
   name: string,
   state: "invited" | "active" | "suspended" | "revoked" = "active",
-) => ({
+): SpaceMember => ({
   principal: {
     principal_id: id,
     kind: "human" as const,
@@ -34,6 +35,7 @@ const member = (
     created_at: "2025-01-01T00:00:00Z",
   },
   role: "editor" as const,
+  actions: ["read", "create", "update"],
   created_at: "2025-01-01T00:00:00Z",
 });
 

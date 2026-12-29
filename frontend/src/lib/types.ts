@@ -124,8 +124,11 @@ export interface SpaceMember {
     created_at: string;
   };
   role: "owner" | "editor" | "viewer";
+  actions: SpaceAction[];
   created_at: string;
 }
+
+export type SpaceAction = "read" | "create" | "update" | "delete" | "share";
 
 export interface SpaceMemberInvitePayload {
   label: string;
