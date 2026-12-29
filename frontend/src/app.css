@@ -3990,7 +3990,7 @@ a.tool {
   /* Keep the 44px sticky action inside the client edge of narrow scrollports. */
   .entry-browser-trailing-cell,
   .entry-browser-trailing-header {
-    right: 5px;
+    right: 10px;
   }
 
   .entriesToolbar {

@@ -166,7 +166,9 @@ test.describe("Mobile UI regression @screenshot", () => {
     expect(selectedIcon?.height).toBeCloseTo(32, 1);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    const more = page.getByRole("button", { name: "More" });
+    const more = page.locator(".moreMenu > summary");
+    await expect(more).toHaveAccessibleName("More");
+    await expect(more).toBeVisible();
     await more.click();
     const popover = page.locator(".moreMenuItems");
     await expect(popover).toBeVisible();
