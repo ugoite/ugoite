@@ -119,7 +119,7 @@ jobs:
         with:
           name: ci-impact-report
           path: ${{ runner.temp }}/ci-impact-report.json
-          if-no-files-found: ignore
+          if-no-files-found: warn
 
   rust-check:
     name: ci-rust-check
