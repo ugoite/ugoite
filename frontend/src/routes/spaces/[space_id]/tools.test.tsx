@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
-import type { JSX } from "solid-js";
+import { createSignal, type JSX } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
@@ -20,7 +20,7 @@ const setSearchParams = vi.fn((next: Record<string, unknown>) =>
   ))
 );
 const navigate = vi.fn();
-let spaceId = "space-one";
+const [spaceId, setSpaceId] = createSignal("space-one");
 
 vi.mock("@solidjs/router", () => ({
   A: (
@@ -45,7 +45,7 @@ vi.mock("@solidjs/router", () => ({
   ),
   useParams: () => ({
     get space_id() {
-      return spaceId;
+      return spaceId();
     },
   }),
   useNavigate: () => navigate,
@@ -99,7 +99,7 @@ const spaceMember = (
 describe("/spaces/:space_id/tools", () => {
   beforeEach(() => {
     setLocale("en");
-    spaceId = "space-one";
+    setSpaceId("space-one");
     window.history.replaceState(null, "");
     updateSearchParams(reconcile({}));
     setSearchParams.mockClear();
@@ -526,6 +526,36 @@ describe("/spaces/:space_id/tools", () => {
     resolveTypes?.(["string"]);
 
     expect(await screen.findByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+  });
+
+  it("clears stale Form type loading when switching Spaces", async () => {
+    let resolveOldTypes: ((types: string[]) => void) | undefined;
+    vi.spyOn(formApi, "list").mockImplementation(async (requestedSpaceId) => [
+      {
+        ...toolForm("Ordinary", `${requestedSpaceId}-ordinary`),
+        tool_package_profile: undefined,
+      },
+    ]);
+    vi.spyOn(formApi, "listTypes").mockImplementation((requestedSpaceId) =>
+      requestedSpaceId === "space-one"
+        ? new Promise((resolve) => resolveOldTypes = resolve)
+        : Promise.resolve(["string"])
+    );
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+
+    setSpaceId("space-two");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    expect(await screen.findByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+    resolveOldTypes?.(["double"]);
+    expect(screen.getByRole("dialog", { name: "Create New Form" }))
       .toBeInTheDocument();
   });
 

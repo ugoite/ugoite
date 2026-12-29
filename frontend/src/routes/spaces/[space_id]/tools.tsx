@@ -101,6 +101,18 @@ export default function SpaceToolsRoute() {
   const [columnTypes, setColumnTypes] = createSignal<string[]>([]);
   const [formTypesLoading, setFormTypesLoading] = createSignal(false);
   const [formTypesError, setFormTypesError] = createSignal(false);
+  let currentFormTypesSpaceId = spaceId();
+  let formTypesRequestGeneration = 0;
+  createEffect(() => {
+    const currentSpaceId = spaceId();
+    if (currentSpaceId === currentFormTypesSpaceId) return;
+    currentFormTypesSpaceId = currentSpaceId;
+    formTypesRequestGeneration += 1;
+    setColumnTypes([]);
+    setFormTypesLoading(false);
+    setFormTypesError(false);
+    setShowToolFormDialog(false);
+  });
   const [formResource, {
     refetch: refetchForms,
     mutate: updateFormResource,
@@ -159,17 +171,26 @@ export default function SpaceToolsRoute() {
   const requestToolFormCreation = async () => {
     if (formTypesLoading()) return;
     const requestedSpaceId = spaceId();
+    const requestGeneration = ++formTypesRequestGeneration;
     setFormTypesLoading(true);
     setFormTypesError(false);
     try {
       const types = await formApi.listTypes(requestedSpaceId);
-      if (requestedSpaceId !== spaceId()) return;
+      if (
+        requestGeneration !== formTypesRequestGeneration ||
+        requestedSpaceId !== spaceId()
+      ) return;
       setColumnTypes(types);
       setShowToolFormDialog(true);
     } catch {
-      if (requestedSpaceId === spaceId()) setFormTypesError(true);
+      if (
+        requestGeneration === formTypesRequestGeneration &&
+        requestedSpaceId === spaceId()
+      ) setFormTypesError(true);
     } finally {
-      if (requestedSpaceId === spaceId()) setFormTypesLoading(false);
+      if (requestGeneration === formTypesRequestGeneration) {
+        setFormTypesLoading(false);
+      }
     }
   };
   const permissionPending = createMemo(() =>
