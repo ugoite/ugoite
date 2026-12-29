@@ -88,14 +88,15 @@ policies:
     - PHIL-INTERACTION-001#principle.structure-before-explanation
     - PHIL-INTERACTION-001#principle.no-decoration
   POL-UI-012:
-    description: 'Surfaces use Material Design 3 semantic color and state roles.
+    description: 'Surfaces use Material Design 3 semantic color, state, and expressive shape and motion roles.
 
 
       Surface styling uses the approved Material Design 3 semantic roles for foreground, surface, primary, error,
       success, warning, outline, and their paired on-colors. State layers, focus treatment, shape, and elevation use
-      shared tokens. Light and dark appearance changes through the role palette; surface-aware components do not add
-      inline color styles, raw color utilities, or feature-owned palette values.'
-    statement: Surface-aware components use shared Material Design 3 semantic color, state, shape, and elevation tokens, with no inline color styles, raw color utilities, or feature-owned palette values.
+      shared tokens. Nonessential motion respects reduced-motion preferences. Light and dark appearance changes
+      through the role palette; surface-aware components do not add inline color styles, raw color utilities, or
+      feature-owned palette values.'
+    statement: Surface-aware components use shared Material Design 3 semantic color, state, expressive shape, elevation, and motion tokens, with no inline color styles, raw color utilities, or feature-owned palette values.
     level: must
     governed_by:
     - PHIL-INTERACTION-001#principle.no-decoration

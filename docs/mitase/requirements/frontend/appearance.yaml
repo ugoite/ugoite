@@ -53,6 +53,29 @@ requirements:
         - POL-014#rule.default
         - POL-UI-012#rule.default
         implements: spec:FEAT-E2E-002#target.fixed-palette
+      expressive-foundation:
+        statement: Every frontend surface consumes the shared Material Design 3 Expressive typography, shape, and motion tokens while keeping one semantic color palette for each color mode.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        - POL-UI-012#rule.default
+        - POL-UI-013#rule.default
+        implements:
+        - frontend/src/app.css
+        - tools/frontend_typography_test.ts
+      reduced-motion:
+        statement: Nonessential shared surface motion is disabled when the user prefers reduced motion.
+        governed_by:
+        - POL-006#rule.default
+        - POL-009#rule.default
+        - POL-013#rule.default
+        - POL-014#rule.default
+        - POL-UI-012#rule.default
+        implements:
+        - frontend/src/app.css
+        - tools/frontend_typography_test.ts
       shell-dimensions:
         statement: The frontend stylesheet uses the approved shell dimensions and responsive breakpoint.
         governed_by:

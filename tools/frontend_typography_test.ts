@@ -12,7 +12,7 @@ function ruleBody(selector: string): string {
   )].map((match) => match[1]).join("\n");
 }
 
-Deno.test("REQ-UX-TYPE-001: shared typography uses restrained tokens", () => {
+Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
   assertEquals(stylesheet.includes("@theme inline {"), true);
   for (
     const token of [
@@ -21,8 +21,8 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses restrained tokens", () => {
       "--ui-type-content: 16px;",
       "--ui-type-section: 16px;",
       "--ui-type-title-large: 22px;",
-      "--ui-type-title: 24px;",
-      "--ui-type-display: 32px;",
+      "--ui-type-title: 28px;",
+      "--ui-type-display: 36px;",
       "--ui-icon-size: 24px;",
       "--ui-font-weight-regular: 400;",
       "--ui-font-weight-medium: 500;",
@@ -30,14 +30,21 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses restrained tokens", () => {
       "--ui-line-body: 20px;",
       "--ui-line-content: 24px;",
       "--ui-line-title-large: 28px;",
-      "--ui-line-title: 32px;",
-      "--ui-line-display: 40px;",
+      "--ui-line-title: 36px;",
+      "--ui-line-display: 44px;",
       "--ui-shape-extra-small: 4px;",
-      "--ui-shape-small: 8px;",
-      "--ui-shape-medium: 12px;",
-      "--ui-shape-large: 16px;",
-      "--ui-shape-extra-large: 28px;",
+      "--ui-shape-small: 12px;",
+      "--ui-shape-medium: 16px;",
+      "--ui-shape-large: 24px;",
+      "--ui-shape-extra-large: 32px;",
+      "--ui-shape-expressive: 28px 16px 28px 16px;",
+      "--ui-shape-expressive-hero: 40px 24px 40px 24px;",
       "--ui-shape-full: 999px;",
+      "--ui-motion-fast: 160ms;",
+      "--ui-motion-medium: 240ms;",
+      "--ui-motion-long: 360ms;",
+      "--ui-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);",
+      "--ui-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);",
       "--text-xs: var(--ui-type-caption);",
       "--text-sm: var(--ui-type-body);",
       "--text-base: var(--ui-type-content);",
@@ -110,6 +117,24 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses restrained tokens", () => {
   assertEquals(
     stylesheet.includes("color: var(--md-sys-color-on-error)"),
     true,
+  );
+  assertEquals(
+    stylesheet.includes("@keyframes ui-expressive-enter"),
+    true,
+    "expressive entry motion is defined once for shared surfaces",
+  );
+  assertEquals(
+    stylesheet.includes("@media (prefers-reduced-motion: reduce)"),
+    true,
+    "expressive motion respects the reduced-motion preference",
+  );
+  assertEquals(
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.localspinner\s*\{[^}]*animation:\s*none;/
+      .test(
+        stylesheet,
+      ),
+    true,
+    "busy state remains visible without spinning under reduced motion",
   );
   assertEquals(/linear-gradient\(/.test(stylesheet), false);
   assertEquals(/^a:hover\s*\{/m.test(stylesheet), false);
