@@ -197,7 +197,7 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
 
   it("preserves unsafe entry integers through get and unrelated update serialization", async () => {
     const responseBody =
-      '{"id":"entry-1","form":"form-1","fields":{"count":9007199254740993,"counts":[9007199254740995,7],"objects":[{"count":9007199254740997,"huge":10000000000000000000,"exp":1e20,"arr":[9007199254740997]}],"meta":{"count":9007199254740997},"decimal":1.25,"exponent":1e20},"extra_attributes":{"count":9007199254740999}}';
+      '{"id":"entry-1","form":"form-1","fields":{"count":9007199254740993,"counts":[9007199254740995,7],"objects":[{"count":9007199254740997,"huge":10000000000000000000,"exp":1e20,"arr":[9007199254740997],"safe":7}],"meta":{"count":9007199254740997,"label":"x"},"decimal":1.25,"exponent":1e20},"extra_attributes":{"count":9007199254740999}}';
     server.use(
       http.get(
         testApiUrl("/spaces/demo/entries/entry-1"),
@@ -216,10 +216,10 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     // Rust decoding re-serializes object keys in sorted order. The huge
     // value exceeds i64 but fits u64, so serde preserves its exact token.
     expect(JSON.stringify(entry.fields.objects)).toBe(
-      '[{"arr":[9007199254740997],"count":9007199254740997,"exp":100000000000000000000,"huge":10000000000000000000}]',
+      '[{"arr":[9007199254740997],"count":9007199254740997,"exp":100000000000000000000,"huge":10000000000000000000,"safe":7}]',
     );
     expect(JSON.stringify(entry.fields.meta)).toBe(
-      '{"count":9007199254740997}',
+      '{"count":9007199254740997,"label":"x"}',
     );
     expect(entry.fields.decimal).toBe(1.25);
     expect(entry.fields.exponent).toBe(1e20);
@@ -237,8 +237,9 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
         huge: 10000000000000000000,
         exp: 1e20,
         arr: [9007199254740997],
+        safe: 7,
       }],
-      meta: { count: 9007199254740997 },
+      meta: { count: 9007199254740997, label: "x" },
       decimal: 1.25,
       exponent: 1e20,
     });
@@ -246,7 +247,9 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     // nested token must survive the unrelated update byte-for-byte.
     expect(update.body).toContain('"count":9007199254740997');
     expect(update.body).toContain('"huge":10000000000000000000');
-    expect(update.body).toContain('"meta":{"count":9007199254740997}');
+    expect(update.body).toContain(
+      '"meta":{"count":9007199254740997,"label":"x"}',
+    );
     expect(update.body).toContain('"arr":[9007199254740997]');
 
     server.use(
