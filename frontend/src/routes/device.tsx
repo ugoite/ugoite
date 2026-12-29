@@ -1,6 +1,8 @@
 import { useSearchParams } from "@solidjs/router";
 import { createSignal, For, onMount, Show } from "solid-js";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
+import { PublicBrandArt } from "~/components/PublicBrandArt";
+import { PublicLocaleButton } from "~/components/PublicLocaleButton";
 import { spaceApi } from "~/lib/ugoite-client";
 import { locale, t } from "~/lib/i18n";
 import { spaceUid } from "~/lib/space-list";
@@ -242,8 +244,13 @@ export default function DeviceApprovalRoute() {
   const requestType = () => pending()?.resource ? "mcp" : "cli";
 
   return (
-    <main class="publicShell">
-      <section class="publicCard ui-stack" aria-busy={requestBusy()}>
+    <main class="publicShell expressiveAuthShell">
+      <PublicLocaleButton />
+      <section
+        class="publicCard expressiveAuthCard ui-stack"
+        aria-busy={requestBusy()}
+      >
+        <PublicBrandArt />
         <h1 class="ui-page-title">
           {unsupported()
             ? t("deviceApproval.unsupportedTitle")
@@ -369,6 +376,7 @@ export default function DeviceApprovalRoute() {
                     ? t("deviceApproval.confirmMcp")
                     : t("deviceApproval.confirmCli")}
                   confirmTone="primary"
+                  presentation="expressive-consent"
                   busy={approving()}
                   error={approvalError()}
                   onConfirm={() => void approve()}

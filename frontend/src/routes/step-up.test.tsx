@@ -51,6 +51,14 @@ describe("/step-up", () => {
 
     expect(await screen.findByText("Open the complete link from your CLI."))
       .toBeInTheDocument();
+    expect(document.querySelector("main.expressiveAuthShell"))
+      .toBeInTheDocument();
+    expect(document.querySelector("section.expressiveAuthCard"))
+      .toBeInTheDocument();
+    expect(document.querySelector(".publicBrandArt[aria-hidden='true']"))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "日本語" }))
+      .toBeInTheDocument();
     expect(authApi.getSession).not.toHaveBeenCalled();
   });
 

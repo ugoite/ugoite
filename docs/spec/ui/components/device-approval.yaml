@@ -27,6 +27,23 @@ components:
       approval_payload: space-uid
       approval_disabled_when_no-space-is-available: true
     identifier_visibility: not-in-visible-or-accessible-labels
+    presentation:
+      layout: top-aligned-expressive-auth-card
+      top_offset: 8vh
+      card_width: 480px
+      card_padding: 32px
+      narrow_card_padding: 20px
+      card_outline: none
+      brand_art: primary-container-tile-with-white-medallion-and-original-brand-dots
+      brand_art_height: 132px
+      narrow_brand_art_height: 96px
+      art_to_heading_gap: 24px
+      heading_weight: 500
+      field_and_action_gap: 16px
+      input_and_primary_action_height: 56px
+      narrow_breakpoint: 600px
+      shapes: shared-expressive-surface-and-brand-art
+      action: full-width-pill
     confirmation:
       trigger: explicit-review-request-action
       accessible_name: cli-or-mcp-approval-title
@@ -36,6 +53,14 @@ components:
         - selected-space-name
       explicit_action_before_grant: true
       confirm_tone: primary
+      presentation:
+        desktop_width: 560px
+        desktop_surface: surface-container-high
+        desktop_shape: extra-large
+        desktop_padding: 24px
+        mobile: full-screen
+        mobile_padding: safe-area-aware-16px
+        mobile_actions: pinned-at-end
     localization: [en, ja]
     success:
       state: approved

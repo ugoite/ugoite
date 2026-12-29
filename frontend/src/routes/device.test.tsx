@@ -62,6 +62,21 @@ describe("/device", () => {
       .toBeVisible();
   });
 
+  it("uses the shared expressive auth composition for code entry", () => {
+    routeParams.user_code = undefined;
+
+    render(() => <DeviceApprovalRoute />);
+
+    expect(document.querySelector("main.expressiveAuthShell"))
+      .toBeInTheDocument();
+    expect(document.querySelector("section.expressiveAuthCard"))
+      .toBeInTheDocument();
+    expect(document.querySelector(".publicBrandArt[aria-hidden='true']"))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "日本語" }))
+      .toBeInTheDocument();
+  });
+
   it("approves a supported REST CLI request", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
@@ -85,6 +100,7 @@ describe("/device", () => {
     // Approval runs behind the shared confirmation dialog: nothing is sent
     // until the explicit confirm action.
     const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveClass("ui-consent-review-dialog");
     expect(dialog).toHaveAccessibleName("Approve CLI access?");
     expect(dialog).toHaveAccessibleDescription(
       "Allow CLI to use read, create, update in Docs?",
