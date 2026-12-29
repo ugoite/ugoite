@@ -119,7 +119,7 @@ components:
         scalar: free-form-text-input
       validation: inline
     - id: tool-entry-workspace
-      type: responsive-two-column-editor
+      type: two-column-workspace
       visibility: Form-has-one-valid-ugoite.tool.package-field
       wide_layout:
         columns: [entry-fields-and-tags, tool-work]
