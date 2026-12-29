@@ -151,4 +151,109 @@ describe("ConfirmDestructiveAction", () => {
       "Failed to delete the entry.",
     );
   });
+
+  it("keeps focus in the dialog while busy and restores Cancel after failure", async () => {
+    const [busy, setBusy] = createSignal(false);
+    const [error, setError] = createSignal<string | null>(null);
+    render(() => (
+      <div id="app">
+        <ConfirmDestructiveAction
+          open
+          title="Delete this entry?"
+          body="Are you sure you want to delete this entry?"
+          confirmLabel="Delete entry"
+          busy={busy()}
+          error={error()}
+          onConfirm={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </div>
+    ));
+    const dialog = screen.getByRole("dialog");
+    const confirm = screen.getByRole("button", { name: "Delete entry" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
+    );
+    confirm.focus();
+    expect(confirm).toHaveFocus();
+
+    setBusy(true);
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    setError("Failed to delete the entry.");
+    setBusy(false);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
+    );
+  });
+
+  it("returns focus to the opener after a pending success closes the dialog", async () => {
+    const [open, setOpen] = createSignal(true);
+    const [busy, setBusy] = createSignal(false);
+    render(() => (
+      <div id="app">
+        <button type="button" onClick={() => setOpen(true)}>
+          Open delete
+        </button>
+        <ConfirmDestructiveAction
+          open={open()}
+          title="Delete this entry?"
+          body="Are you sure you want to delete this entry?"
+          confirmLabel="Delete entry"
+          busy={busy()}
+          onConfirm={vi.fn()}
+          onClose={() => setOpen(false)}
+        />
+      </div>
+    ));
+    const opener = screen.getByRole("button", { name: "Open delete" });
+    // Reopen with the opener focused so return-focus targets it.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    opener.focus();
+    setOpen(true);
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
+    );
+    screen.getByRole("button", { name: "Delete entry" }).focus();
+    setBusy(true);
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    setBusy(false);
+    setOpen(false);
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("returns focus to the opener when opened while already busy", async () => {
+    const [open, setOpen] = createSignal(false);
+    const [busy, setBusy] = createSignal(true);
+    render(() => (
+      <div id="app">
+        <button type="button" onClick={() => setOpen(true)}>
+          Open delete
+        </button>
+        <ConfirmDestructiveAction
+          open={open()}
+          title="Delete this entry?"
+          body="Are you sure you want to delete this entry?"
+          confirmLabel="Delete entry"
+          busy={busy()}
+          onConfirm={vi.fn()}
+          onClose={() => setOpen(false)}
+        />
+      </div>
+    ));
+    const opener = screen.getByRole("button", { name: "Open delete" });
+    opener.focus();
+    setOpen(true);
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    setBusy(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
 });
