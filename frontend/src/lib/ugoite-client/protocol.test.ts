@@ -197,7 +197,7 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
 
   it("preserves unsafe entry integers through get and unrelated update serialization", async () => {
     const responseBody =
-      '{"id":"entry-1","form":"form-1","fields":{"count":9007199254740993,"counts":[9007199254740995,7],"objects":[{"count":9007199254740997}],"decimal":1.25,"exponent":1e20},"extra_attributes":{"count":9007199254740999}}';
+      '{"id":"entry-1","form":"form-1","fields":{"count":9007199254740993,"counts":[9007199254740995,7],"objects":[{"count":9007199254740997,"huge":99999999999999999999999,"exp":1e20}],"decimal":1.25,"exponent":1e20},"extra_attributes":{"count":9007199254740999}}';
     server.use(
       http.get(
         testApiUrl("/spaces/demo/entries/entry-1"),
@@ -214,7 +214,7 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     expect(entry.fields.count).toBe("9007199254740993");
     expect(entry.fields.counts).toEqual(["9007199254740995", 7]);
     expect(JSON.stringify(entry.fields.objects)).toBe(
-      '[{"count":9007199254740997}]',
+      '[{"count":9007199254740997,"huge":99999999999999999999999,"exp":100000000000000000000}]',
     );
     expect(entry.fields.decimal).toBe(1.25);
     expect(entry.fields.exponent).toBe(1e20);
@@ -234,6 +234,7 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     // The parsed expectation above cannot distinguish rounding; the raw
     // nested token must survive the unrelated update byte-for-byte.
     expect(update.body).toContain('"count":9007199254740997');
+    expect(update.body).toContain('"huge":99999999999999999999999');
 
     server.use(
       http.get(
@@ -253,12 +254,16 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
   });
 
   it("rejects unsupported Konase actions at the JavaScript boundary", async () => {
-    await expect(
-      invokeKonase("konase.bogus" as never),
-    ).rejects.toThrow(TypeError);
-    await expect(
-      invokeKonase("konase.bogus" as never),
-    ).rejects.toThrow("Unsupported Konase action: konase.bogus");
+    let caught: unknown;
+    try {
+      await invokeKonase("konase.bogus" as never);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(TypeError);
+    expect((caught as Error).message).toBe(
+      "Unsupported Konase action: konase.bogus",
+    );
   });
 
   it("preserves unsafe typed integers in Tool Entry reads and query rows", async () => {

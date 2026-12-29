@@ -1,3 +1,4 @@
+import { clonePreservingExactIntegers } from "./exact-integer";
 import type { StructuredEntryFields } from "~/lib/types";
 
 /** The in-memory work state for one new Entry authoring session. */
@@ -9,10 +10,7 @@ export interface CreateEntryDraftState {
   dirty: boolean;
 }
 
-const clone = <T>(value: T): T => {
-  if (typeof structuredClone === "function") return structuredClone(value);
-  return JSON.parse(JSON.stringify(value)) as T;
-};
+const clone = <T>(value: T): T => clonePreservingExactIntegers(value);
 
 /**
  * Work is intentionally kept outside a route component. Route components are

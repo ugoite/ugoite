@@ -182,14 +182,10 @@ const decodeFieldMapIntegers = (
       if (Number.isSafeInteger(value)) return;
       const token = source(parent, key);
       if (!token || !/^-?(?:0|[1-9]\d*)$/.test(token)) return;
-      try {
-        parent[key] = rawIntegerToken(
-          exactIntegerSourceValue(parent, key, source),
-        );
-      } catch {
-        // Outside the i64 range: keep the parsed number rather than
-        // failing the whole read for one opaque nested value.
-      }
+      // Opaque nested values keep the exact token at any magnitude;
+      // rawIntegerToken fails closed where raw JSON is unavailable
+      // instead of silently changing the stored type on a later save.
+      parent[key] = rawIntegerToken(token);
       return;
     }
     if (Array.isArray(value)) {
@@ -238,7 +234,7 @@ export type KonaseProtocolAction =
   | "konase.validate_mutation_receipt"
   | "konase.resolve_effect";
 
-const KONASE_ACTIONS: ReadonlySet<string> = new Set([
+const KONASE_ACTIONS: ReadonlySet<KonaseProtocolAction> = new Set([
   "konase.version",
   "konase.new",
   "konase.step",

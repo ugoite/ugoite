@@ -10,6 +10,7 @@ import {
 import type { Accessor } from "solid-js";
 
 import { AssetField } from "~/components/AssetField";
+import { clonePreservingExactIntegers } from "~/lib/exact-integer";
 import { ActionIconBar } from "~/components/ActionIconBar";
 import { BackLink } from "~/components/BackLink";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
@@ -995,7 +996,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     // copied too, so later edits cannot mutate the bytes being published.
     const formDef = currentForm() ?? props.createForm?.();
     const formName = formDef?.name;
-    const requestDraftFields = structuredClone(draftFields());
+    const requestDraftFields = clonePreservingExactIntegers(draftFields());
     const requestTags = [...draftTags()];
     const requestToolFiles = new Map(
       [...toolPackageFiles()].map(([path, bytes]) => [path, bytes.slice()]),
