@@ -153,6 +153,7 @@
   --ui-shape-medium: 16px;
   --ui-shape-large: 24px;
   --ui-shape-extra-large: 32px;
+  --ui-shape-brand-inner: calc(var(--ui-shape-extra-small) * 2);
   --ui-shape-expressive: 28px 16px 28px 16px;
   --ui-shape-expressive-hero: 40px 24px 40px 24px;
   --ui-shape-dialog: var(--ui-shape-extra-large);
@@ -4242,7 +4243,7 @@ a.tool {
 }
 
 .publicLocaleButton:active {
-  border-radius: var(--ui-shape-medium, 12px);
+  border-radius: var(--ui-shape-medium);
   background: var(--ui-state-pressed);
 }
 
@@ -4255,7 +4256,7 @@ a.tool {
   width: min(480px, 100%);
   padding: 32px;
   border: 0;
-  border-radius: var(--ui-shape-extra-large, 28px);
+  border-radius: var(--ui-shape-extra-large);
   background: var(--md-sys-color-surface-container-lowest);
   box-shadow: var(--shadow);
 }
@@ -4270,7 +4271,8 @@ a.tool {
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 24px 24px 8px 8px;
+  border-radius: var(--ui-shape-large) var(--ui-shape-large)
+    var(--ui-shape-brand-inner) var(--ui-shape-brand-inner);
   background: var(--md-sys-color-primary-container);
 }
 
@@ -4332,7 +4334,7 @@ a.tool {
 
 .expressiveAuthCard .ui-input {
   min-height: 56px;
-  border-radius: var(--ui-shape-medium, 12px);
+  border-radius: var(--ui-shape-medium);
   padding-inline: 16px;
   background: var(--md-sys-color-surface-container-low);
 }
@@ -4354,12 +4356,13 @@ a.tool {
   .expressiveAuthCard,
   .loginPanel {
     padding: 20px;
-    border-radius: var(--ui-shape-extra-large, 28px);
+    border-radius: var(--ui-shape-extra-large);
   }
 
   .publicBrandArt {
     height: 96px;
-    border-radius: 24px 24px 8px 8px;
+    border-radius: var(--ui-shape-large) var(--ui-shape-large)
+      var(--ui-shape-brand-inner) var(--ui-shape-brand-inner);
   }
 
   .publicBrandArtGraphic {
