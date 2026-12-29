@@ -18,7 +18,7 @@ components:
       accessibility: hidden-from-assistive-technology
   body:
     - id: tool-draft-picker
-      type: bounded-modal
+      type: dialog
       reference: ../components/tool-draft-picker-dialog.yaml
     - id: tool-list
       type: query-results
