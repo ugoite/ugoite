@@ -13535,6 +13535,7 @@ mod canonical_entry_query_tests {
             .await?
             .to_string();
         let space_uid = state.service.space_uid(&space_id).await?;
+        state.initialize_node().await?;
         state
             .identity
             .seed_test_recovery_accounts(&[(account_id, space_uid, owner)])
