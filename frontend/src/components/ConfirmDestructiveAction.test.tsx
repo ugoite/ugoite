@@ -207,7 +207,14 @@ describe("ConfirmDestructiveAction", () => {
       </div>
     ));
     const opener = screen.getByRole("button", { name: "Open delete" });
-    const dialog = screen.getByRole("dialog");
+    // Reopen with the opener focused so return-focus targets it.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    opener.focus();
+    setOpen(true);
+    const dialog = await screen.findByRole("dialog");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
     );
