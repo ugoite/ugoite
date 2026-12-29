@@ -95,31 +95,9 @@ components:
       type: form
       visibility: form-defined-entry
       items:
-        - typed-form-fields
+        - typed-form-fields-except-tool-package
       description: Form fields only. A Form-defined Title or Name renders as a normal field with no Entry-level semantics; a Markdown field stays multiline and adds an icon-only preview dialog. Row Reference feedback uses a resolved Form name or localized unknown-Form label for wrong-Form and unavailable-target states; it never renders an unresolved stable Form UUID or stable Entry ID.
       field_controls:
-        tool_package:
-          component: ToolPackageField
-          role: ugoite.tool.package
-          saved_display: file-work-editor-with-entrypoint-marker
-          editing: same-entry-work-with-editable-runtime-and-optional-source-files
-          default_work: runtime-index-html-with-version-1-api-declaration
-          file_actions: [
-            add,
-            replace,
-            rename,
-            remove,
-            select-entrypoint,
-            import-folder,
-            import-zip,
-            import-oci-layout,
-          ]
-          import_validation: normalize-all-paths-and-resolve-runtime-entrypoint-before-replacing-work
-          preview: same-runner-from-validated-local-Work-without-Package-read-or-Tool-API-access
-          konase: icon-only-action-binds-this-Work-to-the-existing-SpaceShell-panel
-          save: one-entry-save-publishes-package-and-commits-one-change
-          dirty_state: shared-with-normal-fields-and-tags
-          raw_digest: hidden-from-normal-field-rendering
         asset_reference:
           component: AssetField
           reference: ../components/asset-field.yaml
@@ -140,6 +118,51 @@ components:
         uuid: text-input-with-generate-action
         scalar: free-form-text-input
       validation: inline
+    - id: tool-entry-workspace
+      type: responsive-two-column-editor
+      visibility: Form-has-one-valid-ugoite.tool.package-field
+      wide_layout:
+        columns: [entry-fields-and-tags, tool-work]
+        proportions: equal
+        gap: 20px
+        alignment: top
+      narrow_layout:
+        order: [entry-fields, tags, tool-work]
+        overflow: none
+      entry_fields:
+        component: EntryFields
+        excludes: ugoite.tool.package-field
+      tags:
+        position: after-entry-fields
+        editor: compact-tonal-chips-with-one-add-input
+        add: [Enter, add-icon]
+        remove: icon-only-with-accessible-name
+        save: shared-entry-save
+        semantics: preserve-tag-strings-and-order
+      tool_work:
+        component: ToolPackageField
+        heading: Tool Work
+        jump_link: visible-under-entry-heading
+        saved_display: file-work-editor-with-entrypoint-marker
+        editing: same-entry-work-with-editable-runtime-and-optional-source-files
+        default_work: runtime-index-html-with-version-1-api-declaration
+        file_actions: [
+          add,
+          replace,
+          rename,
+          remove,
+          select-entrypoint,
+          import-folder,
+          import-zip,
+          import-oci-layout,
+        ]
+        import_validation: normalize-all-paths-and-resolve-runtime-entrypoint-before-replacing-work
+        preview: same-runner-from-validated-local-Work-without-Package-read-or-Tool-API-access
+        konase: icon-only-action-binds-this-Work-to-the-existing-SpaceShell-panel
+        save: one-entry-save-publishes-package-and-commits-one-change
+        dirty_state: shared-with-entry-fields-and-tags
+        raw_digest: hidden-from-normal-field-rendering
+        file_editor_layout: two-column-at-container-width-34rem-or-more
 responsive:
-  desktop: single-column
-  mobile: stacked-primary-first
+  desktop: tool-entry-uses-equal-two-column-workspace; other-forms-remain-single-column
+  mobile: entry-fields-then-tags-then-tool-work

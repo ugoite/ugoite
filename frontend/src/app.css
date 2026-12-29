@@ -2469,18 +2469,148 @@ textarea {
 
 .ui-entry-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 250px;
-  gap: 34px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
-  margin-top: 22px;
+  margin-top: 12px;
+}
+@media (min-width: 901px) {
+  .ui-entry-workspace--tool {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 .ui-entry-main {
   min-width: 0;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+.ui-entry-work-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border-radius: var(--ui-shape-full);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: var(--ui-type-caption);
+  font-weight: var(--ui-font-weight-medium);
+  text-decoration: none;
+}
+.ui-entry-work-anchor:hover,
+.ui-entry-work-anchor:focus-visible {
+  background: var(--md-sys-color-secondary);
+  color: var(--md-sys-color-on-secondary);
+}
+.ui-entry-work-anchor .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.ui-entry-work,
+.ui-entry-tags {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.ui-entry-work {
+  padding: 20px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--ui-shape-extra-large);
+  background: var(--md-sys-color-surface-container-low);
+  scroll-margin-top: 24px;
+}
+.ui-entry-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--md-sys-color-on-surface);
+}
+.ui-entry-section-heading h2 {
+  margin: 0;
+  font-size: var(--ui-type-title-large);
+  font-weight: var(--ui-font-weight-strong);
+  line-height: 1.3;
+}
+.ui-entry-section-heading .icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: var(--md-sys-color-primary);
+}
+.ui-entry-tags {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+.ui-entry-tags__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ui-entry-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--ui-shape-full);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: var(--ui-type-caption);
+}
+.ui-entry-tag__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ui-entry-tag__remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: var(--ui-shape-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ui-entry-tag__remove:hover,
+.ui-entry-tag__remove:focus-visible {
+  background: color-mix(in oklch, currentColor 12%, transparent);
+}
+.ui-entry-tag__remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-entry-tag__remove .icon {
+  width: 16px;
+  height: 16px;
+}
+.ui-entry-tag-add {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.ui-entry-tag-add .ui-input {
+  min-width: 0;
+  flex: 1;
+}
+.ui-entry-tag-add__button {
+  min-width: var(--ui-control-height);
+  padding: 0;
+}
+.ui-entry-tag-add__button .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .ui-entry-form-body,
@@ -2692,6 +2822,7 @@ textarea {
 
 .tool-package-field {
   min-width: 0;
+  container-type: inline-size;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-shape-small);
 }
@@ -2832,7 +2963,7 @@ textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@media (max-width: 42rem) {
+@container (max-width: 34rem) {
   .tool-package-field__body {
     grid-template-columns: 1fr;
   }
@@ -2848,6 +2979,20 @@ textarea {
   .tool-package-field__file {
     width: auto;
     flex: 0 0 auto;
+  }
+
+  .tool-package-field__actions {
+    flex-wrap: wrap;
+  }
+
+  .tool-package-field__actions .ui-input {
+    order: -1;
+    flex: 1 0 100%;
+    width: 100%;
+  }
+
+  .tool-package-field__actions .iconpill {
+    flex: 1 1 0;
   }
 }
 .ui-entry-info-list {

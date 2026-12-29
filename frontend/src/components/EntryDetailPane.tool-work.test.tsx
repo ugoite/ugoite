@@ -234,6 +234,66 @@ describe("Entry Detail Tool Work binding", () => {
     ]);
   });
 
+  it("keeps Tool Work in its own column after the Entry header anchor", async () => {
+    renderToolEntry(bind());
+    await screen.findByLabelText("Package files");
+
+    const workspace = document.querySelector(".ui-entry-workspace");
+    expect(workspace).toHaveClass("ui-entry-workspace--tool");
+    expect(screen.getByRole("link", { name: "Go to Tool Work" }))
+      .toHaveAttribute("href", "#entry-tool-work");
+    expect(screen.getByRole("heading", { name: "Tool Work" }))
+      .toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Bundle" }))
+      .not.toBeInTheDocument();
+
+    const tags = screen.getByRole("heading", { name: "Tags" });
+    const work = screen.getByRole("heading", { name: "Tool Work" });
+    expect(
+      tags.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+      .toBeTruthy();
+  });
+
+  it("adds and removes tags and saves them with the Tool Work change", async () => {
+    mocks.get.mockResolvedValueOnce({
+      id: "entry-1",
+      form: "Tool",
+      fields: { Bundle: `sha256:${"a".repeat(64)}`, Name: "Before" },
+      tags: ["existing"],
+      revision_id: "revision-1",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    });
+    mocks.getRevision.mockResolvedValueOnce({
+      id: "entry-1",
+      revision_id: "revision-1",
+      markdown: "",
+      form_definition: toolForm,
+      fields: { Bundle: `sha256:${"a".repeat(64)}`, Name: "Before" },
+      tags: ["existing"],
+    });
+    renderToolEntry(bind());
+    await screen.findByRole("button", { name: "Remove existing" });
+
+    const input = screen.getByRole("textbox", { name: "New tag" });
+    fireEvent.input(input, { target: { value: "release" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Remove release" }))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove existing" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(mocks.publishToolPackage).toHaveBeenCalledTimes(1)
+    );
+    expect(mocks.publishToolPackage.mock.calls[0][0].tags).toEqual([
+      "release",
+    ]);
+  });
+
   it("applies a file proposal as dirty Work and publishes it through normal Save", async () => {
     const context = bind();
     renderToolEntry(context);

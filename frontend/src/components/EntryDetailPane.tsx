@@ -4,6 +4,7 @@ import {
   createMemo,
   createSignal,
   For,
+  Index,
   onCleanup,
   Show,
 } from "solid-js";
@@ -19,6 +20,7 @@ import {
   type ToolPackageRuntimeInput,
 } from "~/components/ToolDialog";
 import { ToolPackageField } from "~/components/ToolPackageField";
+import { UiIcon } from "~/components/UiIcon";
 import { useSpaceShellContext } from "~/components/space-shell-context";
 import { entryDisplayLabel } from "~/lib/entry-label";
 import {
@@ -170,6 +172,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   // Structured draft is the only mutation authority in this pane.
   const [draftFields, setDraftFields] = createSignal<StructuredEntryFields>({});
   const [draftTags, setDraftTags] = createSignal<string[]>([]);
+  const [tagInput, setTagInput] = createSignal("");
   const [isDirty, setIsDirty] = createSignal(false);
   const [isSaving, setIsSaving] = createSignal(false);
   // Transient save confirmation for the detail view: the permanent
@@ -812,7 +815,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   const entryFieldDescriptors = createMemo((): EntryFieldDescriptor[] => {
     const form = currentForm() ?? props.createForm?.();
     if (!form) return [];
-    return Object.entries(form.fields || {}).map(
+    const packageFieldName = toolPackageField(form)?.[0];
+    return Object.entries(form.fields || {}).filter(([fieldName]) =>
+      fieldName !== packageFieldName
+    ).map(
       ([fieldName, fieldDef], index) => ({
         name: fieldName,
         type: fieldDef.type,
@@ -821,6 +827,11 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         fieldId: createEntryFieldInputId(fieldName, index),
       }),
     );
+  });
+
+  const toolPackageFieldDefinition = createMemo(() => {
+    const form = currentForm() ?? props.createForm?.();
+    return form ? toolPackageField(form) : null;
   });
 
   createEffect(() => {
@@ -845,6 +856,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       fields: loadedEntry.fields ?? {},
     };
     const tags = saved?.tags ?? loadedEntry.tags ?? [];
+    setTagInput("");
     setLastLoadedEntryId(entryId);
     setLastLoadedResourceRevisionId(revisionId);
     setCurrentRevisionId(
@@ -873,6 +885,30 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     setInvalidFields([]);
     clearSaveNotice();
     persistCreateDraft();
+  };
+
+  const handleTagsChange = (nextTags: string[]) => {
+    setDraftTags(nextTags);
+    setHasUserEdited(true);
+    setIsDirty(true);
+    setConflictMessage(null);
+    setValidationError(null);
+    setInvalidFields([]);
+    clearSaveNotice();
+    persistCreateDraft();
+  };
+
+  let tagInputRef: HTMLInputElement | undefined;
+  const addTag = () => {
+    const value = tagInput();
+    if (value.length === 0) return;
+    handleTagsChange([...draftTags(), value]);
+    setTagInput("");
+    queueMicrotask(() => tagInputRef?.focus());
+  };
+
+  const removeTag = (index: number) => {
+    handleTagsChange(draftTags().filter((_, tagIndex) => tagIndex !== index));
   };
 
   const assetFieldState = (fieldName: string, multiple: boolean) => {
@@ -1601,6 +1637,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     // Capture before the parent changes the Form accessor. The next load
     // effect restores the state belonging to the selected Form.
     persistCreateDraft();
+    setTagInput("");
     props.onCreateFormChange?.(formName);
   };
 
@@ -1611,44 +1648,6 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     invalid: () => boolean,
     describedBy: () => string | undefined,
   ) => {
-    if (
-      currentForm()?.tool_package_profile === 1 &&
-      fieldDef.semantic_role === TOOL_PACKAGE_SEMANTIC_ROLE
-    ) {
-      const revisionId = toolRevision()?.revision_id;
-      const packageReady = isCreateMode() || toolPackageWorkDirty() ||
-        !revisionId ||
-        (toolPackageLoadedRevision() === revisionId && !toolPackageLoadError());
-      return (
-        <Show
-          when={packageReady}
-          fallback={
-            <p class="ui-alert ui-alert-error" role="alert">
-              {t("entryDetail.loadFailed")}
-            </p>
-          }
-        >
-          <ToolPackageField
-            label={fieldDef.label || fieldName}
-            files={toolPackageFiles()}
-            entrypoint={toolPackageEntrypoint()}
-            disabled={isSaving()}
-            onPreview={() => void previewToolWork()}
-            onKonase={spaceShell ? () => spaceShell.openKonase() : undefined}
-            onChange={(files, entrypoint) => {
-              setToolPackageFiles(files);
-              setToolPackageEntrypoint(entrypoint);
-              setToolPackageWorkDirty(true);
-              saveToolPackageDraftState(files, entrypoint, true);
-              setToolPackageGeneration((generation) => generation + 1);
-              setHasUserEdited(true);
-              setIsDirty(true);
-              clearSaveNotice();
-            }}
-          />
-        </Show>
-      );
-    }
     if (
       fieldDef.type === "asset_reference" || isAssetReferenceListField(fieldDef)
     ) {
@@ -1813,6 +1812,12 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     </select>
                   </Show>
                 </div>
+                <Show when={toolPackageFieldDefinition()}>
+                  <a class="ui-entry-work-anchor" href="#entry-tool-work">
+                    <UiIcon name="tool" />
+                    <span>{t("entryDetail.jumpToToolWork")}</span>
+                  </a>
+                </Show>
               </div>
             </header>
 
@@ -2050,7 +2055,14 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
               </div>
             </Show>
 
-            <div class="ui-entry-workspace">
+            <div
+              class="ui-entry-workspace"
+              classList={{
+                "ui-entry-workspace--tool": Boolean(
+                  toolPackageFieldDefinition(),
+                ),
+              }}
+            >
               <main class="ui-entry-main">
                 <Show
                   when={currentForm()}
@@ -2105,8 +2117,7 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                       />
 
                       <Show
-                        when={Object.keys(entryForm().fields || {}).length ===
-                          0}
+                        when={entryFieldDescriptors().length === 0}
                       >
                         <div class="ui-entry-no-fields">
                           <p class="font-medium">
@@ -2117,7 +2128,124 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                     </div>
                   )}
                 </Show>
+                <Show when={toolPackageFieldDefinition()}>
+                  <section
+                    class="ui-entry-tags"
+                    aria-labelledby="entry-tags-heading"
+                  >
+                    <div class="ui-entry-section-heading">
+                      <UiIcon name="entry" />
+                      <h2 id="entry-tags-heading">{t("entryDetail.tags")}</h2>
+                    </div>
+                    <div class="ui-entry-tags__items" role="list">
+                      <Index each={draftTags()}>
+                        {(tag, index) => (
+                          <span class="ui-entry-tag" role="listitem">
+                            <span class="ui-entry-tag__value">{tag()}</span>
+                            <button
+                              type="button"
+                              class="ui-entry-tag__remove"
+                              aria-label={t("entryDetail.removeTag", {
+                                tag: tag(),
+                              })}
+                              disabled={isSaving()}
+                              onClick={() =>
+                                removeTag(index)}
+                            >
+                              <UiIcon name="close" />
+                            </button>
+                          </span>
+                        )}
+                      </Index>
+                    </div>
+                    <div class="ui-entry-tag-add">
+                      <input
+                        ref={(element) => tagInputRef = element}
+                        class="ui-input ui-input-sm"
+                        aria-label={t("entryDetail.newTag")}
+                        value={tagInput()}
+                        disabled={isSaving()}
+                        placeholder={t("entryDetail.newTag")}
+                        onInput={(event) =>
+                          setTagInput(event.currentTarget.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && !event.isComposing) {
+                            event.preventDefault();
+                            addTag();
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        class="ui-button ui-button-secondary ui-button-sm ui-entry-tag-add__button"
+                        aria-label={t("entryDetail.addTag")}
+                        disabled={isSaving() || tagInput().length === 0}
+                        onClick={addTag}
+                      >
+                        <UiIcon name="plus" />
+                      </button>
+                    </div>
+                  </section>
+                </Show>
               </main>
+              <Show when={toolPackageFieldDefinition()}>
+                {(packageField) => {
+                  const revisionId = () => toolRevision()?.revision_id;
+                  const packageReady = () => isCreateMode() ||
+                    toolPackageWorkDirty() || !revisionId() ||
+                    (toolPackageLoadedRevision() === revisionId() &&
+                      !toolPackageLoadError());
+                  return (
+                    <aside
+                      id="entry-tool-work"
+                      class="ui-entry-work"
+                      aria-labelledby="entry-tool-work-heading"
+                    >
+                      <div class="ui-entry-section-heading">
+                        <UiIcon name="tool" />
+                        <h2 id="entry-tool-work-heading">
+                          {t("entryDetail.toolWork")}
+                        </h2>
+                      </div>
+                      <Show
+                        when={packageReady()}
+                        fallback={
+                          <p class="ui-alert ui-alert-error" role="alert">
+                            {t("entryDetail.loadFailed")}
+                          </p>
+                        }
+                      >
+                        <ToolPackageField
+                          label={packageField()[1].label || packageField()[0]}
+                          files={toolPackageFiles()}
+                          entrypoint={toolPackageEntrypoint()}
+                          disabled={isSaving()}
+                          onPreview={() => void previewToolWork()}
+                          onKonase={spaceShell
+                            ? () => spaceShell.openKonase()
+                            : undefined}
+                          onChange={(files, entrypoint) => {
+                            setToolPackageFiles(files);
+                            setToolPackageEntrypoint(entrypoint);
+                            setToolPackageWorkDirty(true);
+                            saveToolPackageDraftState(
+                              files,
+                              entrypoint,
+                              true,
+                            );
+                            setToolPackageGeneration((generation) =>
+                              generation + 1
+                            );
+                            setHasUserEdited(true);
+                            setIsDirty(true);
+                            clearSaveNotice();
+                          }}
+                        />
+                      </Show>
+                    </aside>
+                  );
+                }}
+              </Show>
             </div>
           </>
         )}
