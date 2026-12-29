@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  inspectToolPackageImport,
   readToolPackageZip,
   resolveToolPackageImport,
 } from "./tool-package-import";
@@ -125,6 +126,30 @@ describe("Tool Package Work imports", () => {
       file("runtime/app.js", ""),
     ]);
     expect(imported.entrypoint).toBe("runtime/start.html");
+  });
+
+  it("exposes ambiguous HTML entrypoints for an explicit validated choice", async () => {
+    const entries = [
+      file("runtime/one.html", "<main>one</main>"),
+      file("runtime/two.html", "<main>two</main>"),
+    ];
+    const inspected = await inspectToolPackageImport(entries);
+
+    expect(inspected.entrypoint).toBeUndefined();
+    expect(inspected.entrypointCandidates).toEqual([
+      "runtime/one.html",
+      "runtime/two.html",
+    ]);
+    await expect(resolveToolPackageImport(entries)).rejects.toThrow(
+      /multiple HTML entrypoints/,
+    );
+    const resolved = await resolveToolPackageImport(
+      entries,
+      "runtime/two.html",
+    );
+    expect(resolved.entrypoint).toBe("runtime/two.html");
+    await expect(resolveToolPackageImport(entries, "runtime/missing.html"))
+      .rejects.toThrow(/entrypoint is invalid/);
   });
 
   it("restores a CLI custom entrypoint without importing its sidecar", async () => {

@@ -18,6 +18,12 @@ export type ImportedPackageWork = {
   entrypoint: string;
 };
 
+export type InspectedPackageWork = {
+  files: Map<string, Uint8Array>;
+  entrypoint?: string;
+  entrypointCandidates: string[];
+};
+
 export type PackageImportFile = { path: string; bytes: Uint8Array };
 
 const fail = (reason: string): never => {
@@ -210,17 +216,21 @@ const resolveOciLayout = async (
   return { files: result, entrypoint };
 };
 
-/** Resolve a folder's files or an OCI Layout folder into one validated Work map. */
-export const resolveToolPackageImport = async (
+/** Validate an import and identify any entrypoint choice the caller must make. */
+export const inspectToolPackageImport = async (
   entries: Iterable<PackageImportFile>,
-): Promise<ImportedPackageWork> => {
+): Promise<InspectedPackageWork> => {
   const files = normalizeFileEntries(entries);
   if (files.has("oci-layout")) {
     checkUniquePaths(files);
     if (files.has(WORK_CONFIG_FILE)) {
       return fail("OCI Layout must not contain a Work config sidecar");
     }
-    return await resolveOciLayout(files);
+    const imported = await resolveOciLayout(files);
+    return {
+      ...imported,
+      entrypointCandidates: [imported.entrypoint],
+    };
   }
   const configBytes = files.get(WORK_CONFIG_FILE);
   const config = configBytes ? configFromBytes(configBytes) : undefined;
@@ -246,24 +256,44 @@ export const resolveToolPackageImport = async (
   const configuredEntrypoint = config
     ? toolPackagePathForEntrypoint(config)
     : undefined;
-  const entrypoint = configuredEntrypoint ??
+  const defaultEntrypoint = configuredEntrypoint ??
     (htmlPaths.includes("runtime/index.html")
       ? "runtime/index.html"
       : htmlPaths.length === 1
       ? htmlPaths[0]
-      : fail(
-        htmlPaths.length === 0
-          ? "Package import has no runtime HTML entrypoint"
-          : "Package import has multiple HTML entrypoints",
-      ));
-  if (!runtimeFiles.has(entrypoint)) {
+      : undefined);
+  if (htmlPaths.length === 0) {
+    return fail("Package import has no runtime HTML entrypoint");
+  }
+  if (configuredEntrypoint && !runtimeFiles.has(configuredEntrypoint)) {
     return fail("Package import entrypoint is missing");
   }
-  if (!entrypoint.toLowerCase().endsWith(".html")) {
+  if (defaultEntrypoint && !defaultEntrypoint.toLowerCase().endsWith(".html")) {
     return fail("Package import entrypoint must be HTML");
   }
   checkUniquePaths(runtimeFiles);
-  return { files: runtimeFiles, entrypoint };
+  return {
+    files: runtimeFiles,
+    entrypoint: defaultEntrypoint,
+    entrypointCandidates: defaultEntrypoint ? [defaultEntrypoint] : htmlPaths,
+  };
+};
+
+/** Resolve a folder's files or an OCI Layout folder into one validated Work map. */
+export const resolveToolPackageImport = async (
+  entries: Iterable<PackageImportFile>,
+  entrypointOverride?: string,
+): Promise<ImportedPackageWork> => {
+  const inspected = await inspectToolPackageImport(entries);
+  const entrypoint = entrypointOverride ?? inspected.entrypoint;
+  if (!entrypoint) return fail("Package import has multiple HTML entrypoints");
+  if (!inspected.entrypointCandidates.includes(entrypoint)) {
+    return fail("Package import entrypoint is invalid");
+  }
+  if (!inspected.files.has(entrypoint)) {
+    return fail("Package import entrypoint is missing");
+  }
+  return { files: inspected.files, entrypoint };
 };
 
 const u16 = (view: DataView, offset: number) => view.getUint16(offset, true);
