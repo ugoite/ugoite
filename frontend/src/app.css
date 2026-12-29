@@ -1853,7 +1853,7 @@ textarea {
   gap: 12px;
 }
 .ui-consent-review-dialog .ui-dialog-actions .ui-button {
-  min-height: var(--ui-auth-control-height, 56px);
+  min-height: var(--ui-auth-control-height);
 }
 .ui-consent-review-backdrop {
   z-index: 90;
