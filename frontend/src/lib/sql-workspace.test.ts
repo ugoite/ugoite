@@ -115,6 +115,7 @@ describe("SQL workspace planning", () => {
     lateCount.resolve({ count: 7 });
     await countPromise;
 
+    expect(countMock.mock.calls[0][2].aborted).toBe(true);
     expect(controller.preview().count.status).toBe("idle");
     expect(controller.preview().count.value).toBeUndefined();
     disposeRoot();
