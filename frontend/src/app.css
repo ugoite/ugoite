@@ -3264,6 +3264,48 @@ a.tool {
   padding: 24px;
 }
 
+.toolFirstRunState {
+  flex-wrap: wrap;
+}
+
+.toolFirstRunState > h2 {
+  margin: 0;
+}
+
+.toolFirstRunActions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.toolFirstRunTypeError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+  color: var(--md-sys-color-error);
+}
+
+@media (max-width: 600px) {
+  .toolsPage .toolFirstRunState {
+    align-items: flex-start;
+    padding: 20px;
+  }
+
+  .toolFirstRunActions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
+
 .toolsUpdateNotice {
   display: flex;
   align-items: center;

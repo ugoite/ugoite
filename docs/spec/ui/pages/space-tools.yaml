@@ -28,6 +28,22 @@ components:
         page-size: 20
         sort: updated-at-descending
       controls:
+        first-tool-form:
+          visible: no-eligible-tool-form-and-current-active-membership-actions-includes-create
+          permission-source: space.members.list-is-current-and-actions
+          unresolved-or-failed-permission: hide
+          actions:
+            primary: open-create-form-dialog-with-tool-preset
+            secondary: open-space-forms
+          form-types:
+            load-before-opening-dialog: form.list_types
+            pending: keep-dialog-closed
+            failure: show-retry
+          submit:
+            recheck: form.list
+            name-collision: exact-match-across-all-forms-stay-open
+            read-failure: stay-open-with-error
+            success: create-form-then-open-new-entry-with-exact-form-name
         form-selector:
           visible: multiple-eligible-forms
           control: searchable-single-select
@@ -56,7 +72,10 @@ components:
       pagination: shared-result-pagination
       states:
         - loading
-        - empty-form-list-with-forms-link
+        - empty-form-list-with-permission-gated-tool-form-creation-and-forms-link
+        - form-types-loading-before-create-dialog
+        - form-types-error-with-retry
+        - form-name-conflict-keeps-create-dialog-open
         - empty-results-with-create-action
         - empty-results-without-create-action
         - empty-search-results-with-clear-action
