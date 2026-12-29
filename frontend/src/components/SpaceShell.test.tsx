@@ -92,9 +92,12 @@ describe("v5 SpaceShell", () => {
       expect.arrayContaining(["Home", "Forms", "Tools", "Search"]),
     );
     // Desktop groups Knowledge/Explore/Recovery; mobile More holds history.
-    expect(screen.getByText("Knowledge")).toBeInTheDocument();
-    expect(screen.getByText("Explore")).toBeInTheDocument();
-    expect(screen.getByText("Recovery")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Knowledge" }))
+      .toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Explore" }))
+      .toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Recovery" }))
+      .toBeInTheDocument();
     expect(screen.getByText("More")).toBeInTheDocument();
   });
   it("marks the selected destination in desktop and mobile navigation", () => {
@@ -158,7 +161,7 @@ describe("v5 SpaceShell", () => {
       </SpaceShell>
     ));
     const mobileSelect = container.querySelector(
-      ".mobileSpaceSelect select",
+      ".sidebarSpaceSelect select",
     ) as HTMLSelectElement;
 
     expect(
@@ -211,7 +214,7 @@ describe("v5 SpaceShell", () => {
       </SpaceShell>
     ));
     const mobileSelect = container.querySelector(
-      ".mobileSpaceSelect select",
+      ".sidebarSpaceSelect select",
     ) as HTMLSelectElement;
 
     expect(await within(mobileSelect).findByRole("option", { name: "Space" }))
@@ -242,7 +245,7 @@ describe("v5 SpaceShell", () => {
     fireEvent.click(utility);
     expect(screen.getByLabelText("Model API key")).toHaveValue("test-key");
   });
-  it("keeps the Space switcher and named utility actions in the top bar", () => {
+  it("keeps one Space switcher and named utility actions in the shell", () => {
     const { container } = render(() => (
       <SpaceShell spaceId="my-space-uid" activeNavigation="home">
         <p>Content</p>
@@ -255,10 +258,17 @@ describe("v5 SpaceShell", () => {
     expect(assistant).toBeInTheDocument();
     expect(assistant).toHaveAttribute("aria-label", "Konase");
     expect(assistant!.querySelector("svg")).toBeInTheDocument();
-    expect(topbar!.querySelector(".mobileSpaceSelect select")).toHaveAttribute(
-      "aria-label",
-      "Space",
-    );
+    expect(container.querySelector(".sidebarSpaceSelect select"))
+      .toHaveAttribute(
+        "aria-label",
+        "Space",
+      );
+    expect(container.querySelectorAll(".sidebarSpaceSelect")).toHaveLength(1);
+    expect(
+      container.querySelector(".sidebarSpaceSelect .spaceSelectChevron svg"),
+    )
+      .toBeInTheDocument();
+    expect(topbar!.querySelector(".sidebarSpaceSelect")).toBeNull();
     const visibleKonase = [...topbar!.querySelectorAll("span")].filter(
       (el) =>
         !el.classList.contains("ui-sr-only") &&
@@ -298,6 +308,8 @@ describe("v5 SpaceShell", () => {
 
     expect(container.querySelector(".moreMenu > summary"))
       .toHaveClass("active");
+    expect(container.querySelector(".moreMenu > summary"))
+      .toHaveAttribute("aria-current", "page");
   });
   it("shows More as the current destination for History", () => {
     const { container } = render(() => (
@@ -341,7 +353,7 @@ describe("v5 SpaceShell", () => {
       </SpaceShell>
     ));
     setSpaceId("other-space-uid");
-    expect(container.querySelector(".mobileSpaceSelect select"))
+    expect(container.querySelector(".sidebarSpaceSelect select"))
       .toHaveValue("other-space-uid");
   });
 });

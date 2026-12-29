@@ -107,9 +107,9 @@ describe("Material Design 3 system", () => {
   it("uses the approved shell dimensions and responsive breakpoint", () => {
     expect(css).toContain("grid-template-columns: 228px minmax(0, 1fr)");
     const topBar = css.match(/\.topbar\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(topBar).toMatch(/height:\s*64px/);
-    expect(css).toContain("max-width: 1230px");
-    expect(css).toContain("@media (max-width: 900px)");
+    expect(topBar).toMatch(/height:\s*58px/);
+    expect(css).toContain("max-width: 1280px");
+    expect(css).toContain("@media (max-width: 899px)");
     const bottomNavHeightRules = [...css.matchAll(/\.bottomNav\s*\{([^}]*)\}/g)]
       .map((match) => match[1])
       .filter((block) => /height:\s*calc\(/.test(block));
@@ -121,7 +121,7 @@ describe("Material Design 3 system", () => {
     expect(css).toContain("--ui-shape-expressive-hero: 40px 24px 40px 24px");
     expect(css).toContain("--ui-motion-medium: 240ms");
     expect(css).toContain(
-      "--ui-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1)",
+      "--ui-motion-easing-emphasized: linear(0, .22 13%, .68 32%, .94 52%, 1.016 72%, 1)",
     );
     expect(css).toContain("@keyframes ui-expressive-enter");
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);

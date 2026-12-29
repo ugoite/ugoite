@@ -177,7 +177,7 @@ export function SpaceShell(props: SpaceShellProps) {
     return (
       <A
         href={spacePath(props.spaceId, item.path)}
-        class={mobile ? "" : "navItem"}
+        class={mobile ? "mobileNavItem" : "navItem"}
         classList={{ active: active() === item.id }}
         aria-current={active() === item.id ? "page" : undefined}
         onClick={(event) => {
@@ -185,8 +185,10 @@ export function SpaceShell(props: SpaceShellProps) {
           if (menu) menu.open = false;
         }}
       >
-        <UiIcon name={item.icon} />
-        <span>{t(item.labelKey)}</span>
+        <span class="navIconSlot" aria-hidden="true">
+          <UiIcon name={item.icon} />
+        </span>
+        <span class="navLabel">{t(item.labelKey)}</span>
       </A>
     );
   };
@@ -195,7 +197,11 @@ export function SpaceShell(props: SpaceShellProps) {
     <nav class="navGroup" aria-label={t("spaceShell.navigation")}>
       <For each={DESKTOP_NAV_GROUPS}>
         {(group) => (
-          <>
+          <div
+            class="navGroupSection"
+            role={group.labelKey ? "group" : undefined}
+            aria-label={group.labelKey ? t(group.labelKey) : undefined}
+          >
             <Show when={group.labelKey}>
               <div class="navGroupLabel" aria-hidden="true">
                 {t(group.labelKey as TranslationKey)}
@@ -204,7 +210,7 @@ export function SpaceShell(props: SpaceShellProps) {
             <For each={group.items}>
               {(id) => navLink(id)}
             </For>
-          </>
+          </div>
         )}
       </For>
     </nav>
@@ -222,9 +228,12 @@ export function SpaceShell(props: SpaceShellProps) {
         <summary
           classList={{ active: MOBILE_MORE_NAV.includes(active()) }}
           aria-label={t("spaceShell.nav.more")}
+          aria-current={MOBILE_MORE_NAV.includes(active()) ? "page" : undefined}
         >
-          <UiIcon name="menu" />
-          <span>{t("spaceShell.nav.more")}</span>
+          <span class="navIconSlot" aria-hidden="true">
+            <UiIcon name="menu" />
+          </span>
+          <span class="navLabel">{t("spaceShell.nav.more")}</span>
         </summary>
         <div class="moreMenuItems">
           <For each={MOBILE_MORE_NAV}>
@@ -246,7 +255,6 @@ export function SpaceShell(props: SpaceShellProps) {
         <div class="desktopSidebar">{sidebar()}</div>
         <section class="main">
           <header class="topbar">
-            {spaceSelector("mobileSpaceSelect")}
             <div class="topbarTools">
               <button
                 class="pill iconpill"
@@ -305,9 +313,9 @@ export function SpaceShell(props: SpaceShellProps) {
     );
   }
 
-  function spaceSelector(className = "") {
+  function spaceSelector() {
     return (
-      <label class={`sidebarSpaceSelect ${className}`}>
+      <label class="sidebarSpaceSelect">
         <span class="ui-sr-only">{t("common.space")}</span>
         <select
           aria-label={t("common.space")}
@@ -336,6 +344,9 @@ export function SpaceShell(props: SpaceShellProps) {
             )}
           </For>
         </select>
+        <span class="spaceSelectChevron" aria-hidden="true">
+          <UiIcon name="chevron-down" />
+        </span>
       </label>
     );
   }

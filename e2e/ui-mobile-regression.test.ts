@@ -113,6 +113,60 @@ test.describe("Mobile UI regression @screenshot", () => {
     await expectNoHorizontalOverflow(page);
     await expectNoObjectCoercion(page);
   });
+
+  test("REQ-FE-086: keeps the shell geometry and More destination at planned breakpoints", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.goto(`/spaces/${spaceId}/dashboard`, {
+      waitUntil: "domcontentloaded",
+    });
+    await page.locator(".sidebar .navGroup").waitFor({ state: "visible" });
+    await expect(page.locator(".sidebar .navGroup")).toBeVisible();
+    await expect(page.locator(".sidebarSpaceSelect select")).toBeVisible();
+    await expect(page.locator(".bottomNav")).toBeHidden();
+    expect(
+      await page.locator(".topbar").evaluate((element) =>
+        element.getBoundingClientRect().height
+      ),
+    ).toBeCloseTo(58, 1);
+
+    await page.setViewportSize({ width: 899, height: 800 });
+    await expect(page.locator(".sidebar .navGroup")).toBeHidden();
+    await expect(page.locator(".sidebar .brand")).toBeHidden();
+    await expect(page.locator(".sidebarSpaceSelect select")).toBeVisible();
+    await expect(page.locator(".bottomNav")).toBeVisible();
+    expect(
+      await page.locator(".topbar").evaluate((element) =>
+        element.getBoundingClientRect().height
+      ),
+    ).toBeCloseTo(58, 1);
+    expect(
+      await page.locator(".bottomNav").evaluate((element) =>
+        element.getBoundingClientRect().height
+      ),
+    ).toBeGreaterThanOrEqual(66);
+
+    const selectedIcon = await page.locator(".bottomNav a.active .navIconSlot")
+      .boundingBox();
+    expect(selectedIcon?.width).toBeCloseTo(56, 1);
+    expect(selectedIcon?.height).toBeCloseTo(32, 1);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const more = page.getByRole("button", { name: "More" });
+    await more.click();
+    const popover = page.locator(".moreMenuItems");
+    await expect(popover).toBeVisible();
+    const popoverBounds = await popover.boundingBox();
+    expect(popoverBounds?.width).toBeCloseTo(280, 1);
+    expect(390 - (popoverBounds!.x + popoverBounds!.width))
+      .toBeCloseTo(16, 1);
+    const moreLinks = await popover.locator("a").all();
+    expect(moreLinks).toHaveLength(3);
+    for (const link of moreLinks) {
+      expect((await link.boundingBox())?.height).toBeCloseTo(48, 1);
+    }
+    await expectNoHorizontalOverflow(page);
+  });
 });
 
 async function runMobileRegression(
@@ -250,7 +304,9 @@ async function runMobileRegression(
     await page.locator(item.ready).waitFor({ state: "visible" });
     await item.assert();
     await expectNoObjectCoercion(page);
-    await expect(page.locator(".desktopSidebar")).toBeHidden();
+    await expect(page.locator(".sidebar .navGroup")).toBeHidden();
+    await expect(page.locator(".sidebar .brand")).toBeHidden();
+    await expect(page.locator(".sidebarSpaceSelect select")).toBeVisible();
     await expect(page.locator(".bottomNav")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     const screenshotPath = path.join(

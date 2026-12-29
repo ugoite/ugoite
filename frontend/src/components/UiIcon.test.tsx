@@ -29,8 +29,10 @@ const allNames: UiIconName[] = [
   "preview",
   "download",
   "close",
+  "chevron-down",
   "arrow-up",
   "arrow-down",
+  "logout",
   "row-limit",
   "tree",
 ];

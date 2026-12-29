@@ -36,7 +36,7 @@ describe("GlobalShell account menu", () => {
     navigate.mockReset();
   });
 
-  it("does not sign out when the avatar is opened", () => {
+  it("does not sign out when the account menu is opened", () => {
     render(() => (
       <GlobalShell>
         <p>Content</p>
@@ -44,6 +44,9 @@ describe("GlobalShell account menu", () => {
     ));
 
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(
+      screen.getByRole("button", { name: "Account" }).querySelector("svg"),
+    ).toBeInTheDocument();
 
     const menu = screen.getByRole("menu");
     expect(menu).toBeInTheDocument();
@@ -84,6 +87,45 @@ describe("GlobalShell account menu", () => {
       </GlobalShell>
     ));
     expect(container.querySelectorAll(".globalBottomNav a")).toHaveLength(1);
+  });
+
+  it("supports menu keys and returns focus to the account trigger on Escape", async () => {
+    render(() => (
+      <GlobalShell>
+        <p>Content</p>
+      </GlobalShell>
+    ));
+
+    const trigger = screen.getByRole("button", { name: "Account" });
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const items = screen.getAllByRole("menuitem");
+    await waitFor(() => expect(items[0]).toHaveFocus());
+
+    fireEvent.keyDown(items[0], { key: "ArrowDown" });
+    expect(items[1]).toHaveFocus();
+    fireEvent.keyDown(items[1], { key: "End" });
+    expect(items[2]).toHaveFocus();
+    fireEvent.keyDown(items[2], { key: "Escape" });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+    );
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes the menu when pointer focus moves outside the account control", async () => {
+    render(() => (
+      <GlobalShell>
+        <p>Content</p>
+      </GlobalShell>
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByText("Content"));
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+    );
   });
 
   it("signs out only from the explicit menu action", async () => {

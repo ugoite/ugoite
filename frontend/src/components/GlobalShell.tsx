@@ -24,15 +24,18 @@ export function GlobalShell(
             />
             <span>Ugoite</span>
           </a>
-          <nav class="sideFoot globalNav" aria-label={t("nav.spaces")}>
+          <nav class="globalNav" aria-label={t("nav.spaces")}>
             <A
               class="navItem"
               classList={{ active: props.active === "spaces" }}
               href="/spaces"
+              aria-current={props.active === "spaces" ? "page" : undefined}
               end
             >
-              <UiIcon name="spaces" />
-              <span>{t("nav.spaces")}</span>
+              <span class="navIconSlot" aria-hidden="true">
+                <UiIcon name="spaces" />
+              </span>
+              <span class="navLabel">{t("nav.spaces")}</span>
             </A>
           </nav>
         </aside>
@@ -43,7 +46,9 @@ export function GlobalShell(
             <Show
               when={props.authenticated !== false}
               fallback={
-                <a class="btn" href="/login">{t("globalShell.signIn")}</a>
+                <a class="btn shellSignIn" href="/login">
+                  {t("globalShell.signIn")}
+                </a>
               }
             >
               <AccountMenu />
@@ -62,8 +67,10 @@ export function GlobalShell(
           aria-current={props.active === "spaces" ? "page" : undefined}
           end
         >
-          <UiIcon name="spaces" />
-          <span>{t("nav.spaces")}</span>
+          <span class="navIconSlot" aria-hidden="true">
+            <UiIcon name="spaces" />
+          </span>
+          <span class="navLabel">{t("nav.spaces")}</span>
         </A>
       </nav>
     </main>
