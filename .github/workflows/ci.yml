@@ -110,7 +110,16 @@ jobs:
           CI_IMPACT_EVENT: ${{ github.event_name }}
           CI_IMPACT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           CI_IMPACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          CI_IMPACT_REPORT_PATH: ${{ runner.temp }}/ci-impact-report.json
         run: mise run ci:impact
+
+      - name: Upload CI impact report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-impact-report
+          path: ${{ runner.temp }}/ci-impact-report.json
+          if-no-files-found: warn
 
   rust-check:
     name: ci-rust-check
