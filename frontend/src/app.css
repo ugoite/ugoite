@@ -1746,7 +1746,7 @@ textarea:focus,
   background: var(--md-sys-color-surface-container-lowest);
   border-radius: var(--ui-shape-expressive-hero);
   box-shadow: var(--shadow);
-  animation: ui-expressive-enter var(--ui-motion-long)
+  animation: ui-expressive-surface-enter var(--ui-motion-long)
     var(--ui-motion-easing-emphasized-decelerate) both;
 }
 .publicCard h1 {
@@ -2077,6 +2077,17 @@ textarea:focus,
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes ui-expressive-surface-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
