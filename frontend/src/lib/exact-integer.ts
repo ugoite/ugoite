@@ -29,6 +29,61 @@ export const exactIntegerJsonValue = (value: string | number): unknown => {
   return rawJson(integer.toString());
 };
 
+export const hasRawIntegerSupport = Boolean(rawJson);
+
+/**
+ * Preserve an exact integer token as a raw JSON number in opaque nested
+ * values. Fails closed where raw JSON is unavailable: silently substituting
+ * a string token would change the stored type on an unrelated save, and
+ * typed scalar fields use `exactIntegerSourceValue` strings instead.
+ */
+export const rawIntegerToken = (token: string): unknown => {
+  if (!rawJson) {
+    throw new Error("This browser cannot preserve large integer values");
+  }
+  return rawJson(token);
+};
+
+/**
+ * Deep-clone JSON-shaped draft state without losing exact integer tokens.
+ * `structuredClone` rejects raw-JSON sentinels, so fall back to a JSON
+ * round-trip that re-wraps every unsafe integer token it finds.
+ */
+export const clonePreservingExactIntegers = <T>(value: T): T => {
+  if (typeof structuredClone === "function") {
+    try {
+      return structuredClone(value);
+    } catch {
+      // Raw-JSON sentinels cannot be structured-cloned; re-wrap below.
+    }
+  }
+  if (value === undefined) return value;
+  const parsed = parseJsonWithNumberSources<T>(JSON.stringify(value));
+  const cloned = parsed.value;
+  const visit = (parent: Record<string, unknown>, key: string): void => {
+    const child = parent[key];
+    if (typeof child === "number") {
+      if (Number.isSafeInteger(child)) return;
+      const token = parsed.integerSource(parent, key);
+      if (token && /^-?(?:0|[1-9]\d*)$/.test(token) && hasRawIntegerSupport) {
+        parent[key] = rawIntegerToken(token);
+      }
+      return;
+    }
+    if (Array.isArray(child)) {
+      child.forEach((_item, index) => visit(child as never, String(index)));
+    } else if (child !== null && typeof child === "object") {
+      Object.keys(child).forEach((childKey) => visit(child as never, childKey));
+    }
+  };
+  if (Array.isArray(cloned)) {
+    cloned.forEach((_item, index) => visit(cloned as never, String(index)));
+  } else if (cloned !== null && typeof cloned === "object") {
+    Object.keys(cloned).forEach((key) => visit(cloned as never, key));
+  }
+  return cloned;
+};
+
 export type ExactJsonParseResult<T> = {
   value: T;
   integerSource(parent: object, key: string): string | undefined;

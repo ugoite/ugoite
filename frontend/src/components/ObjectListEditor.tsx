@@ -1,4 +1,5 @@
-import { createSignal, For, Show, type Accessor } from "solid-js";
+import { type Accessor, createSignal, For, Show } from "solid-js";
+import { hasRawIntegerSupport, rawIntegerToken } from "~/lib/exact-integer";
 import { t } from "~/lib/i18n";
 import { ListEditor } from "~/components/ListEditor";
 
@@ -41,13 +42,21 @@ function displayForEdit(value: unknown): string {
 function commitTextEdit(raw: string, previous: unknown): unknown {
   // Numbers and JSON shapes round-trip as their kind; anything else stays
   // a string and the shared Rust boundary decides validity.
+  const trimmed = raw.trim();
+  const unsafeIntegerToken = hasRawIntegerSupport &&
+    /^-?(?:0|[1-9]\d*)$/.test(trimmed) &&
+    !Number.isSafeInteger(Number(trimmed));
   if (typeof previous === "number") {
-    if (raw.trim() === "") return raw;
+    if (trimmed === "") return raw;
+    if (unsafeIntegerToken) return rawIntegerToken(trimmed);
     const parsed = Number(raw);
     return Number.isFinite(parsed) ? parsed : raw;
   }
-  if (raw.trim() === "") return raw;
+  if (trimmed === "") return raw;
   if (previous !== null && typeof previous === "object") {
+    if (unsafeIntegerToken) {
+      return rawIntegerToken(trimmed);
+    }
     try {
       return JSON.parse(raw);
     } catch {

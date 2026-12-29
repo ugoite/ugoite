@@ -1,3 +1,4 @@
+import { clonePreservingExactIntegers } from "../exact-integer";
 import { invokeKonase } from "../ugoite-client/protocol";
 import { MUTATION_ERROR_CODES } from "../mutation-outcome";
 import type {
@@ -16,9 +17,9 @@ import {
 
 import {
   type KonaseToolWork,
-  type ToolWorkFileChange,
   toolWorkCapabilities,
   toolWorkEffect,
+  type ToolWorkFileChange,
   toolWorkFilePath,
   ToolWorkRun,
 } from "./tool-work";
@@ -368,7 +369,9 @@ export class KonaseHost {
         knowledgeUris.push(uri);
       }
     }
-    const toolWorkRun = this.toolWork ? new ToolWorkRun(this.toolWork, paths) : undefined;
+    const toolWorkRun = this.toolWork
+      ? new ToolWorkRun(this.toolWork, paths)
+      : undefined;
 
     this.preparingContext = true;
     const generation = this.generation;
@@ -397,9 +400,15 @@ export class KonaseHost {
         id: `context-${newId()}`,
         spaceId: this.spaceId,
         selectedUris: uniqueUris,
-        resources: [...localResources, ...start.context.selected_resource_contents],
+        resources: [
+          ...localResources,
+          ...start.context.selected_resource_contents,
+        ],
         admission: [
-          ...localResources.map(({ uri }) => ({ uri, status: "included" as const })),
+          ...localResources.map(({ uri }) => ({
+            uri,
+            status: "included" as const,
+          })),
           ...start.resource_admission,
         ],
       };
@@ -439,7 +448,9 @@ export class KonaseHost {
       const previewGeneration = this.contextPreviewGeneration;
       prepared.toolWorkRun?.current();
       const selectedResourceContents = await this.readSelectedResources(
-        prepared.preview.selectedUris.filter((uri) => toolWorkFilePath(uri) === undefined),
+        prepared.preview.selectedUris.filter((uri) =>
+          toolWorkFilePath(uri) === undefined
+        ),
         prepared.workId,
         prepared.generation,
         previewGeneration,
@@ -484,7 +495,9 @@ export class KonaseHost {
   }
 
   async undo(workId: string): Promise<McpResult> {
-    if (this.toolWork) throw new Error("Tool authoring does not change Knowledge");
+    if (this.toolWork) {
+      throw new Error("Tool authoring does not change Knowledge");
+    }
     if (!workId.trim()) throw new Error("Konase Work ID is required");
     const generation = this.generation;
     const request: McpRequest = {
@@ -613,7 +626,9 @@ export class KonaseHost {
       } else if (action.kind === "call_mcp") {
         this.assertCurrent(generation);
         const mcpRequest = action.request;
-        const local = Boolean(toolWorkRun && toolWorkEffect(mcpRequest.operation));
+        const local = Boolean(
+          toolWorkRun && toolWorkEffect(mcpRequest.operation),
+        );
         let dispatchStarted = false;
         let receiptValidationStarted = false;
         let receiptValidated = false;
@@ -1297,7 +1312,7 @@ async function createWritePreview(
 }
 
 function freezeRequest(request: McpRequest): McpRequest {
-  const copy = structuredClone(request);
+  const copy = clonePreservingExactIntegers(request);
   freezeNested(copy.arguments);
   return Object.freeze(copy);
 }

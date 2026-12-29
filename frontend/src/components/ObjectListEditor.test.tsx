@@ -1,6 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { describe, expect, it, vi } from "vitest";
+import {
+  clonePreservingExactIntegers,
+  hasRawIntegerSupport,
+  rawIntegerToken,
+} from "~/lib/exact-integer";
 import { ObjectListEditor } from "./ObjectListEditor";
 
 function setup(
@@ -61,6 +66,30 @@ describe("ObjectListEditor", () => {
       screen.getByRole("button", { name: "Remove property step" }),
     );
     expect(onChange).toHaveBeenCalledWith([{}]);
+  });
+
+  it("preserves exact integer tokens in nested values", () => {
+    if (!hasRawIntegerSupport) return;
+    const onChange = vi.fn();
+    setup([{ count: rawIntegerToken("9007199254740997") }], onChange);
+    expect(screen.getByLabelText("count")).toHaveValue("9007199254740997");
+    fireEvent.input(screen.getByLabelText("count"), {
+      target: { value: "9007199254740999" },
+    });
+    expect(JSON.stringify(onChange.mock.calls.at(-1)?.[0])).toBe(
+      '[{"count":9007199254740999}]',
+    );
+  });
+
+  it("clones exact integers without structuredClone errors", () => {
+    if (!hasRawIntegerSupport) return;
+    const value = { objects: [{ count: rawIntegerToken("9007199254740997") }] };
+    const cloned = clonePreservingExactIntegers(value);
+    expect(JSON.stringify(cloned)).toBe(
+      '{"objects":[{"count":9007199254740997}]}',
+    );
+    expect(cloned).not.toBe(value);
+    expect(cloned.objects).not.toBe(value.objects);
   });
 
   it("adds and removes items without JSON", () => {
