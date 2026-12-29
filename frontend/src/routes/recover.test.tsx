@@ -134,6 +134,7 @@ describe("/recover owner-approved Space access", () => {
       "",
       "/recover?owner_approval_token=owner-token&next=%2Fspaces%2Fdemo",
     );
+    const historyLengthBefore = window.history.length;
     render(() => <RecoverRoute />);
 
     expect(screen.getByLabelText("Owner recovery token")).toHaveValue(
@@ -141,7 +142,11 @@ describe("/recover owner-approved Space access", () => {
     );
     expect(window.location.search).not.toContain("owner-token");
     expect(window.location.search).not.toContain("owner_approval_token");
-    expect(window.location.search).toContain("next=");
+    expect(new URL(window.location.href).searchParams.get("next")).toBe(
+      "/spaces/demo",
+    );
+    // replaceState swaps the landed entry instead of pushing a new one.
+    expect(window.history.length).toBe(historyLengthBefore);
   });
 
   it("REQ-UX-RECOVERY-001: removes the legacy token alias from the URL after capture", () => {
@@ -158,6 +163,9 @@ describe("/recover owner-approved Space access", () => {
       "owner-token",
     );
     expect(window.location.search).not.toContain("owner-token");
-    expect(window.location.search).toContain("next=");
+    expect(window.location.search).not.toContain("token=");
+    expect(new URL(window.location.href).searchParams.get("next")).toBe(
+      "/spaces/demo",
+    );
   });
 });
