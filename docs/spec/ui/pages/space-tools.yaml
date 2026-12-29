@@ -18,7 +18,7 @@ components:
       accessibility: hidden-from-assistive-technology
   body:
     - id: tool-list
-      type: form-scoped-query-list
+      type: query-results
       source:
         forms: form.list
         eligibility: immutable-tool-package-profile-and-unique-package-role
