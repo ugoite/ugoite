@@ -48,7 +48,7 @@ and schema.
 - Keep the steady state free of explanatory paragraphs and decorative cards.
   Show short local diagnostics and recovery guidance only when needed.
 - Keep the Saved SQL primary action visibly labeled. Give icon-only actions
-  accessible names, visible focus, and at least 44px targets. Disabled actions
+  accessible names, visible focus, and at least 48px targets. Disabled actions
   expose their reason accessibly.
 - EntryBrowser owns its search, filtering, sorting, pagination, and
   column-selection controls.

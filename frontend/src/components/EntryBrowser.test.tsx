@@ -213,6 +213,7 @@ describe("EntryBrowser", () => {
     ));
 
     expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    expect(screen.getByRole("searchbox")).toHaveClass("ui-search-input");
     expect(container.querySelector(".entry-browser-toolbar-navigation"))
       .not.toBeInTheDocument();
     expect(container.querySelectorAll(".entry-browser-display-button"))

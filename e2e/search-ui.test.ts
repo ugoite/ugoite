@@ -86,8 +86,8 @@ test.describe("Search UI", () => {
 			);
 			expect(layout.controls).toHaveLength(4);
 			for (const control of layout.controls) {
-				expect(control.width).toBeGreaterThanOrEqual(44);
-				expect(control.height).toBeGreaterThanOrEqual(44);
+				expect(control.width).toBeGreaterThanOrEqual(48);
+				expect(control.height).toBeGreaterThanOrEqual(48);
 			}
 			for (
 				let leftIndex = 0;

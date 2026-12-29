@@ -15,12 +15,12 @@ components:
       visible_label: screen-reader-only
       accessible_name: localized-action-name-on-control
       title: matching-accessible-name
-      target_size: 44px
+      target_size: 48px
       focus: visible
       overflow:
         layout: single-row
         behavior: horizontal-scroll-within-toolbar
-        preserves: [all-actions, 44px-targets, visible-focus]
+        preserves: [all-actions, 48px-targets, visible-focus]
     eligibility:
       candidates: [secondary-utility-with-established-page-context]
       keep_visible: [primary-mutation, domain-action, recovery-choice, history-changing-action]

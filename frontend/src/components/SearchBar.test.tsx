@@ -11,7 +11,10 @@ describe("SearchBar", () => {
 
   it("should render search input", () => {
     render(() => <SearchBar onSearch={vi.fn()} />);
-    expect(screen.getByPlaceholderText(/search/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/search/i)).toHaveClass(
+      "ui-input",
+      "ui-search-input",
+    );
   });
 
   it("should call onSearch when form is submitted", async () => {

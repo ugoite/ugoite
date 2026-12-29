@@ -12,7 +12,7 @@ interface IconLinkProps {
 }
 
 /**
- * Shared 44px icon-only link. Link-only: actions use `IconButton`.
+ * Shared 48px icon-only link. Link-only: actions use `IconButton`.
  * If the nav target is unavailable, callers omit this element entirely
  * (never a disabled `<a>`). The accessible name lives on the link itself.
  */

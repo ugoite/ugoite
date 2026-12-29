@@ -251,7 +251,7 @@ requirements:
         implements: spec:FEAT-FE-008#target.sql-workspace
       mobile-sql-editor-and-results:
         statement: At narrow widths, the SQL editor and Form starter remain visible and usable with 16px editor text,
-          a 44px starter target, and no page horizontal overflow.
+          a 48px starter target, and no page horizontal overflow.
         governed_by:
         - POL-UI-004#rule.default
         - POL-UI-005#rule.default
@@ -259,7 +259,7 @@ requirements:
         implements: spec:FEAT-FE-008#target.sql-workspace-layout
       workspace-control-size-rules:
         statement: Shared Workspace SQL and variable inputs use at least 16px text, and primary, paging, and icon-only
-          actions use at least 44px targets.
+          actions use at least 48px targets.
         governed_by:
         - POL-UI-004#rule.default
         - POL-UI-005#rule.default

@@ -887,6 +887,7 @@ export function KonasePanel(props: KonasePanelProps) {
               {t("konase.entrySearch")}
               <input
                 type="search"
+                class="ui-input ui-search-input"
                 value={entryText()}
                 disabled={running()}
                 onInput={(event) =>

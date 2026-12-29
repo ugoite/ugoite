@@ -337,8 +337,8 @@ async function assertCompactHeader(
   expect(geometry.documentWidth).toBeLessThanOrEqual(width + 1);
   expect(geometry.back.left).toBeGreaterThanOrEqual(-1);
   expect(geometry.back.right).toBeLessThanOrEqual(width + 1);
-  expect(geometry.back.width).toBeGreaterThanOrEqual(44);
-  expect(geometry.back.height).toBeGreaterThanOrEqual(44);
+  expect(geometry.back.width).toBeGreaterThanOrEqual(48);
+  expect(geometry.back.height).toBeGreaterThanOrEqual(48);
   expect(geometry.title.left).toBeGreaterThanOrEqual(-1);
   expect(geometry.title.right).toBeLessThanOrEqual(width + 1);
   expect(geometry.backBeforeTitle).toBe(true);
@@ -492,8 +492,8 @@ test.describe("compact BackLink headers", () => {
         expect(layout.boxes).toHaveLength(12);
         const rowTop = layout.boxes[0].top;
         for (const box of layout.boxes) {
-          expect(box.width).toBe(44);
-          expect(box.height).toBe(44);
+          expect(box.width).toBe(48);
+          expect(box.height).toBe(48);
           expect(Math.abs(box.top - rowTop)).toBeLessThanOrEqual(1);
         }
 

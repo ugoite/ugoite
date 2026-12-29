@@ -700,7 +700,7 @@ export default function SpaceHistoryRoute() {
         <label class="entry-browser-search">
           <span class="ui-sr-only">{t("spaceHistory.search")}</span>
           <input
-            class="ui-input"
+            class="ui-input ui-search-input"
             type="search"
             value={text()}
             placeholder={t("spaceHistory.searchPlaceholder")}

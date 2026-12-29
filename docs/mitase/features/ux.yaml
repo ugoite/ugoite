@@ -20,7 +20,7 @@ features:
       history-route: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/index.tsx
       restore-route: frontend/src/routes/spaces/[space_id]/entries/[entry_id]/history/[revision_id].tsx
   FEAT-UX-007:
-    description: Provide the shared BackLink as a 44px circular chevron-left link to the hierarchical parent, first
+    description: Provide the shared BackLink as a 48px circular chevron-left link to the hierarchical parent, first
       at each nested surface's leading header edge, with no repeated visible Back copy and a localized destination
       name for assistive technology and hover discovery.
     targets:

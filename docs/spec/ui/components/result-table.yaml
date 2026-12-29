@@ -39,8 +39,8 @@ components:
         focus_indicator: visible
       table:
         accessible_name: localized-or-component-provided-table-label
-      action_targets: 44px
-      pagination_targets: 44px
+      action_targets: 48px
+      pagination_targets: 48px
     responsive:
       page_horizontal_overflow: false
       tested_widths_css_px: [320, 390, 640]

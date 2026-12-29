@@ -51,7 +51,7 @@ test.describe("WebKit 390px quiet layout", () => {
     }
   });
 
-  test("keeps dashboard, entry, and history within 390px with 44px targets", async ({
+  test("keeps dashboard, entry, and history within 390px with 48px targets", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -80,8 +80,8 @@ test.describe("WebKit 390px quiet layout", () => {
     );
     expect(sizes.length).toBeGreaterThan(0);
     for (const size of sizes) {
-      expect(size.width).toBeGreaterThanOrEqual(44);
-      expect(size.height).toBeGreaterThanOrEqual(44);
+      expect(size.width).toBeGreaterThanOrEqual(48);
+      expect(size.height).toBeGreaterThanOrEqual(48);
     }
   });
 });

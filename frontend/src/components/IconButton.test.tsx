@@ -18,7 +18,7 @@ describe("IconButton", () => {
     expect(svg).toHaveAttribute("viewBox", "0 0 24 24");
   });
 
-  it("keeps a 44px target for icon-only buttons", () => {
+  it("keeps a 48px target for icon-only buttons", () => {
     const { container } = render(() => (
       <IconButton icon="settings" label="Settings" />
     ));

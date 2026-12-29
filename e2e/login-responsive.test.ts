@@ -56,7 +56,7 @@ test.describe("responsive login layout", () => {
         expect(columns).toHaveLength(1);
 
         await expectControlFits(passkey, viewport.width, 56);
-        await expectControlFits(recovery, viewport.width, 44);
+        await expectControlFits(recovery, viewport.width, 48);
         await expectControlFits(localeButton, viewport.width, 48);
         const authGeometry = await page.evaluate(() => {
           const card = document.querySelector<HTMLElement>(
@@ -423,6 +423,6 @@ async function expectControlFits(
   expect(rect).not.toBeNull();
   expect(rect!.x).toBeGreaterThanOrEqual(0);
   expect(rect!.x + rect!.width).toBeLessThanOrEqual(viewportWidth + 1);
-  expect(rect!.width).toBeGreaterThanOrEqual(44);
+  expect(rect!.width).toBeGreaterThanOrEqual(48);
   expect(rect!.height).toBeGreaterThanOrEqual(minimumHeight);
 }
