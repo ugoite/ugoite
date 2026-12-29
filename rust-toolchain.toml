@@ -1,8 +1,8 @@
 [toolchain]
 # Single Rust compiler authority for dev, CI, WASM, and Docker source build.
-# Channel was kept at the previously validated 1.99.1: native, WASM
-# (wasm32-unknown-unknown), and Docker source builds succeed on it.
-# Dependabot (rust-toolchain, monthly) proposes updates as normal PRs.
+# The pinned channel is validated by the native, WASM
+# (wasm32-unknown-unknown), and Docker source builds in CI.
+# Renovate (rust-toolchain, monthly) proposes updates as normal PRs.
 channel = "1.101.0"
 profile = "minimal"
 components = ["clippy", "rustfmt"]
