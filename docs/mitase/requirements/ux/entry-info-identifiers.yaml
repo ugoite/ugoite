@@ -1,0 +1,8 @@
+requirements:
+  REQ-UX-ENTRY-INFO-001:
+    statement: The exact stable Entry ID remains visible and copyable inside the collapsed advanced Entry Info
+      details disclosure.
+    governed_by:
+    - POL-UI-005#rule.default
+    implements:
+    - spec:FEAT-UX-007#target.entry-info-route
