@@ -452,6 +452,8 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
                               "createDialog.form.columnNamePlaceholder",
                             )}
                             value={field().name}
+                            readOnly={props.initialPreset === "tool" &&
+                              field().toolPackage}
                             onInput={(e) =>
                               updateField(i, "name", e.currentTarget.value)}
                             class={columnNameInputClass}
@@ -469,6 +471,8 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
                               value={field().toolPackage
                                 ? TOOL_PACKAGE_FIELD_OPTION
                                 : field().type}
+                              disabled={props.initialPreset === "tool" &&
+                                field().toolPackage}
                               onChange={(e) => {
                                 const nextType = e.currentTarget.value;
                                 if (nextType === TOOL_PACKAGE_FIELD_OPTION) {
@@ -500,6 +504,8 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
                             </select>
                             <button
                               type="button"
+                              disabled={props.initialPreset === "tool" &&
+                                field().toolPackage}
                               onClick={() => removeField(i)}
                               class="ui-button ui-button-secondary ui-button-sm"
                               aria-label={t(
@@ -514,6 +520,8 @@ export function CreateFormDialog(props: CreateFormDialogProps) {
                           <input
                             type="checkbox"
                             checked={field().required}
+                            disabled={props.initialPreset === "tool" &&
+                              field().toolPackage}
                             onChange={(event) =>
                               updateField(
                                 i,

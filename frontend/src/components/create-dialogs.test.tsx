@@ -177,6 +177,53 @@ describe("CreateFormDialog", () => {
     );
   });
 
+  it("keeps the Tool Package field required in the first-run preset", async () => {
+    const onSubmit = vi.fn();
+    render(() => (
+      <CreateFormDialog
+        open={true}
+        initialPreset="tool"
+        columnTypes={columnTypes}
+        formNames={[]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    ));
+
+    const fieldNames = screen.getAllByPlaceholderText("Column Name");
+    const fieldTypes = screen.getAllByRole("combobox", { name: "Field type" });
+    const removeButtons = screen.getAllByRole("button", {
+      name: "Remove column",
+    });
+    const requiredFields = screen.getAllByRole("checkbox", {
+      name: "Required",
+    });
+    expect(fieldNames[2]).toHaveValue("Tool");
+    expect(fieldNames[2]).toHaveAttribute("readonly");
+    expect(fieldTypes[2]).toBeDisabled();
+    expect(removeButtons[2]).toBeDisabled();
+    expect(requiredFields[2]).toBeChecked();
+    expect(requiredFields[2]).toBeDisabled();
+
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "Tools" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+        tool_package_profile: 1,
+        fields: expect.objectContaining({
+          Tool: expect.objectContaining({
+            type: "string",
+            required: true,
+            semantic_role: "ugoite.tool.package",
+          }),
+        }),
+      }))
+    );
+  });
+
   it("hides the Tool preset after a column is added", () => {
     render(() => (
       <CreateFormDialog
