@@ -2054,7 +2054,8 @@ textarea {
     outline-offset: -3px;
   }
   .bottomNav .navIconSlot {
-    flex: 0 0 56px;
+    /* The nav item is a column flexbox: basis controls the slot height. */
+    flex: 0 0 32px;
     width: 56px;
     height: 32px;
     border-radius: var(--ui-shape-full);
@@ -3806,7 +3807,9 @@ a.tool {
 .entry-browser-trailing-cell,
 .entry-browser-trailing-header {
   position: sticky;
-  right: 0;
+  /* Keep the 44px action inside the scrollport's client edge when the
+     narrow viewport has a scrollbar or border rounding. */
+  right: 5px;
   width: 52px;
   min-width: 52px;
   padding: 2px 4px;
