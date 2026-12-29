@@ -213,8 +213,9 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     }>("entry.get", { space_id: "demo", entry_id: "entry-1" });
     expect(entry.fields.count).toBe("9007199254740993");
     expect(entry.fields.counts).toEqual(["9007199254740995", 7]);
+    // Rust decoding re-serializes object keys in sorted order.
     expect(JSON.stringify(entry.fields.objects)).toBe(
-      '[{"count":9007199254740997,"huge":99999999999999999999999,"exp":100000000000000000000}]',
+      '[{"count":9007199254740997,"exp":100000000000000000000,"huge":99999999999999999999999}]',
     );
     expect(entry.fields.decimal).toBe(1.25);
     expect(entry.fields.exponent).toBe(1e20);
