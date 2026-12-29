@@ -141,11 +141,11 @@
   --ui-spacing-xl: 24px;
   --ui-spacing-xxl: 32px;
   --ui-content-padding-x: 32px;
-  --ui-motion-fast: 160ms;
+  --ui-motion-fast: 120ms;
   --ui-motion-medium: 240ms;
   --ui-motion-long: 360ms;
   --ui-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ui-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ui-motion-easing-emphasized: linear(0, .22 13%, .68 32%, .94 52%, 1.016 72%, 1);
   --ui-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --ui-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ui-shape-extra-small: 4px;
@@ -263,7 +263,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--md-sys-color-primary);
+  outline: 3px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
 button:active:not(:disabled):not(:where(.primary, .ui-button-primary, .ui-entry-tool-primary)),
@@ -400,6 +400,7 @@ code {
   position: fixed;
   inset: 0 auto 0 0;
   width: 228px;
+  overflow-y: auto;
   background: var(--md-sys-color-surface-container-lowest);
   color: var(--ink);
   padding: 20px 14px 16px;
@@ -409,11 +410,12 @@ code {
   z-index: 30;
 }
 .brand {
-  height: 38px;
+  height: 78px;
+  min-height: 78px;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 0;
   padding: 0 8px;
   color: var(--ink);
   font-weight: var(--ui-font-weight-medium);
@@ -431,13 +433,9 @@ code {
 }
 .sidebarSpaceSelect {
   position: relative;
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr);
+  display: block;
   align-items: center;
-  margin: 0 4px 18px;
-}
-.sidebarSpaceSelect.mobileSpaceSelect {
-  display: none;
+  margin: 0 0 16px;
 }
 .sidebarSpaceSelect select {
   grid-column: 1 / -1;
@@ -445,41 +443,60 @@ code {
   height: 48px;
   appearance: none;
   border: 0;
-  border-radius: var(--ui-shape-medium);
+  border-radius: var(--ui-shape-large);
   background: var(--md-sys-color-surface-container);
   color: var(--ink);
-  padding: 0 28px;
+  padding: 0 44px 0 18px;
   font: inherit;
   font-weight: var(--ui-font-weight-medium);
 }
 .sidebarSpaceSelect select:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 3px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
-.sidebarSpaceSelect::after {
-  content: "⌄";
+.spaceSelectChevron {
   position: absolute;
-  right: 11px;
-  top: 9px;
-  color: var(--faint);
+  top: 50%;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  color: var(--md-sys-color-on-surface-variant);
   pointer-events: none;
+}
+.spaceSelectChevron svg {
+  width: 20px;
+  height: 20px;
 }
 .navGroup {
   display: grid;
-  gap: 3px;
+  gap: 16px;
   margin-top: 0;
+}
+.navGroupSection {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.navGroupLabel {
+  margin: 0 18px 4px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--ui-type-caption);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-line-caption);
 }
 .navItem {
   position: relative;
-  height: 48px;
+  min-height: 48px;
+  height: auto;
   border: 0;
   border-radius: var(--ui-shape-medium);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
-  padding: 0 10px;
+  padding: 0 18px;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 16px;
   text-align: left;
   font-weight: var(--ui-font-weight-medium);
   transition:
@@ -491,13 +508,35 @@ code {
 .navItem svg {
   color: currentColor;
 }
+.navIconSlot {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: inherit;
+}
+.navIconSlot svg {
+  width: 20px;
+  height: 20px;
+}
+.navLabel {
+  min-width: 0;
+}
 .navItem span {
   font-weight: var(--ui-font-weight-medium);
 }
 .navItem:hover {
-  background: var(--bg);
+  background: var(--ui-state-hover);
   color: var(--ink);
-  transform: translateX(2px);
+}
+.navItem:active:not([aria-current="page"]) {
+  background: var(--ui-state-pressed);
+  border-radius: var(--ui-shape-medium);
+}
+.navItem:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 .navItem.active {
   background: var(--md-sys-color-secondary-container);
@@ -515,7 +554,7 @@ code {
   background: var(--md-sys-color-primary);
 }
 .navItem.active svg {
-  color: var(--brand);
+  color: currentColor;
 }
 .sideFoot {
   margin-top: auto;
@@ -525,12 +564,18 @@ code {
   border-top: 1px solid var(--line);
 }
 .sideFoot .navItem {
-  height: 44px;
+  min-height: 48px;
+}
+.globalNav {
+  margin-top: auto;
+  display: grid;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 .topbar {
   position: sticky;
   top: 0;
-  height: 64px;
+  height: 58px;
   background: color-mix(in srgb, var(--md-sys-color-surface) 92%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -538,7 +583,7 @@ code {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 30px;
+  padding: 0 32px;
 }
 
 .formVisibilityToggle {
@@ -600,8 +645,8 @@ code {
 }
 .avatar {
   margin-left: auto;
-  width: 34px;
-  height: 34px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 50%;
   background: var(--md-sys-color-inverse-surface);
@@ -616,50 +661,87 @@ code {
 }
 .accountMenu .avatar {
   margin-left: 0;
-  border: 1px solid var(--line);
-  background: var(--md-sys-color-surface-container-lowest);
-  color: var(--ink);
-  font-size: var(--ui-type-caption);
+  border: 0;
+  border-radius: var(--ui-shape-full);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.accountMenu .avatar:hover {
+  background: var(--ui-state-hover);
+  color: var(--md-sys-color-on-surface);
+}
+.accountMenu .avatar:active {
+  border-radius: var(--ui-shape-medium);
+  background: var(--ui-state-pressed);
+}
+.accountMenu .avatar:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+.accountMenu .avatar svg {
+  width: 20px;
+  height: 20px;
 }
 .accountMenuPanel {
   position: absolute;
-  top: 44px;
+  top: calc(100% + 8px);
   right: 0;
   z-index: 60;
-  min-width: 190px;
+  width: min(280px, calc(100vw - 32px));
   padding: 8px;
   display: grid;
-  gap: 4px;
+  gap: 2px;
   border: 1px solid var(--line);
-  background: var(--panel);
+  background: var(--md-sys-color-surface-container-high);
   color: var(--ink);
   border-radius: var(--ui-shape-medium);
   box-shadow: var(--shadow);
-  animation: ui-expressive-enter var(--ui-motion-medium)
+  animation: ui-expressive-popover-enter var(--ui-motion-medium)
     var(--ui-motion-easing-emphasized-decelerate) both;
 }
 .accountMenuPanel a,
 .accountMenuPanel button {
   width: 100%;
-  min-height: 34px;
+  min-height: 48px;
   border: 0;
   border-radius: var(--ui-shape-small);
   background: transparent;
   color: inherit;
-  padding: 0 8px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
+  gap: 12px;
   text-align: left;
   font: inherit;
 }
+.accountMenuPanel svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
 .accountMenuPanel a:hover,
 .accountMenuPanel button:hover {
-  background: var(--soft);
+  background: var(--ui-state-hover);
+}
+.accountMenuPanel a:active,
+.accountMenuPanel button:active {
+  border-radius: var(--ui-shape-extra-small);
+  background: var(--ui-state-pressed);
+}
+.accountMenuPanel a:focus-visible,
+.accountMenuPanel button:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: -3px;
+}
+.accountMenuPanel button:last-child {
+  margin-top: 4px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--ui-shape-small);
 }
 .content {
-  max-width: 1230px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 32px 88px;
+  padding: 20px 32px 88px;
 }
 
 .bottomNav {
@@ -808,9 +890,8 @@ code {
 /* Visible keyboard focus for button chrome (POL-UI-007). */
 .btn:focus-visible,
 .ui-button:focus-visible {
-  outline: 2px solid var(--md-sys-color-primary);
+  outline: 3px solid var(--md-sys-color-primary);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--ui-state-focus);
 }
 .primary,
 .ui-button-primary {
@@ -916,7 +997,11 @@ code {
   font-size: var(--ui-type-body);
   font-weight: var(--ui-font-weight-medium);
 }
-.ui-input, .ui-select, .settingsMain input, .settingsMain textarea, .settingsMain select {
+.ui-input,
+.ui-select,
+.settingsMain input,
+.settingsMain textarea,
+.settingsMain select {
   width: 100%;
   min-height: var(--ui-control-height);
   border: 1px solid var(--md-sys-color-outline);
@@ -1084,7 +1169,8 @@ textarea:focus,
   min-width: 0;
 }
 
-.ui-table-header-cell, .ui-table-cell {
+.ui-table-header-cell,
+.ui-table-cell {
   border-bottom: 1px solid var(--line);
   padding: 10px 8px;
   text-align: left;
@@ -1105,7 +1191,15 @@ textarea:focus,
 /* iOS Safari zooms into focused controls below 16px. Keep every text
    entry control at 16px on all viewports so mobile focus never zooms or
    shifts layout. Unlayered rules win over utility font sizes. */
-.ui-input, .ui-select, .ui-textarea, .settingsMain input, .settingsMain textarea, .settingsMain select, .filterStrip input, .filterStrip select, textarea {
+.ui-input,
+.ui-select,
+.ui-textarea,
+.settingsMain input,
+.settingsMain textarea,
+.settingsMain select,
+.filterStrip input,
+.filterStrip select,
+textarea {
   font-size: var(--ui-type-content);
 }
 .filterStrip {
@@ -1114,7 +1208,8 @@ textarea:focus,
   flex-wrap: wrap;
   margin: 0 0 11px;
 }
-.filterStrip select, .filterStrip input {
+.filterStrip select,
+.filterStrip input {
   min-height: var(--ui-control-height);
   border: 1px solid var(--line);
   background: var(--md-sys-color-surface-container-lowest);
@@ -1784,35 +1879,59 @@ textarea:focus,
   gap: 13px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 899px) {
   .app,
   .workspaceApp {
     display: block;
   }
   .desktopSidebar {
+    display: block;
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 0;
+    height: 0;
+    z-index: 21;
+    pointer-events: none;
+  }
+  .sidebar {
+    position: static;
+    width: 0;
+    height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .sidebar .brand,
+  .sidebar .navGroup,
+  .sidebar .sideFoot,
+  .sidebar .globalNav {
     display: none;
+  }
+  .sidebarSpaceSelect {
+    position: fixed;
+    top: max(5px, env(safe-area-inset-top, 0px));
+    left: 24px;
+    z-index: 21;
+    width: min(320px, calc(100vw - 140px));
+    margin: 0;
+    pointer-events: auto;
   }
   .main {
     grid-column: auto;
   }
   .topbar {
-    height: 56px;
-    padding: 0 16px;
+    height: 58px;
+    padding: 0 24px;
   }
-  .sidebarSpaceSelect.mobileSpaceSelect {
-    display: grid;
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: 320px;
-    margin: 0;
-  }
-  .sidebarSpaceSelect.mobileSpaceSelect select {
-    height: 44px;
-    padding-left: 12px;
+  .sidebarSpaceSelect select {
+    height: 48px;
+    padding-left: 16px;
     font-size: var(--ui-type-content);
   }
   .content {
-    padding: 16px 16px 96px;
+    padding: 20px 24px calc(86px + env(safe-area-inset-bottom, 0px));
   }
   .screenHead {
     align-items: center;
@@ -1822,7 +1941,9 @@ textarea:focus,
   .ui-page-title {
     font-size: var(--ui-type-title);
   }
-  .split, .searchPage, .settingsLayout {
+  .split,
+  .searchPage,
+  .settingsLayout {
     grid-template-columns: 1fr;
   }
 
@@ -1889,14 +2010,14 @@ textarea:focus,
     bottom: 0;
     height: calc(66px + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: color-mix(in srgb, var(--md-sys-color-surface-container) 96%,
-      transparent);
+    background: var(--md-sys-color-surface-container-low);
     border-top: 1px solid var(--md-sys-color-outline-variant);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     z-index: 40;
   }
   .bottomNav a {
+    min-width: 0;
     border: 0;
     background: transparent;
     display: flex;
@@ -1905,26 +2026,62 @@ textarea:focus,
     justify-content: center;
     gap: 2px;
     color: var(--md-sys-color-on-surface-variant);
-    padding: 6px 0;
+    padding: 4px 0;
     font-size: var(--ui-type-caption);
     font-weight: var(--ui-font-weight-medium);
     transition:
-      background-color var(--ui-motion-fast) var(--ui-motion-easing-standard),
       color var(--ui-motion-fast) var(--ui-motion-easing-standard),
       border-radius var(--ui-motion-medium)
-        var(--ui-motion-easing-emphasized);
+      var(--ui-motion-easing-emphasized);
   }
   .bottomNav a.active {
-    color: var(--md-sys-color-on-secondary-container);
+    color: var(--md-sys-color-on-surface);
+    background: transparent;
+  }
+  .bottomNav a:hover,
+  .bottomNav .moreMenu > summary:hover {
+    color: var(--md-sys-color-on-surface);
+    background: var(--ui-state-hover);
+  }
+  .bottomNav a:active .navIconSlot,
+  .bottomNav .moreMenu > summary:active .navIconSlot {
+    border-radius: var(--ui-shape-medium);
+    background: var(--ui-state-pressed);
+  }
+  .bottomNav a:focus-visible,
+  .bottomNav .moreMenu > summary:focus-visible {
+    outline: 3px solid var(--md-sys-color-primary);
+    outline-offset: -3px;
+  }
+  .bottomNav .navIconSlot {
+    /* The nav item is a column flexbox: basis controls the slot height. */
+    flex: 0 0 32px;
+    width: 56px;
+    height: 32px;
+    border-radius: var(--ui-shape-full);
+    transition:
+      background-color var(--ui-motion-fast)
+      var(--ui-motion-easing-standard),
+      border-radius var(--ui-motion-medium)
+      var(--ui-motion-easing-emphasized);
+  }
+  .bottomNav a.active .navIconSlot,
+  .bottomNav .moreMenu > summary.active .navIconSlot,
+  .bottomNav .moreMenu[open] > summary .navIconSlot {
     background: var(--md-sys-color-secondary-container);
-    border-radius: var(--ui-shape-expressive);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+  .bottomNav a.active .navLabel,
+  .bottomNav .moreMenu > summary.active .navLabel,
+  .bottomNav .moreMenu[open] > summary .navLabel {
+    color: var(--md-sys-color-on-surface);
   }
   .bottomNav .moreMenu {
     position: relative;
     min-width: 0;
   }
   .bottomNav .moreMenu > summary {
-    min-height: 44px;
+    min-height: 48px;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -1940,22 +2097,16 @@ textarea:focus,
   .bottomNav .moreMenu > summary::-webkit-details-marker {
     display: none;
   }
-  .bottomNav .moreMenu > summary.active,
-  .bottomNav .moreMenu[open] > summary {
-    color: var(--md-sys-color-on-secondary-container);
-    background: var(--md-sys-color-secondary-container);
-    border-radius: var(--ui-shape-large);
-  }
   .moreMenuItems {
     position: absolute;
-    right: 8px;
+    right: 16px;
     bottom: calc(100% + 8px);
     display: grid;
-    width: min(220px, calc(100vw - 16px));
+    width: min(280px, calc(100vw - 32px));
     max-height: min(52vh, 320px);
     max-height: min(52dvh, 320px);
     overflow-y: auto;
-    padding: 6px;
+    padding: 8px 0;
     border: 1px solid var(--md-sys-color-outline-variant);
     border-radius: var(--ui-shape-large);
     background: var(--md-sys-color-surface-container);
@@ -1963,7 +2114,7 @@ textarea:focus,
     z-index: 45;
   }
   .moreMenu[open] .moreMenuItems {
-    animation: ui-expressive-enter var(--ui-motion-medium)
+    animation: ui-expressive-popover-enter var(--ui-motion-medium)
       var(--ui-motion-easing-emphasized-decelerate) both;
   }
   .moreMenuItems a {
@@ -1977,6 +2128,7 @@ textarea:focus,
     font-size: var(--ui-type-body);
   }
   .moreMenuItems a.active {
+    color: var(--md-sys-color-on-secondary-container);
     background: var(--md-sys-color-secondary-container);
   }
   .rowBtn {
@@ -1995,7 +2147,7 @@ textarea:focus,
     gap: 7px;
   }
   .content {
-    padding: 20px 16px 80px;
+    padding: 20px 24px calc(86px + env(safe-area-inset-bottom, 0px));
   }
 
   .konasePopover {
@@ -2005,13 +2157,13 @@ textarea:focus,
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 599px) {
   .topbar {
     gap: 8px;
   }
   .avatar {
-    width: 31px;
-    height: 31px;
+    width: 48px;
+    height: 48px;
   }
   .screenHead {
     display: grid;
@@ -2021,8 +2173,7 @@ textarea:focus,
     justify-content: flex-start;
   }
   .content {
-    padding-left: 11px;
-    padding-right: 11px;
+    padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
   }
   .surface {
     border-radius: var(--ui-shape-large);
@@ -2052,6 +2203,36 @@ textarea:focus,
   }
   .ui-table {
     min-width: 760px;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .topbar {
+    padding-inline: 24px;
+  }
+  .content {
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .topbar {
+    padding-inline: 24px;
+  }
+}
+
+@media (max-width: 599px) {
+  .topbar {
+    padding-inline: 16px;
+  }
+  .sidebarSpaceSelect {
+    left: 16px;
+  }
+}
+
+@media (max-width: 359px) {
+  .topbarTools {
+    gap: 4px;
   }
 }
 
@@ -2091,6 +2272,17 @@ textarea:focus,
   }
 }
 
+@keyframes ui-expressive-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Entry detail follows the v5 form-first workspace pattern. */
 .ui-entry-page {
   position: relative;
@@ -2102,7 +2294,8 @@ textarea:focus,
   display: grid;
   place-items: center;
 }
-.ui-entry-header, .ui-entry-field-heading {
+.ui-entry-header,
+.ui-entry-field-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -2647,15 +2840,12 @@ textarea:focus,
   .ui-entry-workspace {
     grid-template-columns: 1fr;
   }
-
 }
 
 @media (max-width: 640px) {
-
   .ui-entry-field {
     padding: 18px 0;
   }
-
 }
 
 /* Shared expressive component rules. Feature-specific rules live together
@@ -2667,19 +2857,24 @@ textarea:focus,
   gap: 10px;
   margin-left: auto;
 }
+.shellSignIn {
+  min-height: 48px;
+  border-radius: var(--ui-shape-full);
+  padding: 0 18px;
+}
 
 /* PR2 icon-system contract: square icon slot, icon-only pill, compact grid. */
 .pill.iconpill {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0;
-  padding: 0 12px;
+  padding: 0;
 }
 .pill.iconpill:focus-visible {
-  outline: 2px solid var(--focus, var(--brand));
+  outline: 3px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
 .back-link:hover {
@@ -2785,7 +2980,7 @@ a.tool {
   color: var(--danger);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 599px) {
   /* The entry action bar stays a single row at 390px. Four flexible columns
    * with ellipsis labels fit without wrapping or scrolling. */
   .actionbar.compact-actions {
@@ -3609,8 +3804,8 @@ a.tool {
   border-spacing: 0;
 }
 
-.entry-browser-trailing-cell,
-.entry-browser-trailing-header {
+.entry-browser-table .entry-browser-trailing-cell,
+.entry-browser-table .entry-browser-trailing-header {
   position: sticky;
   right: 0;
   width: 52px;
@@ -3792,6 +3987,12 @@ a.tool {
 }
 
 @media (max-width: 900px) {
+  /* Keep the 44px action target inside the right edge of narrow tables. */
+  .entry-browser-table .entry-browser-trailing-cell {
+    padding-right: 10px;
+    text-align: right;
+  }
+
   .entriesToolbar {
     align-items: stretch;
   }
@@ -3821,7 +4022,6 @@ a.tool {
     max-width: 100%;
     overflow-x: clip;
   }
-
 }
 
 @media (max-width: 899px) {
@@ -3928,21 +4128,28 @@ a.tool {
   font-weight: var(--ui-font-weight-medium);
 }
 
-:root[data-color-mode="dark"] .sidebar, :root[data-color-mode="dark"] .accountMenu .avatar, :root[data-color-mode="dark"] .konasePopover > .surface {
+:root[data-color-mode="dark"] .sidebar,
+:root[data-color-mode="dark"] .accountMenu .avatar,
+:root[data-color-mode="dark"] .konasePopover > .surface {
   background: var(--panel);
   color: var(--ink);
 }
 
-:root[data-color-mode="dark"] .sidebarSpaceSelect select,
+:root[data-color-mode="dark"] .sidebarSpaceSelect select {
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+}
+
 :root[data-color-mode="dark"] .navItem.active {
-  background: var(--brand-soft);
-  color: var(--ink);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 /* Mobile interaction contract: reserve the iOS home-indicator inset and keep
  * every primary control large enough for a finger. */
-@media (max-width: 900px) {
-  .main, .content {
+@media (max-width: 899px) {
+  .main,
+  .content {
     width: 100%;
     min-width: 0;
     overflow-x: hidden;
@@ -3965,20 +4172,23 @@ a.tool {
     font-size: var(--ui-type-content);
   }
 
-  .content, .ui-page {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  .content {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+  .ui-page {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
 
   .accountMenu .avatar {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    min-height: 44px;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
   }
 
   .bottomNav a {
-    min-height: 44px;
-    padding: 8px 4px;
+    min-height: 48px;
+    padding: 4px 0;
   }
 
   .ui-asset-item {
@@ -4242,10 +4452,11 @@ a.tool {
   cursor: pointer;
   transition:
     background-color var(--ui-motion-fast, 120ms)
-      var(--ui-motion-easing-standard, ease-out),
-    color var(--ui-motion-fast, 120ms) var(--ui-motion-easing-standard, ease-out),
+    var(--ui-motion-easing-standard, ease-out),
+    color var(--ui-motion-fast, 120ms) var(--ui-motion-easing-standard,
+    ease-out),
     border-radius var(--ui-motion-medium, 240ms)
-      var(--ui-motion-easing-emphasized, ease-out);
+    var(--ui-motion-easing-emphasized, ease-out);
 }
 
 .publicLocaleButton:hover {
@@ -4384,5 +4595,28 @@ a.tool {
   .publicBrandMark {
     width: 40px;
     height: 58px;
+  }
+}
+
+@media (max-width: 599px) {
+  .content {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (forced-colors: active) {
+  .navItem:focus-visible,
+  .bottomNav a:focus-visible,
+  .bottomNav .moreMenu > summary:focus-visible,
+  .accountMenu .avatar:focus-visible,
+  .accountMenuPanel a:focus-visible,
+  .accountMenuPanel button:focus-visible,
+  .sidebarSpaceSelect select:focus-visible {
+    outline-color: Highlight;
+  }
+  .navItem.active,
+  .bottomNav a.active .navIconSlot,
+  .bottomNav .moreMenu > summary.active .navIconSlot {
+    border: 1px solid Highlight;
   }
 }

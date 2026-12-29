@@ -191,3 +191,31 @@ requirements:
     implements:
     - frontend/src/components/AuthGate.tsx
     - frontend/src/lib/auth-route.ts#symbol=isProtectedRoute
+  REQ-FE-086:
+    criteria:
+      responsive-shell:
+        statement: Space navigation uses the fixed 228px desktop sidebar at 900px and above, then switches below 900px to a 58px top bar and a 66px bottom navigation with the safe-area inset reserved.
+        governed_by:
+        - POL-UI-007#rule.default
+        - POL-UI-012#rule.default
+        - POL-UI-013#rule.default
+        implements:
+        - spec:FEAT-FE-009#target.space-shell
+        - e2e/ui-mobile-regression.test.ts
+      mobile-selected-destination:
+        statement: The active mobile destination uses a 56px by 32px secondary-container icon pill with an accessible current-page state; More contains History, Assets, and Settings in a bounded 280px menu with 48px rows.
+        governed_by:
+        - POL-UI-007#rule.default
+        - POL-UI-012#rule.default
+        implements:
+        - spec:FEAT-FE-009#target.space-shell
+        - frontend/src/components/SpaceShell.tsx#symbol=SpaceShell
+        - e2e/ui-mobile-regression.test.ts
+      account-menu-keyboard:
+        statement: The account menu opens from keyboard and pointer input, supports arrow and Home/End navigation, closes on Escape or outside interaction, and restores focus to its trigger on Escape.
+        governed_by:
+        - POL-UI-007#rule.default
+        - POL-UI-012#rule.default
+        implements:
+        - spec:FEAT-FE-009#target.global-shell
+        - frontend/src/components/AccountMenu.tsx#symbol=AccountMenu

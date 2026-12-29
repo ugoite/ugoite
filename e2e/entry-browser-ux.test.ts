@@ -222,7 +222,10 @@ test.describe("Form Entry browser UX", () => {
             whiteSpace: style.whiteSpace,
           };
         });
-      expect(cellStyle).toEqual({ textOverflow: "ellipsis", whiteSpace: "nowrap" });
+      expect(cellStyle).toEqual({
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      });
 
       const openButton = table.getByRole("button", { name: "Open entry" });
       const action = await openButton.boundingBox();

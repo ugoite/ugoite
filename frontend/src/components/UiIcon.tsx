@@ -29,8 +29,10 @@ export type UiIconName =
   | "play"
   | "download"
   | "close"
+  | "chevron-down"
   | "arrow-up"
   | "arrow-down"
+  | "logout"
   | "chevron-left"
   | "chevron-right"
   | "columns"
@@ -214,6 +216,7 @@ const paths: Record<UiIconName, () => JSX.Element> = {
       <path d="m6 6 12 12M18 6 6 18" />
     </>
   ),
+  "chevron-down": () => <path d="m6 9 6 6 6-6" />,
   "arrow-up": () => (
     <>
       <path d="M12 19V5" />
@@ -224,6 +227,12 @@ const paths: Record<UiIconName, () => JSX.Element> = {
     <>
       <path d="M12 5v14" />
       <path d="m18 13-6 6-6-6" />
+    </>
+  ),
+  logout: () => (
+    <>
+      <path d="M10 17l5-5-5-5M15 12H3" />
+      <path d="M12 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" />
     </>
   ),
   "chevron-left": () => <path d="m15 18-6-6 6-6" />,

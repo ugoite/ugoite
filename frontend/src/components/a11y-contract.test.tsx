@@ -105,7 +105,7 @@ describe("#2842 automated accessibility contract", () => {
     expect(screen.queryByText("Konase")).not.toBeInTheDocument();
   });
 
-  it("REQ-UX-NAV-001: declares 44px targets and a visible focus ring for icon-only links", () => {
+  it("REQ-UX-NAV-001: declares at least 44px targets and a visible focus ring for icon-only links", () => {
     const css = stylesheet();
     const block = (selector: string): string => {
       const start = css.indexOf(selector);
@@ -124,21 +124,21 @@ describe("#2842 automated accessibility contract", () => {
     ) {
       const declarations = block(selector);
       expect(declarations, `${selector} min-width`).toMatch(
-        /min-width:\s*44px/,
+        /min-width:\s*(?:44|48)px/,
       );
       expect(declarations, `${selector} min-height`).toMatch(
-        /min-height:\s*44px/,
+        /min-height:\s*(?:44|48)px/,
       );
     }
     expect(css).toMatch(
-      /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus,\s*var\(--brand\)\);[^}]*outline-offset:\s*2px;/,
+      /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--md-sys-color-primary\);[^}]*outline-offset:\s*2px;/,
     );
     expect(css).toMatch(
       /\.result-pagination\.history-detail-pagination\s*\{[^}]*justify-content:\s*flex-start;[^}]*margin-top:\s*10px;/,
     );
   });
 
-  it("REQ-UX-DISMISS-001: keeps close controls at 44px with a visible focus ring", () => {
+  it("REQ-UX-DISMISS-001: keeps close controls at least 44px with a visible focus ring", () => {
     const { container } = render(() => (
       <IconButton
         icon="close"
@@ -158,14 +158,14 @@ describe("#2842 automated accessibility contract", () => {
     const open = css.indexOf("{", start);
     const close = css.indexOf("}", open);
     const declarations = css.slice(open, close);
-    expect(declarations).toMatch(/min-width:\s*44px/);
-    expect(declarations).toMatch(/min-height:\s*44px/);
+    expect(declarations).toMatch(/min-width:\s*(?:44|48)px/);
+    expect(declarations).toMatch(/min-height:\s*(?:44|48)px/);
     expect(css).toMatch(
-      /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus,\s*var\(--brand\)\);[^}]*outline-offset:\s*2px;/,
+      /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--md-sys-color-primary\);[^}]*outline-offset:\s*2px;/,
     );
   });
 
-  it("REQ-UX-PAGINATION-001: keeps page chevrons at 44px with a visible focus ring", () => {
+  it("REQ-UX-PAGINATION-001: keeps page chevrons at least 44px with a visible focus ring", () => {
     render(() => (
       <ResultPagination
         canPrevious
@@ -195,10 +195,10 @@ describe("#2842 automated accessibility contract", () => {
     const open = css.indexOf("{", start);
     const close = css.indexOf("}", open);
     const declarations = css.slice(open, close);
-    expect(declarations).toMatch(/min-width:\s*44px/);
-    expect(declarations).toMatch(/min-height:\s*44px/);
+    expect(declarations).toMatch(/min-width:\s*(?:44|48)px/);
+    expect(declarations).toMatch(/min-height:\s*(?:44|48)px/);
     expect(css).toMatch(
-      /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus,\s*var\(--brand\)\);[^}]*outline-offset:\s*2px;/,
+      /\.pill\.iconpill:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--md-sys-color-primary\);[^}]*outline-offset:\s*2px;/,
     );
   });
 
@@ -207,7 +207,7 @@ describe("#2842 automated accessibility contract", () => {
     // The narrow-viewport override keeps four flexible columns with no
     // wrapping or horizontal scrolling.
     expect(css).toMatch(
-      /@media\s*\(max-width:\s*560px\)[\s\S]*?\.actionbar\.compact-actions\s*\{[\s\S]*?grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
+      /@media\s*\(max-width:\s*599px\)[\s\S]*?\.actionbar\.compact-actions\s*\{[\s\S]*?grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
     );
   });
 });

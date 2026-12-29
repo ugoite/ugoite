@@ -1,5 +1,5 @@
-version: "0.1"
-updated: "2026-12-28"
+version: "0.2"
+updated: "2026-12-29"
 component_group:
   id: global-shell
   title: Global Shell
@@ -82,9 +82,25 @@ components:
       label: globalShell.signIn
       destination: /login
       visible_when: authenticated-is-false
+      min_size: 48px
     signed_in:
       control: AccountMenu
       visible_when: authenticated-is-true-or-unspecified
+      trigger:
+        control: icon-button
+        icon: members
+        accessible_name: account.title
+        min_size: 48px
+      menu:
+        width: 280px
+        shape: medium
+        item_min_height: 48px
+        items: [account.settings, account.docs, account.signOut]
+        item_icons: [settings, info, logout]
+        open_keys: [Enter, Space, ArrowDown]
+        menu_keys: [ArrowDown, ArrowUp, Home, End]
+        dismiss: [Escape, focus-leaves-menu, pointer-outside]
+        escape_focus: account-trigger
       sign_out:
         trigger: explicit-menu-action
         session: clear-before-navigation
