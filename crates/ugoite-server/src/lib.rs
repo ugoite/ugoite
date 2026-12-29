@@ -13528,17 +13528,29 @@ mod canonical_entry_query_tests {
     async fn member_list_returns_role_actions_and_marks_current_principal() -> anyhow::Result<()> {
         let state = AppState::new_for_tests("memory://server-member-role-actions")?;
         let owner = Uuid::from_u128(0x2976000);
+        let account_id = Uuid::from_u128(0x2976001);
         let space_id = state
             .service
             .create_space_for_principal("member-role-actions", owner, "Members")
             .await?
             .to_string();
         let space_uid = state.service.space_uid(&space_id).await?;
+        state
+            .identity
+            .seed_test_recovery_accounts(&[(account_id, space_uid, owner)])
+            .await?;
+        let mut identity =
+            super::authentication_regression_tests::content_identity(owner, space_uid);
+        identity.account_id = account_id;
+        identity.request_identity.subject = AuthenticatedSubject::HumanAccount { account_id };
+        identity.request_identity.actor = Actor::Human { account_id };
+        identity.token_principal_id = None;
+        identity.token_actor_principal_id = None;
+        identity.token_space_uid = None;
+        identity.token_actions = None;
         let route = Router::new()
             .route("/spaces/{space_id}/members", get(list_members))
-            .layer(Extension(
-                super::authentication_regression_tests::content_identity(owner, space_uid),
-            ))
+            .layer(Extension(identity))
             .with_state(state);
 
         let response = route
