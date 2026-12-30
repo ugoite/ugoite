@@ -1372,6 +1372,21 @@ fn openapi_documents_the_form_extra_attributes_policy() {
 }
 
 #[test]
+fn openapi_documents_create_only_form_upserts() {
+    let snapshot = ugoite_server::openapi_snapshot();
+    let parameters = snapshot["paths"]["/spaces/{space_id}/forms"]["post"]["parameters"]
+        .as_array()
+        .expect("Form upsert parameters");
+    let create_only = parameters
+        .iter()
+        .find(|parameter| parameter["name"] == "create_only")
+        .expect("create_only query parameter");
+    assert_eq!(create_only["in"], "query");
+    assert_eq!(create_only["required"], false);
+    assert_eq!(create_only["schema"]["type"], "boolean");
+}
+
+#[test]
 fn issue_2038_openapi_uses_head_owned_pins_for_immutable_knowledge_reads() {
     let snapshot = ugoite_server::openapi_snapshot();
     assert!(snapshot["paths"]["/spaces/{space_id}/pins/diff"].is_object());

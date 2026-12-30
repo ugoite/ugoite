@@ -399,7 +399,7 @@ export default function SpaceToolsRoute() {
     if (currentForms.some((form) => form.name === payload.name)) {
       throw new Error(t("tool.list.formNameConflict"));
     }
-    const created = await formApi.save(requestedSpaceId, payload);
+    const created = await formApi.create(requestedSpaceId, payload);
     if (requestedSpaceId !== spaceId()) return;
     setShowToolFormDialog(false);
     navigate(

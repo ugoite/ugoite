@@ -830,7 +830,13 @@ pub fn prepare_request(
                 required_string(operation, args, "space_id")?,
                 "forms".into(),
             ],
-            vec![],
+            {
+                let mut query = Vec::new();
+                if optional_bool(operation, args, "create_only")? == Some(true) {
+                    query.push(("create_only".into(), "true".into()));
+                }
+                query
+            },
         ),
 
         "entry.list" => {
@@ -1792,6 +1798,21 @@ fn optional_u64(
                 format!("argument `{key}` must be a non-negative integer when provided"),
             )
         }),
+    }
+}
+
+fn optional_bool(
+    operation: &str,
+    args: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<bool>, ApiProtocolError> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(value)) => Ok(Some(*value)),
+        _ => Err(ApiProtocolError::invalid_arguments(
+            operation,
+            format!("argument `{key}` must be a boolean when provided"),
+        )),
     }
 }
 
@@ -3008,6 +3029,34 @@ mod tests {
         );
         let decoded: Value = serde_json::from_str(&decoded).unwrap();
         assert_eq!(decoded["value"]["name"], "Meeting Notes");
+    }
+
+    #[test]
+    fn form_upsert_supports_an_additive_create_only_query() {
+        let body = json!({"name": "Tools"});
+        let create_only = prepare_request(
+            "form.upsert",
+            &json!({"space_id": "demo", "create_only": true}),
+            Some(&body),
+        )
+        .expect("create-only Form request");
+        assert_eq!(create_only.path, "/spaces/demo/forms?create_only=true");
+
+        let normal = prepare_request(
+            "form.upsert",
+            &json!({"space_id": "demo", "create_only": false}),
+            Some(&body),
+        )
+        .expect("normal Form upsert request");
+        assert_eq!(normal.path, "/spaces/demo/forms");
+
+        let invalid = prepare_request(
+            "form.upsert",
+            &json!({"space_id": "demo", "create_only": "true"}),
+            Some(&body),
+        )
+        .expect_err("create_only must be a boolean");
+        assert_eq!(invalid.kind, "invalid_arguments");
     }
 
     #[test]

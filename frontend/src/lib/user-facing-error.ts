@@ -10,6 +10,7 @@ const CODE_KEYS: Record<string, TranslationKey> = {
   SPACE_ALREADY_EXISTS: "errors.code.spaceAlreadyExists",
   SPACE_NOT_FOUND: "errors.code.spaceNotFound",
   FORM_NOT_FOUND: "errors.code.formNotFound",
+  FORM_ALREADY_EXISTS: "errors.code.formAlreadyExists",
   ENTRY_NOT_FOUND: "errors.code.entryNotFound",
   REVISION_NOT_FOUND: "errors.code.revisionNotFound",
   REVISION_CONFLICT: "errors.code.revisionConflict",
@@ -130,6 +131,16 @@ export const formatUserFacingError = (
           error.mutationOutcome === "receipt_invalid")
       ? error.mutationOutcome
       : null);
+  if (
+    apiError?.code === "FORM_ALREADY_EXISTS" &&
+    mutationOutcome === "rejected"
+  ) {
+    const summary = t(CODE_KEYS.FORM_ALREADY_EXISTS);
+    const detail = apiDetails(apiError);
+    return detail && detail !== summary
+      ? t("errors.withDetail", { summary, detail })
+      : summary;
+  }
   if (mutationOutcome) {
     const key: TranslationKey = mutationOutcome === "rejected"
       ? "errors.mutationRejected"

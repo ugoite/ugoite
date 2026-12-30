@@ -5233,6 +5233,16 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/SpaceId"
+          },
+          {
+            "name": "create_only",
+            "in": "query",
+            "required": false,
+            "description": "When true, reject the request if a Form with this name already exists instead of updating it.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {

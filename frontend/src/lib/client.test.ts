@@ -596,7 +596,7 @@ describe("formApi", () => {
   });
 
   it("creates and gets a form", async () => {
-    await formApi.save("form-ws", {
+    await formApi.create("form-ws", {
       name: "Meeting",
       version: 1,
       template: "# Meeting\n\n## Date\n",
