@@ -64,6 +64,7 @@ const allowedComponentTypes = new Set([
   "history",
   "shared-sql-workspace",
   "primary-action",
+  "expressive-hero",
 ]);
 
 const allowedSharedComponentTypes = new Set([
