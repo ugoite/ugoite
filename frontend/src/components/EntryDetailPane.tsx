@@ -238,6 +238,9 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   const [lastLoadedEntryId, setLastLoadedEntryId] = createSignal<string | null>(
     null,
   );
+  const [lastLoadedFormName, setLastLoadedFormName] = createSignal<
+    string | null
+  >(null);
   const [lastLoadedResourceRevisionId, setLastLoadedResourceRevisionId] =
     createSignal<string | null>(null);
   const [entryError, setEntryError] = createSignal<string | null>(null);
@@ -418,9 +421,9 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     isAuthoringSession() || Boolean(props.entryId?.());
   const hasUnsavedEditorWork = () =>
     isAuthoringSession()
-      ? draftSession.hasDirtyWork()
+      ? draftSession.hasDirtyWork() || tagInput().length > 0
       : Boolean(props.entryId?.()) &&
-        (isDirty() || Boolean(pendingToolPublish()));
+        (isDirty() || Boolean(pendingToolPublish()) || tagInput().length > 0);
   const draftEntry = createMemo<Entry | null>(() => {
     const created = createdEntry();
     if (created) {
@@ -737,10 +740,11 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     return {
       fields: draftFields(),
       tags: draftTags(),
+      pendingTag: tagInput(),
       assetFields: Object.fromEntries(
         Object.entries(draftFields()).filter(([name]) => name.startsWith("__")),
       ),
-      dirty: isDirty() && hasUserEdited(),
+      dirty: (isDirty() && hasUserEdited()) || tagInput().length > 0,
     };
   };
 
@@ -906,8 +910,12 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
       fields: loadedEntry.fields ?? {},
     };
     const tags = saved?.tags ?? loadedEntry.tags ?? [];
-    setTagInput("");
+    if (
+      loadedEntry.id !== lastLoadedEntryId() ||
+      loadedEntry.form !== lastLoadedFormName()
+    ) setTagInput(saved?.pendingTag ?? "");
     setLastLoadedEntryId(entryId);
+    setLastLoadedFormName(loadedEntry.form ?? null);
     setLastLoadedResourceRevisionId(revisionId);
     setCurrentRevisionId(
       createdEntry()?.revision_id ?? (isCreateMode() ? null : revisionId),
@@ -957,8 +965,19 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
     queueMicrotask(() => tagInputRef?.focus());
   };
 
+  let tagListRef: HTMLDivElement | undefined;
   const removeTag = (index: number) => {
     handleTagsChange(draftTags().filter((_, tagIndex) => tagIndex !== index));
+    queueMicrotask(() => {
+      const nextIndex = Math.min(index, draftTags().length - 1);
+      if (nextIndex >= 0) {
+        tagListRef?.querySelectorAll<HTMLButtonElement>(
+          ".ui-entry-tag__remove",
+        )[nextIndex]?.focus();
+      } else {
+        tagInputRef?.focus();
+      }
+    });
   };
 
   const assetFieldState = (fieldName: string, multiple: boolean) => {
@@ -1512,11 +1531,14 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         // saved chip. The create flow announces through the same toast.
         flashSaveNotice(t("entryDetail.saved"));
       }
-      if (!unchanged && context.create) {
+      if (
+        context.create &&
+        (!unchanged || tagInput().length > 0)
+      ) {
         // Bind the durable identity without replacing the active draft. The
         // next save is an optimistic update against this revision.
         setCreatedEntry(result);
-        setHasUserEdited(true);
+        setHasUserEdited(!unchanged);
         persistCreateDraft();
       }
       if (!context.create && createdEntry() && unchanged) {
@@ -1525,7 +1547,9 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
         navigateAfterConfirmedCreate(result);
       }
       props.onAfterSave?.();
-      if (context.create && unchanged) {
+      if (
+        context.create && unchanged && tagInput().length === 0
+      ) {
         setDraftSessionFinished(true);
         clearCreateDraft();
         // The route transition is part of the confirmed create. Release the
@@ -2187,7 +2211,11 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                       <UiIcon name="entry" />
                       <h2 id="entry-tags-heading">{t("entryDetail.tags")}</h2>
                     </div>
-                    <div class="ui-entry-tags__items" role="list">
+                    <div
+                      ref={(element) => tagListRef = element}
+                      class="ui-entry-tags__items"
+                      role="list"
+                    >
                       <Index each={draftTags()}>
                         {(tag, index) => (
                           <span class="ui-entry-tag" role="listitem">
@@ -2216,8 +2244,10 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
                         value={tagInput()}
                         disabled={isSaving()}
                         placeholder={t("entryDetail.newTag")}
-                        onInput={(event) =>
-                          setTagInput(event.currentTarget.value)}
+                        onInput={(event) => {
+                          setTagInput(event.currentTarget.value);
+                          persistCreateDraft();
+                        }}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" && !event.isComposing) {
                             event.preventDefault();

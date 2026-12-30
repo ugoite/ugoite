@@ -40,6 +40,8 @@ component:
     validation:
       - normalize-and-reject-unsafe-paths
       - reject-case-folded-duplicate-paths
+      - reject-duplicate-effective-paths-after-runtime-root-mapping
+      - reject-file-count-over-256-before-reading-folder-file-bytes
       - validate-work-config-and-entrypoint
       - verify-oci-digests-and-package-closure
     failure: preserve-current-work-and-show-localized-error

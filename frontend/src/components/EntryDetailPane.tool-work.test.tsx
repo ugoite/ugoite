@@ -324,6 +324,16 @@ describe("Entry Detail Tool Work binding", () => {
       .toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Remove existing" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Remove release" }))
+        .toHaveFocus()
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove release" }));
+    await waitFor(() => expect(input).toHaveFocus());
+
+    fireEvent.input(input, { target: { value: "release" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.input(input, { target: { value: "later" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -332,6 +342,46 @@ describe("Entry Detail Tool Work binding", () => {
     expect(mocks.publishToolPackage.mock.calls[0][0].tags).toEqual([
       "release",
     ]);
+    expect(input).toHaveValue("later");
+  });
+
+  it("keeps a pending tag in the New Entry editor after the initial Save", async () => {
+    const context = bind();
+    const onCreated = vi.fn();
+    mocks.create.mockResolvedValue({
+      id: "entry-created",
+      revision_id: "revision-created",
+      form: "Tool",
+      fields: { Bundle: `sha256:${"b".repeat(64)}`, Name: "After" },
+      tags: [],
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    });
+    render(() => (
+      <SpaceShellContext.Provider value={context.value}>
+        <EntryDetailPane
+          spaceId={() => "space-1"}
+          createForm={() => toolForm}
+          forms={() => [toolForm]}
+          onCreated={onCreated}
+          onDeleted={vi.fn()}
+        />
+      </SpaceShellContext.Provider>
+    ));
+
+    const tagInput = await screen.findByRole("textbox", { name: "New tag" });
+    fireEvent.input(tagInput, { target: { value: "later" } });
+    fireEvent.input(screen.getByRole("textbox", { name: "Name" }), {
+      target: { value: "After" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(mocks.publishToolPackage).toHaveBeenCalledTimes(1)
+    );
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(tagInput).toHaveValue("later");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("applies a file proposal as dirty Work and publishes it through normal Save", async () => {

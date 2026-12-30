@@ -139,6 +139,8 @@ components:
         remove: icon-only-with-accessible-name
         save: shared-entry-save
         semantics: preserve-tag-strings-and-order
+        pending-input: survives-shared-save-and-form-scoped-route-memory
+        remove-focus: next-tag-remove-control-or-add-input
       tool_work:
         component: ToolPackageField
         heading: Tool Work
@@ -162,6 +164,7 @@ components:
         save: one-entry-save-publishes-package-and-commits-one-change
         dirty_state: shared-with-entry-fields-and-tags
         raw_digest: hidden-from-normal-field-rendering
+        add-files: visible-button-opens-non-tabbable-file-input-and-reclaims-focus-after-selection-or-cancel
         file_editor_layout: two-column-at-container-width-30rem-or-more
 responsive:
   desktop: tool-entry-uses-equal-two-column-workspace; other-forms-remain-single-column
