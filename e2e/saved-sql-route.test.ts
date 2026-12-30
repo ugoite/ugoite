@@ -774,7 +774,7 @@ test.describe("Saved SQL route", () => {
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
       waitUntil: "domcontentloaded",
     });
-    const editor = await waitForNewSqlEditor(page);
+    await waitForNewSqlEditor(page);
     const form = page.getByRole("group", { name: "SQL", exact: true })
       .getByRole("button", { name: "Form", exact: true });
     for (const width of [320, 375, 390]) {
