@@ -23,6 +23,7 @@ export type UiIconName =
   | "refresh"
   | "save"
   | "info"
+  | "warning"
   | "trash"
   | "edit"
   | "preview"
@@ -189,6 +190,12 @@ const paths: Record<UiIconName, () => JSX.Element> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v6M12 7h.01" />
+    </>
+  ),
+  warning: () => (
+    <>
+      <path d="m12 3 9.1 16H2.9L12 3z" />
+      <path d="M12 9v4M12 16h.01" />
     </>
   ),
   trash: () => (

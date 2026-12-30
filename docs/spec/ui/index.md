@@ -15,9 +15,9 @@ Mitase `POL-UI-012` and `POL-UI-013`. Route and component contracts describe
 information ownership and interaction behavior; they do not add feature-owned
 palette or typography variants.
 
-Shared action targets are at least 48px, text-entry controls are 56px with
-12px corners, search fields are high-surface 48px pills, and authentication
-actions are 56px. Page-specific layout must preserve these shared target sizes.
+Shared action targets are at least 48px, text-entry controls are 56px with 12px
+corners, search fields are high-surface 48px pills, and authentication actions
+are 56px. Page-specific layout must preserve these shared target sizes.
 
 The global `/spaces` list and create surface, including the boundary between
 user-chosen slugs and internal Space UIDs, is specified in
@@ -57,10 +57,12 @@ identifier disclosure are described in `components/account-security.yaml`; the
 `components/entry-browser.yaml`. Row Reference selected and candidate labels and
 their stable-ID boundary are described in
 `components/row-reference-select.yaml`. Tool launch and host-owned rendering are
-described in `components/tool-dialog.yaml`. The invitation Join surface is
-described in `components/invitation-join.yaml`; page files live under `pages/`.
-The persistent shell owns visible section context on Space-scoped routes: pages
-must not restate the active section identity. Pages own nested object or task
+described in `components/tool-dialog.yaml`. Tool Work editing, responsive
+layout, collision handling, and entrypoint recovery are described in
+`components/tool-package-field.yaml`. The invitation Join surface is described
+in `components/invitation-join.yaml`; page files live under `pages/`. The
+persistent shell owns visible section context on Space-scoped routes: pages must
+not restate the active section identity. Pages own nested object or task
 identity. The mobile bottom bar changes the navigation mechanism without
 changing context ownership. The unauthenticated root route offers a single Login
 action, specified in `components/public-landing.yaml`; `/login` owns

@@ -409,10 +409,18 @@ export function EntryDetailPane(props: EntryDetailPaneProps) {
   const isCreateMode = createMemo(() =>
     !createdEntry() && Boolean(props.createForm?.())
   );
+  const hasValidToolPackageEntrypoint = () => {
+    const entrypoint = toolPackageEntrypoint();
+    return entrypoint.startsWith("runtime/") &&
+      entrypoint.toLowerCase().endsWith(".html") &&
+      toolPackageFiles().has(entrypoint);
+  };
   // Save is strong only when there is dirty work and nothing blocks it;
   // a clean editor shows a weak disabled tool instead of a saved chip.
   const saveReady = () =>
-    (isDirty() || Boolean(pendingToolPublish())) && !isSaving();
+    (isDirty() || Boolean(pendingToolPublish())) && !isSaving() &&
+    (!toolPackageWorkDirty() || hasValidToolPackageEntrypoint() ||
+      Boolean(pendingToolPublish()));
   const isAuthoringSession = createMemo(() =>
     !draftSessionFinished() &&
     (Boolean(props.createForm?.()) || Boolean(createdEntry()))

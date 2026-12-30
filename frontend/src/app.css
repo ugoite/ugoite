@@ -2492,9 +2492,9 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 48px;
   margin-top: 8px;
-  padding: 0 12px;
+  padding: 0 16px;
   border-radius: var(--ui-shape-full);
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
@@ -2823,8 +2823,10 @@ textarea {
 .tool-package-field {
   min-width: 0;
   container-type: inline-size;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-shape-small);
+  overflow: clip;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--ui-shape-large);
+  background: var(--md-sys-color-surface-container-lowest);
 }
 
 .tool-package-field__header,
@@ -2843,7 +2845,8 @@ textarea {
   position: relative;
   flex-wrap: wrap;
   justify-content: space-between;
-  border-bottom: 1px solid var(--ui-border);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
 }
 .tool-package-field__header .ui-button {
   min-height: var(--ui-control-height);
@@ -2925,7 +2928,7 @@ textarea {
 
 .tool-package-field__files {
   padding: 0.375rem;
-  border-right: 1px solid var(--ui-border);
+  border-right: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .tool-package-field__file {
@@ -2933,14 +2936,31 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  padding: 0.375rem;
+  min-height: 48px;
+  padding: 0.375rem 0.5rem;
   overflow-wrap: anywhere;
   text-align: left;
-  border-radius: var(--ui-shape-extra-small);
+  border: 1px solid transparent;
+  border-radius: var(--ui-shape-medium);
+  color: var(--md-sys-color-on-surface-variant);
+  background: transparent;
+  cursor: pointer;
+}
+
+.tool-package-field__file:hover {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.tool-package-field__file:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
 .tool-package-field__file[aria-current="true"] {
-  background: var(--ui-surface-raised);
+  border-color: var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .tool-package-field__editor {
@@ -2958,9 +2978,86 @@ textarea {
   min-height: 9rem;
   resize: vertical;
   border: 0;
-  border-top: 1px solid var(--ui-border);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tool-package-field__collision {
+  display: grid;
+  gap: 8px;
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-warning);
+  border-radius: var(--ui-shape-expressive);
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+}
+
+.tool-package-field__collision-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--ui-type-body);
+  font-weight: var(--ui-font-weight-medium);
+}
+
+.tool-package-field__collision-copy .icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.tool-package-field__collision ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 28px;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--ui-type-caption);
+}
+
+.tool-package-field__collision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tool-package-field__entrypoint-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-warning-container);
+  background: var(--md-sys-color-warning-container);
+  font-size: var(--ui-type-body);
+}
+
+.tool-package-field__entrypoint-missing .icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.tool-package-field__path-error {
+  margin: 0 12px 8px;
+  color: var(--md-sys-color-error);
+  font-size: var(--ui-type-caption);
+}
+
+.tool-package-field__binary {
+  margin: 12px;
+  padding: 12px;
+  border-radius: var(--ui-shape-medium);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--ui-type-body);
+  overflow-wrap: anywhere;
 }
 
 @container (max-width: 30rem) {
@@ -2973,7 +3070,7 @@ textarea {
     gap: 0.25rem;
     overflow-x: auto;
     border-right: 0;
-    border-bottom: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
   }
 
   .tool-package-field__file {
