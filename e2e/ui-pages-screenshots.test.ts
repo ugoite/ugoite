@@ -479,7 +479,39 @@ test.describe("UI page screenshot export @screenshot", () => {
         }
       }
 
-      await page.emulateMedia({ colorScheme: "light" });
+      await page.emulateMedia({
+        colorScheme: "light",
+        reducedMotion: "reduce",
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/spaces/${spaceId}/dashboard`, {
+        waitUntil: "domcontentloaded",
+      });
+      const reducedMotionAction = page.locator(
+        ".dashboardHeroActions .ui-button-primary",
+      );
+      await expect(reducedMotionAction).toBeVisible();
+      await reducedMotionAction.hover();
+      await expect.poll(() =>
+        reducedMotionAction.evaluate((element) =>
+          getComputedStyle(element).transform
+        )
+      ).toBe("none");
+      await fs.mkdir(path.join(screenshotDir, "reduced-motion"), {
+        recursive: true,
+      });
+      await page.screenshot({
+        path: path.join(
+          screenshotDir,
+          "reduced-motion",
+          "dashboard-action-hover.png",
+        ),
+        fullPage: false,
+      });
+      await page.emulateMedia({
+        colorScheme: "light",
+        reducedMotion: "no-preference",
+      });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/spaces/${spaceId}/dashboard`, {
         waitUntil: "domcontentloaded",

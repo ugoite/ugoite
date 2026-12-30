@@ -130,10 +130,16 @@ describe("Material Design 3 system", () => {
       /\.btn,\s*\.ui-button\s*\{[^}]*transform var\(--ui-motion-medium\) var\(--ui-motion-easing-spring\)/s,
     );
     expect(css).toMatch(
+      /\.navItem\s*\{[^}]*transform var\(--ui-motion-medium\) var\(--ui-motion-easing-spring\)/s,
+    );
+    expect(css).toMatch(
       /\.btn:hover,\s*\.ui-button:hover\s*\{[^}]*transform:\s*translateY\(-1px\)/s,
     );
     expect(css).toContain(
       ".btn:hover,\n  .ui-button:hover {\n    transform: none;\n  }",
+    );
+    expect(css).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.navItem:hover\s*\{\s*transform:\s*none;/,
     );
     expect(css).toContain("@keyframes ui-expressive-enter");
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
