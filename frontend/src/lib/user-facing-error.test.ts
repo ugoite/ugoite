@@ -21,6 +21,19 @@ describe("formatUserFacingError", () => {
     expect(message).toContain("Space not found: demo");
   });
 
+  it("localizes a create-only Form name conflict", () => {
+    setLocale("ja");
+    const error = new UgoiteApiError({
+      kind: "api",
+      code: "FORM_ALREADY_EXISTS",
+      operation: "form.upsert",
+      message: "Form already exists: Tools",
+    });
+
+    expect(formatUserFacingError(error, "settings.unknownError"))
+      .toContain("同じ名前のフォームがすでに存在します。");
+  });
+
   it.each([
     [
       "SQL_AGGREGATE_OVERFLOW",

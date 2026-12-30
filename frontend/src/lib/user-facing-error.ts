@@ -10,6 +10,7 @@ const CODE_KEYS: Record<string, TranslationKey> = {
   SPACE_ALREADY_EXISTS: "errors.code.spaceAlreadyExists",
   SPACE_NOT_FOUND: "errors.code.spaceNotFound",
   FORM_NOT_FOUND: "errors.code.formNotFound",
+  FORM_ALREADY_EXISTS: "errors.code.formAlreadyExists",
   ENTRY_NOT_FOUND: "errors.code.entryNotFound",
   REVISION_NOT_FOUND: "errors.code.revisionNotFound",
   REVISION_CONFLICT: "errors.code.revisionConflict",

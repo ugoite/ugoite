@@ -30,4 +30,15 @@ export const formApi = {
       payload,
     );
   },
+
+  async create(
+    spaceId: string,
+    payload: FormCreatePayload,
+  ): Promise<FormCreatePayload> {
+    return await protocolFetch<FormCreatePayload>(
+      "form.upsert",
+      { space_id: spaceId, create_only: true },
+      payload,
+    );
+  },
 };

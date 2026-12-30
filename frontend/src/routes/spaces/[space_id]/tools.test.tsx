@@ -438,7 +438,7 @@ describe("/spaces/:space_id/tools", () => {
       allow_extra_attributes: "deny",
     };
     vi.spyOn(formApi, "list").mockResolvedValue([ordinaryForm]);
-    const save = vi.spyOn(formApi, "save").mockImplementation(
+    const create = vi.spyOn(formApi, "create").mockImplementation(
       async (_requestedSpaceId, payload) => payload,
     );
     render(() => <SpaceToolsRoute />);
@@ -460,8 +460,8 @@ describe("/spaces/:space_id/tools", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
 
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(save).toHaveBeenCalledWith(
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create).toHaveBeenCalledWith(
       "space-one",
       expect.objectContaining({
         name: "Tools_2",
@@ -494,7 +494,7 @@ describe("/spaces/:space_id/tools", () => {
     vi.spyOn(formApi, "list")
       .mockResolvedValueOnce([ordinary("Initial")])
       .mockResolvedValueOnce([ordinary("Initial"), ordinary("Taken")]);
-    const save = vi.spyOn(formApi, "save");
+    const create = vi.spyOn(formApi, "create");
     render(() => <SpaceToolsRoute />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Create Tool Form" }),
@@ -508,7 +508,41 @@ describe("/spaces/:space_id/tools", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Create New Form" }))
       .toBeInTheDocument();
-    expect(save).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the first-run dialog open when a create-only save detects a race", async () => {
+    const ordinary: Form = {
+      id: "ordinary",
+      name: "Ordinary",
+      version: 1,
+      template: "# Ordinary\n",
+      fields: {},
+      allow_extra_attributes: "deny",
+    };
+    vi.spyOn(formApi, "list").mockResolvedValue([ordinary]);
+    const create = vi.spyOn(formApi, "create").mockRejectedValue(
+      new Error("Form already exists: Taken"),
+    );
+    render(() => <SpaceToolsRoute />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create Tool Form" }),
+    );
+    await screen.findByRole("dialog", { name: "Create New Form" });
+    fireEvent.input(screen.getByLabelText("Name", { exact: true }), {
+      target: { value: "Taken" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Form" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Create New Form" }))
+      .toBeInTheDocument();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith(
+      "space-one",
+      expect.objectContaining({ name: "Taken", tool_package_profile: 1 }),
+    );
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -645,7 +679,7 @@ describe("/spaces/:space_id/tools", () => {
     vi.spyOn(formApi, "list")
       .mockResolvedValueOnce([ordinary])
       .mockRejectedValueOnce(new Error("offline"));
-    const save = vi.spyOn(formApi, "save");
+    const create = vi.spyOn(formApi, "create");
     render(() => <SpaceToolsRoute />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Create Tool Form" }),
@@ -659,7 +693,7 @@ describe("/spaces/:space_id/tools", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Create New Form" }))
       .toBeInTheDocument();
-    expect(save).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -667,7 +701,7 @@ describe("/spaces/:space_id/tools", () => {
     vi.spyOn(formApi, "list").mockResolvedValue([
       { ...toolForm("Ordinary", "ordinary"), tool_package_profile: undefined },
     ]);
-    const save = vi.spyOn(formApi, "save");
+    const create = vi.spyOn(formApi, "create");
     render(() => <SpaceToolsRoute />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Create Tool Form" }),
@@ -676,7 +710,7 @@ describe("/spaces/:space_id/tools", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(save).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 

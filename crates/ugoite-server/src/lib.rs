@@ -7239,6 +7239,7 @@ async fn with_authorized_form_upsert<T, F, Fut>(
     space_id: &str,
     identity: &RequestIdentityContext,
     form_name: &str,
+    create_only: bool,
     operation: F,
 ) -> ApiResult<T>
 where
@@ -7262,7 +7263,9 @@ where
     let existing = forms
         .into_iter()
         .any(|form| form.get("name").and_then(Value::as_str) == Some(form_name));
-    let action = if existing {
+    let action = if create_only {
+        Action::Create
+    } else if existing {
         Action::Update
     } else {
         Action::Create
@@ -7277,7 +7280,7 @@ where
             "access token does not grant the required action",
         ))
     } else {
-        let resource = existing.then(|| ResourceRef {
+        let resource = (existing && !create_only).then(|| ResourceRef {
             kind: ResourceKind::Form,
             id: form_name.to_string(),
             parent: None,
@@ -7303,6 +7306,16 @@ where
     if let Err(error) = authorization_result {
         let _ = lease.release().await;
         return Err(error);
+    }
+    if create_only && existing {
+        let _ = lease.release().await;
+        return Err(ApiError::from_core(
+            AppError::conflict(
+                ErrorCode::FormAlreadyExists,
+                format!("Form already exists: {form_name}"),
+            )
+            .into(),
+        ));
     }
     // Bind pre-Catalog authorization state to the Head before the fenced
     // Form publication, like every other protected mutation prelude. Without
@@ -11647,6 +11660,7 @@ async fn upsert_form(
     State(state): State<AppState>,
     Extension(identity): Extension<RequestIdentityContext>,
     Path(space_id): Path<String>,
+    Query(query): Query<FormUpsertQuery>,
     Json(payload): Json<Value>,
 ) -> ApiResult<(StatusCode, HeaderMap, Json<Value>)> {
     let form_name = payload.get("name").and_then(Value::as_str).ok_or_else(|| {
@@ -11661,14 +11675,20 @@ async fn upsert_form(
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
     let payload_for_write = payload.clone();
-    let outcome =
-        with_authorized_form_upsert(&state, &space_id, &identity, form_name, |_| async move {
+    let outcome = with_authorized_form_upsert(
+        &state,
+        &space_id,
+        &identity,
+        form_name,
+        query.create_only,
+        |_| async move {
             service
                 .upsert_form_result(&space_id_for_write, &payload_for_write)
                 .await
                 .map_err(ApiError::from_core)
-        })
-        .await?;
+        },
+    )
+    .await?;
     let mut headers = HeaderMap::new();
     headers.insert(
         FORM_ID_HEADER,
@@ -11692,6 +11712,12 @@ async fn upsert_form(
         );
     }
     Ok((StatusCode::CREATED, headers, Json(payload)))
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct FormUpsertQuery {
+    create_only: bool,
 }
 
 fn validate_normal_read_limit(limit: usize, operation: &str) -> ApiResult<()> {
@@ -18576,6 +18602,78 @@ mod authentication_regression_tests {
         let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
         assert_eq!(serde_json::from_slice::<Value>(&body)?, payload);
         assert_eq!(state.service.list_changes(&space_id).await?, changes);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn form_create_only_rejects_a_concurrent_same_name_upsert() -> anyhow::Result<()> {
+        let state = AppState::new_for_tests("memory://server-form-create-only")?;
+        let principal_id = Uuid::from_u128(19102);
+        let space_id = state
+            .service
+            .create_space_for_principal("form-create-only", principal_id, "Create-only test")
+            .await?
+            .to_string();
+        let space_uid = state.service.space_uid(&space_id).await?;
+        let route = Router::new()
+            .route("/spaces/{space_id}/forms", post(upsert_form))
+            .layer(Extension(content_identity(principal_id, space_uid)))
+            .with_state(state.clone());
+        let first = json!({
+            "name": "ConcurrentTool",
+            "fields": {"First": {"type": "string", "required": true}}
+        });
+        let second = json!({
+            "name": "ConcurrentTool",
+            "fields": {"Second": {"type": "string", "required": true}}
+        });
+        let make_request = |payload: &Value| {
+            Request::post(format!("/spaces/{space_id}/forms?create_only=true"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(payload.to_string()))
+                .expect("create-only Form request")
+        };
+        let changes_before = state.service.list_changes(&space_id).await?;
+        let (first_response, second_response) = tokio::join!(
+            route.clone().oneshot(make_request(&first)),
+            route.oneshot(make_request(&second)),
+        );
+        let first_response = first_response.expect("first Form response");
+        let second_response = second_response.expect("second Form response");
+        let statuses = [first_response.status(), second_response.status()];
+        assert_eq!(
+            statuses
+                .iter()
+                .filter(|status| **status == StatusCode::CREATED)
+                .count(),
+            1
+        );
+        assert_eq!(
+            statuses
+                .iter()
+                .filter(|status| **status == StatusCode::CONFLICT)
+                .count(),
+            1
+        );
+
+        let conflict_response = if first_response.status() == StatusCode::CONFLICT {
+            first_response
+        } else {
+            second_response
+        };
+        let conflict_body = axum::body::to_bytes(conflict_response.into_body(), usize::MAX).await?;
+        let conflict_body: Value = serde_json::from_slice(&conflict_body)?;
+        assert_eq!(conflict_body["code"], "FORM_ALREADY_EXISTS");
+
+        let stored = state.service.get_form(&space_id, "ConcurrentTool").await?;
+        let has_first = stored["fields"].get("First").is_some();
+        let has_second = stored["fields"].get("Second").is_some();
+        assert_ne!(has_first, has_second);
+        let changes_after = state.service.list_changes(&space_id).await?;
+        assert_eq!(
+            changes_after.as_array().unwrap().len(),
+            changes_before.as_array().unwrap().len() + 1
+        );
         Ok(())
     }
 
