@@ -139,6 +139,8 @@ components:
         remove: icon-only-with-accessible-name
         save: shared-entry-save
         semantics: preserve-tag-strings-and-order
+        pending-input: survives-shared-save-and-form-scoped-route-memory
+        remove-focus: next-tag-remove-control-or-add-input
       tool_work:
         component: ToolPackageField
         heading: Tool Work

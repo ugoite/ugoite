@@ -5,6 +5,8 @@ import type { StructuredEntryFields } from "~/lib/types";
 export interface CreateEntryDraftState {
   fields: StructuredEntryFields;
   tags: string[];
+  /** Text still in the add-tag control, separate from committed tags. */
+  pendingTag?: string;
   /** Values used by provisional asset fields, including uploaded references. */
   assetFields: StructuredEntryFields;
   dirty: boolean;

@@ -19,6 +19,7 @@ import {
   inspectToolPackageImport,
   readToolPackageZip,
   TOOL_PACKAGE_IMPORT_MAX_BYTES,
+  TOOL_PACKAGE_IMPORT_MAX_FILES,
 } from "~/lib/tool-package-import";
 import { parseToolPackageDocument } from "~/lib/tool-runtime/markup";
 import type { ToolPackageRuntimeInput } from "~/components/ToolDialog";
@@ -130,6 +131,9 @@ export function ToolDraftPickerDialog(props: ToolDraftPickerDialogProps) {
           new Uint8Array(await selected[0].arrayBuffer()),
         );
       } else {
+        if (selected.length > TOOL_PACKAGE_IMPORT_MAX_FILES) {
+          throw new TypeError("Package import has too many files");
+        }
         if (
           selected.reduce((total, file) => total + file.size, 0) >
             TOOL_PACKAGE_IMPORT_MAX_BYTES

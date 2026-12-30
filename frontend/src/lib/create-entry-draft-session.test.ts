@@ -7,6 +7,7 @@ import {
 const state: CreateEntryDraftState = {
   fields: { Notes: "draft", "__asset:Notes": { asset_id: "asset-1" } },
   tags: ["work"],
+  pendingTag: "later",
   assetFields: { Notes: { asset_id: "asset-1" } },
   dirty: true,
 };

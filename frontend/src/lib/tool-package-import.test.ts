@@ -106,6 +106,17 @@ describe("Tool Package Work imports", () => {
     ])).rejects.toThrow(/duplicate paths/);
   });
 
+  it("rejects duplicate paths after root files map under runtime", async () => {
+    await expect(resolveToolPackageImport([
+      file("index.html", "root"),
+      file("runtime/index.html", "runtime"),
+    ])).rejects.toThrow(/duplicate paths/);
+    await expect(resolveToolPackageImport([
+      file("index.html", "root"),
+      file("runtime/INDEX.html", "runtime"),
+    ])).rejects.toThrow(/duplicate paths/);
+  });
+
   it("strips one folder wrapper and selects the canonical runtime entrypoint", async () => {
     const imported = await resolveToolPackageImport([
       file("project/runtime/index.html", "<main />"),

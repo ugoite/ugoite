@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
 import * as toolPackageApi from "~/lib/tool-package";
+import { TOOL_PACKAGE_IMPORT_MAX_FILES } from "~/lib/tool-package-import";
 import { ToolDraftPickerDialog } from "./ToolDraftPickerDialog";
 
 const setFiles = (input: HTMLInputElement, files: File[]) => {
@@ -111,6 +112,35 @@ describe("ToolDraftPickerDialog", () => {
       .toBeInstanceOf(Uint8Array);
     expect(screen.getByRole("dialog", { name: "Try draft" }))
       .toBeInTheDocument();
+  });
+
+  it("rejects an oversized folder before reading any file bytes", async () => {
+    const arrayBufferReads = Array.from(
+      { length: TOOL_PACKAGE_IMPORT_MAX_FILES + 1 },
+      () => vi.fn(async () => new ArrayBuffer(0)),
+    );
+    const selected = arrayBufferReads.map((arrayBuffer, index) => {
+      const file = new File([""], `file-${index}.txt`);
+      Object.defineProperty(file, "webkitRelativePath", {
+        value: `bundle/file-${index}.txt`,
+      });
+      Object.defineProperty(file, "arrayBuffer", { value: arrayBuffer });
+      return file;
+    });
+    render(() => (
+      <ToolDraftPickerDialog
+        open={true}
+        onClose={vi.fn()}
+        onPreview={vi.fn()}
+      />
+    ));
+
+    setFiles(screen.getByLabelText("Folder") as HTMLInputElement, selected);
+
+    expect(await screen.findByRole("alert"))
+      .toHaveTextContent("Package import could not be read");
+    expect(arrayBufferReads.every((read) => read.mock.calls.length === 0))
+      .toBe(true);
   });
 
   it("lets the user search and choose between ambiguous entrypoints", async () => {

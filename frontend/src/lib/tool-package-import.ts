@@ -3,7 +3,7 @@ import { toolPackagePathForEntrypoint } from "~/lib/tool-package";
 import type { ToolPackageConfigV1 } from "~/lib/tool-package";
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
-const MAX_FILES = 256;
+export const TOOL_PACKAGE_IMPORT_MAX_FILES = 256;
 const MAX_CONFIG_BYTES = 16 * 1024;
 export const TOOL_PACKAGE_IMPORT_MAX_BYTES = 32 * 1024 * 1024;
 const WORK_CONFIG_FILE = "tool-package.json";
@@ -75,7 +75,9 @@ const stripCommonDirectory = (files: Map<string, Uint8Array>) => {
 };
 
 const checkUniquePaths = (files: Map<string, Uint8Array>) => {
-  if (files.size > MAX_FILES) return fail("Package import has too many files");
+  if (files.size > TOOL_PACKAGE_IMPORT_MAX_FILES) {
+    return fail("Package import has too many files");
+  }
   let total = 0;
   const folded = new Set<string>();
   for (const [path, bytes] of files) {
@@ -237,12 +239,18 @@ export const inspectToolPackageImport = async (
   files.delete(WORK_CONFIG_FILE);
   checkUniquePaths(files);
   const runtimeFiles = new Map<string, Uint8Array>();
+  const runtimePathKeys = new Set<string>();
   for (const [path, bytes] of files) {
-    if (path.startsWith("source/") || path.startsWith("runtime/")) {
-      runtimeFiles.set(path, bytes);
-    } else {
-      runtimeFiles.set(`runtime/${path}`, bytes);
+    const runtimePath = path.startsWith("source/") ||
+        path.startsWith("runtime/")
+      ? path
+      : `runtime/${path}`;
+    const key = runtimePath.toLocaleLowerCase("en-US");
+    if (runtimePathKeys.has(key)) {
+      return fail("Package import has duplicate paths");
     }
+    runtimePathKeys.add(key);
+    runtimeFiles.set(runtimePath, bytes);
   }
   const hasSource = [...runtimeFiles.keys()].some((path) =>
     path.startsWith("source/")
@@ -370,7 +378,7 @@ export const readToolPackageZip = async (
   if (
     u16(view, eocd + 4) !== 0 || u16(view, eocd + 6) !== 0 ||
     u16(view, eocd + 8) !== u16(view, eocd + 10) ||
-    u16(view, eocd + 10) > MAX_FILES ||
+    u16(view, eocd + 10) > TOOL_PACKAGE_IMPORT_MAX_FILES ||
     eocd + 22 + u16(view, eocd + 20) !== archive.byteLength
   ) return fail("ZIP archive layout is unsupported");
   const count = u16(view, eocd + 10);

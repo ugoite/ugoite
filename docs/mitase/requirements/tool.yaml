@@ -92,7 +92,7 @@ requirements:
         - spec:FEAT-TOOL-001#target.cli-tool
         - spec:FEAT-TOOL-001#target.space-portability
       standalone-draft-import-and-preview:
-        statement: The Tools route can import an unpersisted HTML file, folder, ZIP archive, or OCI Image Layout, validate its Package Work before replacing the current draft, resolve ambiguous HTML entrypoints explicitly, and preview a frozen local copy without Package reads, run access, Knowledge API access, or publication.
+        statement: The Tools route can import an unpersisted HTML file, folder, ZIP archive, or OCI Image Layout; reject over-limit folder file counts before reading bytes; reject duplicate effective paths after runtime-root mapping; validate Package Work before replacing the current draft; resolve ambiguous HTML entrypoints explicitly; and preview a frozen local copy without Package reads, run access, Knowledge API access, or publication.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default
