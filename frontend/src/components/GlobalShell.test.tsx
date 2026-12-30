@@ -113,6 +113,25 @@ describe("GlobalShell account menu", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("wraps ArrowUp from the first item and Home returns from the last", async () => {
+    render(() => (
+      <GlobalShell>
+        <p>Content</p>
+      </GlobalShell>
+    ));
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Account" }), {
+      key: "ArrowDown",
+    });
+    const items = screen.getAllByRole("menuitem");
+    await waitFor(() => expect(items[0]).toHaveFocus());
+
+    fireEvent.keyDown(items[0], { key: "ArrowUp" });
+    expect(items[2]).toHaveFocus();
+    fireEvent.keyDown(items[2], { key: "Home" });
+    expect(items[0]).toHaveFocus();
+  });
+
   it("closes the menu when pointer focus moves outside the account control", async () => {
     render(() => (
       <GlobalShell>

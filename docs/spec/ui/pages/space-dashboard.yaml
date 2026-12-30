@@ -1,19 +1,67 @@
 version: "0.2"
-updated: "2026-12-27"
+updated: "2026-12-30"
 page:
   id: space-dashboard
   title: Space Dashboard
   route: /spaces/{space_id}/dashboard
   implementation: implemented
   visible_heading: screen-reader-only
+  tests:
+    - frontend/src/routes/spaces/[space_id]/dashboard.test.tsx
+    - e2e/space-dashboard-responsive.test.ts
 components:
   shared:
     - id: space-shell
       type: persistent-workspace-navigation
       reference: ../components/space-shell.yaml
   body:
+    - id: space-hero
+      type: expressive-hero
+      title:
+        source: matching-space-uid-name
+        trim: true
+        fallback: common.space
+        never_display: [space_uid, slug, stale-space-name]
+      actions: [create-entry, open-tools]
+      artwork:
+        component: PublicBrandArt
+        decorative: true
+        visible_at_viewport_width: 900px-and-up
+      responsive:
+        desktop:
+          minimum_height: 196px
+          inset: 32px
+          artwork: 288px-by-132px
+          mark: 56px-by-80px
+        compact_desktop:
+          viewport: 900px-to-1199px
+          minimum_height: 152px
+          inset: 24px
+          artwork: 208px-by-95px
+          mark: 40px-by-58px
+        narrow:
+          viewport: below-900px
+          artwork: hidden
+          inset: 24px
+        phone:
+          viewport: below-600px
+          inset: 16px
+        compact_phone:
+          viewport: below-360px
+          inset: 12px-horizontal-16px-vertical
     - id: quick-actions
       type: primary-action
+      order: [create-entry, open-tools]
+      minimum_target_height: 48px
+      mobile:
+        viewport: below-600px
+        layout: primary-flex-tools-intrinsic
+        gap: 8px
+        label_wrap: never
+      compact_phone:
+        viewport: below-360px
+        first-form-state:
+          tools: icon-only-with-accessible-name
       items:
         - id: create-entry
           type: button
@@ -37,6 +85,7 @@ components:
     - id: recent-entries
       type: list
       when: at-least-one-recent-entry-exists
+      semantic_element: unordered-list
       count:
         maximum: 5
       source: entry.query
@@ -50,4 +99,12 @@ components:
       visible_identifier: none
       route_identity: entry-id
       duplicate_label_policy: retain-distinct-entry-identities
+      layout:
+        full_width_links: true
+        minimum_row_height: 72px
+        gap: 4px
+        shape: grouped-expressive-outer-24px-inner-8px
+        content_columns: [40px, flexible, 20px]
+        content_gap: 12px
+        text: [preview-16px-24px-medium, form-name-14px-20px-regular]
       load_state: [loading, error-with-retry]

@@ -1,12 +1,15 @@
 import { A, useNavigate, useParams } from "@solidjs/router";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { PublicBrandArt } from "~/components/PublicBrandArt";
 import { CreateFormDialog } from "~/components/create-dialogs";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { useSpaceShellContext } from "~/components/space-shell-context";
 import { UiIcon } from "~/components/UiIcon";
 import { getDocsiteHref } from "~/lib/docsite-links";
 import { t } from "~/lib/i18n";
 import { createResource } from "~/lib/recoverable-resource";
 import { filterCreatableEntryForms } from "~/lib/metadata-forms";
+import { spaceUid } from "~/lib/space-list";
 import { entryApi, formApi } from "~/lib/ugoite-client";
 import type { EntryQueryResult } from "~/lib/entry-query";
 import type { FormCreatePayload } from "~/lib/types";
@@ -27,7 +30,14 @@ const browserWalkthroughUrl = getDocsiteHref(
 export default function SpaceDashboardRoute() {
   const params = useParams<{ space_id: string }>();
   const navigate = useNavigate();
+  const spaceShell = useSpaceShellContext();
   const spaceId = () => params.space_id;
+  const spaceName = createMemo(() => {
+    const match = (spaceShell?.spaces?.() ?? []).find((space) =>
+      spaceUid(space) === spaceId()
+    );
+    return match?.name?.trim() || t("common.space");
+  });
   const [showFormDialog, setShowFormDialog] = createSignal(false);
   const [forms, { refetch: refetchForms }] = createResource(
     spaceId,
@@ -97,107 +107,151 @@ export default function SpaceDashboardRoute() {
   return (
     <>
       <h1 class="ui-sr-only">{t("dashboard.home")}</h1>
-      <div class="homehead justify-end">
-        <A class="btn" href={spaceToolsPath(spaceId())}>
-          <UiIcon name="tool" />
-          {t("tool.list.title")}
-        </A>
-        <Show
-          when={formReadiness() === "empty"}
-          fallback={
-            <button
-              class="btn primary"
-              type="button"
-              disabled={!formsAvailable()}
-              onClick={startNewEntry}
+      <div class="dashboardPage">
+        <section class="dashboardHero" aria-labelledby="dashboard-space-name">
+          <div class="dashboardHeroContent">
+            <h2 id="dashboard-space-name" class="dashboardHeroName">
+              {spaceName()}
+            </h2>
+            <div
+              class="dashboardHeroActions"
+              classList={{
+                "dashboardHeroActions--first-form":
+                  formReadiness() === "empty",
+              }}
             >
-              <UiIcon name="plus" /> {t("dashboard.newEntry")}
+              <Show
+                when={formReadiness() === "empty"}
+                fallback={
+                  <button
+                    class="ui-button ui-button-primary dashboardHeroAction"
+                    type="button"
+                    disabled={!formsAvailable()}
+                    onClick={startNewEntry}
+                  >
+                    <UiIcon name="plus" />
+                    <span class="dashboardHeroActionLabel">
+                      {t("dashboard.newEntry")}
+                    </span>
+                  </button>
+                }
+              >
+                <button
+                  class="ui-button ui-button-primary dashboardHeroAction"
+                  type="button"
+                  onClick={() => setShowFormDialog(true)}
+                >
+                  <UiIcon name="plus" />
+                  <span class="dashboardHeroActionLabel">
+                    {t("dashboard.section.createEntry.createFirstForm")}
+                  </span>
+                </button>
+              </Show>
+              <A
+                class="ui-button dashboardHeroAction dashboardToolsAction"
+                href={spaceToolsPath(spaceId())}
+                aria-label={t("tool.list.title")}
+                title={t("tool.list.title")}
+              >
+                <UiIcon name="tool" />
+                <span class="dashboardHeroActionLabel dashboardToolsLabel">
+                  {t("tool.list.title")}
+                </span>
+              </A>
+            </div>
+          </div>
+          <PublicBrandArt />
+        </section>
+
+        <Show when={forms.error}>
+          <section class="surface emptyState" role="alert">
+            <p>{t("dashboard.formsLoadFailed")}</p>
+            <button
+              class="btn"
+              type="button"
+              onClick={() => void refetchForms()}
+            >
+              {t("dashboard.retry")}
             </button>
-          }
-        >
-          <button
-            class="btn primary"
-            type="button"
-            onClick={() => setShowFormDialog(true)}
+          </section>
+        </Show>
+
+        <Show when={homeLoadingState()}>
+          <section
+            class={formReadiness() === "loading"
+              ? "surface emptyState"
+              : "section"}
+            aria-live="polite"
+            aria-busy="true"
           >
-            <UiIcon name="plus" />
-            {t("dashboard.section.createEntry.createFirstForm")}
-          </button>
+            <LocalBusyIndicator
+              label={homeLoadingState() === "forms"
+                ? t("dashboard.section.createEntry.loading")
+                : t("dashboard.entriesLoading")}
+            />
+          </section>
+        </Show>
+        <Show when={recentState() === "failed"}>
+          <section class="surface emptyState" role="alert">
+            <p>{t("dashboard.entriesLoadFailed")}</p>
+            <button
+              class="btn"
+              type="button"
+              onClick={() => void refetchEntries()}
+            >
+              {t("dashboard.retry")}
+            </button>
+          </section>
+        </Show>
+        <Show when={recentState() === "ready" && recentEntries().length > 0}>
+          <section
+            class="dashboardRecent"
+            aria-labelledby="dashboard-recent-heading"
+          >
+            <h2 id="dashboard-recent-heading" class="dashboardRecentHeading">
+              {t("dashboard.recent")}
+            </h2>
+            <ul class="dashboardRecentList">
+              <For each={recentEntries()}>
+                {(entry) => (
+                  <li>
+                    <A
+                      class="dashboardRecentLink"
+                      href={spaceEntryPath(spaceId(), entry.id)}
+                    >
+                      <span class="dashboardRecentIcon">
+                        <UiIcon name="entry" />
+                      </span>
+                      <span class="dashboardRecentCopy">
+                        <span class="dashboardRecentTitle">
+                          {entryLabel(entry)}
+                        </span>
+                        <span class="dashboardRecentMeta">
+                          {entryFormLabel(entry)}
+                        </span>
+                      </span>
+                      <UiIcon
+                        class="dashboardRecentChevron"
+                        name="chevron-right"
+                      />
+                    </A>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </section>
+        </Show>
+        <Show when={isFreshSpace()}>
+          <a
+            class="dashboardWalkthrough ui-muted text-sm hover:underline"
+            href={browserWalkthroughUrl}
+            target="_blank"
+            rel="noopener"
+          >
+            {t("dashboard.walkthrough")}
+          </a>
         </Show>
       </div>
-
-      <Show when={forms.error}>
-        <section class="surface emptyState" role="alert">
-          <p>{t("dashboard.formsLoadFailed")}</p>
-          <button class="btn" type="button" onClick={() => void refetchForms()}>
-            {t("dashboard.retry")}
-          </button>
-        </section>
-      </Show>
-
-      <Show when={homeLoadingState()}>
-        <section
-          class={formReadiness() === "loading"
-            ? "surface emptyState"
-            : "section"}
-          aria-live="polite"
-          aria-busy="true"
-        >
-          <LocalBusyIndicator
-            label={homeLoadingState() === "forms"
-              ? t("dashboard.section.createEntry.loading")
-              : t("dashboard.entriesLoading")}
-          />
-        </section>
-      </Show>
-      <Show when={recentState() === "failed"}>
-        <section class="surface emptyState" role="alert">
-          <p>{t("dashboard.entriesLoadFailed")}</p>
-          <button
-            class="btn"
-            type="button"
-            onClick={() => void refetchEntries()}
-          >
-            {t("dashboard.retry")}
-          </button>
-        </section>
-      </Show>
-      <Show when={recentState() === "ready" && recentEntries().length > 0}>
-        <section class="section">
-          <div class="sectionHead">
-            <h2>{t("dashboard.recent")}</h2>
-          </div>
-          <div class="rowStack">
-            <For each={recentEntries()}>
-              {(entry) => (
-                <A
-                  class="rowBtn"
-                  href={spaceEntryPath(spaceId(), entry.id)}
-                >
-                  <span class="glyph">
-                    <UiIcon name="entry" />
-                  </span>
-                  <span>
-                    <span class="rowTitle">{entryLabel(entry)}</span>
-                    <span class="rowMeta">{entryFormLabel(entry)}</span>
-                  </span>
-                  <span>›</span>
-                </A>
-              )}
-            </For>
-          </div>
-        </section>
-      </Show>
-      <Show when={isFreshSpace()}>
-        <a
-          class="ui-muted text-sm hover:underline"
-          href={browserWalkthroughUrl}
-          target="_blank"
-          rel="noopener"
-        >
-          {t("dashboard.walkthrough")}
-        </a>
-      </Show>
 
       <CreateFormDialog
         open={showFormDialog()}

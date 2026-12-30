@@ -249,6 +249,7 @@ export function SpaceShell(props: SpaceShellProps) {
       value={{
         bindToolWork,
         openKonase: () => setKonaseOpen(true),
+        spaces: spaceStore.spaces,
       }}
     >
       <main class="app workspaceApp">

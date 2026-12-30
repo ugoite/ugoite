@@ -14,12 +14,18 @@ import type { Form } from "~/lib/types";
 import SpaceDashboardRoute from "./dashboard";
 
 const navigate = vi.fn();
+const spaceShellState = vi.hoisted(() => ({
+  spaces: [] as Array<{ space_uid: string; name?: string; slug?: string }>,
+}));
 vi.mock("@solidjs/router", () => ({
   useNavigate: () => navigate,
   useParams: () => ({ space_id: "default" }),
   A: (props: { href: string; class?: string; children: JSX.Element }) => (
     <a href={props.href} class={props.class}>{props.children}</a>
   ),
+}));
+vi.mock("~/components/space-shell-context", () => ({
+  useSpaceShellContext: () => ({ spaces: () => spaceShellState.spaces }),
 }));
 vi.mock(
   "~/components/create-dialogs",
@@ -46,6 +52,7 @@ describe("v5 space Home", () => {
   const emptyPage = { rows: [], has_more: false };
   beforeEach(() => {
     navigate.mockReset();
+    spaceShellState.spaces = [];
     setLocale("en");
     vi.mocked(entryApi.query).mockResolvedValue(emptyPage);
     vi.mocked(formApi.list).mockResolvedValue([]);
@@ -73,6 +80,45 @@ describe("v5 space Home", () => {
       "href",
       "/spaces/default/tools",
     );
+    expect(
+      screen.getByRole("button", { name: "Entry" }).compareDocumentPosition(
+        screen.getByRole("link", { name: "Tools" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+  it("shows the matching human Space name and ignores a stale slug match", async () => {
+    spaceShellState.spaces = [
+      { space_uid: "other-space", name: "Stale Name", slug: "default" },
+      {
+        space_uid: "default",
+        name: "  Field Work for Community Archive  ",
+        slug: "cached-space-slug",
+      },
+    ];
+    render(() => <SpaceDashboardRoute />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Field Work for Community Archive",
+        level: 2,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("default")).not.toBeInTheDocument();
+    expect(screen.queryByText("cached-space-slug")).not.toBeInTheDocument();
+  });
+  it("uses the localized Space fallback instead of an ID, slug, or stale name", async () => {
+    spaceShellState.spaces = [{
+      space_uid: "different-uid",
+      name: "Stale Name",
+      slug: "default",
+    }];
+    render(() => <SpaceDashboardRoute />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Space", level: 2 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("default")).not.toBeInTheDocument();
+    expect(screen.queryByText("different-uid")).not.toBeInTheDocument();
   });
   it("shows the latest query results without dropping distinct Entries", async () => {
     vi.mocked(formApi.list).mockResolvedValue([{
@@ -139,6 +185,7 @@ describe("v5 space Home", () => {
     const recent = within(recentSection!);
     const recentLinks = recent.getAllByRole("link");
     expect(recentLinks).toHaveLength(5);
+    expect(recent.getAllByRole("listitem")).toHaveLength(5);
     expect(recentLinks.map((link) => link.getAttribute("href"))).toEqual([
       "/spaces/default/entries/entry-a",
       "/spaces/default/entries/entry-b",

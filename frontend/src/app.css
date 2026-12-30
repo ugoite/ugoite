@@ -3324,6 +3324,298 @@ a.tool {
   margin-bottom: 18px;
 }
 
+.dashboardPage > .emptyState {
+  margin-top: 24px;
+}
+
+.dashboardHero {
+  min-height: 196px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 32px;
+  border: 0;
+  border-radius: var(--ui-shape-expressive-hero);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  box-shadow: none;
+}
+
+.dashboardHeroContent {
+  min-width: 0;
+}
+
+.dashboardHeroName {
+  min-height: var(--ui-line-display);
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-type-display);
+  font-weight: var(--ui-font-weight-medium);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: var(--ui-line-display);
+}
+
+.dashboardHeroActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dashboardHeroAction {
+  min-width: 48px;
+  min-height: 48px;
+  gap: 4px;
+  padding: 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.dashboardHeroAction svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.dashboardToolsAction {
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+}
+
+.dashboardHero .publicBrandArt {
+  width: 288px;
+  height: 132px;
+  background: transparent;
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.dashboardHero .publicBrandArtGraphic {
+  width: 288px;
+  height: 132px;
+}
+
+.dashboardHero .publicBrandMark {
+  width: 56px;
+  height: 80px;
+}
+
+.dashboardRecent {
+  margin-top: 32px;
+}
+
+.dashboardRecentHeading {
+  margin: 0 0 12px;
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--ui-type-title-large);
+  font-weight: var(--ui-font-weight-medium);
+  letter-spacing: var(--ui-letter-spacing-normal);
+  line-height: var(--ui-line-title-large);
+}
+
+.dashboardRecentList {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboardRecentLink {
+  width: 100%;
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--ui-shape-brand-inner);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+  transition: background-color var(--ui-motion-fast)
+    var(--ui-motion-easing-standard);
+}
+
+.dashboardRecentLink:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%,
+    var(--md-sys-color-surface-container-low));
+}
+
+.dashboardRecentLink:active {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%,
+    var(--md-sys-color-surface-container-low));
+}
+
+.dashboardRecentLink:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.dashboardRecentList li:first-child .dashboardRecentLink {
+  border-radius: var(--ui-shape-large) var(--ui-shape-large)
+    var(--ui-shape-brand-inner) var(--ui-shape-brand-inner);
+}
+
+.dashboardRecentList li:last-child .dashboardRecentLink {
+  border-radius: var(--ui-shape-brand-inner) var(--ui-shape-brand-inner)
+    var(--ui-shape-large) var(--ui-shape-large);
+}
+
+.dashboardRecentList li:only-child .dashboardRecentLink {
+  border-radius: var(--ui-shape-large);
+}
+
+.dashboardRecentIcon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--ui-shape-small);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.dashboardRecentIcon svg,
+.dashboardRecentChevron {
+  width: 20px;
+  height: 20px;
+}
+
+.dashboardRecentCopy {
+  min-width: 0;
+}
+
+.dashboardRecentTitle,
+.dashboardRecentMeta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboardRecentTitle {
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--ui-type-content);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-line-content);
+}
+
+.dashboardRecentMeta {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--ui-type-body);
+  font-weight: var(--ui-font-weight-regular);
+  line-height: var(--ui-line-body);
+}
+
+.dashboardRecentChevron {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.dashboardWalkthrough {
+  display: inline-flex;
+  margin-top: 24px;
+}
+
+@media (min-width: 900px) {
+  .dashboardHero {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .dashboardHero {
+    min-height: 152px;
+    gap: 16px;
+    padding: 24px;
+    border-radius: var(--ui-shape-expressive);
+  }
+
+  .dashboardHeroName {
+    min-height: var(--ui-line-title);
+    font-size: var(--ui-type-title);
+    line-height: var(--ui-line-title);
+  }
+
+  .dashboardHero .publicBrandArt {
+    width: 208px;
+    height: 95px;
+  }
+
+  .dashboardHero .publicBrandArtGraphic {
+    width: 208px;
+    height: 95px;
+  }
+
+  .dashboardHero .publicBrandMark {
+    width: 40px;
+    height: 58px;
+  }
+}
+
+@media (max-width: 899px) {
+  .dashboardHero {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px;
+    border-radius: var(--ui-shape-expressive);
+  }
+
+  .dashboardHero .publicBrandArt {
+    display: none;
+  }
+
+  .dashboardHeroName {
+    min-height: var(--ui-line-title);
+    font-size: var(--ui-type-title);
+    line-height: var(--ui-line-title);
+  }
+
+  .dashboardRecent {
+    margin-top: 24px;
+  }
+}
+
+@media (max-width: 599px) {
+  .dashboardHero {
+    padding: 16px;
+  }
+
+  .dashboardHeroActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    margin-top: 12px;
+  }
+
+  .dashboardHeroAction {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+
+  .dashboardRecentLink {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 359px) {
+  .dashboardHero {
+    padding: 16px 12px;
+  }
+
+  .dashboardHeroActions--first-form .dashboardToolsAction {
+    width: 48px;
+    min-width: 48px;
+    padding: 0;
+  }
+
+  .dashboardHeroActions--first-form .dashboardToolsLabel {
+    display: none;
+  }
+}
+
 /* PR4 spaces table: only the wrapper scrolls horizontally so the page
    never overflows at 390px. */
 
