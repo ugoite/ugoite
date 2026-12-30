@@ -49,6 +49,11 @@ components:
         compact_phone:
           viewport: below-360px
           inset: 12px-horizontal-16px-vertical
+          long_name:
+            full_text: visible
+            wrapping: no-horizontal-overflow
+            maximum_lines: 3
+            actions: below-title-without-overlap
     - id: quick-actions
       type: primary-action
       order: [create-entry, open-tools]

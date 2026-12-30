@@ -231,14 +231,34 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
       }
 
       if (viewport.width < 600) {
-        const nameHeight = await page.locator(".dashboardHeroName").evaluate(
-          (element) => element.getBoundingClientRect().height,
-        );
+        const nameGeometry = await page.locator(".dashboardHeroName")
+          .evaluate((element) => {
+            const name = element as HTMLElement;
+            const box = name.getBoundingClientRect();
+            const actions = document.querySelector<HTMLElement>(
+              ".dashboardHeroActions",
+            )?.getBoundingClientRect();
+            return {
+              text: name.textContent?.trim(),
+              height: box.height,
+              clientWidth: name.clientWidth,
+              scrollWidth: name.scrollWidth,
+              bottom: box.bottom,
+              actionsTop: actions?.top ?? 0,
+            };
+          });
+        expect(nameGeometry.text, `${viewport.width}px full Space name`)
+          .toBe(spaceName);
+        expect(nameGeometry.scrollWidth, `${viewport.width}px name overflow`)
+          .toBeLessThanOrEqual(nameGeometry.clientWidth);
         expect(
-          nameHeight,
-          `${viewport.width}px Space name uses at most two lines`,
-        )
-          .toBeLessThanOrEqual(72);
+          nameGeometry.height,
+          `${viewport.width}px Space name wraps without clipping`,
+        ).toBeLessThanOrEqual(viewport.width === 320 ? 108 : 72);
+        expect(
+          nameGeometry.actionsTop,
+          `${viewport.width}px actions follow the Space name`,
+        ).toBeGreaterThanOrEqual(nameGeometry.bottom);
       }
 
       const recentRows = await page.locator(".dashboardRecentLink")
