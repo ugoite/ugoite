@@ -97,6 +97,7 @@ components:
       query:
         sort: updated_at-descending
         projection: preview
+        limit: 5
       selection: full-row-activate
       label: query-preview-or-Entry
       secondary: current-form-name
