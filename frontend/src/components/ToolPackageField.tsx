@@ -38,6 +38,8 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
   const [renamePath, setRenamePath] = createSignal("");
   const [error, setError] = createSignal<string>();
   let importMenuRef: HTMLDetailsElement | undefined;
+  let addFilesButtonRef: HTMLButtonElement | undefined;
+  let addFilesInputRef: HTMLInputElement | undefined;
   const paths = createMemo(() => [...props.files.keys()].sort());
   const selectedFile = createMemo(() => {
     const requested = selectedPath();
@@ -94,6 +96,7 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
       setError(t("toolPackage.invalidPath"));
     } finally {
       input.value = "";
+      addFilesButtonRef?.focus();
     }
   };
 
@@ -244,17 +247,27 @@ export function ToolPackageField(props: ToolPackageFieldProps) {
             </div>
           </details>
         </div>
-        <label class="ui-button ui-button-secondary ui-button-sm">
+        <button
+          ref={(element) => addFilesButtonRef = element}
+          type="button"
+          class="ui-button ui-button-secondary ui-button-sm"
+          disabled={props.disabled}
+          onClick={() => addFilesInputRef?.click()}
+        >
           <UiIcon name="plus" />
           <span>{t("toolPackage.addFiles")}</span>
-          <input
-            type="file"
-            multiple
-            disabled={props.disabled}
-            aria-label={t("toolPackage.addFiles")}
-            onChange={(event) => void addFiles(event.currentTarget)}
-          />
-        </label>
+        </button>
+        <input
+          ref={(element) => addFilesInputRef = element}
+          class="ui-sr-only"
+          type="file"
+          multiple
+          disabled={props.disabled}
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={(event) => void addFiles(event.currentTarget)}
+          onCancel={() => addFilesButtonRef?.focus()}
+        />
       </header>
       <div class="tool-package-field__body">
         <nav

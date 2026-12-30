@@ -81,7 +81,7 @@ requirements:
         - spec:FEAT-TOOL-001#target.package-runtime
         - spec:FEAT-TOOL-001#target.runtime-boundary
       ordinary-entry-authoring-and-portability:
-        statement: Frontend Work and CLI publish/open/export use normal Entry Form, fields, tags, history, receipts, and exact parent revisions; a Save publishes files and ordinary values in one revision, Preview has no write authority, and complete Space backup and deep verification include all retained package closures.
+        statement: Frontend Work and CLI publish/open/export use normal Entry Form, fields, tags, history, receipts, and exact parent revisions; a Save publishes files and ordinary values in one revision, Preview has no write authority, package file picking stays reachable through one keyboard-visible action with focus restored after selection or cancellation, and complete Space backup and deep verification include all retained package closures.
         governed_by:
         - POL-002#rule.default
         - POL-006#rule.default
