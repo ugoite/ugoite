@@ -74,8 +74,8 @@
     "npm:radix3@^1.1.2": "1.1.2",
     "npm:redent@4": "4.0.0",
     "npm:rettime@0.11.13": "0.11.13",
-    "npm:seroval-plugins@1.9.3": "1.9.3_seroval@1.9.10",
-    "npm:seroval@1.9.10": "1.9.10",
+    "npm:seroval-plugins@1.9.4": "1.9.4_seroval@1.9.11",
+    "npm:seroval@1.9.11": "1.9.11",
     "npm:sharp@0.35.6": "0.35.6",
     "npm:shiki@4.8.2": "4.8.2",
     "npm:solid-js@^1.9.10": "1.9.13",
@@ -3125,8 +3125,8 @@
         "error-stack-parser",
         "html-to-image",
         "radix3",
-        "seroval@1.9.10",
-        "seroval-plugins@1.9.3_seroval@1.9.10",
+        "seroval@1.9.11",
+        "seroval-plugins@1.9.4_seroval@1.9.11",
         "shiki@1.29.2",
         "source-map-js",
         "terracotta",
@@ -8087,17 +8087,17 @@
         "seroval@1.5.4"
       ]
     },
-    "seroval-plugins@1.9.3_seroval@1.9.10": {
-      "integrity": "sha512-zr3+HpbOASgyJNts3LSbLfTO0N7SHYrvy9CKar/XHV1ZcSarGZXy6BPXW9MN54gJImQxiDTQPU9sVIeZhiV+Bw==",
+    "seroval-plugins@1.9.4_seroval@1.9.11": {
+      "integrity": "sha512-+jArv9SjFOmQ8zs+43Hq4RJy4II6vp3y9/dgLOn6Ko2LxJZE5VBlDCL+CF/uQd+TOkckqLy+eXaIMuVRA6i3eA==",
       "dependencies": [
-        "seroval@1.9.10"
+        "seroval@1.9.11"
       ]
     },
     "seroval@1.5.4": {
       "integrity": "sha512-46uFvgrXTVxZcUorgSSRZ4y+ieqLLQRMlG4bnCZKW3qI6BZm7Rg4ntMW4p1mILEEBZWrFlcpp0AyIIlM6jD9iw=="
     },
-    "seroval@1.9.10": {
-      "integrity": "sha512-eyYig7R5TMxZ8d5Pw21kng130is/oZngSc83Rq4I4FILYS+LmHZG/aEQQ8wRdJuPvi3r7HfmOm8DxFFg8Ac4RQ=="
+    "seroval@1.9.11": {
+      "integrity": "sha512-SbDssz7shNyIpdgiXXoiJnnYhM20KZwtpcTmBHi0HeKfya/tZp7W37vKWZR8r6s+C9Poz8bf4jSkRFAuFZLMyQ=="
     },
     "serve-placeholder@2.0.2": {
       "integrity": "sha512-/TMG8SboeiQbZJWRlfTCqMs2DD3SZgWp0kDQePz9yUuCnDfDh/92gf7/PxGhzXTKBIPASIHxFcZndoNbp6QOLQ==",
@@ -9855,8 +9855,8 @@
           "npm:radix3@^1.1.2",
           "npm:redent@4",
           "npm:rettime@0.11.13",
-          "npm:seroval-plugins@1.9.3",
-          "npm:seroval@1.9.10",
+          "npm:seroval-plugins@1.9.4",
+          "npm:seroval@1.9.11",
           "npm:solid-js@^1.9.10",
           "npm:solid-refresh@~0.7.8",
           "npm:statuses@3",
