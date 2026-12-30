@@ -47,7 +47,9 @@ test.describe("Tool Work responsive editing", () => {
       ),
       { waitUntil: "domcontentloaded" },
     );
-    await expect(page.getByRole("heading", { name: formName })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New Entry" }))
+      .toBeVisible();
+    await expect(page.locator("#entry-form-selector")).toHaveValue(formName);
     await expect(page.getByRole("heading", { name: "Tool Work" }))
       .toBeVisible();
     await expect(page.getByRole("link", { name: "Go to Tool Work" }))
