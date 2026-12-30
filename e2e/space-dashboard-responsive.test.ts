@@ -263,7 +263,7 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
 
       await expect(page.getByRole("button", { name: "Entry", exact: true }))
         .toBeVisible();
-      await expect(page.getByRole("link", { name: "Tools" })).toBeVisible();
+      await expect(page.locator(".dashboardToolsAction")).toBeVisible();
       await expectActionGeometry(page, viewport.width, false);
 
       if (viewport.width === 1280) {
@@ -329,7 +329,7 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
         height: width === 390 ? 844 : width === 320 ? 740 : 800,
       });
       await expectActionGeometry(page, width, true);
-      await expect(page.getByRole("link", { name: "Tools" }))
+      await expect(page.locator(".dashboardToolsAction"))
         .toHaveAttribute("title", "Tools");
       await page.screenshot({
         path: path.join(screenshotDir, `dashboard-first-form-en-${width}.png`),
@@ -348,7 +348,7 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
         height: width === 390 ? 844 : width === 320 ? 740 : 800,
       });
       await expectActionGeometry(page, width, true);
-      await expect(page.getByRole("link", { name: "ツール" }))
+      await expect(page.locator(".dashboardToolsAction"))
         .toHaveAttribute("title", "ツール");
       await page.screenshot({
         path: path.join(screenshotDir, `dashboard-first-form-ja-${width}.png`),
