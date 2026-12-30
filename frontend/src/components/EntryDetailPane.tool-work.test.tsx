@@ -43,6 +43,10 @@ vi.mock("~/lib/entry-validation", () => ({
   validateEntryDraftViaWasm: mocks.validateEntryDraftViaWasm,
 }));
 
+vi.mock("~/lib/ugoite-client/protocol", () => ({
+  inspectToolPackageManifestV1: vi.fn(),
+}));
+
 vi.mock("~/lib/auth-api", () => ({
   authApi: { getSession: mocks.getSession },
 }));
@@ -565,6 +569,36 @@ describe("Entry Detail Tool Work binding", () => {
     expect(mocks.loadAuthorizedToolPackage).toHaveBeenCalledTimes(
       packageReadCount,
     );
+  });
+
+  it("keeps Tool Save and Preview blocked until an existing entrypoint is explicitly selected", async () => {
+    renderToolEntry(bind());
+    await screen.findByLabelText("runtime/index.html");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove file" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Entrypoint missing");
+    expect(screen.getByRole("button", { name: "Preview Tool Work" }))
+      .toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    const addInput = document.querySelector<HTMLInputElement>(
+      ".tool-package-field__header input.ui-sr-only",
+    )!;
+    fireEvent.change(addInput, {
+      target: { files: [new File(["<main>next</main>"], "next.html")] },
+    });
+    await screen.findByRole("button", { name: "runtime/next.html" });
+    expect(screen.getByRole("button", { name: "Preview Tool Work" }))
+      .toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use as entrypoint" }),
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Preview Tool Work" }))
+      .toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("detaches only the current binding when navigation unmounts the pane", async () => {

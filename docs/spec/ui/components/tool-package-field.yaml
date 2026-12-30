@@ -1,0 +1,42 @@
+version: "0.1"
+updated: "2026-12-30"
+component_group:
+  id: tool-package-field
+  title: Tool Work File Editor
+components:
+  - id: tool-package-field
+    type: entry-owned-file-work-editor
+    implementation: frontend/src/components/ToolPackageField.tsx
+    tests: frontend/src/components/ToolPackageField.test.tsx
+    authority: ordinary-entry-work-and-save
+    layout:
+      wide_container: file-list-and-editor-side-by-side
+      narrow_container: horizontally-scrollable-file-row-above-editor
+      breakpoint: 30rem-container-width
+      minimum_interactive_target: 48px
+    actions:
+      add:
+        path_normalization: slash-separated-runtime-or-source-path
+        collision: case-folded-normalized-path
+        collision_choice: explicit-replace-or-cancel-for-the-whole-selection
+        cancel: preserve-all-current-files-and-entrypoint
+      rename:
+        collision: inline-error-preserves-current-work-and-attempted-path
+        focus_after_error: package-file-path
+      import:
+        replacement: only-after-full-validation
+        unresolved_entrypoint: preserve-current-work
+    entrypoint:
+      eligible: existing-runtime-html-file
+      marker: play-icon-on-selected-file-row
+      removal_or_invalid_rename: visible-missing-state-without-promotion
+      recovery: explicit-select-on-an-existing-runtime-html-file
+      unavailable_preview: true
+      unavailable_save_for-invalid-dirty-work: true
+    selected_file:
+      binary: path-and-byte-size-without-textarea
+      rename_and_remove: available-when-selected
+    presentation:
+      colors_and_surfaces: shared-material-design-3-expressive-semantic-tokens
+      visible_text: labels-and-required-state-only
+      icon_only_actions: localized-accessible-names-and-visible-focus

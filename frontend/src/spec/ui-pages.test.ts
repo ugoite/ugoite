@@ -92,6 +92,7 @@ const allowedSharedComponentTypes = new Set([
   "tab-bar",
   "toolbar",
   "top-bar",
+  "entry-owned-file-work-editor",
   "typed-form-field",
   "utility-panel",
   "redirect-fallback",
