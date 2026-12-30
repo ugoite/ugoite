@@ -3368,8 +3368,8 @@ a.tool {
   min-height: 48px;
   gap: 4px;
   padding: 0 16px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--ui-type-body);
+  line-height: var(--ui-line-body);
   white-space: nowrap;
 }
 
