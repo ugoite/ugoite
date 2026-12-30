@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
@@ -78,8 +78,11 @@ async function expectActionGeometry(
     .toBeLessThanOrEqual(metrics.actionsClientWidth + 1);
   expect(metrics.primaryTop, `${width}px action alignment`)
     .toBeCloseTo(metrics.toolsTop, 0);
-  expect(metrics.primaryHeight, `${width}px primary target`).toBeGreaterThanOrEqual(48);
-  expect(metrics.toolsHeight, `${width}px Tools target`).toBeGreaterThanOrEqual(48);
+  expect(metrics.primaryHeight, `${width}px primary target`)
+    .toBeGreaterThanOrEqual(48);
+  expect(metrics.toolsHeight, `${width}px Tools target`).toBeGreaterThanOrEqual(
+    48,
+  );
   expect(metrics.primaryLeft, `${width}px primary left inset`)
     .toBeGreaterThanOrEqual(metrics.actionsLeft);
   expect(metrics.primaryRight, `${width}px primary right edge`)
@@ -115,13 +118,15 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
     spaceId = createdSpace.space_uid;
     await ensureDefaultForm(request, spaceId);
 
-    for (const preview of [
-      "Duplicate preview",
-      "Recent field note",
-      "Duplicate preview",
-      "Community archive planning",
-      "Workspace update",
-    ]) {
+    for (
+      const preview of [
+        "Duplicate preview",
+        "Recent field note",
+        "Duplicate preview",
+        "Community archive planning",
+        "Workspace update",
+      ]
+    ) {
       const entryResponse = await request.post(
         getBackendUrl(`/spaces/${spaceId}/entries`),
         { data: { form: "Entry", fields: { Body: preview } } },
@@ -155,9 +160,11 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
     await expect(page.getByRole("heading", { name: "Recent", level: 2 }))
       .toBeVisible();
     await expect(page.locator(".dashboardRecentList li")).toHaveCount(5);
-    await expect(page.locator(".dashboardRecentTitle").filter({
-      hasText: "Duplicate preview",
-    })).toHaveCount(2);
+    await expect(
+      page.locator(".dashboardRecentTitle").filter({
+        hasText: "Duplicate preview",
+      }),
+    ).toHaveCount(2);
     const recentTypography = await page.locator(".dashboardRecentLink")
       .first().evaluate((link) => {
         const title = link.querySelector<HTMLElement>(".dashboardRecentTitle");
@@ -194,8 +201,9 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
         expect(markBox?.height, `${viewport.width}px mark height`)
           .toBeCloseTo(viewport.artwork === 288 ? 80 : 58, 0);
         const heroColumns = await page.locator(".dashboardHero").evaluate(
-          (element) => getComputedStyle(element).gridTemplateColumns.split(" ")
-            .length,
+          (element) =>
+            getComputedStyle(element).gridTemplateColumns.split(" ")
+              .length,
         );
         expect(heroColumns, `${viewport.width}px hero columns`).toBe(2);
         const heroAlignment = await page.evaluate(() => {
@@ -215,8 +223,9 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
       } else {
         await expect(artwork).toBeHidden();
         const heroColumns = await page.locator(".dashboardHero").evaluate(
-          (element) => getComputedStyle(element).gridTemplateColumns.split(" ")
-            .length,
+          (element) =>
+            getComputedStyle(element).gridTemplateColumns.split(" ")
+              .length,
         );
         expect(heroColumns, `${viewport.width}px hero columns`).toBe(1);
       }
@@ -225,20 +234,26 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
         const nameHeight = await page.locator(".dashboardHeroName").evaluate(
           (element) => element.getBoundingClientRect().height,
         );
-        expect(nameHeight, `${viewport.width}px Space name uses at most two lines`)
+        expect(
+          nameHeight,
+          `${viewport.width}px Space name uses at most two lines`,
+        )
           .toBeLessThanOrEqual(72);
       }
 
       const recentRows = await page.locator(".dashboardRecentLink")
-        .evaluateAll((links) => links.map((link) => {
-          const linkBox = link.getBoundingClientRect();
-          const listBox = link.parentElement?.parentElement?.getBoundingClientRect();
-          return {
-            rowHeight: linkBox.height,
-            rowWidth: linkBox.width,
-            listWidth: listBox?.width ?? 0,
-          };
-        }));
+        .evaluateAll((links) =>
+          links.map((link) => {
+            const linkBox = link.getBoundingClientRect();
+            const listBox = link.parentElement?.parentElement
+              ?.getBoundingClientRect();
+            return {
+              rowHeight: linkBox.height,
+              rowWidth: linkBox.width,
+              listWidth: listBox?.width ?? 0,
+            };
+          })
+        );
       for (const row of recentRows) {
         expect(row.rowHeight, `${viewport.width}px recent row height`)
           .toBeGreaterThanOrEqual(72);
@@ -291,8 +306,14 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
     const formListPath = new RegExp(
       `/api/spaces/${spaceId}/forms(?:\\?.*)?$`,
     );
-    await page.route(formListPath, (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+    await page.route(
+      formListPath,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: "[]",
+        }),
     );
 
     await page.setViewportSize({ width: 390, height: 844 });

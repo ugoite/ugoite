@@ -116,8 +116,7 @@ export default function SpaceDashboardRoute() {
             <div
               class="dashboardHeroActions"
               classList={{
-                "dashboardHeroActions--first-form":
-                  formReadiness() === "empty",
+                "dashboardHeroActions--first-form": formReadiness() === "empty",
               }}
             >
               <Show
