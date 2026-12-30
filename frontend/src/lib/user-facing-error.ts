@@ -131,6 +131,16 @@ export const formatUserFacingError = (
           error.mutationOutcome === "receipt_invalid")
       ? error.mutationOutcome
       : null);
+  if (
+    apiError?.code === "FORM_ALREADY_EXISTS" &&
+    mutationOutcome === "rejected"
+  ) {
+    const summary = t(CODE_KEYS.FORM_ALREADY_EXISTS);
+    const detail = apiDetails(apiError);
+    return detail && detail !== summary
+      ? t("errors.withDetail", { summary, detail })
+      : summary;
+  }
   if (mutationOutcome) {
     const key: TranslationKey = mutationOutcome === "rejected"
       ? "errors.mutationRejected"

@@ -27,6 +27,7 @@ describe("formatUserFacingError", () => {
       kind: "api",
       code: "FORM_ALREADY_EXISTS",
       operation: "form.upsert",
+      status: 409,
       message: "Form already exists: Tools",
     });
 
