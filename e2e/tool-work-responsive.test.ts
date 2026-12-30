@@ -58,7 +58,6 @@ test.describe("Tool Work responsive editing", () => {
       .toBeEnabled();
 
     await fs.mkdir(screenshotDirectory, { recursive: true });
-    const workspace = page.locator(".ui-entry-workspace");
     const fields = page.locator(".ui-entry-main");
     const tags = page.locator(".ui-entry-tags");
     const work = page.locator("#entry-tool-work");
