@@ -53,6 +53,7 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
       "--ui-motion-long: 360ms;",
       "--ui-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);",
       "--ui-motion-easing-emphasized: linear(0, .22 13%, .68 32%, .94 52%, 1.016 72%, 1);",
+      "--ui-motion-easing-spring: linear(0, .14 8%, .48 22%, .84 40%, 1.035 60%, .99 78%, 1.004 92%, 1);",
       "--text-xs: var(--ui-type-caption);",
       "--text-sm: var(--ui-type-body);",
       "--text-base: var(--ui-type-content);",
@@ -175,6 +176,13 @@ Deno.test("REQ-UX-TYPE-001: shared typography uses expressive tokens", () => {
     stylesheet.includes("@media (prefers-reduced-motion: reduce)"),
     true,
     "expressive motion respects the reduced-motion preference",
+  );
+  assertEquals(
+    stylesheet.includes(
+      ".btn:hover,\n  .ui-button:hover {\n    transform: none;\n  }",
+    ),
+    true,
+    "spring button motion is removed when reduced motion is requested",
   );
   assertEquals(
     /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.localspinner\s*\{[^}]*animation:\s*none;/

@@ -146,6 +146,7 @@
   --ui-motion-long: 360ms;
   --ui-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --ui-motion-easing-emphasized: linear(0, .22 13%, .68 32%, .94 52%, 1.016 72%, 1);
+  --ui-motion-easing-spring: linear(0, .14 8%, .48 22%, .84 40%, 1.035 60%, .99 78%, 1.004 92%, 1);
   --ui-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --ui-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ui-shape-extra-small: 4px;
@@ -505,7 +506,7 @@ code {
     background-color var(--ui-motion-fast) var(--ui-motion-easing-standard),
     color var(--ui-motion-fast) var(--ui-motion-easing-standard),
     border-radius var(--ui-motion-medium) var(--ui-motion-easing-emphasized),
-    transform var(--ui-motion-fast) var(--ui-motion-easing-standard);
+    transform var(--ui-motion-medium) var(--ui-motion-easing-spring);
 }
 .navItem svg {
   color: currentColor;
@@ -876,7 +877,7 @@ code {
     border-color var(--ui-motion-fast) var(--ui-motion-easing-standard),
     color var(--ui-motion-fast) var(--ui-motion-easing-standard),
     box-shadow var(--ui-motion-fast) var(--ui-motion-easing-standard),
-    transform var(--ui-motion-fast) var(--ui-motion-easing-standard);
+    transform var(--ui-motion-medium) var(--ui-motion-easing-spring);
 }
 .ui-icon-button {
   width: var(--ui-control-height);
@@ -888,6 +889,11 @@ code {
   border-color: var(--md-sys-color-outline);
   background: color-mix(in srgb, var(--md-sys-color-primary) 8%,
     var(--md-sys-color-surface-container-lowest));
+  transform: translateY(-1px);
+}
+.btn:active:not(:disabled),
+.ui-button:active:not(:disabled) {
+  transform: translateY(0);
 }
 /* Visible keyboard focus for button chrome (POL-UI-007). */
 .btn:focus-visible,
@@ -2311,6 +2317,10 @@ textarea {
     transition-duration: 0.01ms !important;
   }
   .navItem:hover {
+    transform: none;
+  }
+  .btn:hover,
+  .ui-button:hover {
     transform: none;
   }
 }

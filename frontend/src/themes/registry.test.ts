@@ -123,6 +123,18 @@ describe("Material Design 3 system", () => {
     expect(css).toContain(
       "--ui-motion-easing-emphasized: linear(0, .22 13%, .68 32%, .94 52%, 1.016 72%, 1)",
     );
+    expect(css).toContain(
+      "--ui-motion-easing-spring: linear(0, .14 8%, .48 22%, .84 40%, 1.035 60%, .99 78%, 1.004 92%, 1)",
+    );
+    expect(css).toMatch(
+      /\.btn,\s*\.ui-button\s*\{[^}]*transform var\(--ui-motion-medium\) var\(--ui-motion-easing-spring\)/s,
+    );
+    expect(css).toMatch(
+      /\.btn:hover,\s*\.ui-button:hover\s*\{[^}]*transform:\s*translateY\(-1px\)/s,
+    );
+    expect(css).toContain(
+      ".btn:hover,\n  .ui-button:hover {\n    transform: none;\n  }",
+    );
     expect(css).toContain("@keyframes ui-expressive-enter");
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
     expect(css).not.toContain("Quiet Motion");
