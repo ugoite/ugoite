@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   ensureDefaultForm,
   getBackendUrl,
@@ -7,6 +7,14 @@ import {
   getFrontendUrl,
   waitForServers,
 } from "./lib/client.ts";
+
+async function waitForNewSqlEditor(page: Page) {
+  const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+  await expect(editor).toHaveText("SELECT 1");
+  await expect(page.getByRole("button", { name: "Run Query", exact: true }))
+    .toBeEnabled();
+  return editor;
+}
 
 test.describe("Saved SQL route", () => {
   let spaceId = "";
@@ -20,7 +28,7 @@ test.describe("Saved SQL route", () => {
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
       waitUntil: "domcontentloaded",
     });
-    const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+    const editor = await waitForNewSqlEditor(page);
     const sql = "SELECT ARRAY[] AS empty LIMIT 1";
     await editor.fill(sql);
     await expect(editor).toHaveText(sql);
@@ -60,7 +68,7 @@ test.describe("Saved SQL route", () => {
         waitUntil: "domcontentloaded",
       });
 
-      const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+      const editor = await waitForNewSqlEditor(page);
       await editor.fill(`SELECT ${sql}`);
       await expect(
         page.getByRole("button", { name: "Run Query", exact: true }),
@@ -457,8 +465,7 @@ test.describe("Saved SQL route", () => {
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
       waitUntil: "domcontentloaded",
     });
-    const editor = page.getByRole("textbox", { name: "SQL", exact: true });
-    await expect(editor).toHaveText("SELECT 1");
+    const editor = await waitForNewSqlEditor(page);
     const sql = "SELECT ARRAY[4, 9] AS values";
     await editor.fill(sql);
     await expect(editor).toHaveText(sql);
@@ -484,7 +491,7 @@ test.describe("Saved SQL route", () => {
       await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
         waitUntil: "domcontentloaded",
       });
-      const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+      const editor = await waitForNewSqlEditor(page);
       await editor.fill(editedSql);
       await expect(editor).toHaveText(editedSql);
       const toolbar = page.getByRole("group", { name: "SQL", exact: true });
@@ -541,7 +548,7 @@ test.describe("Saved SQL route", () => {
       await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
         waitUntil: "domcontentloaded",
       });
-      const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+      const editor = await waitForNewSqlEditor(page);
       await editor.fill(editedSql);
       await expect(editor).toHaveText(editedSql);
       const ran = page.waitForResponse((response) =>
@@ -602,8 +609,7 @@ test.describe("Saved SQL route", () => {
       await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
         waitUntil: "domcontentloaded",
       });
-      const editor = page.getByRole("textbox", { name: "SQL", exact: true });
-      await expect(editor).toHaveText("SELECT 1");
+      const editor = await waitForNewSqlEditor(page);
       const plannedDefault = await initialPlan;
       expect(plannedDefault.status()).toBe(200);
       await expect(page.getByRole("button", { name: "Run Query", exact: true }))
@@ -658,13 +664,13 @@ test.describe("Saved SQL route", () => {
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
       waitUntil: "domcontentloaded",
     });
+    const editor = await waitForNewSqlEditor(page);
     const toolbar = page.getByRole("group", { name: "SQL", exact: true });
     await toolbar.getByRole("button", { name: "Form", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Form" });
     const form = dialog.getByRole("button", { name: "Entry", exact: true });
     await expect(form).toBeEnabled();
     await form.click();
-    const editor = page.getByRole("textbox", { name: "SQL", exact: true });
     const sql = await editor.evaluate((element) => element.textContent ?? "");
     expect(sql).toBe('SELECT 1 FROM "Entry"');
     for (
@@ -768,10 +774,9 @@ test.describe("Saved SQL route", () => {
     await page.goto(getFrontendUrl(`/spaces/${spaceId}/sql/new`), {
       waitUntil: "domcontentloaded",
     });
-    const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+    await waitForNewSqlEditor(page);
     const form = page.getByRole("group", { name: "SQL", exact: true })
       .getByRole("button", { name: "Form", exact: true });
-    await expect(editor).toBeVisible();
     for (const width of [320, 375, 390]) {
       await page.setViewportSize({ width, height: 844 });
       const dimensions = await page.evaluate(() => {
@@ -807,7 +812,7 @@ test.describe("Saved SQL route", () => {
       waitUntil: "domcontentloaded",
     });
     await page.setViewportSize({ width: 320, height: 844 });
-    const editor = page.getByRole("textbox", { name: "SQL", exact: true });
+    const editor = await waitForNewSqlEditor(page);
     const sql = `SELECT 1 WHERE ${
       Array.from({ length: 24 }, (_, index) => `(${index + 1} = ${index + 1})`)
         .join(" AND ")
