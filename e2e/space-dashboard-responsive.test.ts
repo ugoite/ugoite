@@ -314,6 +314,7 @@ test.describe("Space dashboard expressive responsive geometry @screenshot", () =
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     const reducedMotionDuration = await page.locator(".dashboardRecentLink")
+      .first()
       .evaluate((element) => getComputedStyle(element).transitionDuration);
     const transitionParts = reducedMotionDuration.match(/^([\d.eE+-]+)(ms|s)$/);
     expect(transitionParts).not.toBeNull();
