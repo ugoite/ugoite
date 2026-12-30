@@ -3060,7 +3060,7 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-@container (max-width: 30rem) {
+@container (width < 30rem) {
   .tool-package-field__body {
     grid-template-columns: 1fr;
   }
