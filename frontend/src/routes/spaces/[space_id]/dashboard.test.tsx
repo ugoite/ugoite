@@ -120,7 +120,7 @@ describe("v5 space Home", () => {
     expect(screen.queryByText("default")).not.toBeInTheDocument();
     expect(screen.queryByText("different-uid")).not.toBeInTheDocument();
   });
-  it("shows the latest query results without dropping distinct Entries", async () => {
+  it("shows the five newest query Entries and preserves duplicate Form and label identities", async () => {
     vi.mocked(formApi.list).mockResolvedValue([{
       id: "form-notes",
       name: "Notes",
