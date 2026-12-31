@@ -160,7 +160,32 @@ pub(crate) async fn ensure_form_tables_with_receipt(
     workspace_path: &str,
     form_definition: &Value,
 ) -> Result<Option<String>> {
-    ensure_form_tables_inner(operator, workspace_path, form_definition, false).await
+    ensure_form_tables_with_receipt_with_actor(
+        operator,
+        workspace_path,
+        form_definition,
+        None,
+        None,
+    )
+    .await
+}
+
+pub(crate) async fn ensure_form_tables_with_receipt_with_actor(
+    operator: &Operator,
+    workspace_path: &str,
+    form_definition: &Value,
+    actor_principal_id: Option<&str>,
+    requested_by_principal_id: Option<&str>,
+) -> Result<Option<String>> {
+    ensure_form_tables_inner(
+        operator,
+        workspace_path,
+        form_definition,
+        false,
+        actor_principal_id,
+        requested_by_principal_id,
+    )
+    .await
 }
 
 /// The Saved SQL adapter is the only internal caller allowed to create its
@@ -181,7 +206,7 @@ pub(crate) async fn ensure_saved_sql_form_tables(
         )
         .into());
     }
-    ensure_form_tables_inner(operator, workspace_path, form_definition, true)
+    ensure_form_tables_inner(operator, workspace_path, form_definition, true, None, None)
         .await
         .map(|_| ())
 }
@@ -191,6 +216,8 @@ async fn ensure_form_tables_inner(
     workspace_path: &str,
     form_definition: &Value,
     allow_saved_sql_metadata_form: bool,
+    actor_principal_id: Option<&str>,
+    requested_by_principal_id: Option<&str>,
 ) -> Result<Option<String>> {
     crate::authorization::Authorizer::new(operator.clone())
         .ensure_authoritative_mutation_contract()?;
@@ -215,10 +242,12 @@ async fn ensure_form_tables_inner(
     if workspace.has_form(form.id).await? {
         return Ok(None);
     }
-    let command = crate::system_publication_context(
+    let command = crate::actor_publication_context(
         format!("form-create:{}", form.id),
         "form.create",
         &form,
+        actor_principal_id.unwrap_or("system"),
+        requested_by_principal_id,
     )?;
     let change_id = workspace
         .commit(command)?

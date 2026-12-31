@@ -184,6 +184,19 @@ pub async fn upsert_form_result(
     ws_path: &str,
     form_def: &Value,
 ) -> Result<FormUpsertOutcome> {
+    upsert_form_result_with_actor(op, ws_path, form_def, None, None).await
+}
+
+/// Form upsert recording user provenance. `actor` overrides the internal
+/// `system` author when present; `requested_by` records the delegated
+/// subject when distinct.
+pub async fn upsert_form_result_with_actor(
+    op: &Operator,
+    ws_path: &str,
+    form_def: &Value,
+    actor_principal_id: Option<&str>,
+    requested_by_principal_id: Option<&str>,
+) -> Result<FormUpsertOutcome> {
     crate::authorization::Authorizer::new(op.clone()).ensure_authoritative_mutation_contract()?;
     let form_name = form_def
         .get("name")
@@ -221,7 +234,16 @@ pub async fn upsert_form_result(
                     change_id: None,
                 });
             }
-            match commit_form_evolution(op, ws_path, &current_domain, changes).await {
+            match commit_form_evolution(
+                op,
+                ws_path,
+                &current_domain,
+                changes,
+                actor_principal_id,
+                requested_by_principal_id,
+            )
+            .await
+            {
                 Ok(change_id) => {
                     return Ok(FormUpsertOutcome {
                         form_id: current_domain.id,
@@ -239,7 +261,15 @@ pub async fn upsert_form_result(
         // Validate before entering the storage mutation path. This keeps
         // malformed user input typed while leaving storage failures internal.
         crate::authorization::ensure_authorization_write_fence().await?;
-        match iceberg_store::ensure_form_tables_with_receipt(op, ws_path, &normalized).await {
+        match iceberg_store::ensure_form_tables_with_receipt_with_actor(
+            op,
+            ws_path,
+            &normalized,
+            actor_principal_id,
+            requested_by_principal_id,
+        )
+        .await
+        {
             Ok(Some(change_id)) => {
                 return Ok(FormUpsertOutcome {
                     form_id: desired_domain.id,
@@ -266,12 +296,16 @@ async fn commit_form_evolution(
     ws_path: &str,
     current: &FormDefinition,
     changes: Vec<FormChange>,
+    actor_principal_id: Option<&str>,
+    requested_by_principal_id: Option<&str>,
 ) -> Result<String> {
     let form_name = current.name.clone();
-    let command = crate::system_publication_context(
+    let command = crate::actor_publication_context(
         format!("form-evolve:{}:{}", current.id, current.version.get()),
         "form.evolve",
         &changes,
+        actor_principal_id.unwrap_or("system"),
+        requested_by_principal_id,
     )?;
     #[cfg(any(test, feature = "test-support"))]
     pause_first_two_form_evolutions(current.id).await;
@@ -440,7 +474,7 @@ pub(crate) async fn upsert_metadata_form(
             if changes.is_empty() {
                 return Ok(());
             }
-            commit_form_evolution(op, ws_path, &current_domain, changes).await?;
+            commit_form_evolution(op, ws_path, &current_domain, changes, None, None).await?;
             return Ok(());
         }
     }

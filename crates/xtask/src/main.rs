@@ -8,9 +8,9 @@ fn main() -> Result<()> {
     let mut args = env::args().skip(1);
     let Some(command) = args.next() else {
         #[cfg(feature = "space-tools")]
-        println!("usage: cargo run -p xtask -- <openapi-generate|openapi-check|operation-registry-generate|operation-registry-check|architecture-check|space-compat-check|release-authority-check|docs-product-boundaries-check|seed|verify-seed>");
+        println!("usage: cargo run -p xtask -- <openapi-generate|openapi-check|operation-registry-generate|operation-registry-check|work-projection-generate|architecture-check|space-compat-check|release-authority-check|docs-product-boundaries-check|seed|verify-seed>");
         #[cfg(not(feature = "space-tools"))]
-        println!("usage: cargo run -p xtask --no-default-features -- <openapi-generate|openapi-check|operation-registry-generate|operation-registry-check|architecture-check|space-compat-check|release-authority-check|docs-product-boundaries-check>");
+        println!("usage: cargo run -p xtask --no-default-features -- <openapi-generate|openapi-check|operation-registry-generate|operation-registry-check|work-projection-generate|architecture-check|space-compat-check|release-authority-check|docs-product-boundaries-check>");
         return Ok(());
     };
     match command.as_str() {
@@ -18,6 +18,7 @@ fn main() -> Result<()> {
         "openapi-check" => openapi_check(),
         "operation-registry-generate" => operation_registry_generate(),
         "operation-registry-check" => operation_registry_check(),
+        "work-projection-generate" => work_projection_generate(),
         "architecture-check" => architecture_check(),
         "space-compat-check" => space_compat_check(),
         "release-authority-check" => release_authority_check(),
@@ -914,6 +915,202 @@ fn operation_registry_check() -> Result<()> {
     if generated_operation_registry()? != normalize_newlines(&committed) {
         bail!("Frontend operation registry drift detected; run `cargo run -p xtask --no-default-features -- operation-registry-generate`");
     }
+    work_projection_check()
+}
+
+const WORK_PROJECTION_PATH: &str = "crates/ugoite-api-client/src/work_projection.json";
+
+struct WorkProjectionExpose {
+    operation: &'static str,
+    effect: &'static str,
+    path: &'static str,
+    component: Option<&'static str>,
+    visible_fields: &'static [&'static str],
+}
+
+const WORK_PROJECTION_EXPOSE: &[WorkProjectionExpose] = &[
+    WorkProjectionExpose {
+        operation: "form.list",
+        effect: "read",
+        path: "/spaces/{space_id}/forms",
+        component: None,
+        visible_fields: &[],
+    },
+    WorkProjectionExpose {
+        operation: "entry.query",
+        effect: "read",
+        path: "/spaces/{space_id}/entries/query",
+        component: Some("EntryQueryPageRequest"),
+        visible_fields: &["query"],
+    },
+    WorkProjectionExpose {
+        operation: "sql.lint",
+        effect: "read",
+        path: "/sql/lint",
+        component: Some("SqlLintRequest"),
+        visible_fields: &["sql"],
+    },
+    WorkProjectionExpose {
+        operation: "sql.query.plan",
+        effect: "read",
+        path: "/spaces/{space_id}/sql/query/plan",
+        component: Some("SqlQueryPlanRequest"),
+        visible_fields: &["sql", "parameter_types"],
+    },
+    WorkProjectionExpose {
+        operation: "sql.query",
+        effect: "read",
+        path: "/spaces/{space_id}/sql/query",
+        component: Some("SqlQueryRequest"),
+        visible_fields: &["sql", "parameters", "parameter_types"],
+    },
+    WorkProjectionExpose {
+        operation: "sql.query.count",
+        effect: "read",
+        path: "/spaces/{space_id}/sql/query/count",
+        component: Some("SqlQueryCountRequest"),
+        visible_fields: &["sql", "parameters", "parameter_types"],
+    },
+    WorkProjectionExpose {
+        operation: "tool.packages.revision.manifest",
+        effect: "read",
+        path: "/spaces/{space_id}/tools/packages/revision/manifest",
+        component: Some("ToolPackageRevisionManifestRequest"),
+        visible_fields: &["entry_id", "revision_id"],
+    },
+];
+
+/// Scan the api-client operation registry for `"op" => HttpMethod::X,` lines.
+/// Hand parsing only; xtask deliberately has no regex dependency.
+fn registry_methods(source: &str) -> std::collections::BTreeMap<String, String> {
+    let mut methods = std::collections::BTreeMap::new();
+    let mut rest = source;
+    while let Some(marker) = rest.find("=> HttpMethod::") {
+        // The operation name is the quoted string immediately before `=>`.
+        let segment = &rest[..marker];
+        let Some(close) = segment.trim_end().strip_suffix('"') else {
+            break;
+        };
+        let Some(open_at) = close.rfind('"') else {
+            break;
+        };
+        let operation = &close[open_at + 1..];
+        let after = &rest[marker + "=> HttpMethod::".len()..];
+        let method = after
+            .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
+            .next()
+            .unwrap_or_default();
+        if !operation.is_empty() && !method.is_empty() {
+            methods.insert(operation.to_string(), method.to_ascii_uppercase());
+        }
+        rest = after;
+    }
+    methods
+}
+
+fn generated_work_projection() -> Result<String> {
+    let api_client_source =
+        fs::read_to_string("crates/ugoite-api-client/src/lib.rs").context("read api-client lib")?;
+    let methods = registry_methods(&api_client_source);
+    let spec = openapi_value()?;
+    let mut projection = serde_json::Map::new();
+    for expose in WORK_PROJECTION_EXPOSE {
+        let operation = expose.operation;
+        let drift =
+            |detail: String| anyhow::anyhow!("Operation binding drift: {operation}: {detail}");
+        let method = methods
+            .get(operation)
+            .ok_or_else(|| drift("missing from the api-client operation registry".into()))?;
+        let method_key = method.to_ascii_lowercase();
+        let openapi_operation = spec
+            .pointer(&format!(
+                "/paths/{}/{method_key}",
+                expose.path.replace('~', "~0").replace('/', "~1")
+            ))
+            .ok_or_else(|| drift(format!("OpenAPI has no {method} {} operation", expose.path)))?;
+        if let Some(operation_id) = openapi_operation.get("operationId").and_then(Value::as_str) {
+            if operation_id != operation {
+                bail!(
+                    "Operation binding drift: {operation}: OpenAPI operationId is {operation_id}"
+                );
+            }
+        }
+        let mut argument_schema = serde_json::Map::new();
+        argument_schema.insert("type".into(), Value::String("object".into()));
+        argument_schema.insert("additionalProperties".into(), Value::Bool(false));
+        let mut properties = serde_json::Map::new();
+        let mut required: Vec<Value> = Vec::new();
+        if let Some(component) = expose.component {
+            let expected_ref = format!("#/components/schemas/{component}");
+            let actual_ref = openapi_operation
+                .pointer("/requestBody/content/application~1json/schema/$ref")
+                .and_then(Value::as_str);
+            if actual_ref != Some(expected_ref.as_str()) {
+                bail!(
+                    "Operation binding drift: {operation}: requestBody schema is {actual_ref:?}, expected {expected_ref}"
+                );
+            }
+            let schema = spec
+                .pointer(&format!("/components/schemas/{component}"))
+                .ok_or_else(|| drift(format!("component {component} is missing")))?;
+            if schema.get("type").and_then(Value::as_str) != Some("object") {
+                bail!("Operation binding drift: {operation}: component {component} is not an object schema");
+            }
+            let component_properties = schema
+                .get("properties")
+                .and_then(Value::as_object)
+                .ok_or_else(|| drift(format!("component {component} has no properties")))?;
+            let component_required: Vec<&str> = schema
+                .get("required")
+                .and_then(Value::as_array)
+                .map(|items| items.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+                .unwrap_or_default();
+            for field in expose.visible_fields {
+                let property = component_properties.get(*field).ok_or_else(|| {
+                    drift(format!(
+                        "visible field {field} is missing from component {component}"
+                    ))
+                })?;
+                properties.insert((*field).to_string(), property.clone());
+                if component_required.contains(field) {
+                    required.push(Value::String((*field).to_string()));
+                }
+            }
+        }
+        argument_schema.insert("properties".into(), Value::Object(properties));
+        if !required.is_empty() {
+            argument_schema.insert("required".into(), Value::Array(required));
+        }
+        let mut entry = serde_json::Map::new();
+        entry.insert("effect".into(), Value::String(expose.effect.into()));
+        entry.insert("method".into(), Value::String(method.clone()));
+        entry.insert("path".into(), Value::String(expose.path.into()));
+        entry.insert(
+            "component".into(),
+            match expose.component {
+                Some(component) => Value::String(component.into()),
+                None => Value::Null,
+            },
+        );
+        entry.insert("argumentSchema".into(), Value::Object(argument_schema));
+        projection.insert(operation.to_string(), Value::Object(entry));
+    }
+    let mut rendered = serde_json::to_string_pretty(&Value::Object(projection))?;
+    rendered.push('\n');
+    Ok(rendered)
+}
+
+fn work_projection_generate() -> Result<()> {
+    fs::write(WORK_PROJECTION_PATH, generated_work_projection()?)
+        .context("write Work operation projection")
+}
+
+fn work_projection_check() -> Result<()> {
+    let committed =
+        fs::read_to_string(WORK_PROJECTION_PATH).context("read Work operation projection")?;
+    if generated_work_projection()? != normalize_newlines(&committed) {
+        bail!("Work operation projection drift detected; run `cargo run -p xtask --no-default-features -- work-projection-generate`");
+    }
     Ok(())
 }
 
@@ -952,6 +1149,16 @@ mod gate_contract_tests {
     fn physical_table_guard_allows_domain_result_variants_only() {
         assert!(contains_physical_table_type("use iceberg::table::Table;"));
         assert!(contains_physical_table_type("let _: Table = value;"));
+    }
+
+    #[test]
+    fn work_projection_registry_scan_parses_methods() {
+        let methods = registry_methods(
+            "\"form.list\" => HttpMethod::Get, \"sql.query\" => HttpMethod::Post, \"x\" => HttpMethod::Put,",
+        );
+        assert_eq!(methods.get("form.list").map(String::as_str), Some("GET"));
+        assert_eq!(methods.get("sql.query").map(String::as_str), Some("POST"));
+        assert_eq!(methods.get("x").map(String::as_str), Some("PUT"));
     }
 
     const GOOD_SPACE_SOURCE: &str = r#"

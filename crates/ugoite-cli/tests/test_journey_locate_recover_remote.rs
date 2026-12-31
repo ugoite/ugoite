@@ -448,6 +448,7 @@ async fn journey_cli_remote_locate_recover() {
         change_id: cursor_change_id.clone(),
         run_id: None,
         actor_principal_id: author.clone(),
+        requested_by_principal_id: None,
         message: Some("Remote CLI cursor continuation fixture".to_string()),
         reverts_change_id: None,
         source: None,

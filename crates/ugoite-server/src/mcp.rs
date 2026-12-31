@@ -1335,10 +1335,14 @@ async fn save(
             }),
             |principal_id, principals| async move {
                 let mutation_actor = actor_principal_id.unwrap_or(principal_id).to_string();
+                let requested_by_principal_id = (actor_principal_id.is_some()
+                    && actor_principal_id.unwrap() != principal_id)
+                    .then(|| principal_id.to_string());
                 let change = ChangeCommand {
                     change_id: Uuid::now_v7().to_string(),
                     run_id: Some(run_id),
                     actor_principal_id: mutation_actor.clone(),
+                    requested_by_principal_id: requested_by_principal_id.clone(),
                     message: Some("Konase Work".into()),
                     reverts_change_id: None,
                     source: None,
@@ -1386,10 +1390,14 @@ async fn save(
             None,
             |principal_id, principals| async move {
                 let mutation_actor = actor_principal_id.unwrap_or(principal_id).to_string();
+                let requested_by_principal_id = (actor_principal_id.is_some()
+                    && actor_principal_id.unwrap() != principal_id)
+                    .then(|| principal_id.to_string());
                 let change = ChangeCommand {
                     change_id: Uuid::now_v7().to_string(),
                     run_id: Some(run_id),
                     actor_principal_id: mutation_actor.clone(),
+                    requested_by_principal_id: requested_by_principal_id.clone(),
                     message: Some("Konase Work".into()),
                     reverts_change_id: None,
                     source: None,
@@ -1458,6 +1466,7 @@ async fn undo(state: &AppState, auth: &AuthContext, run_id: &RunId) -> Result<Va
     let space_id = auth.space_id.clone();
     let space_id_for_write = space_id.clone();
     let run_id = run_id.clone();
+    let token_actor_principal_id = auth.claims.actor_principal_id;
     with_authorized_service_mutation(
         state,
         &space_id,
@@ -1465,11 +1474,17 @@ async fn undo(state: &AppState, auth: &AuthContext, run_id: &RunId) -> Result<Va
         Action::Update,
         None,
         move |principal_id, _principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
+            let requested_by_principal_id =
+                delegated_requested_by_principal_id(actor_principal_id, principal_id)
+                    .map(|id| id.to_string());
             service
-                .undo_run(
+                .undo_run_with_requested_by(
                     &space_id_for_write,
                     run_id.as_str(),
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
+                    requested_by_principal_id.as_deref(),
                 )
                 .await
                 .map_err(ApiError::from_core)

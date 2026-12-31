@@ -1,24 +1,19 @@
-//! Rig-backed [`ugoite_konase::AgentRuntime`] implementation.
+//! Sans-IO [`ugoite_konase::AgentRuntime`] implementation (formerly
+//! Rig-backed; the Rig dependency was removed).
 //!
-//! The adapter uses Rig's sans-IO `AgentRun` as a per-Job state machine. It
-//! stops at model and tool boundaries so the CLI or browser host remains the
-//! owner of provider and MCP I/O. Rig state is intentionally dropped when a
-//! Job completes and is never part of the portable Konase state.
+//! This adapter is its own per-Job state machine. It stops at model and tool
+//! boundaries so the CLI or browser host remains the owner of provider and
+//! MCP I/O. There is deliberately **no fixed turn limit**: the run continues
+//! until the model completes, the host fails, a write is denied, or the host
+//! stops it. State is dropped when a Job completes and is never part of the
+//! portable Konase state.
 
-use rig_agent::agent::{AgentRun, AgentRunStep, ModelTurn, ModelTurnOutcome};
-use rig_agent::completion::{AssistantContent, Message, Usage};
-use rig_agent::core::completion::message::{
-    AssistantMessage, CallId, ToolName, ToolResultContent, UserContent,
-};
-use rig_agent::core::message::Text;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use ugoite_konase::{
     AgentAction, AgentRuntime, AgentRuntimeError, AgentRuntimeInput, ContextCapsule, JobOutcome,
     JobSpec, McpRequest, McpResult, ModelMessage, ModelRequest, ModelResult, ModelTool,
 };
-
-const MAX_TURNS: usize = 8;
 
 #[derive(Debug)]
 enum PendingStep {
@@ -27,35 +22,37 @@ enum PendingStep {
     },
     Tool {
         request_id: String,
-        call_id: CallId,
-        name: ToolName,
+        call_id: String,
+        name: String,
     },
     Confirmation {
         request: McpRequest,
-        call_id: CallId,
-        name: ToolName,
+        call_id: String,
+        name: String,
     },
 }
 
 #[derive(Debug)]
 struct QueuedToolCall {
-    call_id: CallId,
-    name: ToolName,
+    call_id: String,
+    name: String,
     arguments: BTreeMap<String, Value>,
     effect: Option<ugoite_konase::CapabilityEffect>,
 }
 
-/// A fresh Rig agent run for the active Konase Job.
+/// A fresh sans-IO agent run for the active Konase Job. Kept the historic
+/// `RigAgentRuntime` name for host compatibility.
 #[derive(Debug, Default)]
 pub struct RigAgentRuntime {
-    run: Option<AgentRun>,
     job_id: Option<String>,
     work_id: Option<String>,
     tools: Vec<ModelTool>,
     pending: Option<PendingStep>,
     queued_tools: VecDeque<QueuedToolCall>,
-    tool_results: Vec<UserContent>,
-    mcp_sequence: u32,
+    history: Vec<ModelMessage>,
+    tool_results: Vec<ModelMessage>,
+    mcp_sequence: u64,
+    model_sequence: u64,
 }
 
 impl RigAgentRuntime {
@@ -63,31 +60,42 @@ impl RigAgentRuntime {
         AgentRuntimeError::new(kind, message)
     }
 
-    fn rig_error(error: impl std::fmt::Display) -> AgentRuntimeError {
-        Self::error("rig", error.to_string())
-    }
-
     fn active_job_id(&self) -> Result<&str, AgentRuntimeError> {
         self.job_id
             .as_deref()
-            .ok_or_else(|| Self::error("inactive", "Rig runtime has no active Job"))
+            .ok_or_else(|| Self::error("inactive", "agent runtime has no active Job"))
     }
 
     fn active_work_id(&self) -> Result<&str, AgentRuntimeError> {
         self.work_id
             .as_deref()
-            .ok_or_else(|| Self::error("inactive", "Rig runtime has no active Work"))
+            .ok_or_else(|| Self::error("inactive", "agent runtime has no active Work"))
     }
 
     fn clear(&mut self) {
-        self.run = None;
         self.job_id = None;
         self.work_id = None;
         self.tools.clear();
         self.pending = None;
         self.queued_tools.clear();
+        self.history.clear();
         self.tool_results.clear();
         self.mcp_sequence = 0;
+        self.model_sequence = 0;
+    }
+
+    fn call_model(&mut self, prompt: String) -> Result<AgentAction, AgentRuntimeError> {
+        self.model_sequence = self.model_sequence.saturating_add(1);
+        let request_id = format!("{}:model:{}", self.active_job_id()?, self.model_sequence);
+        self.pending = Some(PendingStep::Model {
+            request_id: request_id.clone(),
+        });
+        Ok(AgentAction::CallModel(ModelRequest {
+            request_id,
+            prompt,
+            history: self.history.clone(),
+            tools: self.tools.clone(),
+        }))
     }
 
     fn next_action(&mut self) -> Result<AgentAction, AgentRuntimeError> {
@@ -156,42 +164,10 @@ impl RigAgentRuntime {
             }
         }
 
-        let step = self
-            .run
-            .as_mut()
-            .ok_or_else(|| Self::error("inactive", "Rig runtime has no active AgentRun"))?
-            .next_step()
-            .map_err(Self::rig_error)?;
-        match step {
-            AgentRunStep::CallModel {
-                prompt,
-                history,
-                turn,
-            } => {
-                let request_id = format!("{}:model:{turn}", self.active_job_id()?);
-                self.pending = Some(PendingStep::Model {
-                    request_id: request_id.clone(),
-                });
-                Ok(AgentAction::CallModel(ModelRequest {
-                    request_id,
-                    prompt: message_text(&prompt),
-                    history: history.into_iter().map(message_to_model).collect(),
-                    tools: self.tools.clone(),
-                }))
-            }
-            AgentRunStep::CallTools { calls } => self.queue_tool_calls(calls),
-            AgentRunStep::Done(response) => {
-                let job_id = self.active_job_id()?.to_owned();
-                let summary = response.output();
-                let meaningful = !summary.trim().is_empty();
-                self.clear();
-                Ok(AgentAction::Complete(JobOutcome {
-                    job_id,
-                    meaningful,
-                    summary,
-                }))
-            }
-        }
+        // The queue is empty: ask the model again. Callers that just drained
+        // tool results go through `call_model` directly with those results as
+        // the prompt; this fallback only guards the queue-pop path.
+        self.call_model(String::new())
     }
 
     fn model_completed(&mut self, result: ModelResult) -> Result<AgentAction, AgentRuntimeError> {
@@ -212,55 +188,64 @@ impl RigAgentRuntime {
                 "model result does not match the pending request",
             ));
         }
-        let mut choice = Vec::new();
-        if let Some(text) = result.text {
-            if !text.is_empty() {
-                choice.push(AssistantContent::text(text));
-            }
-        }
-        for call in result.tool_calls {
+        // Validate the whole batch before queueing anything, so a bad call
+        // can never leak a partial MCP dispatch.
+        for call in &result.tool_calls {
             if !call.arguments.is_object() {
                 return Err(Self::error(
                     "invalid_tool_arguments",
                     "model tool arguments must be a JSON object",
                 ));
             }
-            let name = ToolName::new(call.name).map_err(|_| {
-                Self::error("invalid_tool_name", "model tool call must have a name")
-            })?;
-            choice.push(AssistantContent::tool_call(call.id, name, call.arguments));
+            if !self.tools.iter().any(|tool| tool.name == call.name) {
+                return Err(Self::error(
+                    "unknown_tool",
+                    "model response requested an unavailable tool",
+                ));
+            }
         }
-        if choice.is_empty() {
-            return Err(Self::error(
-                "empty_model_result",
-                "model result must contain text or a tool call",
-            ));
+        let text = result.text.filter(|text| !text.is_empty());
+        if result.tool_calls.is_empty() {
+            let Some(summary) = text else {
+                return Err(Self::error(
+                    "empty_model_result",
+                    "model result must contain text or a tool call",
+                ));
+            };
+            let job_id = self.active_job_id()?.to_owned();
+            let meaningful = !summary.trim().is_empty();
+            self.clear();
+            return Ok(AgentAction::Complete(JobOutcome {
+                job_id,
+                meaningful,
+                summary,
+            }));
         }
-        let tool_names = self
-            .tools
-            .iter()
-            .map(|tool| tool.name.clone())
-            .collect::<BTreeSet<_>>();
-        let outcome = self
-            .run
-            .as_mut()
-            .ok_or_else(|| Self::error("inactive", "Rig runtime has no active AgentRun"))?
-            .model_response(ModelTurn::new(
-                AssistantMessage::default(),
-                choice,
-                Usage::default(),
-                tool_names.clone(),
-                tool_names,
-                Value::Null,
-            ))
-            .map_err(Self::rig_error)?;
-        match outcome {
-            ModelTurnOutcome::Continue { .. } | ModelTurnOutcome::TurnRetried => self.next_action(),
-            ModelTurnOutcome::NeedsResolution(_) => Err(Self::error(
-                "unknown_tool",
-                "Rig model response requested an unavailable tool",
-            )),
-        }
+        self.history.push(ModelMessage::Assistant {
+            content: text.unwrap_or_default(),
+            tool_calls: result.tool_calls.clone(),
+        });
+        self.queued_tools = result
+            .tool_calls
+            .into_iter()
+            .map(|call| QueuedToolCall {
+                effect: self
+                    .tools
+                    .iter()
+                    .find(|tool| tool.name == call.name)
+                    .and_then(|tool| tool.effect),
+                call_id: call.id,
+                name: call.name,
+                arguments: call
+                    .arguments
+                    .as_object()
+                    .expect("validated object above")
+                    .clone()
+                    .into_iter()
+                    .collect(),
+            })
+            .collect();
+        self.next_action()
     }
 
     fn mcp_completed(&mut self, result: McpResult) -> Result<AgentAction, AgentRuntimeError> {
@@ -291,22 +276,28 @@ impl RigAgentRuntime {
         }
         let content = serde_json::to_string(&result)
             .map_err(|error| Self::error("serialization", error.to_string()))?;
-        self.tool_results.push(UserContent::tool_result(
+        let tool_message = ModelMessage::Tool {
             call_id,
             name,
-            vec![ToolResultContent::text(content)],
-        ));
+            content,
+        };
+        self.history.push(tool_message.clone());
+        self.tool_results.push(tool_message);
         if !self.queued_tools.is_empty() {
             return self.next_action();
         }
 
-        let results = std::mem::take(&mut self.tool_results);
-        let run = self
-            .run
-            .as_mut()
-            .ok_or_else(|| Self::error("inactive", "Rig runtime has no active AgentRun"))?;
-        run.tool_results(results).map_err(Self::rig_error)?;
-        self.next_action()
+        let prompt = self
+            .tool_results
+            .iter()
+            .map(|message| match message {
+                ModelMessage::Tool { content, .. } => content.clone(),
+                _ => String::new(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.tool_results.clear();
+        self.call_model(prompt)
     }
 
     fn confirmation_completed(
@@ -346,58 +337,6 @@ impl RigAgentRuntime {
         });
         Ok(AgentAction::CallMcp(request))
     }
-
-    fn validate_tool_call(
-        &self,
-        call: rig_agent::agent::run::PendingToolCall,
-    ) -> Result<QueuedToolCall, AgentRuntimeError> {
-        // The adapter currently maps `NeedsResolution` to `unknown_tool` below
-        // and does not enter Rig's invalid-tool recovery. A pre-resolved result
-        // is therefore unreachable through this adapter today. Keep this guard
-        // defensive without treating Rig's valid recovery content as malformed.
-        if call.preresolved_result.is_some() {
-            return Err(Self::error(
-                "unsupported_tool_result",
-                "Rig emitted a pre-resolved tool result",
-            ));
-        }
-        if call.tool_call.function.invalid_arguments.is_some() {
-            return Err(Self::error(
-                "invalid_tool_arguments",
-                "Rig tool arguments must be a JSON object",
-            ));
-        }
-        let arguments = call.tool_call.function.arguments;
-        let name = call.tool_call.function.name;
-        let effect = self
-            .tools
-            .iter()
-            .find(|tool| tool.name == name)
-            .and_then(|tool| tool.effect);
-        Ok(QueuedToolCall {
-            call_id: call.tool_call.id,
-            name,
-            arguments: arguments.into_iter().collect(),
-            effect,
-        })
-    }
-
-    fn queue_tool_calls(
-        &mut self,
-        calls: Vec<rig_agent::agent::run::PendingToolCall>,
-    ) -> Result<AgentAction, AgentRuntimeError> {
-        if calls.is_empty() {
-            return Err(Self::error(
-                "rig_invariant",
-                "Rig emitted an empty tool-call batch",
-            ));
-        }
-        self.queued_tools = calls
-            .into_iter()
-            .map(|call| self.validate_tool_call(call))
-            .collect::<Result<VecDeque<_>, _>>()?;
-        self.next_action()
-    }
 }
 
 impl AgentRuntime for RigAgentRuntime {
@@ -406,10 +345,10 @@ impl AgentRuntime for RigAgentRuntime {
         job: JobSpec,
         context: ContextCapsule,
     ) -> Result<AgentAction, AgentRuntimeError> {
-        if self.run.is_some() {
+        if self.job_id.is_some() {
             return Err(Self::error(
                 "already_running",
-                "Rig runtime can execute only one Job at a time",
+                "agent runtime can execute only one Job at a time",
             ));
         }
         let tools = context
@@ -430,15 +369,18 @@ impl AgentRuntime for RigAgentRuntime {
         let prompt = serde_json::to_string(&context)
             .map_err(|error| Self::error("serialization", error.to_string()))?;
         let prompt = format!("Job goal: {}\nContext: {prompt}", job.goal);
-        self.run = Some(AgentRun::new(Message::user(prompt)).max_turns(MAX_TURNS));
         self.job_id = Some(job.id);
         self.work_id = Some(job.work_id);
         self.tools = tools;
         self.pending = None;
         self.queued_tools.clear();
+        self.history.clear();
         self.tool_results.clear();
         self.mcp_sequence = 0;
-        self.next_action()
+        self.model_sequence = 0;
+        // Initial request: the prompt carries the Job goal and context; the
+        // history stays empty until the model first responds.
+        self.call_model(prompt)
     }
 
     fn resume(&mut self, input: AgentRuntimeInput) -> Result<AgentAction, AgentRuntimeError> {
@@ -469,66 +411,10 @@ fn effective_effect(
     )
 }
 
-fn message_text(message: &Message) -> String {
-    match message {
-        Message::System { content } => content.clone(),
-        Message::User { content } => content
-            .iter()
-            .map(|item| match item {
-                UserContent::Text(Text { text, .. }) => text.clone(),
-                other => serde_json::to_string(other).unwrap_or_default(),
-            })
-            .collect::<Vec<_>>()
-            .join("\n"),
-        Message::Assistant(assistant) => assistant
-            .content
-            .iter()
-            .map(|item| match item {
-                AssistantContent::Text(Text { text, .. }) => text.clone(),
-                other => serde_json::to_string(other).unwrap_or_default(),
-            })
-            .collect::<Vec<_>>()
-            .join("\n"),
-    }
-}
-
-fn message_to_model(message: Message) -> ModelMessage {
-    match message {
-        Message::System { content } => ModelMessage::System { content },
-        Message::User { content } => ModelMessage::User {
-            content: content
-                .into_iter()
-                .map(|item| serde_json::to_string(&item).unwrap_or_default())
-                .collect::<Vec<_>>()
-                .join("\n"),
-        },
-        Message::Assistant(assistant) => {
-            let mut text = Vec::new();
-            let mut tool_calls = Vec::new();
-            for item in assistant.content {
-                match item {
-                    AssistantContent::Text(Text { text: value, .. }) => text.push(value),
-                    AssistantContent::ToolCall(call) => {
-                        tool_calls.push(ugoite_konase::ModelToolCall {
-                            id: call.id.wire().into_owned(),
-                            name: call.function.name.to_string(),
-                            arguments: Value::Object(call.function.arguments),
-                        })
-                    }
-                    other => text.push(serde_json::to_string(&other).unwrap_or_default()),
-                }
-            }
-            ModelMessage::Assistant {
-                content: text.join("\n"),
-                tool_calls,
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
     use std::collections::BTreeMap;
     use ugoite_konase::{
         Capability, CapabilityEffect, Observation, ObservationKind, ResourceContent,
@@ -726,7 +612,7 @@ mod tests {
                 }
             ))
             .is_err());
-        assert!(runtime.run.is_none());
+        assert!(runtime.job_id.is_none());
     }
 
     #[test]
@@ -879,19 +765,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_tool_batch_is_reported_as_a_rig_invariant() {
-        let mut runtime = RigAgentRuntime::default();
-
-        let error = runtime
-            .queue_tool_calls(vec![])
-            .expect_err("an empty Rig tool batch must stop the adapter");
-
-        assert_eq!(error.kind, "rig_invariant");
-        assert!(runtime.queued_tools.is_empty());
-        assert!(runtime.pending.is_none());
-    }
-
-    #[test]
     fn unavailable_tool_does_not_enter_rig_invalid_tool_recovery() {
         let mut runtime = RigAgentRuntime::default();
         let AgentAction::CallModel(model) = runtime.start(job(), context()).unwrap() else {
@@ -969,6 +842,6 @@ mod tests {
         };
         assert_eq!(outcome.job_id, "job-1");
         assert_eq!(outcome.summary, "Found one WebAssembly note.");
-        assert!(runtime.run.is_none());
+        assert!(runtime.job_id.is_none());
     }
 }

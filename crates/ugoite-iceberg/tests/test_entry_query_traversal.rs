@@ -790,6 +790,7 @@ async fn seed_task_fixtures_with_timestamps(
         change_id: "traversal-fixture-seed".to_owned(),
         run_id: None,
         actor_principal_id: "owner".to_owned(),
+        requested_by_principal_id: None,
         message: Some("seed traversal sorting fixture".to_owned()),
         reverts_change_id: None,
         source: None,

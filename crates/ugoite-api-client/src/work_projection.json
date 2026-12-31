@@ -1,0 +1,149 @@
+{
+  "entry.query": {
+    "argumentSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "$ref": "#/components/schemas/EntryQuery"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "component": "EntryQueryPageRequest",
+    "effect": "read",
+    "method": "POST",
+    "path": "/spaces/{space_id}/entries/query"
+  },
+  "form.list": {
+    "argumentSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "component": null,
+    "effect": "read",
+    "method": "GET",
+    "path": "/spaces/{space_id}/forms"
+  },
+  "sql.lint": {
+    "argumentSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "sql": {
+          "description": "SQL source text. Linting does not resolve Forms, read rows, or check authorization.",
+          "maxLength": 262144,
+          "type": "string"
+        }
+      },
+      "required": [
+        "sql"
+      ],
+      "type": "object"
+    },
+    "component": "SqlLintRequest",
+    "effect": "read",
+    "method": "POST",
+    "path": "/sql/lint"
+  },
+  "sql.query": {
+    "argumentSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter_types": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "sql": {
+          "description": "SQL text for a normal query; may be omitted or empty when saved_sql is selected.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "component": "SqlQueryRequest",
+    "effect": "read",
+    "method": "POST",
+    "path": "/spaces/{space_id}/sql/query"
+  },
+  "sql.query.count": {
+    "argumentSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter_types": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "sql": {
+          "description": "SQL text for a normal query; may be omitted or empty when saved_sql is selected.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "component": "SqlQueryCountRequest",
+    "effect": "read",
+    "method": "POST",
+    "path": "/spaces/{space_id}/sql/query/count"
+  },
+  "sql.query.plan": {
+    "argumentSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter_types": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "sql": {
+          "description": "SQL text for a normal query; may be omitted or empty when saved_sql is selected.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "component": "SqlQueryPlanRequest",
+    "effect": "read",
+    "method": "POST",
+    "path": "/spaces/{space_id}/sql/query/plan"
+  },
+  "tool.packages.revision.manifest": {
+    "argumentSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "entry_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "revision_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry_id",
+        "revision_id"
+      ],
+      "type": "object"
+    },
+    "component": "ToolPackageRevisionManifestRequest",
+    "effect": "read",
+    "method": "POST",
+    "path": "/spaces/{space_id}/tools/packages/revision/manifest"
+  }
+}

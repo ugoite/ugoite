@@ -461,6 +461,7 @@ async fn append_revision_rows_to_workspace_authorized_with_change(
         ugoite_domain::change::ChangeDescriptor {
             run_id: None,
             actor_principal_id: revisions[0].entry.updated_by.clone(),
+            requested_by_principal_id: None,
             message: None,
             reverts_change_id: None,
             source: None,
@@ -483,6 +484,7 @@ async fn append_revision_rows_to_workspace_authorized_with_change(
         change_id,
         run_id: descriptor.run_id,
         actor_principal_id: descriptor.actor_principal_id,
+        requested_by_principal_id: descriptor.requested_by_principal_id,
         message: descriptor.message,
         reverts_change_id: descriptor.reverts_change_id,
         source: descriptor.source,

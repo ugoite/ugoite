@@ -9,6 +9,7 @@ mod agent_runtime;
 mod context;
 mod contract;
 mod engine;
+pub mod work_engine;
 
 pub(crate) use context::{has_projection_compaction_marker, normalize_selected_resource_contents};
 
@@ -39,3 +40,11 @@ pub use engine::{
 /// admission metadata to StartJob. An omitted selection remains empty. Older
 /// internal state is not migrated.
 pub const KONASE_PROTOCOL_VERSION: u32 = 3;
+
+/// Version for the sans-IO Work engine state/effect semantics.
+pub const WORK_PROTOCOL_VERSION: u32 = 1;
+
+pub use work_engine::{
+    step as work_step, FrozenWrite, WorkEffectOut, WorkInput, WorkMessage, WorkModelCall,
+    WorkPermit, WorkState, WorkStateStatus, WorkStepResult,
+};
