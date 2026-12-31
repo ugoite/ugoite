@@ -7,6 +7,7 @@ import {
   encodeSpreadsheetCsv,
   getWasmSupportedOperations,
   invokeKonase,
+  invokeWork,
   parseSqlDocument,
   prepareApiRequest,
   protocolFetch,
@@ -280,6 +281,28 @@ SELECT $day + $day AS total, '$day' AS literal, $day2 AS other FROM "G"`;
     expect((caught as Error).message).toBe(
       "Unsupported Konase action: konase.bogus",
     );
+  });
+
+  it("rejects unsupported Work actions at the JavaScript boundary", async () => {
+    let caught: unknown;
+    try {
+      await invokeWork("work.bogus" as never);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(TypeError);
+    expect((caught as Error).message).toBe(
+      "Unsupported Work action: work.bogus",
+    );
+  });
+
+  it("invokes the Work protocol with and without a value", async () => {
+    await expect(invokeWork("work.version")).resolves.toEqual({
+      protocol_version: 1,
+    });
+    const state = await invokeWork<Record<string, unknown>>("work.new");
+    expect(state.schemaVersion).toBe(1);
+    await expect(invokeWork("work.new", { state })).resolves.toEqual(state);
   });
 
   it("preserves unsafe typed integers in Tool Entry reads and query rows", async () => {
