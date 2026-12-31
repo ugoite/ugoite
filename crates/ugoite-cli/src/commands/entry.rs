@@ -90,6 +90,13 @@ pub enum EntrySubCmd {
             help = "Author name to record in the revision history (local only)"
         )]
         author: Option<String>,
+        #[arg(
+            short = 'p',
+            long = "prompt",
+            value_name = "TEXT",
+            help = "Delegate to `ugoite work` scoped to entry.create (conflicts with --field/--fields-file)"
+        )]
+        prompt: Option<String>,
     },
     /// Update an entry
     #[command(
@@ -127,6 +134,13 @@ pub enum EntrySubCmd {
             help = "Author name to record in the revision history (local only)"
         )]
         author: String,
+        #[arg(
+            short = 'p',
+            long = "prompt",
+            value_name = "TEXT",
+            help = "Delegate to `ugoite work` scoped to entry.update on this entry (conflicts with --field/--fields-file)"
+        )]
+        prompt: Option<String>,
     },
     /// Change selected fields while preserving the rest of the entry
     #[command(
@@ -197,6 +211,14 @@ pub enum EntrySubCmd {
         )]
         author: String,
     },
+}
+
+fn scoped_work_output(fmt: &Format) -> crate::commands::work::OutputMode {
+    if *fmt == Format::Json {
+        crate::commands::work::OutputMode::Json
+    } else {
+        crate::commands::work::OutputMode::Plain
+    }
 }
 
 fn entry_receipt(
@@ -829,7 +851,29 @@ pub async fn run(
             fields,
             fields_files,
             author,
+            prompt,
         } => {
+            if let Some(prompt) = prompt {
+                if !fields.is_empty() || !fields_files.is_empty() {
+                    return Err(UsageError(
+                        "-p/--prompt conflicts with --field/--fields-file".to_string(),
+                    )
+                    .into());
+                }
+                let code = crate::commands::work::run_scoped(
+                    crate::commands::work::ScopedWorkRequest {
+                        prompt,
+                        operations: ["entry.create".to_string()].into_iter().collect(),
+                        forms: form.into_iter().collect(),
+                        target_entry_id: id,
+                    },
+                    explicit_config,
+                    context_override,
+                    scoped_work_output(&fmt),
+                )
+                .await?;
+                std::process::exit(code);
+            }
             let target = resolve_command_target(explicit_config, context_override, "entry create")?;
             create_structured_entry(&target, &fmt, id, form, fields, fields_files, author).await?;
         }
@@ -840,7 +884,29 @@ pub async fn run(
             fields_files,
             parent_revision_id,
             author,
+            prompt,
         } => {
+            if let Some(prompt) = prompt {
+                if !fields.is_empty() || !fields_files.is_empty() {
+                    return Err(UsageError(
+                        "-p/--prompt conflicts with --field/--fields-file".to_string(),
+                    )
+                    .into());
+                }
+                let code = crate::commands::work::run_scoped(
+                    crate::commands::work::ScopedWorkRequest {
+                        prompt,
+                        operations: ["entry.update".to_string()].into_iter().collect(),
+                        forms: form.into_iter().collect(),
+                        target_entry_id: Some(entry_id),
+                    },
+                    explicit_config,
+                    context_override,
+                    scoped_work_output(&fmt),
+                )
+                .await?;
+                std::process::exit(code);
+            }
             let target = resolve_command_target(explicit_config, context_override, "entry update")?;
             update_structured_entry(
                 &target,

@@ -145,6 +145,11 @@ ugoite change show <CHANGE_ID> [--limit <N>] [--cursor <CURSOR>]
 ugoite change revert <CHANGE_ID> [--message <MESSAGE>]
 ugoite run show <RUN_ID> [--limit <N>] [--cursor <CURSOR>]
 ugoite run undo <RUN_ID>
+ugoite work -p <TEXT> [--allow <OP>...] [--format plain|json] [--events jsonl]
+ugoite work resume <RUN_ID>
+ugoite work answer <RUN_ID> <QUESTION_ID> --revision <N> --response-id <ID> (--value-json <JSON> | --action later|skip)
+ugoite entry create --form <FORM> -p <TEXT>
+ugoite entry update <ENTRY_ID> -p <TEXT>
 ugoite pin create <NAME>
 ugoite pin list
 ugoite pin read <NAME>
@@ -188,6 +193,7 @@ explicitly with `--param` and `--param-type`.
 | View history                         | [View History](../use/history.mdx)               | `ugoite entry history --help`, `ugoite change --help`                      |
 | Restore or undo                      | [Restore and Undo](../use/restore.mdx)           | `ugoite entry restore --help`, `ugoite change --help`, `ugoite run --help` |
 | Ask about selected Knowledge         | [Konase](../use/konase.mdx)                      | `ugoite konase --help`                                                     |
+| Run a one-shot Work task             | [Work](../use/work.mdx)                          | `ugoite work --help`                                                       |
 
 Use the command's subcommand help for exact required arguments, mode
 availability, JSON fields, and exit behavior. The reference intentionally does

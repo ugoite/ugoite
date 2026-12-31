@@ -51,7 +51,7 @@ use tower_http::{
     trace::TraceLayer,
 };
 use ugoite_core::error::{AppError, ErrorCode, ErrorKind};
-use ugoite_domain::change::{ChangeCommand, ChangeSource};
+use ugoite_domain::change::{ChangeCommand, ChangeSource, RunId};
 use ugoite_domain::id::{
     validate_decoded_space_id, validate_identifier, FieldId, FormId, IdentifierKind, RevisionId,
     SpaceId,
@@ -10423,6 +10423,60 @@ struct EntryCreate {
     fields: Option<BTreeMap<String, Value>>,
     #[serde(default)]
     extra_attributes: Option<BTreeMap<String, Value>>,
+    /// Optional Work Run correlation: when present (and valid), the
+    /// committed Change is grouped under this Run.
+    #[serde(default)]
+    run_id: Option<String>,
+    /// Optional client-chosen Change ID (deterministic Work correlation).
+    /// Must be non-blank when provided; repeating the same ID with the
+    /// same payload is an idempotent replay.
+    #[serde(default)]
+    change_id: Option<String>,
+}
+
+fn validated_change_id(change_id: Option<&str>) -> ApiResult<Option<String>> {
+    match change_id {
+        None => Ok(None),
+        Some(value) if !value.trim().is_empty() && value.len() <= 128 => {
+            Ok(Some(value.to_string()))
+        }
+        Some(_) => Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "change_id must be non-blank and at most 128 bytes",
+        )),
+    }
+}
+
+#[cfg(test)]
+mod work_run_id_tests {
+    use super::*;
+
+    #[test]
+    fn validated_run_and_change_id_round_trip() {
+        assert!(validated_run_id(None).unwrap().is_none());
+        assert_eq!(
+            validated_run_id(Some("run-1")).unwrap().unwrap().as_str(),
+            "run-1"
+        );
+        assert!(validated_run_id(Some("")).is_err());
+        assert!(validated_run_id(Some("   ")).is_err());
+        assert!(validated_change_id(None).unwrap().is_none());
+        assert_eq!(
+            validated_change_id(Some("run-1-op-1")).unwrap().as_deref(),
+            Some("run-1-op-1")
+        );
+        assert!(validated_change_id(Some("")).is_err());
+        assert!(validated_change_id(Some(&"x".repeat(129))).is_err());
+    }
+}
+
+fn validated_run_id(run_id: Option<&str>) -> ApiResult<Option<RunId>> {
+    run_id
+        .map(|value| {
+            RunId::new(value.to_string())
+                .map_err(|error| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))
+        })
+        .transpose()
 }
 
 async fn create_entry(
@@ -10444,6 +10498,8 @@ async fn create_entry(
     let fields = payload.fields.clone().unwrap_or_default();
     let extra = payload.extra_attributes.clone().unwrap_or_default();
     let entry_id_for_write = payload.id.clone();
+    let run_id = validated_run_id(payload.run_id.as_deref())?;
+    let requested_change_id = validated_change_id(payload.change_id.as_deref())?;
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
     let token_actor_principal_id = identity.token_actor_principal_id;
@@ -10456,8 +10512,25 @@ async fn create_entry(
         |principal_id, principals| async move {
             let actor_principal_id =
                 mutation_actor_principal_id(token_actor_principal_id, principal_id);
+            let requested_by_principal_id =
+                delegated_requested_by_principal_id(actor_principal_id, principal_id)
+                    .map(|id| id.to_string());
+            let change = if run_id.is_some() || requested_change_id.is_some() {
+                Some(ChangeCommand {
+                    change_id: requested_change_id.unwrap_or_else(|| Uuid::new_v4().to_string()),
+                    run_id,
+                    actor_principal_id: actor_principal_id.to_string(),
+                    requested_by_principal_id,
+                    message: None,
+                    reverts_change_id: None,
+                    source: None,
+                    created_at_micros: Utc::now().timestamp_micros(),
+                })
+            } else {
+                None
+            };
             service
-                .create_structured_entry_authorized_for_principals_with_optional_id(
+                .create_structured_entry_authorized_for_principals_with_optional_id_and_change(
                     &space_id_for_write,
                     entry_id_for_write.as_deref(),
                     form.clone(),
@@ -10466,6 +10539,7 @@ async fn create_entry(
                     extra.clone(),
                     &actor_principal_id.to_string(),
                     &principals,
+                    change,
                 )
                 .await
                 .map_err(ApiError::from_core)
@@ -11274,6 +11348,13 @@ struct EntryUpdate {
     fields: Option<BTreeMap<String, Value>>,
     #[serde(default)]
     extra_attributes: Option<BTreeMap<String, Value>>,
+    /// Optional Work Run correlation: when present (and valid), the
+    /// committed Change is grouped under this Run.
+    #[serde(default)]
+    run_id: Option<String>,
+    /// Optional client-chosen Change ID (deterministic Work correlation).
+    #[serde(default)]
+    change_id: Option<String>,
 }
 
 async fn update_entry(
@@ -11296,6 +11377,8 @@ async fn update_entry(
     let tags = payload.tags.clone();
     let fields = payload.fields.clone().unwrap_or_default();
     let extra = payload.extra_attributes.clone().unwrap_or_default();
+    let run_id = validated_run_id(payload.run_id.as_deref())?;
+    let requested_change_id = validated_change_id(payload.change_id.as_deref())?;
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
     let token_actor_principal_id = identity.token_actor_principal_id;
@@ -11312,8 +11395,25 @@ async fn update_entry(
         |principal_id, principals| async move {
             let actor_principal_id =
                 mutation_actor_principal_id(token_actor_principal_id, principal_id);
+            let requested_by_principal_id =
+                delegated_requested_by_principal_id(actor_principal_id, principal_id)
+                    .map(|id| id.to_string());
+            let change = if run_id.is_some() || requested_change_id.is_some() {
+                Some(ChangeCommand {
+                    change_id: requested_change_id.unwrap_or_else(|| Uuid::new_v4().to_string()),
+                    run_id,
+                    actor_principal_id: actor_principal_id.to_string(),
+                    requested_by_principal_id,
+                    message: None,
+                    reverts_change_id: None,
+                    source: None,
+                    created_at_micros: Utc::now().timestamp_micros(),
+                })
+            } else {
+                None
+            };
             service
-                .update_structured_entry_authorized_for_principals(
+                .update_structured_entry_authorized_for_principals_with_change(
                     &space_id_for_write,
                     &entry_id_for_write,
                     form.clone(),
@@ -11323,6 +11423,7 @@ async fn update_entry(
                     parent_revision_id.as_deref(),
                     &actor_principal_id.to_string(),
                     &principals,
+                    change,
                 )
                 .await
                 .map_err(ApiError::from_core)
@@ -11742,9 +11843,26 @@ async fn upsert_form(
             .into(),
         )
     })?;
+    // Optional Work Run correlation rides along the Form definition body;
+    // strip it before the definition reaches storage so it is never
+    // persisted as Form metadata.
+    let mut payload_for_write = payload.clone();
+    let run_id = match payload_for_write
+        .as_object_mut()
+        .and_then(|object| object.remove("run_id"))
+    {
+        None => None,
+        Some(Value::String(value)) => Some(validated_run_id(Some(&value))?),
+        Some(_) => {
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "run_id must be a string when provided",
+            ))
+        }
+    }
+    .flatten();
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
-    let payload_for_write = payload.clone();
     let token_actor_principal_id = identity.token_actor_principal_id;
     let outcome = with_authorized_form_upsert(
         &state,
@@ -11759,11 +11877,12 @@ async fn upsert_form(
                 delegated_requested_by_principal_id(actor_principal_id, principal_id)
                     .map(|id| id.to_string());
             service
-                .upsert_form_result_with_actor(
+                .upsert_form_result_with_actor_and_run_id(
                     &space_id_for_write,
                     &payload_for_write,
                     Some(&actor_principal_id.to_string()),
                     requested_by_principal_id.as_deref(),
+                    run_id.clone(),
                 )
                 .await
                 .map_err(ApiError::from_core)

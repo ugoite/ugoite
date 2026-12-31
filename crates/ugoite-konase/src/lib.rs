@@ -45,6 +45,6 @@ pub const KONASE_PROTOCOL_VERSION: u32 = 3;
 pub const WORK_PROTOCOL_VERSION: u32 = 1;
 
 pub use work_engine::{
-    step as work_step, FrozenWrite, WorkEffectOut, WorkInput, WorkMessage, WorkModelCall,
-    WorkPermit, WorkState, WorkStateStatus, WorkStepResult,
+    outcome_of, step as work_step, FrozenWrite, WorkEffectOut, WorkInput, WorkMessage,
+    WorkModelCall, WorkPermit, WorkState, WorkStateStatus, WorkStepResult,
 };

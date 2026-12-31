@@ -51,6 +51,13 @@ pub struct WorkState {
     pub last_read_call_id: Option<String>,
     pub write_unconfirmed: bool,
     pub pending_question_call_id: Option<String>,
+    /// Terminal outcome recorded by `finish` so `outcome_of` can reproduce
+    /// it after persistence. `None` until the run finishes (or for legacy
+    /// snapshots written before this field existed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_status: Option<WorkOutcomeStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_text: Option<String>,
 }
 
 impl Default for WorkState {
@@ -79,6 +86,8 @@ impl Default for WorkState {
             last_read_call_id: None,
             write_unconfirmed: false,
             pending_question_call_id: None,
+            terminal_status: None,
+            terminal_text: None,
         }
     }
 }
@@ -290,6 +299,8 @@ fn finish(
     answer_text: Option<String>,
 ) {
     state.status = WorkStateStatus::Finished;
+    state.terminal_status = Some(status);
+    state.terminal_text = answer_text.clone();
     let pending = state
         .pending_question
         .as_ref()
@@ -325,6 +336,81 @@ fn finish(
         },
     );
     effects.push(WorkEffectOut::Finish { outcome });
+}
+
+/// Synthesize the outcome a host should report for a state that has not
+/// finished through a `Finish` effect observed this invocation (for example
+/// a question left pending when a non-interactive host stops feeding
+/// inputs, or an unconfirmed/interrupted write).
+///
+/// Precedence: a recorded terminal status wins; otherwise a frozen pending
+/// write is `Unconfirmed` (whether or not its result was already known to
+/// be unconfirmed — at a host boundary both mean "outcome unknown"), then
+/// `Stopped`, then a pending question is `Waiting`. A still-`Running` state
+/// with nothing pending is `Failed`, never `Succeeded`: no effect is
+/// outstanding that could make progress. Only legacy `Finished` states
+/// without terminal fields (snapshots predating them) fall back to the
+/// historical `Succeeded`/`Partial` synthesis from the skipped list.
+pub fn outcome_of(state: &WorkState) -> WorkOutcome {
+    let pending = state
+        .pending_question
+        .as_ref()
+        .map(pending_ref)
+        .into_iter()
+        .collect();
+    let pending_unconfirmed = |state: &WorkState| {
+        state
+            .pending_write
+            .as_ref()
+            .map(|pending| pending.change_id.clone())
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    let (status, unconfirmed, answer_text) = if let Some(terminal) = state.terminal_status {
+        let unconfirmed = if terminal == WorkOutcomeStatus::Unconfirmed {
+            pending_unconfirmed(state)
+        } else {
+            Vec::new()
+        };
+        (terminal, unconfirmed, state.terminal_text.clone())
+    } else if state.pending_write.is_some() {
+        (
+            WorkOutcomeStatus::Unconfirmed,
+            pending_unconfirmed(state),
+            None,
+        )
+    } else if state.stopped {
+        (WorkOutcomeStatus::Stopped, Vec::new(), None)
+    } else if state.pending_question.is_some() {
+        (WorkOutcomeStatus::Waiting, Vec::new(), None)
+    } else if state.status == WorkStateStatus::Finished {
+        // Legacy snapshot without terminal fields.
+        if state.skipped.is_empty() {
+            (WorkOutcomeStatus::Succeeded, Vec::new(), None)
+        } else {
+            (WorkOutcomeStatus::Partial, Vec::new(), None)
+        }
+    } else {
+        (
+            WorkOutcomeStatus::Failed,
+            Vec::new(),
+            Some(
+                "work is running with no pending effect; it cannot continue from this state"
+                    .to_string(),
+            ),
+        )
+    };
+    WorkOutcome {
+        schema_version: 1,
+        run_id: state.run_id.clone(),
+        status,
+        answer_text,
+        confirmed: state.confirmed.clone(),
+        pending,
+        skipped: state.skipped.clone(),
+        unconfirmed,
+        sources: Vec::new(),
+    }
 }
 
 fn tool_message(state: &mut WorkState, call_id: Option<String>, value: Value) {
@@ -1284,6 +1370,54 @@ mod tests {
                 resource: "entry".into(),
             },
         )
+    }
+
+    #[test]
+    fn outcome_of_terminal_status_and_precedence() {
+        // Running with nothing pending is Failed, never Succeeded.
+        let (state, _) = start(DialogueMode::Off);
+        let outcome = outcome_of(&state);
+        assert_eq!(outcome.status, WorkOutcomeStatus::Failed);
+
+        // A frozen pending write is Unconfirmed even before its result is
+        // known unconfirmed (crash-interrupted dispatch).
+        let result = call_model(state, "c1", "entry.create", write_call("c1"));
+        assert!(result.state.pending_write.is_some());
+        assert!(!result.state.write_unconfirmed);
+        let outcome = outcome_of(&result.state);
+        assert_eq!(outcome.status, WorkOutcomeStatus::Unconfirmed);
+        assert_eq!(outcome.unconfirmed.len(), 1);
+
+        // Stopped beats a pending question; pending question alone waits.
+        let (state, _) = start(DialogueMode::Clarify);
+        let asked = call_model(state, "c1", "ask_question", ask_arguments("intent"));
+        assert_eq!(outcome_of(&asked.state).status, WorkOutcomeStatus::Waiting);
+        let mut stopped_state = asked.state.clone();
+        stopped_state.stopped = true;
+        assert_eq!(
+            outcome_of(&stopped_state).status,
+            WorkOutcomeStatus::Stopped
+        );
+
+        // A recorded terminal Failed (with its text) is preserved verbatim.
+        let (state, _) = start(DialogueMode::Off);
+        let failed_step = step(
+            state,
+            WorkInput::HostFailed {
+                kind: "provider_error".to_string(),
+                message: "boom".to_string(),
+            },
+        );
+        let outcome = outcome_of(&failed_step.state);
+        assert_eq!(outcome.status, WorkOutcomeStatus::Failed);
+        assert_eq!(outcome.answer_text.as_deref(), Some("provider_error: boom"));
+
+        // Terminal Succeeded keeps its answer text after persistence.
+        let (state, _) = start(DialogueMode::Off);
+        let done = answer_text(state, "all done");
+        let outcome = outcome_of(&done.state);
+        assert_eq!(outcome.status, WorkOutcomeStatus::Succeeded);
+        assert_eq!(outcome.answer_text.as_deref(), Some("all done"));
     }
 
     #[test]

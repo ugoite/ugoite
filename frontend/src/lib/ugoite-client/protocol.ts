@@ -262,6 +262,35 @@ export const invokeKonase = async <T = unknown>(
   );
 };
 
+export type WorkProtocolAction =
+  | "work.version"
+  | "work.new"
+  | "work.step"
+  | "work.outcome";
+
+const WORK_ACTIONS: ReadonlySet<WorkProtocolAction> = new Set([
+  "work.version",
+  "work.new",
+  "work.step",
+  "work.outcome",
+]);
+
+/**
+ * Invoke the portable Work control-plane protocol in Rust/WASM
+ * (sans-IO state/effects; the JS host executes effects).
+ */
+export const invokeWork = async <T = unknown>(
+  action: WorkProtocolAction,
+  value?: unknown,
+): Promise<T> => {
+  if (!WORK_ACTIONS.has(action)) {
+    throw new TypeError(`Unsupported Work action: ${String(action)}`);
+  }
+  return await invokeProtocol<T>(
+    value === undefined ? { action } : { action, value },
+  );
+};
+
 export const getWasmSupportedOperations = async (): Promise<
   UgoiteApiOperation[]
 > => await invokeProtocol<UgoiteApiOperation[]>({ action: "operations" });

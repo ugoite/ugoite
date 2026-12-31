@@ -1,0 +1,54 @@
+requirements:
+  REQ-WORK-CLI-001:
+    criteria:
+      non-tty-question-waits:
+        statement: When stdin is not a terminal, a Work question stays pending at its current revision, the
+          run reports Waiting (exit 3), and the model loop stops without inventing an answer.
+        implements:
+        - crates/ugoite-cli/src/commands/work.rs#symbol=handle_question
+        - crates/ugoite-cli/src/commands/work.rs#symbol=drive_loop
+        verifies: crates/ugoite-cli/src/commands/work.rs#test=commands%3A%3Awork%3A%3Atests%3A%3Anon_interactive_question_waits_with_revision_unchanged
+      later-then-answer-resumes:
+        statement: A later response resumes the same question at the next revision; answering at the latest
+          revision continues the run, and a stale revision is rejected by the shared question inbox.
+        implements:
+        - crates/ugoite-cli/src/commands/work.rs#symbol=run_answer
+        - crates/ugoite-cli/src/commands/work.rs#symbol=parse_terminal_answer
+        verifies: crates/ugoite-cli/src/commands/work.rs#test=commands%3A%3Awork%3A%3Atests%3A%3Alater_then_answer_resumes_and_finishes
+      unconfirmed-stops-loop:
+        statement: A write whose outcome cannot be confirmed stops the host loop (exit 4) without another
+          model call or a blind retry; resume reconciles by Run inspection before dispatching anything else.
+        implements:
+        - crates/ugoite-cli/src/commands/work.rs#symbol=drive_loop
+        - crates/ugoite-cli/src/commands/work.rs#symbol=run_resume
+        verifies: crates/ugoite-cli/src/commands/work.rs#test=commands%3A%3Awork%3A%3Atests%3A%3Aunconfirmed_write_stops_loop_without_retry
+      terminal-input-is-sanitized:
+        statement: Model-supplied strings printed to the terminal have C0/C1 and bidi controls replaced, and
+          terminal answers reject duplicate or out-of-range option numbers while allowing a backslash-escaped
+          literal leading colon.
+        implements:
+        - crates/ugoite-cli/src/commands/work.rs#symbol=sanitize_terminal
+        - crates/ugoite-cli/src/commands/work.rs#symbol=parse_terminal_answer
+        verifies: crates/ugoite-cli/src/commands/work.rs#test=commands%3A%3Awork%3A%3Atests%3A%3Aterminal_parse_handles_numbers_actions_and_escapes
+      snapshot-persistence:
+        statement: Work snapshots round-trip through the state directory with owner-only file permissions, and
+          the state directory honors the UGOITE_WORK_STATE_DIR override used by tests.
+        implements:
+        - crates/ugoite-cli/src/commands/work.rs#symbol=save_snapshot
+        - crates/ugoite-cli/src/commands/work.rs#symbol=work_state_dir
+        verifies: crates/ugoite-cli/src/commands/work.rs#test=commands%3A%3Awork%3A%3Atests%3A%3Asnapshot_roundtrips_in_tempdir
+      model-settings-guard:
+        statement: Explicit effort and max-output-tokens values are validated against the known-model
+          descriptor table before any model request is sent; unknown models keep provider-default behavior.
+        implements:
+        - crates/ugoite-cli/src/commands/work.rs#symbol=validate_against_descriptor
+        - crates/ugoite-cli/src/commands/work.rs#symbol=resolve_model_settings
+        verifies: crates/ugoite-cli/src/commands/work.rs#test=commands%3A%3Awork%3A%3Atests%3A%3Adescriptor_validation_rejects_unsupported_effort_before_send
+      run-id-change-correlation:
+        statement: Entry create/update requests may carry run_id and a client-chosen change_id; the committed
+          Change is grouped under the Run so run inspection and undo find Work effects.
+        implements:
+        - crates/ugoite-server/src/lib.rs#symbol=validated_run_id
+        - crates/ugoite-server/src/lib.rs#symbol=EntryCreate
+        - crates/ugoite-iceberg/src/service.rs#symbol=create_structured_entry_authorized_for_principals_with_optional_id_and_change
+        verifies: crates/ugoite-server/src/lib.rs#test=work_run_id_tests%3A%3Avalidated_run_and_change_id_round_trip
