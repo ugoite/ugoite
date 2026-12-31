@@ -5475,8 +5475,11 @@ a.tool {
   top: calc(100% + var(--ui-spacing-sm));
   inset-inline-end: 0;
   z-index: 40;
-  width: min(420px, 100%);
-  max-width: 100%;
+  /* Anchor is shrink-to-fit around the trigger: size against the
+     viewport, not the anchor, so the popover keeps its full width on
+     desktop without overflowing the right edge. */
+  width: min(420px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
   max-height: min(70vh, 560px);
   overflow-y: auto;
   border: 1px solid var(--md-sys-color-outline-variant);

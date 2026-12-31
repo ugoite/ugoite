@@ -1,4 +1,6 @@
 import "@testing-library/jest-dom/vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   fireEvent,
   render,
@@ -141,7 +143,11 @@ class FakeWorkHost implements WorkHostLike {
     return this.snapshot.outcome ?? outcome();
   }
 
-  dispose(): void {}
+  disposed = false;
+
+  dispose(): void {
+    this.disposed = true;
+  }
 }
 
 const catalogLoader = vi.fn(async () => [
@@ -504,5 +510,108 @@ describe("WorkPanel", () => {
     const stop = await screen.findByRole("button", { name: "Stop" });
     fireEvent.click(stop);
     await waitFor(() => expect(host.stopCalls).toBe(1));
+  });
+
+  it("positions the auto-selected first model at the middle effort step", async () => {
+    // Catalog returns the reasoning model first: loading auto-selects
+    // it without any user model click. The shown step must be the
+    // middle level while the effort stays the provider default until
+    // Enter commits the shown step.
+    catalogLoader.mockResolvedValueOnce([
+      {
+        id: "gpt-5.4-mini",
+        label: "GPT-5.4 mini",
+        api: "openai-responses",
+        efforts: ["off", "low", "medium", "high", "xhigh"],
+        maxOutputTokens: 128000,
+        contextWindow: 400000,
+      },
+      {
+        id: "gpt-4.1",
+        label: "GPT-4.1",
+        api: "openai-responses",
+        efforts: [],
+        maxOutputTokens: 32768,
+        contextWindow: 1047576,
+      },
+    ]);
+    const host = new FakeWorkHost();
+    renderPanel(host);
+
+    fireEvent.click(screen.getByRole("button", { name: /Options/ }));
+    const slider = await screen.findByLabelText("Reasoning and output");
+    expect((slider as HTMLInputElement).value).toBe("2");
+    expect(slider).toHaveAttribute(
+      "aria-valuetext",
+      "Default. Use arrow keys to choose.",
+    );
+    expect(screen.getByText("GPT-5.4 mini · Default · Confirm only"))
+      .toBeInTheDocument();
+
+    fireEvent.keyDown(slider, { key: "Enter" });
+    expect(slider).toHaveAttribute("aria-valuetext", "Medium");
+    expect(screen.getByText("GPT-5.4 mini · Medium · Confirm only"))
+      .toBeInTheDocument();
+  });
+
+  it("recreates the host with new settings for a follow-up run", async () => {
+    const contexts: Array<{ descriptor?: { id: string } }> = [];
+    const created: FakeWorkHost[] = [];
+    const factory = vi.fn(
+      (context: { descriptor?: { id: string } }) => {
+        contexts.push(context);
+        const createdHost = new FakeWorkHost();
+        const answer = created.length === 0 ? "First result" : "Second result";
+        createdHost.onStart = (h) =>
+          h.emit({
+            phase: "finished",
+            question: null,
+            outcome: outcome({ answerText: answer }),
+          });
+        created.push(createdHost);
+        return createdHost as unknown as WorkHostLike;
+      },
+    );
+    render(() => (
+      <WorkPanel
+        spaceId="default"
+        catalogLoader={catalogLoader}
+        hostFactory={factory}
+      />
+    ));
+
+    await submitPrompt("First ask");
+    await confirmScopeIfShown();
+    expect(await screen.findByText("First result")).toBeInTheDocument();
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0].descriptor).toBeUndefined();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Request based on this result" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Options/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "GPT-5.4 mini" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Request/ }));
+
+    expect(await screen.findByText("Second result")).toBeInTheDocument();
+    expect(factory).toHaveBeenCalledTimes(2);
+    expect(contexts[1].descriptor?.id).toBe("gpt-5.4-mini");
+    expect(created).toHaveLength(2);
+    expect(created[0].disposed).toBe(true);
+    expect(created[0].startCalls).toHaveLength(1);
+    expect(created[1].startCalls).toHaveLength(1);
+    expect(created[1].startCalls[0].prompt).toBe("First result");
+  });
+
+  it("sizes the desktop options popover against the viewport, not the anchor", () => {
+    const css = readFileSync(join(process.cwd(), "src/app.css"), "utf8");
+    expect(css).toMatch(
+      /\.workOptionsPopover\s*\{[^}]*width:\s*min\(420px,\s*calc\(100vw - 32px\)\)/,
+    );
+    expect(css).toMatch(
+      /\.workOptionsPopover\s*\{[^}]*max-width:\s*calc\(100vw - 32px\)/,
+    );
   });
 });

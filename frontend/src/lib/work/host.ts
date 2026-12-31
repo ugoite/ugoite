@@ -656,9 +656,16 @@ export class WorkHost implements WorkHostLike {
   ): Promise<void> {
     this.state = result.state;
     this.applyEvents(result.events);
+    // The engine state is the authority for the pending question:
+    // `later` only bumps its revision there (no questionOpened event),
+    // and answered/skipped questions disappear from it. Sync from
+    // state after every step (fresh clone — WASM results never alias
+    // host-held objects), so subscribers always see the latest.
+    const pending = result.state.pendingQuestion;
+    this.question = pending ? structuredClone(pending) : null;
+    this.pausedAtQuestion = pending != null;
     if (result.error) {
       this.error = result.error;
-      this.question = result.state.pendingQuestion ?? this.question;
     }
     await this.save(pendingEffects);
     this.emit();
@@ -767,7 +774,9 @@ export class WorkHost implements WorkHostLike {
     this.controller = new AbortController();
     this.state = snapshot.engineState;
     this.outcome = snapshot.lastOutcome;
-    this.question = snapshot.engineState.pendingQuestion ?? null;
+    this.question = snapshot.engineState.pendingQuestion
+      ? structuredClone(snapshot.engineState.pendingQuestion)
+      : null;
     this.pausedAtQuestion = this.question !== null;
     this.attempts = [];
     this.sources = [];
@@ -1001,7 +1010,7 @@ export class WorkHost implements WorkHostLike {
   private async finishFromState(): Promise<WorkOutcome> {
     this.outcome = this.enrich(await this.outcomeOf(this.state!));
     if (this.state?.pendingQuestion) {
-      this.question = this.state.pendingQuestion;
+      this.question = structuredClone(this.state.pendingQuestion);
       this.pausedAtQuestion = true;
     }
     await this.save([]);

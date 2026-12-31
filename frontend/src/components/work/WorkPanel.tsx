@@ -167,6 +167,7 @@ export function WorkPanel(props: WorkPanelProps) {
   const [liveText, setLiveText] = createSignal("");
 
   let host: WorkHostLike | undefined;
+  let hostKey: string | undefined;
   let unsubscribe: (() => void) | undefined;
   let modelsLoaded = false;
   let optionsTrigger: HTMLButtonElement | undefined;
@@ -195,7 +196,7 @@ export function WorkPanel(props: WorkPanelProps) {
       setModelsError(undefined);
       const first = descriptors[0];
       if (first && !selectedModelId()) {
-        selectModel(first, false);
+        selectModel(first);
       }
     } catch (error) {
       setModelsError(
@@ -206,12 +207,18 @@ export function WorkPanel(props: WorkPanelProps) {
     }
   };
 
-  const selectModel = (descriptor: ModelDescriptor, resetEffort = true) => {
+  const middleEffortIndex = (levels: readonly string[]): number =>
+    levels.length <= 1 ? 0 : Math.floor((levels.length - 1) / 2);
+
+  // Any model change (explicit pick or catalog auto-select) positions
+  // the slider at the middle step while the effort stays the provider
+  // default until the user interacts. Re-selecting the same model
+  // leaves the shown step untouched.
+  const selectModel = (descriptor: ModelDescriptor) => {
+    if (selectedModelId() === descriptor.id) return;
     setSelectedModelId(descriptor.id);
-    if (resetEffort) {
-      setExplicitEffort(false);
-      setSliderIndex(Math.floor(descriptor.efforts.length / 2));
-    }
+    setExplicitEffort(false);
+    setSliderIndex(middleEffortIndex(descriptor.efforts));
   };
 
   const filteredModels = createMemo(() => {
@@ -334,9 +341,35 @@ export function WorkPanel(props: WorkPanelProps) {
 
   // -- host lifecycle ----------------------------------------------------------
 
+  // The cached host is keyed by the full factory context: a follow-up
+  // run after changing model/effort/tokens/key must not silently reuse
+  // the first run's profile. Settings only change in compose (options
+  // live there); mid-run there is nothing to recreate.
+  const hostSettingsKey = (descriptor: ModelDescriptor | undefined) =>
+    JSON.stringify({
+      spaceId: props.spaceId,
+      apiKey: apiKey(),
+      modelId: descriptor?.id,
+      api: descriptor?.api,
+      effort: explicitEffort() ? effortName() : undefined,
+      maxOutputTokens: parsedMaxTokens(),
+    });
+
+  const dropCachedHost = (): void => {
+    unsubscribe?.();
+    unsubscribe = undefined;
+    host?.dispose();
+    host = undefined;
+    hostKey = undefined;
+    setSnapshot(idleSnapshot());
+  };
+
   const ensureHost = async (): Promise<WorkHostLike | undefined> => {
-    if (host) return host;
     if (props.hostFactory) {
+      const key = hostSettingsKey(selectedModel());
+      if (host && hostKey === key) return host;
+      if (host && phase() !== "compose" && phase() !== "scope") return host;
+      if (host) dropCachedHost();
       host = props.hostFactory({
         spaceId: props.spaceId,
         apiKey: apiKey(),
@@ -344,6 +377,7 @@ export function WorkPanel(props: WorkPanelProps) {
         effort: explicitEffort() ? effortName() : undefined,
         maxOutputTokens: parsedMaxTokens(),
       });
+      hostKey = key;
       return host;
     }
     if (!apiKey().trim()) {
@@ -358,6 +392,11 @@ export function WorkPanel(props: WorkPanelProps) {
       setOptionsOpen(true);
       return undefined;
     }
+    if (!selectedModel()) selectModel(descriptor);
+    const key = hostSettingsKey(descriptor);
+    if (host && hostKey === key) return host;
+    if (host && phase() !== "compose" && phase() !== "scope") return host;
+    if (host) dropCachedHost();
     const [{ WorkHost }, { PiAiModelHost }] = await Promise.all([
       import("~/lib/work/host"),
       import("~/lib/work/model-host"),
@@ -377,6 +416,7 @@ export function WorkPanel(props: WorkPanelProps) {
       },
       apiKey: () => apiKey(),
     });
+    hostKey = key;
     return host;
   };
 
@@ -436,16 +476,22 @@ export function WorkPanel(props: WorkPanelProps) {
     if (!text || maxTokensInvalid()) return;
     const candidate = await ensureHost();
     if (!candidate) return;
+    const permit = await permitForRun();
     setRunPrompt(text);
-    setPhase("running");
     setPausedKey(null);
     setOpenSources([]);
-    watchHost(candidate);
-    void candidate.start({
+    // Start before subscribing: start() resets prior-run state in its
+    // synchronous prefix, so the subscribe-time snapshot can never be
+    // the previous run's finished outcome (which would flip the new
+    // run straight back to the finished phase).
+    const started = candidate.start({
       prompt: text,
       mode: mode(),
-      permit: await permitForRun(),
+      permit,
     });
+    watchHost(candidate);
+    setPhase("running");
+    void started;
   };
 
   const permitForRun = async () => {
@@ -796,9 +842,13 @@ export function WorkPanel(props: WorkPanelProps) {
                                   setExplicitEffort(true);
                                 }}
                                 onKeyDown={(event) => {
-                                  if (
-                                    event.key === "Enter" || event.key === " "
-                                  ) {
+                                  if (event.key === "Enter") {
+                                    setExplicitEffort(true);
+                                  } else if (event.key === " ") {
+                                    // Space would otherwise scroll the page
+                                    // (and native range ignores it); commit
+                                    // the shown step explicitly.
+                                    event.preventDefault();
                                     setExplicitEffort(true);
                                   }
                                 }}
@@ -1220,7 +1270,7 @@ export function WorkPanel(props: WorkPanelProps) {
                               <button
                                 class="workSourceButton"
                                 type="button"
-                                aria-expanded={open() || undefined}
+                                aria-expanded={open()}
                                 onClick={() =>
                                   setOpenSources((current) =>
                                     open()

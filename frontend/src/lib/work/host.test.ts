@@ -501,11 +501,22 @@ class FakeStepper {
     return async (action: string, value?: unknown) => {
       if (action === "work.new") return undefined;
       if (action === "work.outcome") {
-        const state = (value as { state: WorkState }).state;
-        return outcomeOf(state);
+        const state = structuredClone(
+          (value as { state: WorkState }).state,
+        );
+        return structuredClone(outcomeOf(state));
       }
       if (action === "work.step") {
-        return await this.step(value as { state: WorkState; input: WorkInput });
+        // Fresh objects at the boundary, like the real WASM protocol:
+        // neither side aliases the other's state, so a host that fails
+        // to sync from the returned state cannot hide behind shared
+        // mutation (the old fake mutated the question object in place
+        // and masked the later→paused sync bug).
+        const cloned = structuredClone(value) as {
+          state: WorkState;
+          input: WorkInput;
+        };
+        return structuredClone(await this.step(cloned));
       }
       throw new Error(`unknown action ${action}`);
     };
@@ -772,13 +783,17 @@ describe("WorkHost loop", () => {
       questionId: "q1",
       action: "later",
     };
+    const questionBeforeLater = host.getSnapshot().question;
     const laterOutcome = await host.answer({
       ...base,
       revision: 1,
       responseId: "r-later",
     });
     expect(laterOutcome?.status).toBe("waiting");
+    // The host must sync the bumped revision from the returned engine
+    // state (fresh object, never the aliased pre-later question).
     expect(host.getSnapshot().question?.revision).toBe(2);
+    expect(host.getSnapshot().question).not.toBe(questionBeforeLater);
 
     // Stale revision is rejected and flagged for the panel refresh.
     const stale = await host.answer({
@@ -802,6 +817,8 @@ describe("WorkHost loop", () => {
     });
     expect(done?.status).toBe("succeeded");
     expect(done?.answerText).toBe("finished");
+    // Answered questions leave the host snapshot immediately.
+    expect(host.getSnapshot().question).toBeNull();
   });
 
   it("runs an author_entry child draft and publishes exactly once from the parent", async () => {
