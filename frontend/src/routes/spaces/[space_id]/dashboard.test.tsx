@@ -20,6 +20,7 @@ const spaceShellState = vi.hoisted(() => ({
 vi.mock("@solidjs/router", () => ({
   useNavigate: () => navigate,
   useParams: () => ({ space_id: "default" }),
+  useSearchParams: () => [{}, vi.fn()],
   A: (props: { href: string; class?: string; children: JSX.Element }) => (
     <a href={props.href} class={props.class}>{props.children}</a>
   ),

@@ -919,6 +919,7 @@ fn operation_registry_check() -> Result<()> {
 }
 
 const WORK_PROJECTION_PATH: &str = "crates/ugoite-api-client/src/work_projection.json";
+const FRONTEND_WORK_PROJECTION_PATH: &str = "frontend/src/lib/generated/work-projection.json";
 
 struct WorkProjectionExpose {
     operation: &'static str,
@@ -1101,15 +1102,20 @@ fn generated_work_projection() -> Result<String> {
 }
 
 fn work_projection_generate() -> Result<()> {
-    fs::write(WORK_PROJECTION_PATH, generated_work_projection()?)
-        .context("write Work operation projection")
+    let generated = generated_work_projection()?;
+    fs::write(WORK_PROJECTION_PATH, &generated).context("write Work operation projection")?;
+    fs::write(FRONTEND_WORK_PROJECTION_PATH, generated)
+        .context("write frontend Work operation projection")
 }
 
 fn work_projection_check() -> Result<()> {
-    let committed =
-        fs::read_to_string(WORK_PROJECTION_PATH).context("read Work operation projection")?;
-    if generated_work_projection()? != normalize_newlines(&committed) {
-        bail!("Work operation projection drift detected; run `cargo run -p xtask --no-default-features -- work-projection-generate`");
+    let generated = generated_work_projection()?;
+    for path in [WORK_PROJECTION_PATH, FRONTEND_WORK_PROJECTION_PATH] {
+        let committed = fs::read_to_string(path)
+            .with_context(|| format!("read Work operation projection at {path}"))?;
+        if generated != normalize_newlines(&committed) {
+            bail!("Work operation projection drift detected at {path}; run `cargo run -p xtask --no-default-features -- work-projection-generate`");
+        }
     }
     Ok(())
 }

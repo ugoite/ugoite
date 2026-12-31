@@ -19,6 +19,7 @@
     "@codemirror/view": "npm:@codemirror/view@^6.44.5",
     "@babel/core": "npm:@babel/core@^8.1.9",
     "@babel/parser": "npm:@babel/parser@8.1.9",
+    "@earendil-works/pi-ai": "npm:@earendil-works/pi-ai@1.12.0",
     "@solidjs/router": "npm:@solidjs/router@^0.16.1",
     "@solidjs/testing-library": "npm:@solidjs/testing-library@^0.8.10",
     "@adobe/css-tools": "npm:@adobe/css-tools@^5.0.0",

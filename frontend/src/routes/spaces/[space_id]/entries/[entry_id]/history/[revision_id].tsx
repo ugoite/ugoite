@@ -11,6 +11,7 @@ import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { PageHeader } from "~/components/PageHeader";
 import {
   actorDisplayNameLookup,
+  mergeActorDirectory,
   resolveActorDisplayName,
   revisionActorId,
   revisionOperationLabel,
@@ -18,7 +19,7 @@ import {
 import { formatUserFacingError } from "~/lib/user-facing-error";
 import { t } from "~/lib/i18n";
 import { entryApi, spaceApi } from "~/lib/ugoite-client";
-import type { SpaceMember } from "~/lib/types";
+import type { AgentPrincipal, SpaceMember } from "~/lib/types";
 import { createResource } from "~/lib/recoverable-resource";
 import { spaceEntryPath } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
@@ -67,12 +68,26 @@ export default function SpaceEntryRevisionRoute() {
     },
     { initialValue: [] as SpaceMember[] },
   );
+  const [agents] = createResource(
+    () => spaceId(),
+    async (id): Promise<AgentPrincipal[]> => {
+      try {
+        return await spaceApi.listAgents(id);
+      } catch {
+        return [];
+      }
+    },
+    { initialValue: [] as AgentPrincipal[] },
+  );
   const actorLookup = createMemo(() =>
     actorDisplayNameLookup(
-      (members() ?? []).map((member) => ({
-        principal_id: member.principal.principal_id,
-        display_name: member.principal.display_name,
-      })),
+      mergeActorDirectory(
+        (members() ?? []).map((member) => ({
+          principal_id: member.principal.principal_id,
+          display_name: member.principal.display_name,
+        })),
+        agents() ?? [],
+      ),
     )
   );
   const actorName = createMemo(() =>

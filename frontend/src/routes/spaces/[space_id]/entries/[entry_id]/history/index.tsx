@@ -7,13 +7,14 @@ import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { formatDateTimeLabel } from "~/lib/date-format";
 import {
   actorDisplayNameLookup,
+  mergeActorDirectory,
   resolveActorDisplayName,
   revisionOperationLabel,
 } from "~/lib/entry-history";
 import { formatUserFacingError } from "~/lib/user-facing-error";
 import { t } from "~/lib/i18n";
 import { entryApi, spaceApi } from "~/lib/ugoite-client";
-import type { SpaceMember } from "~/lib/types";
+import type { AgentPrincipal, SpaceMember } from "~/lib/types";
 import { createResource } from "~/lib/recoverable-resource";
 import { spaceEntryPath } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
@@ -52,12 +53,26 @@ export default function SpaceEntryHistoryRoute() {
     },
     { initialValue: [] as SpaceMember[] },
   );
+  const [agents] = createResource(
+    () => spaceId(),
+    async (id): Promise<AgentPrincipal[]> => {
+      try {
+        return await spaceApi.listAgents(id);
+      } catch {
+        return [];
+      }
+    },
+    { initialValue: [] as AgentPrincipal[] },
+  );
   const actorLookup = createMemo(() =>
     actorDisplayNameLookup(
-      (members() ?? []).map((member) => ({
-        principal_id: member.principal.principal_id,
-        display_name: member.principal.display_name,
-      })),
+      mergeActorDirectory(
+        (members() ?? []).map((member) => ({
+          principal_id: member.principal.principal_id,
+          display_name: member.principal.display_name,
+        })),
+        agents() ?? [],
+      ),
     )
   );
   const actorName = (revision: EntryRevision) =>

@@ -45,7 +45,7 @@ vi.mock("~/lib/ugoite-client", () => ({
     getRevision: vi.fn(),
     restore: vi.fn(),
   },
-  spaceApi: { listMembers: vi.fn() },
+  spaceApi: { listMembers: vi.fn(), listAgents: vi.fn() },
 }));
 
 describe("entry revision review route", () => {
@@ -72,6 +72,7 @@ describe("entry revision review route", () => {
       fields: { Body: "Original" },
     });
     vi.mocked(spaceApi.listMembers).mockResolvedValue([]);
+    vi.mocked(spaceApi.listAgents).mockResolvedValue([]);
     vi.mocked(entryApi.restore).mockResolvedValue({
       revision_id: "rev-new",
       restored_from: "rev-old",

@@ -1,5 +1,6 @@
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { A, useNavigate, useParams, useSearchParams } from "@solidjs/router";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { type WorkInitialTarget, WorkPanel } from "~/components/work/WorkPanel";
 import { PublicBrandArt } from "~/components/PublicBrandArt";
 import { CreateFormDialog } from "~/components/create-dialogs";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
@@ -30,8 +31,43 @@ const browserWalkthroughUrl = getDocsiteHref(
 export default function SpaceDashboardRoute() {
   const params = useParams<{ space_id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const spaceShell = useSpaceShellContext();
   const spaceId = () => params.space_id;
+  // Scoped Work entry points (entry/form/tool screens) hand their
+  // target over through the query string; consume it once and clear
+  // it so a refresh does not re-seed the composer.
+  const workSearchParam = (name: string): string => {
+    const value = searchParams[name];
+    return typeof value === "string" ? value : "";
+  };
+  const initialWorkPrompt = workSearchParam("workPrompt");
+  const initialWorkTarget = ((): WorkInitialTarget | undefined => {
+    const kind = workSearchParam("workTargetKind");
+    if (kind !== "entry" && kind !== "form" && kind !== "tool") {
+      return undefined;
+    }
+    return {
+      kind,
+      formName: workSearchParam("workTargetForm") || undefined,
+      entryId: workSearchParam("workTargetEntry") || undefined,
+    };
+  })();
+  createEffect(() => {
+    if (
+      searchParams.workPrompt !== undefined ||
+      searchParams.workTargetKind !== undefined ||
+      searchParams.workTargetForm !== undefined ||
+      searchParams.workTargetEntry !== undefined
+    ) {
+      setSearchParams({
+        workPrompt: undefined,
+        workTargetKind: undefined,
+        workTargetForm: undefined,
+        workTargetEntry: undefined,
+      }, { replace: true });
+    }
+  });
   const spaceName = createMemo(() => {
     const match = (spaceShell?.spaces?.() ?? []).find((space) =>
       spaceUid(space) === spaceId()
@@ -161,6 +197,12 @@ export default function SpaceDashboardRoute() {
           </div>
           <PublicBrandArt />
         </section>
+
+        <WorkPanel
+          spaceId={spaceId()}
+          initialPrompt={initialWorkPrompt || undefined}
+          initialTarget={initialWorkTarget}
+        />
 
         <Show when={forms.error}>
           <section class="surface emptyState" role="alert">
