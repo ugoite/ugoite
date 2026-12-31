@@ -5473,7 +5473,10 @@ a.tool {
 .workOptionsPopover {
   position: absolute;
   top: calc(100% + var(--ui-spacing-sm));
-  inset-inline-end: 0;
+  /* Align the start edge to the trigger: the anchor sits at the
+     composer's left, so end-alignment would push a 420px popover past
+     the viewport's left edge at desktop widths. */
+  inset-inline-start: 0;
   z-index: 40;
   /* Anchor is shrink-to-fit around the trigger: size against the
      viewport, not the anchor, so the popover keeps its full width on

@@ -259,7 +259,7 @@ export function WorkPanel(props: WorkPanelProps) {
 
   const effortName = createMemo(() => {
     const list = efforts();
-    return list[sliderIndex()] ?? list[Math.floor(list.length / 2)];
+    return list[sliderIndex()] ?? list[middleEffortIndex(list)];
   });
 
   const sliderValueText = createMemo(() =>

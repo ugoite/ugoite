@@ -613,5 +613,11 @@ describe("WorkPanel", () => {
     expect(css).toMatch(
       /\.workOptionsPopover\s*\{[^}]*max-width:\s*calc\(100vw - 32px\)/,
     );
+    // Start-aligned: end alignment would push the 420px popover past
+    // the viewport's left edge (trigger sits ~372px from the left).
+    const desktopRule = css.match(/\.workOptionsPopover\s*\{([^}]*)\}/)?.[1] ??
+      "";
+    expect(desktopRule).toMatch(/inset-inline-start:\s*0;/);
+    expect(desktopRule).not.toMatch(/inset-inline-end/);
   });
 });
