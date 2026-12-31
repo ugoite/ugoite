@@ -455,17 +455,14 @@ fn parse_question(
     })
 }
 
-fn convert_arguments(
-    arguments: &Value,
-) -> Result<
-    (
-        Option<String>,
-        Option<String>,
-        Option<i64>,
-        BTreeMap<String, Value>,
-    ),
-    String,
-> {
+type ConvertedArguments = (
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+    BTreeMap<String, Value>,
+);
+
+fn convert_arguments(arguments: &Value) -> Result<ConvertedArguments, String> {
     let object = arguments
         .as_object()
         .ok_or_else(|| "tool arguments must be an object".to_string())?;
@@ -950,12 +947,9 @@ fn write_acceptance(
     state: &WorkState,
     change_id: &str,
     target_id: &str,
-) -> Result<FrozenWrite, WorkStepResult> {
+) -> Result<FrozenWrite, String> {
     let Some(pending) = &state.pending_write else {
-        return Err(WorkStepResult::err(
-            state.clone(),
-            format!("no write is pending for {change_id}"),
-        ));
+        return Err(format!("no write is pending for {change_id}"));
     };
     let target_matches = pending
         .effect
@@ -963,11 +957,8 @@ fn write_acceptance(
         .as_deref()
         .is_none_or(|expected| expected == target_id);
     if pending.change_id != change_id || !target_matches {
-        return Err(WorkStepResult::err(
-            state.clone(),
-            format!(
-                "write confirmation {change_id} for {target_id} does not match the pending write"
-            ),
+        return Err(format!(
+            "write confirmation {change_id} for {target_id} does not match the pending write"
         ));
     }
     Ok(pending.clone())
@@ -987,7 +978,7 @@ fn step_write_terminal(
     }
     let pending = match write_acceptance(&state, &change_id, &target_id) {
         Ok(pending) => pending,
-        Err(result) => return result,
+        Err(message) => return WorkStepResult::err(state, message),
     };
     let mut state = state;
     let mut effects = Vec::new();

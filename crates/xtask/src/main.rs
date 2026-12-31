@@ -984,25 +984,26 @@ const WORK_PROJECTION_EXPOSE: &[WorkProjectionExpose] = &[
 /// Hand parsing only; xtask deliberately has no regex dependency.
 fn registry_methods(source: &str) -> std::collections::BTreeMap<String, String> {
     let mut methods = std::collections::BTreeMap::new();
-    for line in source.lines() {
-        let Some(marker) = line.find("=> HttpMethod::") else {
-            continue;
+    let mut rest = source;
+    while let Some(marker) = rest.find("=> HttpMethod::") {
+        // The operation name is the quoted string immediately before `=>`.
+        let segment = &rest[..marker];
+        let Some(close) = segment.trim_end().strip_suffix('"') else {
+            break;
         };
-        let Some(open) = line[..marker].find('"') else {
-            continue;
+        let Some(open_at) = close.rfind('"') else {
+            break;
         };
-        let Some(close) = line[open + 1..].find('"') else {
-            continue;
-        };
-        let operation = &line[open + 1..open + 1 + close];
-        let rest = &line[marker + "=> HttpMethod::".len()..];
-        let method = rest
+        let operation = &close[open_at + 1..];
+        let after = &rest[marker + "=> HttpMethod::".len()..];
+        let method = after
             .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
             .next()
             .unwrap_or_default();
-        if !method.is_empty() {
+        if !operation.is_empty() && !method.is_empty() {
             methods.insert(operation.to_string(), method.to_ascii_uppercase());
         }
+        rest = after;
     }
     methods
 }

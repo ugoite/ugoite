@@ -3798,6 +3798,7 @@ impl UgoiteService {
         .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn revert_change_authorized_for_principals_with_requested_by(
         &self,
         space_id: &str,
