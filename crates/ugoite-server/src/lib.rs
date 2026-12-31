@@ -6923,6 +6923,24 @@ fn authorization_principal_ids(
     principals
 }
 
+/// The principal recorded as the actor of a mutation: the delegated token
+/// actor when present, otherwise the subject principal.
+fn mutation_actor_principal_id(
+    token_actor_principal_id: Option<Uuid>,
+    subject_principal_id: Uuid,
+) -> Uuid {
+    token_actor_principal_id.unwrap_or(subject_principal_id)
+}
+
+/// The requesting subject recorded on delegated mutations; `None` for direct
+/// actions where actor and subject coincide.
+fn delegated_requested_by_principal_id(
+    actor_principal_id: Uuid,
+    subject_principal_id: Uuid,
+) -> Option<Uuid> {
+    (actor_principal_id != subject_principal_id).then_some(subject_principal_id)
+}
+
 fn require_actions_in_authorization_state(
     state: &AuthorizationState,
     principal_ids: &[Uuid],
@@ -7180,7 +7198,7 @@ where
         .run_while_held(|| {
             ugoite_iceberg::authorization::with_authorization_write_fence(
                 fence.clone(),
-                operation(&lease, principal_id, principals),
+                operation(&lease, principal_id, principals.clone()),
             )
         })
         .await
@@ -7243,7 +7261,7 @@ async fn with_authorized_form_upsert<T, F, Fut>(
     operation: F,
 ) -> ApiResult<T>
 where
-    F: FnOnce(&ugoite_iceberg::authorization::AuthorizationLease) -> Fut,
+    F: FnOnce(&ugoite_iceberg::authorization::AuthorizationLease, Uuid, Vec<Uuid>) -> Fut,
     Fut: Future<Output = ApiResult<T>>,
 {
     let principal_id = principal_for_space(state, space_id, identity).await?;
@@ -7330,7 +7348,7 @@ where
         .run_while_held(|| {
             ugoite_iceberg::authorization::with_authorization_write_fence(
                 fence.clone(),
-                operation(&lease),
+                operation(&lease, principal_id, principals.clone()),
             )
         })
         .await
@@ -9581,11 +9599,13 @@ fn tool_change_command(
     context: &ToolRunContext,
     change_id: String,
     actor_principal_id: Uuid,
+    requested_by_principal_id: Option<Uuid>,
 ) -> ApiResult<ChangeCommand> {
     let command = ChangeCommand {
         change_id,
         run_id: None,
         actor_principal_id: actor_principal_id.to_string(),
+        requested_by_principal_id: requested_by_principal_id.map(|id| id.to_string()),
         message: Some("Ugoite Tool operation".to_string()),
         reverts_change_id: None,
         source: Some(ChangeSource::Tool {
@@ -9802,12 +9822,14 @@ async fn tool_package_publish_prepare(
     require_space_permission(&state, &space_id, &identity, SpacePermission::WriteContent).await?;
     let principal_id = principal_for_space(&state, &space_id, &identity).await?;
     let principals = authorization_principal_ids(&identity, principal_id);
-    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let actor_principal_id =
+        mutation_actor_principal_id(identity.token_actor_principal_id, principal_id);
     let result = state
         .service
         .prepare_tool_package_publish_authorized_for_principals(
             &space_id,
             actor_principal_id,
+            principal_id,
             payload,
             &principals,
         )
@@ -9827,7 +9849,8 @@ async fn tool_package_publish_upload(
     require_space_permission(&state, &space_id, &identity, SpacePermission::WriteContent).await?;
     let principal_id = principal_for_space(&state, &space_id, &identity).await?;
     let principals = authorization_principal_ids(&identity, principal_id);
-    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let actor_principal_id =
+        mutation_actor_principal_id(identity.token_actor_principal_id, principal_id);
     let field = multipart
         .next_field()
         .await
@@ -9886,7 +9909,8 @@ async fn tool_package_publish_finalize(
     require_space_permission(&state, &space_id, &identity, SpacePermission::WriteContent).await?;
     let principal_id = principal_for_space(&state, &space_id, &identity).await?;
     let principals = authorization_principal_ids(&identity, principal_id);
-    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let actor_principal_id =
+        mutation_actor_principal_id(identity.token_actor_principal_id, principal_id);
     let result = state
         .service
         .finalize_tool_package_publish_authorized_for_principals(
@@ -9909,7 +9933,8 @@ async fn tool_package_publish_status(
     require_space_permission(&state, &space_id, &identity, SpacePermission::Read).await?;
     let principal_id = principal_for_space(&state, &space_id, &identity).await?;
     let principals = authorization_principal_ids(&identity, principal_id);
-    let actor_principal_id = identity.token_actor_principal_id.unwrap_or(principal_id);
+    let actor_principal_id =
+        mutation_actor_principal_id(identity.token_actor_principal_id, principal_id);
     let status = state
         .service
         .tool_package_publish_status_authorized_for_principals(
@@ -10066,6 +10091,7 @@ async fn tool_entries_create(
 ) -> ApiResult<Json<Value>> {
     let operation_state = state.clone();
     let operation_space_id = space_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let value = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -10073,6 +10099,8 @@ async fn tool_entries_create(
         Action::Create,
         None,
         |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             let context = authorize_tool_run_capability(
                 &operation_state,
                 &operation_space_id,
@@ -10121,7 +10149,12 @@ async fn tool_entries_create(
                 })?
                 .to_string();
             let fields = tool_values_by_name(&form, &payload.fields)?;
-            let change = tool_change_command(&context, payload.change_id, principal_id)?;
+            let change = tool_change_command(
+                &context,
+                payload.change_id,
+                actor_principal_id,
+                delegated_requested_by_principal_id(actor_principal_id, principal_id),
+            )?;
             operation_state
                 .service
                 .create_tool_entry_authorized_for_principals(
@@ -10132,7 +10165,7 @@ async fn tool_entries_create(
                     payload.tags,
                     fields,
                     BTreeMap::new(),
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                     change,
                 )
@@ -10159,6 +10192,7 @@ async fn tool_entries_patch(
     let entry_id = payload.entry_id.clone();
     let operation_state = state.clone();
     let operation_space_id = space_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let value = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -10170,6 +10204,8 @@ async fn tool_entries_patch(
             parent: None,
         }),
         |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             let context = authorize_tool_run_capability(
                 &operation_state,
                 &operation_space_id,
@@ -10283,7 +10319,12 @@ async fn tool_entries_patch(
                         .collect()
                 })
                 .unwrap_or_default();
-            let change = tool_change_command(&context, payload.change_id, principal_id)?;
+            let change = tool_change_command(
+                &context,
+                payload.change_id,
+                actor_principal_id,
+                delegated_requested_by_principal_id(actor_principal_id, principal_id),
+            )?;
             operation_state
                 .service
                 .update_tool_entry_authorized_for_principals(
@@ -10296,7 +10337,7 @@ async fn tool_entries_patch(
                     fields,
                     extra_attributes,
                     Some(&payload.base_revision_id),
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                     change,
                 )
@@ -10405,6 +10446,7 @@ async fn create_entry(
     let entry_id_for_write = payload.id.clone();
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let created = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -10412,6 +10454,8 @@ async fn create_entry(
         Action::Create,
         None,
         |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             service
                 .create_structured_entry_authorized_for_principals_with_optional_id(
                     &space_id_for_write,
@@ -10420,7 +10464,7 @@ async fn create_entry(
                     tags.clone(),
                     fields.clone(),
                     extra.clone(),
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                 )
                 .await
@@ -10675,6 +10719,7 @@ async fn revert_change(
     let change_id_for_write = change_id.clone();
     let run_id = payload.run_id.clone();
     let message = payload.message.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let result = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -10682,11 +10727,17 @@ async fn revert_change(
         Action::Update,
         None,
         move |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
+            let requested_by_principal_id =
+                delegated_requested_by_principal_id(actor_principal_id, principal_id)
+                    .map(|id| id.to_string());
             service
-                .revert_change_authorized_for_principals(
+                .revert_change_authorized_for_principals_with_requested_by(
                     &space_id_for_write,
                     &change_id_for_write,
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
+                    requested_by_principal_id.as_deref(),
                     run_id.as_deref(),
                     message.as_deref(),
                     &principals,
@@ -10713,6 +10764,7 @@ async fn preview_revert_change(
     let service = state.service.clone();
     let space_id_for_preview = space_id.clone();
     let change_id_for_preview = change_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let result = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -10720,11 +10772,13 @@ async fn preview_revert_change(
         Action::Update,
         None,
         move |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             service
                 .preview_revert_change_authorized_for_principals(
                     &space_id_for_preview,
                     &change_id_for_preview,
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                 )
                 .await
@@ -10749,6 +10803,7 @@ async fn undo_run(
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
     let run_id_for_write = run_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let result = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -10756,11 +10811,17 @@ async fn undo_run(
         Action::Update,
         None,
         move |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
+            let requested_by_principal_id =
+                delegated_requested_by_principal_id(actor_principal_id, principal_id)
+                    .map(|id| id.to_string());
             service
-                .undo_run_authorized_for_principals(
+                .undo_run_authorized_for_principals_with_requested_by(
                     &space_id_for_write,
                     &run_id_for_write,
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
+                    requested_by_principal_id.as_deref(),
                     &principals,
                 )
                 .await
@@ -10785,6 +10846,7 @@ async fn preview_undo_run(
     let service = state.service.clone();
     let space_id_for_preview = space_id.clone();
     let run_id_for_preview = run_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let result = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -10792,11 +10854,13 @@ async fn preview_undo_run(
         Action::Update,
         None,
         move |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             service
                 .preview_undo_run_authorized_for_principals(
                     &space_id_for_preview,
                     &run_id_for_preview,
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                 )
                 .await
@@ -11234,6 +11298,7 @@ async fn update_entry(
     let extra = payload.extra_attributes.clone().unwrap_or_default();
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let value = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -11245,6 +11310,8 @@ async fn update_entry(
             parent: None,
         }),
         |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             service
                 .update_structured_entry_authorized_for_principals(
                     &space_id_for_write,
@@ -11254,7 +11321,7 @@ async fn update_entry(
                     fields.clone(),
                     extra.clone(),
                     parent_revision_id.as_deref(),
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                 )
                 .await
@@ -11565,6 +11632,7 @@ async fn restore_entry(
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
     let entry_id_for_write = entry_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let value = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -11576,6 +11644,8 @@ async fn restore_entry(
             parent: None,
         }),
         |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             if let Some(pin) = pin.as_deref() {
                 service
                     .restore_entry_from_pin_authorized_for_principals(
@@ -11583,7 +11653,7 @@ async fn restore_entry(
                         &entry_id_for_write,
                         &revision_id,
                         pin,
-                        &principal_id.to_string(),
+                        &actor_principal_id.to_string(),
                         &principals,
                     )
                     .await
@@ -11594,7 +11664,7 @@ async fn restore_entry(
                         &space_id_for_write,
                         &entry_id_for_write,
                         &revision_id,
-                        &principal_id.to_string(),
+                        &actor_principal_id.to_string(),
                         &principals,
                     )
                     .await
@@ -11675,15 +11745,26 @@ async fn upsert_form(
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
     let payload_for_write = payload.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let outcome = with_authorized_form_upsert(
         &state,
         &space_id,
         &identity,
         form_name,
         query.create_only,
-        |_| async move {
+        |_, principal_id, _principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
+            let requested_by_principal_id =
+                delegated_requested_by_principal_id(actor_principal_id, principal_id)
+                    .map(|id| id.to_string());
             service
-                .upsert_form_result(&space_id_for_write, &payload_for_write)
+                .upsert_form_result_with_actor(
+                    &space_id_for_write,
+                    &payload_for_write,
+                    Some(&actor_principal_id.to_string()),
+                    requested_by_principal_id.as_deref(),
+                )
                 .await
                 .map_err(ApiError::from_core)
         },
@@ -11761,6 +11842,7 @@ async fn create_sql(
     let payload_for_write = payload.clone();
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let value = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -11768,12 +11850,14 @@ async fn create_sql(
         Action::Create,
         None,
         |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             service
                 .create_saved_sql_authorized_for_principals(
                     &space_id_for_write,
                     None,
                     &payload_for_write,
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                 )
                 .await
@@ -11822,6 +11906,7 @@ async fn update_sql(
     let service = state.service.clone();
     let space_id_for_write = space_id.clone();
     let sql_id_for_write = sql_id.clone();
+    let token_actor_principal_id = identity.token_actor_principal_id;
     let value = with_authorized_service_mutation(
         &state,
         &space_id,
@@ -11833,13 +11918,15 @@ async fn update_sql(
             parent: None,
         }),
         |principal_id, principals| async move {
+            let actor_principal_id =
+                mutation_actor_principal_id(token_actor_principal_id, principal_id);
             service
                 .update_saved_sql_authorized_for_principals(
                     &space_id_for_write,
                     &sql_id_for_write,
                     &payload,
                     &parent_revision_id,
-                    &principal_id.to_string(),
+                    &actor_principal_id.to_string(),
                     &principals,
                 )
                 .await

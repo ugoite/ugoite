@@ -20,3 +20,5 @@ evolve independently.
   run inside the Ugoite client.
 - [Konase control-plane boundary](konase.md) defines the client-side Work/Job
   state machine and its host-effect boundary.
+- [Work boundary](work.md) defines the pure Work types, the sans-IO Work
+  transition, and which parts hosts execute.

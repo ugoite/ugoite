@@ -73,6 +73,11 @@ pub struct ChangeDescriptor {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_id: Option<RunId>,
     pub actor_principal_id: String,
+    /// The subject on whose behalf `actor_principal_id` acted, when distinct.
+    /// `None` for direct (non-delegated) actions; additive so existing stored
+    /// descriptors without the field remain readable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_by_principal_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,6 +94,13 @@ impl ChangeDescriptor {
             "actor_principal_id",
             MAX_CHANGE_ID_BYTES,
         )?;
+        if let Some(requested_by) = &self.requested_by_principal_id {
+            validate_text(
+                requested_by,
+                "requested_by_principal_id",
+                MAX_CHANGE_ID_BYTES,
+            )?;
+        }
         if let Some(message) = &self.message {
             validate_text(message, "message", MAX_CHANGE_MESSAGE_BYTES)?;
         }
@@ -111,6 +123,8 @@ pub struct ChangeCommand {
     pub run_id: Option<RunId>,
     pub actor_principal_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_by_principal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reverts_change_id: Option<String>,
@@ -126,6 +140,7 @@ pub struct MutationContext {
     pub change_id: String,
     pub run_id: Option<RunId>,
     pub actor_principal_id: String,
+    pub requested_by_principal_id: Option<String>,
     pub request_id: Option<String>,
 }
 
@@ -139,6 +154,7 @@ impl ChangeCommand {
         ChangeDescriptor {
             run_id: self.run_id.clone(),
             actor_principal_id: self.actor_principal_id.clone(),
+            requested_by_principal_id: self.requested_by_principal_id.clone(),
             message: self.message.clone(),
             reverts_change_id: self.reverts_change_id.clone(),
             source: self.source.clone(),
@@ -163,6 +179,7 @@ impl ChangeCommand {
             change_id: self.change_id.clone(),
             run_id: self.run_id.clone(),
             actor_principal_id: authenticated_actor.to_owned(),
+            requested_by_principal_id: self.requested_by_principal_id.clone(),
             request_id,
         })
     }
@@ -529,6 +546,7 @@ mod tests {
             change_id: "change-1".into(),
             run_id: None,
             actor_principal_id: " ".into(),
+            requested_by_principal_id: None,
             message: None,
             reverts_change_id: None,
             source: None,
@@ -543,6 +561,7 @@ mod tests {
             change_id: "change-1".into(),
             run_id: None,
             actor_principal_id: "principal:claimed".into(),
+            requested_by_principal_id: None,
             message: None,
             reverts_change_id: None,
             source: None,
@@ -563,6 +582,7 @@ mod tests {
             change_id: "tool-change-1".to_owned(),
             run_id: None,
             actor_principal_id: "principal:human".to_owned(),
+            requested_by_principal_id: None,
             message: Some("Ugoite Tool operation".to_owned()),
             reverts_change_id: None,
             source: Some(source.clone()),
@@ -580,6 +600,37 @@ mod tests {
                 "entry_id": "saved-tool",
                 "revision_id": uuid::Uuid::from_u128(9).to_string(),
             })
+        );
+    }
+
+    #[test]
+    fn requested_by_is_additive_and_round_trips() {
+        // Stored descriptors written before the field existed remain readable.
+        let decoded: ChangeDescriptor =
+            serde_json::from_str(r#"{"actor_principal_id":"a","created_at_micros":1}"#)
+                .expect("legacy descriptor without requested_by");
+        assert_eq!(decoded.requested_by_principal_id, None);
+
+        let command = ChangeCommand {
+            change_id: "change-2".into(),
+            run_id: None,
+            actor_principal_id: "principal:agent".into(),
+            requested_by_principal_id: Some("principal:sponsor".into()),
+            message: None,
+            reverts_change_id: None,
+            source: None,
+            created_at_micros: 2,
+        };
+        let encoded = serde_json::to_value(&command).expect("Change JSON");
+        assert_eq!(encoded["requested_by_principal_id"], "principal:sponsor");
+        assert_eq!(
+            command.descriptor().requested_by_principal_id.as_deref(),
+            Some("principal:sponsor")
+        );
+        let context = command.into_context("principal:agent", None).unwrap();
+        assert_eq!(
+            context.requested_by_principal_id.as_deref(),
+            Some("principal:sponsor")
         );
     }
 

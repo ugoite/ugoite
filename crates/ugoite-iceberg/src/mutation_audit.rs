@@ -2136,6 +2136,7 @@ mod tests {
             change_id: Uuid::now_v7().to_string(),
             run_id: Some(RunId::new("run-hard-delete")?),
             actor_principal_id: principal.to_string(),
+            requested_by_principal_id: None,
             message: Some("authorized delete".to_string()),
             reverts_change_id: None,
             source: None,

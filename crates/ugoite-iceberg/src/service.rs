@@ -101,6 +101,7 @@ struct ToolPackagePublishAttempt {
     attempt_id: Uuid,
     space_id: String,
     actor_principal_id: Uuid,
+    subject_principal_id: Uuid,
     form_id: FormId,
     form_version: u32,
     entry_id: String,
@@ -3714,6 +3715,26 @@ impl UgoiteService {
         run_id: Option<&str>,
         message: Option<&str>,
     ) -> Result<Value> {
+        self.revert_change_with_requested_by(
+            space_id,
+            target_change_id,
+            actor_principal_id,
+            None,
+            run_id,
+            message,
+        )
+        .await
+    }
+
+    pub async fn revert_change_with_requested_by(
+        &self,
+        space_id: &str,
+        target_change_id: &str,
+        actor_principal_id: &str,
+        requested_by_principal_id: Option<&str>,
+        run_id: Option<&str>,
+        message: Option<&str>,
+    ) -> Result<Value> {
         if target_change_id.trim().is_empty() {
             return Err(AppError::invalid_input(
                 ErrorCode::InvalidInput,
@@ -3735,6 +3756,7 @@ impl UgoiteService {
                 AppError::invalid_input(ErrorCode::InvalidInput, error.to_string())
             })?,
             actor_principal_id: actor_principal_id.to_owned(),
+            requested_by_principal_id: requested_by_principal_id.map(str::to_owned),
             message: message.map(str::to_owned),
             reverts_change_id: Some(target_change_id.to_owned()),
             source: None,
@@ -3764,6 +3786,28 @@ impl UgoiteService {
         message: Option<&str>,
         principal_ids: &[Uuid],
     ) -> Result<Value> {
+        self.revert_change_authorized_for_principals_with_requested_by(
+            space_id,
+            target_change_id,
+            actor_principal_id,
+            None,
+            run_id,
+            message,
+            principal_ids,
+        )
+        .await
+    }
+
+    pub async fn revert_change_authorized_for_principals_with_requested_by(
+        &self,
+        space_id: &str,
+        target_change_id: &str,
+        actor_principal_id: &str,
+        requested_by_principal_id: Option<&str>,
+        run_id: Option<&str>,
+        message: Option<&str>,
+        principal_ids: &[Uuid],
+    ) -> Result<Value> {
         require_nonempty_authorized_principals(principal_ids)?;
         self.ensure_mutation_admitted(space_id).await?;
         self.validate_complete_space(space_id).await?;
@@ -3786,10 +3830,11 @@ impl UgoiteService {
         let fence = authorization_lease.write_fence();
         crate::authorization::with_authorization_write_fence(
             fence,
-            self.revert_change(
+            self.revert_change_with_requested_by(
                 space_id,
                 target_change_id,
                 actor_principal_id,
+                requested_by_principal_id,
                 run_id,
                 message,
             ),
@@ -3827,6 +3872,7 @@ impl UgoiteService {
             change_id: Uuid::new_v4().to_string(),
             run_id: None,
             actor_principal_id: actor_principal_id.to_owned(),
+            requested_by_principal_id: None,
             message: None,
             reverts_change_id: Some(target_change_id.to_owned()),
             source: None,
@@ -3857,6 +3903,7 @@ impl UgoiteService {
             change_id: Uuid::new_v4().to_string(),
             run_id: None,
             actor_principal_id: actor_principal_id.to_owned(),
+            requested_by_principal_id: None,
             message: None,
             reverts_change_id: Some(target_change_id.to_owned()),
             source: None,
@@ -3881,8 +3928,25 @@ impl UgoiteService {
         run_id: &str,
         actor_principal_id: &str,
     ) -> Result<Value> {
-        self.undo_run_inner(space_id, run_id, actor_principal_id, None)
+        self.undo_run_inner(space_id, run_id, actor_principal_id, None, None)
             .await
+    }
+
+    pub async fn undo_run_with_requested_by(
+        &self,
+        space_id: &str,
+        run_id: &str,
+        actor_principal_id: &str,
+        requested_by_principal_id: Option<&str>,
+    ) -> Result<Value> {
+        self.undo_run_inner(
+            space_id,
+            run_id,
+            actor_principal_id,
+            requested_by_principal_id,
+            None,
+        )
+        .await
     }
 
     /// Server-facing Run undo. Each Change is reauthorized against all of its
@@ -3894,9 +3958,33 @@ impl UgoiteService {
         actor_principal_id: &str,
         principal_ids: &[Uuid],
     ) -> Result<Value> {
+        self.undo_run_authorized_for_principals_with_requested_by(
+            space_id,
+            run_id,
+            actor_principal_id,
+            None,
+            principal_ids,
+        )
+        .await
+    }
+
+    pub async fn undo_run_authorized_for_principals_with_requested_by(
+        &self,
+        space_id: &str,
+        run_id: &str,
+        actor_principal_id: &str,
+        requested_by_principal_id: Option<&str>,
+        principal_ids: &[Uuid],
+    ) -> Result<Value> {
         require_nonempty_authorized_principals(principal_ids)?;
-        self.undo_run_inner(space_id, run_id, actor_principal_id, Some(principal_ids))
-            .await
+        self.undo_run_inner(
+            space_id,
+            run_id,
+            actor_principal_id,
+            requested_by_principal_id,
+            Some(principal_ids),
+        )
+        .await
     }
 
     /// Build a bounded, read-only Run undo summary from committed Changes.
@@ -4012,6 +4100,7 @@ impl UgoiteService {
                 change_id: Uuid::new_v4().to_string(),
                 run_id: Some(run_id.clone()),
                 actor_principal_id: actor_principal_id.to_owned(),
+                requested_by_principal_id: None,
                 message: Some("Undo Run".into()),
                 reverts_change_id: Some(change.change_id.clone()),
                 source: None,
@@ -4072,6 +4161,7 @@ impl UgoiteService {
         space_id: &str,
         run_id: &str,
         actor_principal_id: &str,
+        requested_by_principal_id: Option<&str>,
         principal_ids: Option<&[Uuid]>,
     ) -> Result<Value> {
         let run_id = RunId::new(run_id)
@@ -4097,20 +4187,22 @@ impl UgoiteService {
         let mut inverses = Vec::with_capacity(changes.len());
         for change in &changes {
             let inverse = if let Some(principal_ids) = principal_ids {
-                self.revert_change_authorized_for_principals(
+                self.revert_change_authorized_for_principals_with_requested_by(
                     space_id,
                     &change.change_id,
                     actor_principal_id,
+                    requested_by_principal_id,
                     Some(run_id.as_str()),
                     Some("Undo Run"),
                     principal_ids,
                 )
                 .await
             } else {
-                self.revert_change(
+                self.revert_change_with_requested_by(
                     space_id,
                     &change.change_id,
                     actor_principal_id,
+                    requested_by_principal_id,
                     Some(run_id.as_str()),
                     Some("Undo Run"),
                 )
@@ -4270,6 +4362,7 @@ impl UgoiteService {
                         change_id: Uuid::new_v4().to_string(),
                         run_id: run_id.clone(),
                         actor_principal_id: actor_principal_id.to_owned(),
+                        requested_by_principal_id: None,
                         message: _message.map(str::to_owned),
                         reverts_change_id: None,
                         source: None,
@@ -4307,6 +4400,7 @@ impl UgoiteService {
                         change_id: Uuid::new_v4().to_string(),
                         run_id: run_id.clone(),
                         actor_principal_id: actor_principal_id.to_owned(),
+                        requested_by_principal_id: None,
                         message: _message.map(str::to_owned),
                         reverts_change_id: None,
                         source: None,
@@ -4338,6 +4432,7 @@ impl UgoiteService {
                         change_id: Uuid::new_v4().to_string(),
                         run_id: run_id.clone(),
                         actor_principal_id: actor_principal_id.to_owned(),
+                        requested_by_principal_id: None,
                         message: _message.map(str::to_owned),
                         reverts_change_id: None,
                         source: None,
@@ -4557,11 +4652,30 @@ impl UgoiteService {
         space_id: &str,
         form_def: &Value,
     ) -> Result<form::FormUpsertOutcome> {
+        self.upsert_form_result_with_actor(space_id, form_def, None, None)
+            .await
+    }
+
+    /// User-initiated Form upsert recording the acting principal (and the
+    /// requesting subject when delegated) instead of internal `system`
+    /// provenance on the resulting Change.
+    pub async fn upsert_form_result_with_actor(
+        &self,
+        space_id: &str,
+        form_def: &Value,
+        actor_principal_id: Option<&str>,
+        requested_by_principal_id: Option<&str>,
+    ) -> Result<form::FormUpsertOutcome> {
         self.ensure_mutation_admitted(space_id).await?;
         self.validate_complete_space(space_id).await?;
-        let outcome =
-            form::upsert_form_result(&self.operator, &self.workspace_path(space_id), form_def)
-                .await?;
+        let outcome = form::upsert_form_result_with_actor(
+            &self.operator,
+            &self.workspace_path(space_id),
+            form_def,
+            actor_principal_id,
+            requested_by_principal_id,
+        )
+        .await?;
         self.schedule_asset_text_refresh(space_id);
         Ok(outcome)
     }
@@ -5298,6 +5412,7 @@ impl UgoiteService {
         &self,
         space_id: &str,
         actor_principal_id: Uuid,
+        subject_principal_id: Uuid,
         request: ToolPackagePublishPrepareRequest,
         principal_ids: &[Uuid],
     ) -> Result<ToolPackagePublishPrepareResult> {
@@ -5438,6 +5553,7 @@ impl UgoiteService {
             attempt_id,
             space_id: space_id.to_owned(),
             actor_principal_id,
+            subject_principal_id,
             form_id: request.form_id,
             form_version: request.form_version,
             entry_id: entry_id.clone(),
@@ -5957,6 +6073,8 @@ impl UgoiteService {
             change_id: attempt.change_id.clone(),
             run_id: None,
             actor_principal_id: attempt.actor_principal_id.to_string(),
+            requested_by_principal_id: (attempt.subject_principal_id != attempt.actor_principal_id)
+                .then(|| attempt.subject_principal_id.to_string()),
             message: None,
             reverts_change_id: None,
             source: None,
@@ -6488,6 +6606,7 @@ impl UgoiteService {
             change_id: change_id.clone(),
             run_id: None,
             actor_principal_id: author.to_owned(),
+            requested_by_principal_id: None,
             message: None,
             reverts_change_id: None,
             source: None,
@@ -10274,6 +10393,7 @@ fn local_tool_change(
         change_id,
         run_id: None,
         actor_principal_id: actor.to_owned(),
+        requested_by_principal_id: None,
         message: Some("Ugoite Tool operation".to_owned()),
         reverts_change_id: None,
         source: Some(ChangeSource::Tool {
@@ -12770,6 +12890,7 @@ mod tests {
             change_id: change_id.to_string(),
             run_id: None,
             actor_principal_id: principal.to_string(),
+            requested_by_principal_id: None,
             message: Some(format!("manual update {updates:?}")),
             reverts_change_id: None,
             source: None,
@@ -13343,6 +13464,7 @@ mod tests {
             change_id: "multi-target-change".to_string(),
             run_id: None,
             actor_principal_id: owner.to_string(),
+            requested_by_principal_id: None,
             message: Some("one Change touches both Entries".to_string()),
             reverts_change_id: None,
             source: None,
@@ -14069,6 +14191,7 @@ mod tests {
             .prepare_tool_package_publish_authorized_for_principals(
                 &space_id,
                 actor,
+                actor,
                 ToolPackagePublishPrepareRequest {
                     form_id,
                     form_version,
@@ -14207,6 +14330,7 @@ mod tests {
         let expired = service
             .prepare_tool_package_publish_authorized_for_principals(
                 &space_id,
+                actor,
                 actor,
                 ToolPackagePublishPrepareRequest {
                     form_id,

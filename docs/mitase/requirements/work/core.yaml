@@ -1,0 +1,78 @@
+requirements:
+  REQ-WORK-001:
+    criteria:
+      question-inbox-transitions:
+        statement: A Work question applies a response only at its current revision; a duplicate responseId with
+          identical content returns the stored decision, a duplicate with different content is rejected, later
+          responses resume the same question at the next revision, and many-choice answers are validated against
+          the offered options and normalized to option order.
+        implements:
+        - crates/ugoite-domain/src/work.rs#symbol=QuestionInbox
+        - crates/ugoite-domain/src/work.rs#symbol=apply_question_response
+        verifies: crates/ugoite-domain/src/work.rs#test=work%3A%3Atests%3A%3Alater_bumps_revision_and_delayed_answer_uses_latest
+      dialogue-gate:
+        statement: Collaborate mode asks for every question reason; Clarify asks only intent and required reasons
+          and continues with defaults for design questions; Off records intent and required questions as pending
+          input and continues with defaults for design questions.
+        implements:
+        - crates/ugoite-domain/src/work.rs#symbol=decide_question
+        verifies: crates/ugoite-domain/src/work.rs#test=work%3A%3Atests%3A%3Adecide_question_matrix
+  REQ-WORK-002:
+    criteria:
+      no-turn-or-write-cap:
+        statement: The sans-IO Work engine and the agent runtime impose no turn, call, or write cap; a scripted run
+          of 24 sequential confirmed writes succeeds and progress is bounded only by stop or host failure.
+        implements:
+        - crates/ugoite-konase/src/work_engine.rs#symbol=step
+        - crates/ugoite-konase-rig/src/lib.rs#symbol=RigAgentRuntime
+        verifies: crates/ugoite-konase/src/work_engine.rs#test=work_engine%3A%3Atests%3A%3Atwenty_four_sequential_writes_succeed_without_cap
+      confirmed-effects-only:
+        statement: The Work engine reports a change as confirmed only after a committed or reconciled write input
+          matching the frozen pending write; an unconfirmed write blocks further model calls until reconciled with
+          the same change id, and a mismatched confirmation leaves state unchanged.
+        implements:
+        - crates/ugoite-konase/src/work_engine.rs#symbol=step_write_terminal
+        verifies: crates/ugoite-konase/src/work_engine.rs#test=work_engine%3A%3Atests%3A%3Aunconfirmed_write_blocks_until_reconciled_with_same_change
+      single-call-batches:
+        statement: A model turn with more than one tool call dispatches nothing and finishes Failed, and a repeated
+          call id finishes Failed without dispatching the repeated call.
+        implements:
+        - crates/ugoite-konase/src/work_engine.rs#symbol=step_model_turn
+        verifies: crates/ugoite-konase/src/work_engine.rs#test=work_engine%3A%3Atests%3A%3Abatch_over_one_dispatches_nothing_and_fails
+  REQ-WORK-003:
+    criteria:
+      worker-scope-narrowing:
+        statement: A worker scope derived from a parent scope contains only the parent read operations for its kind
+          and never may commit.
+        implements:
+        - crates/ugoite-domain/src/work.rs#symbol=worker_scope
+        verifies: crates/ugoite-domain/src/work.rs#test=work%3A%3Atests%3A%3Aworker_scope_narrows_to_reads_and_never_commits
+      tool-report-binding:
+        statement: A tool report is publishable only when its package id matches, check names are distinct and cover
+          package, render, and interaction, and every check passed; its image is usable only when present and at
+          most 200000 bytes.
+        implements:
+        - crates/ugoite-domain/src/work.rs#symbol=check_tool_report
+        verifies: crates/ugoite-domain/src/work.rs#test=work%3A%3Atests%3A%3Acheck_tool_report_binding
+      model-settings-validation:
+        statement: Model settings validation accepts an unset effort even when the provider supports no efforts,
+          rejects an explicitly unsupported effort, and rejects max output tokens outside the provider minimum and
+          model maximum.
+        implements:
+        - crates/ugoite-domain/src/work.rs#symbol=ModelSettings
+        verifies: crates/ugoite-domain/src/work.rs#test=work%3A%3Atests%3A%3Amodel_settings_validation
+      operation-projection-drift:
+        statement: The Work operation projection is generated from the api-client operation registry and the server
+          OpenAPI snapshot by xtask, and operation-registry-check fails when the committed projection drifts from
+          those sources.
+        implements:
+        - crates/xtask/src/main.rs#symbol=generated_work_projection
+        - crates/ugoite-api-client/src/lib.rs#symbol=WORK_OPERATION_PROJECTION_JSON
+        verifies: crates/xtask/src/main.rs#test=gate_contract_tests%3A%3Awork_projection_registry_scan_parses_methods
+      change-provenance:
+        statement: Recorded Changes carry the acting principal and, for delegated actions, the requesting subject
+          as requested_by_principal_id; pre-existing stored Changes without the field remain readable.
+        implements:
+        - crates/ugoite-domain/src/change.rs#symbol=ChangeDescriptor
+        - crates/ugoite-server/src/lib.rs#symbol=delegated_requested_by_principal_id
+        verifies: crates/ugoite-domain/src/change.rs#test=change%3A%3Atests%3A%3Arequested_by_is_additive_and_round_trips

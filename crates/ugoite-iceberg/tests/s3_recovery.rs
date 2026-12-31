@@ -993,6 +993,7 @@ async fn s3_run_undo_stops_after_revoke_between_inverse_changes() -> Result<()> 
             change_id: change_id.to_string(),
             run_id: Some(run_id.clone()),
             actor_principal_id: editor.to_string(),
+            requested_by_principal_id: None,
             message: Some("S3 grouped edit".to_string()),
             reverts_change_id: None,
             source: None,

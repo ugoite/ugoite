@@ -949,11 +949,25 @@ pub(crate) fn system_publication_context<T: Serialize>(
     command_kind: impl Into<String>,
     payload: &T,
 ) -> Result<PublicationContext> {
+    actor_publication_context(command_id, command_kind, payload, "system", None)
+}
+
+/// Publication context for a user-initiated mutation whose actor (and,
+/// when delegated, the requesting subject) must be recorded instead of the
+/// internal `system` provenance.
+pub(crate) fn actor_publication_context<T: Serialize>(
+    command_id: impl Into<String>,
+    command_kind: impl Into<String>,
+    payload: &T,
+    actor_principal_id: &str,
+    requested_by_principal_id: Option<&str>,
+) -> Result<PublicationContext> {
     let context = publication_context(command_id, command_kind, payload)?;
     context
         .with_change_descriptor(ChangeDescriptor {
             run_id: None,
-            actor_principal_id: "system".to_owned(),
+            actor_principal_id: actor_principal_id.to_owned(),
+            requested_by_principal_id: requested_by_principal_id.map(str::to_owned),
             message: None,
             reverts_change_id: None,
             source: None,
@@ -5783,6 +5797,7 @@ mod invariant_tests {
             change_id: "change-identity".into(),
             run_id: Some(ugoite_domain::change::RunId::new("run-1")?),
             actor_principal_id: "principal:one".into(),
+            requested_by_principal_id: None,
             message: Some("original".into()),
             reverts_change_id: None,
             source: None,

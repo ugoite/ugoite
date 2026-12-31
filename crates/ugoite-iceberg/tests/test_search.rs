@@ -89,6 +89,7 @@ async fn append_entries_at_search_cap(op: &opendal::Operator, ws_path: &str) -> 
         change_id: "search-cap-change".to_owned(),
         run_id: None,
         actor_principal_id: "author".to_owned(),
+        requested_by_principal_id: None,
         message: Some("populate search cap boundary".to_owned()),
         reverts_change_id: None,
         source: None,

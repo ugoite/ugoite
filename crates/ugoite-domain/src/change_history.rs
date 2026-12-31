@@ -544,6 +544,7 @@ mod tests {
         ChangeDescriptor {
             run_id: Some(RunId::new("run-1").unwrap()),
             actor_principal_id: "actor-1".into(),
+            requested_by_principal_id: None,
             message: Some("Travel 交通費の更新".into()),
             reverts_change_id: None,
             source: None,
