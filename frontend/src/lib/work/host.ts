@@ -11,7 +11,7 @@ import {
   UgoiteApiError,
   type WorkProtocolAction,
 } from "~/lib/ugoite-client/protocol";
-import { RevisionConflictError } from "~/lib/entry-api";
+import { RevisionConflictError } from "~/lib/ugoite-client";
 import type { EntryPageRequest } from "~/lib/entry-query";
 import type {
   EntryCreatePayload,

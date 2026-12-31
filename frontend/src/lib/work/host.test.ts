@@ -23,6 +23,7 @@ vi.mock("~/lib/ugoite-client/protocol", () => ({
 }));
 
 vi.mock("~/lib/ugoite-client", () => ({
+  RevisionConflictError: class RevisionConflictError extends Error {},
   entryApi: { create: vi.fn(), get: vi.fn(), update: vi.fn(), query: vi.fn() },
   formApi: { list: vi.fn(), get: vi.fn(), create: vi.fn(), save: vi.fn() },
   sqlApi: { query: vi.fn(), count: vi.fn(), plan: vi.fn() },

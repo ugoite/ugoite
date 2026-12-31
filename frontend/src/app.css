@@ -5573,7 +5573,6 @@ a.tool {
   white-space: nowrap;
 }
 .workEffortRange {
-  --fill: 50%;
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
@@ -5584,9 +5583,7 @@ a.tool {
 .workEffortRange::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--ui-shape-extra-small);
-  background: linear-gradient(to right,
-      var(--md-sys-color-primary) var(--fill),
-      var(--md-sys-color-surface-variant) var(--fill));
+  background: var(--md-sys-color-surface-variant);
 }
 .workEffortRange::-webkit-slider-thumb {
   -webkit-appearance: none;

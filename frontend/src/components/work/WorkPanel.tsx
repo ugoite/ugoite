@@ -173,7 +173,6 @@ export function WorkPanel(props: WorkPanelProps) {
   let optionsTrigger: HTMLButtonElement | undefined;
   let popoverEl: HTMLElement | undefined;
   let searchInput: HTMLInputElement | undefined;
-  let sliderEl: HTMLInputElement | undefined;
   let questionTitleEl: HTMLHeadingElement | undefined;
   let scopeTitleEl: HTMLHeadingElement | undefined;
   let prevConfirmedCount = 0;
@@ -278,15 +277,6 @@ export function WorkPanel(props: WorkPanelProps) {
         : t("work.effortDefault"),
       mode: t(MODE_KEYS[mode()]),
     });
-  });
-
-  createEffect(() => {
-    const el = sliderEl;
-    const list = efforts();
-    if (!el || list.length < 2) return;
-    const max = list.length - 1;
-    const pct = max > 0 ? (sliderIndex() / max) * 100 : 0;
-    el.style.setProperty("--fill", `${pct}%`);
   });
 
   // -- popover ---------------------------------------------------------------
@@ -825,7 +815,6 @@ export function WorkPanel(props: WorkPanelProps) {
                                 </Show>
                               </div>
                               <input
-                                ref={(el) => sliderEl = el}
                                 id={id("effort")}
                                 class="workEffortRange"
                                 type="range"
