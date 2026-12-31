@@ -464,6 +464,12 @@ struct WorkSnapshot {
     schema_version: u32,
     run_id: String,
     engine_state: WorkState,
+    /// Effects produced by the last engine step that the host has not yet
+    /// executed. Persisting them lets `work resume` continue exactly where
+    /// the previous invocation stopped (e.g. the `CallModel` produced by a
+    /// recorded answer) instead of synthesizing an outcome from state.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pending_effects: Vec<WorkEffectOut>,
     settings: ModelSettings,
     target_hint: TargetHint,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -559,9 +565,15 @@ fn load_snapshot(dir: &Path, run_id: &str) -> Result<WorkSnapshot> {
     Ok(snapshot)
 }
 
-/// Receives every engine step so the host can persist after each transition.
+/// Receives every engine step so the host can persist after each transition,
+/// together with that step's not-yet-executed effects.
 trait SnapshotSink {
-    fn save(&mut self, state: &WorkState, last_outcome: Option<&WorkOutcome>) -> Result<()>;
+    fn save(
+        &mut self,
+        state: &WorkState,
+        pending_effects: &[WorkEffectOut],
+        last_outcome: Option<&WorkOutcome>,
+    ) -> Result<()>;
 }
 
 struct FileSnapshotSink {
@@ -576,8 +588,14 @@ impl FileSnapshotSink {
 }
 
 impl SnapshotSink for FileSnapshotSink {
-    fn save(&mut self, state: &WorkState, last_outcome: Option<&WorkOutcome>) -> Result<()> {
+    fn save(
+        &mut self,
+        state: &WorkState,
+        pending_effects: &[WorkEffectOut],
+        last_outcome: Option<&WorkOutcome>,
+    ) -> Result<()> {
         self.snapshot.engine_state = state.clone();
+        self.snapshot.pending_effects = pending_effects.to_vec();
         if last_outcome.is_some() {
             self.snapshot.last_outcome = last_outcome.cloned();
         }
@@ -592,7 +610,12 @@ struct MemorySnapshotSink {
 
 #[cfg(test)]
 impl SnapshotSink for MemorySnapshotSink {
-    fn save(&mut self, state: &WorkState, _last_outcome: Option<&WorkOutcome>) -> Result<()> {
+    fn save(
+        &mut self,
+        state: &WorkState,
+        _pending_effects: &[WorkEffectOut],
+        _last_outcome: Option<&WorkOutcome>,
+    ) -> Result<()> {
         self.saved.push(state.clone());
         Ok(())
     }
@@ -1053,11 +1076,39 @@ struct ResponsesModelHost {
     api_key: String,
     settings: ModelSettings,
     timeout: Duration,
-    /// Provider output items from the last successful turn, replayed
-    /// verbatim at the head of the next request. Never persisted or logged.
-    continuation: Vec<Value>,
-    /// Number of engine messages already sent to the provider.
+    /// Accumulated provider transcript in wire order: every successful
+    /// turn's raw output items are appended verbatim (never replaced), so
+    /// with `store:false` turn N+1 still carries turn N's function_call
+    /// items alongside the new function_call_output entries. Never
+    /// persisted or logged.
+    input_items: Vec<Value>,
+    /// Number of engine messages already represented in `input_items`.
     sent_messages: usize,
+}
+
+/// Map engine messages not yet represented in the transcript to Responses
+/// input items. Pure: staging the result locally lets a rate-limit retry
+/// rebuild the identical input without double-appending.
+fn transcript_items(messages: &[WorkMessage], sent_messages: usize) -> Vec<Value> {
+    let mut items = Vec::new();
+    for message in messages.iter().skip(sent_messages) {
+        match message.role.as_str() {
+            "tool" => items.push(serde_json::json!({
+                "type": "function_call_output",
+                "call_id": message.tool_call_id.clone().unwrap_or_default(),
+                "output": message.content,
+            })),
+            // Assistant messages that made a tool call are represented by
+            // the provider's own function_call output items already in the
+            // transcript; text-only assistant turns are appended as-is.
+            "assistant" if message.tool_call_id.is_some() => {}
+            role => items.push(serde_json::json!({
+                "role": role,
+                "content": message.content,
+            })),
+        }
+    }
+    items
 }
 
 impl ResponsesModelHost {
@@ -1068,33 +1119,12 @@ impl ResponsesModelHost {
             api_key,
             settings,
             timeout: parse_model_timeout()?,
-            continuation: Vec::new(),
+            input_items: Vec::new(),
             sent_messages: 0,
         })
     }
 
-    fn input_items(&self, messages: &[WorkMessage]) -> Vec<Value> {
-        let mut items = self.continuation.clone();
-        for message in messages.iter().skip(self.sent_messages) {
-            match message.role.as_str() {
-                "tool" => items.push(serde_json::json!({
-                    "type": "function_call_output",
-                    "call_id": message.tool_call_id.clone().unwrap_or_default(),
-                    "output": message.content,
-                })),
-                // Assistant turns are represented by the provider's own
-                // output items in the continuation.
-                "assistant" => {}
-                role => items.push(serde_json::json!({
-                    "role": role,
-                    "content": message.content,
-                })),
-            }
-        }
-        items
-    }
-
-    fn request_body(&self, request: &WorkModelRequest) -> Value {
+    fn request_body(&self, request: &WorkModelRequest, input: &[Value]) -> Value {
         let tools: Vec<Value> = request
             .tools
             .iter()
@@ -1110,7 +1140,7 @@ impl ResponsesModelHost {
             .collect();
         let mut body = serde_json::json!({
             "model": self.settings.model_id,
-            "input": self.input_items(&request.messages),
+            "input": input,
             "tools": tools,
             "parallel_tool_calls": false,
             "store": false,
@@ -1132,8 +1162,9 @@ impl ResponsesModelHost {
     async fn call_once(
         &self,
         request: &WorkModelRequest,
+        input: &[Value],
     ) -> std::result::Result<ParsedResponsesTurn, ModelFailure> {
-        let body = self.request_body(request);
+        let body = self.request_body(request, input);
         let send = self
             .client
             .post(format!("{}/responses", self.base_url.trim_end_matches('/')))
@@ -1188,12 +1219,18 @@ impl WorkModelHost for ResponsesModelHost {
         &mut self,
         request: &WorkModelRequest,
     ) -> std::result::Result<ModelTurn, ModelFailure> {
-        // Rate-limit retries re-enter with the same request; bookkeeping is
-        // committed only after a successful response so a retry rebuilds
-        // the identical input (the engine's request id is unchanged).
-        let turn = self.call_once(request).await?;
+        // Stage this turn's new engine messages locally; commit both the
+        // staged items and the provider's raw output items only after a
+        // successful response, so a rate-limit retry rebuilds the identical
+        // input (the engine's request id is unchanged) without duplicating
+        // transcript entries.
+        let staged = transcript_items(&request.messages, self.sent_messages);
+        let mut input = self.input_items.clone();
+        input.extend(staged.iter().cloned());
+        let turn = self.call_once(request, &input).await?;
+        self.input_items.extend(staged);
+        self.input_items.extend(turn.output_items.iter().cloned());
         self.sent_messages = request.messages.len();
-        self.continuation = turn.output_items.clone();
         Ok(ModelTurn {
             text: turn.text,
             calls: turn.calls,
@@ -2092,6 +2129,10 @@ fn print_progress(output: OutputMode, events: &[WorkEvent]) {
     }
 }
 
+fn effects_vec(effects: &std::collections::VecDeque<WorkEffectOut>) -> Vec<WorkEffectOut> {
+    effects.iter().cloned().collect()
+}
+
 fn apply_step(
     result: ugoite_konase::work_engine::WorkStepResult,
     events_all: &mut Vec<WorkEvent>,
@@ -2200,7 +2241,35 @@ async fn drive_loop<M: WorkModelHost, D: WorkDispatch, S: SnapshotSink>(
                     }
                 }
             }
-            let outcome = last_outcome.take().unwrap_or_else(|| outcome_of(&state));
+            // Synthesize only for states that are genuinely terminal for
+            // this invocation. A still-Running state with a question
+            // answered but no persisted effect (legacy snapshot) must fail
+            // loudly instead of reporting a fabricated success.
+            let outcome = if let Some(outcome) = last_outcome.take() {
+                outcome
+            } else if state.status == WorkStateStatus::Finished
+                || state.pending_question.is_some()
+                || state.pending_write.is_some()
+                || state.stopped
+            {
+                outcome_of(&state)
+            } else {
+                WorkOutcome {
+                    schema_version: 1,
+                    run_id: state.run_id.clone(),
+                    status: WorkOutcomeStatus::Failed,
+                    answer_text: Some(
+                        "host_failure: work state is running with no pending effect; \
+                         the snapshot predates persisted effects or was interrupted"
+                            .to_string(),
+                    ),
+                    confirmed: state.confirmed.clone(),
+                    pending: Vec::new(),
+                    skipped: state.skipped.clone(),
+                    unconfirmed: Vec::new(),
+                    sources: Vec::new(),
+                }
+            };
             return HostRunResult {
                 outcome,
                 events: events_all,
@@ -2210,7 +2279,7 @@ async fn drive_loop<M: WorkModelHost, D: WorkDispatch, S: SnapshotSink>(
 
         match effect {
             WorkEffectOut::Finish { outcome } => {
-                let _ = sink.save(&state, Some(&outcome));
+                let _ = sink.save(&state, &effects_vec(&effects), Some(&outcome));
                 return HostRunResult {
                     outcome,
                     events: events_all,
@@ -2250,7 +2319,7 @@ async fn drive_loop<M: WorkModelHost, D: WorkDispatch, S: SnapshotSink>(
                 if let Some(outcome) = &outcome {
                     last_outcome = Some(outcome.clone());
                 }
-                let _ = sink.save(&state, last_outcome.as_ref());
+                let _ = sink.save(&state, &effects_vec(&effects), last_outcome.as_ref());
             }
             WorkEffectOut::Dispatch {
                 change_id,
@@ -2301,7 +2370,7 @@ async fn drive_loop<M: WorkModelHost, D: WorkDispatch, S: SnapshotSink>(
                 if let Some(outcome) = &outcome {
                     last_outcome = Some(outcome.clone());
                 }
-                let _ = sink.save(&state, last_outcome.as_ref());
+                let _ = sink.save(&state, &effects_vec(&effects), last_outcome.as_ref());
                 if unconfirmed {
                     // Stop the loop: never retry this write in this
                     // invocation; `work resume` reconciles by run.
@@ -2355,7 +2424,7 @@ async fn handle_question<S: SnapshotSink>(
 ) -> QuestionStep {
     if !context.interactive {
         let outcome = outcome_of(state);
-        let _ = sink.save(state, Some(&outcome));
+        let _ = sink.save(state, &[], Some(&outcome));
         return QuestionStep::Waiting(outcome);
     }
     let mut question = question;
@@ -2367,7 +2436,7 @@ async fn handle_question<S: SnapshotSink>(
                 let result = step(state.clone(), WorkInput::StopRequested);
                 let (new_state, effects, outcome) = apply_step(result, events_all, context.output);
                 *state = new_state;
-                let _ = sink.save(state, outcome.as_ref());
+                let _ = sink.save(state, &effects_vec(&effects), outcome.as_ref());
                 return match outcome {
                     Some(outcome) => QuestionStep::Finished(outcome),
                     None => QuestionStep::Effects(effects),
@@ -2382,7 +2451,7 @@ async fn handle_question<S: SnapshotSink>(
                         let (new_state, effects, outcome) =
                             apply_step(result, events_all, context.output);
                         *state = new_state;
-                        let _ = sink.save(state, outcome.as_ref());
+                        let _ = sink.save(state, &effects_vec(&effects), outcome.as_ref());
                         return match outcome {
                             Some(outcome) => QuestionStep::Finished(outcome),
                             None => QuestionStep::Effects(effects),
@@ -2392,7 +2461,7 @@ async fn handle_question<S: SnapshotSink>(
                 let result = step(state.clone(), WorkInput::StopRequested);
                 let (new_state, effects, outcome) = apply_step(result, events_all, context.output);
                 *state = new_state;
-                let _ = sink.save(state, outcome.as_ref());
+                let _ = sink.save(state, &effects_vec(&effects), outcome.as_ref());
                 return match outcome {
                     Some(outcome) => QuestionStep::Finished(outcome),
                     None => QuestionStep::Effects(effects),
@@ -2420,7 +2489,7 @@ async fn handle_question<S: SnapshotSink>(
         }
         let (new_state, effects, outcome) = apply_step(result, events_all, context.output);
         *state = new_state;
-        let _ = sink.save(state, outcome.as_ref());
+        let _ = sink.save(state, &effects_vec(&effects), outcome.as_ref());
         return match outcome {
             Some(outcome) => QuestionStep::Finished(outcome),
             None => QuestionStep::Effects(effects),
@@ -2738,12 +2807,13 @@ async fn run_start(
         schema_version: 1,
         run_id: run_id.clone(),
         engine_state: started.state.clone(),
+        pending_effects: started.effects.clone(),
         settings: request.settings.clone(),
         target_hint: TargetHint::from_target(&target, context_override),
         last_outcome: None,
     };
     let mut sink = FileSnapshotSink::new(dir, snapshot);
-    sink.save(&started.state, None)?;
+    sink.save(&started.state, &started.effects, None)?;
     let (base_url, api_key) = model_endpoint_config(&request.settings, explicit_config)?;
     let mut model = ResponsesModelHost::new(request.settings.clone(), base_url, api_key)?;
     let mut dispatch = TargetDispatch {
@@ -2781,6 +2851,7 @@ async fn run_resume(
     check_target_hint(&snapshot.target_hint, &target, context_override)?;
     validate_against_descriptor(&snapshot.settings)?;
     let state = snapshot.engine_state.clone();
+    let pending_effects = snapshot.pending_effects.clone();
     let (discovered_forms, form_fields) = fetch_form_summaries(&target, &state.permit.forms).await;
     let catalog = build_catalog(discovered_forms, form_fields, &state.permit.forms);
     let mut sink = FileSnapshotSink::new(dir, snapshot.clone());
@@ -2840,7 +2911,7 @@ async fn run_resume(
                         _ => None,
                     }),
                 );
-                sink.save(&new_state, outcome.as_ref())?;
+                sink.save(&new_state, &effects, outcome.as_ref())?;
                 let result = drive_loop(
                     new_state,
                     effects,
@@ -2870,7 +2941,7 @@ async fn run_resume(
 
     let result = drive_loop(
         state,
-        Vec::new(),
+        pending_effects,
         &mut model,
         &mut dispatch,
         &mut sink,
@@ -2920,7 +2991,30 @@ async fn run_answer(
     output: OutputMode,
 ) -> Result<i32> {
     let dir = work_state_dir(explicit_config);
-    let mut snapshot = load_snapshot(&dir, run_id)?;
+    apply_answer(
+        &dir,
+        run_id,
+        question_id,
+        revision,
+        response_id,
+        value_json,
+        action,
+        output,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_answer(
+    dir: &Path,
+    run_id: &str,
+    question_id: &str,
+    revision: u64,
+    response_id: Option<&str>,
+    value_json: Option<&str>,
+    action: Option<AnswerActionArg>,
+    output: OutputMode,
+) -> Result<i32> {
+    let mut snapshot = load_snapshot(dir, run_id)?;
     let state = snapshot.engine_state.clone();
     let Some(question) = state.pending_question.clone() else {
         bail!("run {run_id} has no pending question");
@@ -2953,7 +3047,7 @@ async fn run_answer(
     let result = step(state, WorkInput::QuestionResponse(response));
     snapshot.engine_state = result.state.clone();
     if let Some(error) = &result.error {
-        save_snapshot(&dir, &snapshot)?;
+        save_snapshot(dir, &snapshot)?;
         match output {
             OutputMode::Json => {
                 eprintln!("{}", serde_json::json!({"ok": false, "error": error}));
@@ -2975,7 +3069,10 @@ async fn run_answer(
         _ => None,
     });
     snapshot.last_outcome = outcome.clone().or(snapshot.last_outcome.clone());
-    save_snapshot(&dir, &snapshot)?;
+    // The step's effects (typically the next CallModel carrying the answer
+    // tool result) must survive into `work resume`.
+    snapshot.pending_effects = result.effects.clone();
+    save_snapshot(dir, &snapshot)?;
     match (output, &decision) {
         (OutputMode::Json, Some(decision)) => {
             println!(
@@ -3004,7 +3101,9 @@ async fn run_answer(
             println!("question {question_id} recorded");
         }
     }
-    Ok(0)
+    // A stopped run that records an answer still reports as stopped; the
+    // recorded decision above is informational, not a success.
+    Ok(if result.state.stopped { 130 } else { 0 })
 }
 
 fn parse_value_json(kind: QuestionKind, raw: &str) -> Result<WorkAnswerValue> {
@@ -3049,15 +3148,17 @@ mod tests {
     struct FakeModel {
         turns: VecDeque<std::result::Result<ModelTurn, ModelFailure>>,
         calls: usize,
+        requests: Vec<WorkModelRequest>,
     }
 
     #[async_trait]
     impl WorkModelHost for FakeModel {
         async fn call_model(
             &mut self,
-            _request: &WorkModelRequest,
+            request: &WorkModelRequest,
         ) -> std::result::Result<ModelTurn, ModelFailure> {
             self.calls += 1;
+            self.requests.push(request.clone());
             self.turns.pop_front().expect("scripted model turn")
         }
     }
@@ -3194,6 +3295,7 @@ mod tests {
                 }),
             ]),
             calls: 0,
+            requests: Vec::new(),
         };
         let mut dispatch = FakeDispatch {
             outcomes: VecDeque::from([DispatchOutcome::Committed {
@@ -3247,6 +3349,7 @@ mod tests {
                 )],
             })]),
             calls: 0,
+            requests: Vec::new(),
         };
         let mut dispatch = FakeDispatch {
             outcomes: VecDeque::new(),
@@ -3264,25 +3367,65 @@ mod tests {
         .await;
         assert_eq!(result.outcome.status, WorkOutcomeStatus::Waiting);
 
-        // `:later` bumps the revision and finishes Waiting (engine).
-        let later = step(
-            result.state,
-            WorkInput::QuestionResponse(QuestionResponse {
-                run_id: "run-test".to_string(),
-                question_id: "q1".to_string(),
-                revision: 1,
-                response_id: "r1".to_string(),
-                action: QuestionAction::Later,
-                value: None,
-            }),
-        );
-        assert!(later.error.is_none(), "{:?}", later.error);
-        assert_eq!(later.state.pending_question.as_ref().unwrap().revision, 2);
+        // Persist the waiting run exactly as the host loop would, then go
+        // through the real `work answer` persistence path (twice: later,
+        // then answer) and a fresh-host resume seeded from the snapshot's
+        // pending effects — the regression this guards.
+        let dir = std::env::temp_dir().join(format!(
+            "ugoite-work-answer-test-{}-{}",
+            std::process::id(),
+            Uuid::new_v4()
+        ));
+        let snapshot = WorkSnapshot {
+            schema_version: 1,
+            run_id: "run-test".to_string(),
+            engine_state: result.state.clone(),
+            pending_effects: Vec::new(),
+            settings: ModelSettings {
+                endpoint_id: "personal".to_string(),
+                model_id: "gpt-4o-mini".to_string(),
+                effort: None,
+                max_output_tokens: None,
+            },
+            target_hint: TargetHint {
+                context: None,
+                connection: None,
+                space_uid: Some("space-1".to_string()),
+                core_root: None,
+            },
+            last_outcome: Some(result.outcome.clone()),
+        };
+        save_snapshot(&dir, &snapshot).unwrap();
 
-        // Resume on the later-waiting state stays waiting at revision 2.
+        // `:later` at revision 1 bumps to revision 2 and waits again.
+        let code = apply_answer(
+            &dir,
+            "run-test",
+            "q1",
+            1,
+            Some("r1"),
+            None,
+            Some(AnswerActionArg::Later),
+            OutputMode::Json,
+        )
+        .unwrap();
+        assert_eq!(code, 0);
+        let mut loaded = load_snapshot(&dir, "run-test").unwrap();
+        assert_eq!(
+            loaded
+                .engine_state
+                .pending_question
+                .as_ref()
+                .unwrap()
+                .revision,
+            2
+        );
+
+        // Resume on the later-waiting state (empty effects) stays waiting
+        // at revision 2 rather than fabricating success.
         let resumed = drive_loop(
-            later.state.clone(),
-            Vec::new(),
+            loaded.engine_state.clone(),
+            loaded.pending_effects.clone(),
             &mut model,
             &mut dispatch,
             &mut sink,
@@ -3292,30 +3435,50 @@ mod tests {
         assert_eq!(resumed.outcome.status, WorkOutcomeStatus::Waiting);
         assert_eq!(resumed.outcome.pending[0].revision, 2);
 
-        // Answer at the latest revision, then the model finishes.
-        let answered = step(
-            resumed.state,
-            WorkInput::QuestionResponse(QuestionResponse {
-                run_id: "run-test".to_string(),
-                question_id: "q1".to_string(),
-                revision: 2,
-                response_id: "r2".to_string(),
-                action: QuestionAction::Answer,
-                value: Some(WorkAnswerValue::Text("Chosen".to_string())),
-            }),
+        // Answer at the latest revision through the CLI path; the snapshot
+        // must now carry the unconsumed CallModel effect whose messages
+        // contain the answer tool result.
+        let code = apply_answer(
+            &dir,
+            "run-test",
+            "q1",
+            2,
+            Some("r2"),
+            Some("\"Chosen\""),
+            None,
+            OutputMode::Json,
+        )
+        .unwrap();
+        assert_eq!(code, 0);
+        loaded = load_snapshot(&dir, "run-test").unwrap();
+        assert!(loaded.engine_state.pending_question.is_none());
+        assert_eq!(loaded.pending_effects.len(), 1);
+        let WorkEffectOut::CallModel { messages, .. } = &loaded.pending_effects[0] else {
+            panic!(
+                "expected persisted CallModel effect, got {:?}",
+                loaded.pending_effects
+            );
+        };
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.role == "tool" && m.content.contains("Chosen")),
+            "persisted CallModel must carry the answer tool result: {messages:?}"
         );
-        assert!(answered.error.is_none(), "{:?}", answered.error);
-        assert!(answered.state.pending_question.is_none());
+
+        // Fresh host resume: seed from persisted pending effects; the model
+        // must actually be called with the answer and finish the run.
         let mut model = FakeModel {
             turns: VecDeque::from([Ok(ModelTurn {
                 text: "done".to_string(),
                 calls: vec![],
             })]),
             calls: 0,
+            requests: Vec::new(),
         };
         let finished = drive_loop(
-            answered.state,
-            answered.effects,
+            loaded.engine_state.clone(),
+            loaded.pending_effects.clone(),
             &mut model,
             &mut dispatch,
             &mut sink,
@@ -3324,10 +3487,19 @@ mod tests {
         .await;
         assert_eq!(finished.outcome.status, WorkOutcomeStatus::Succeeded);
         assert_eq!(finished.outcome.answer_text.as_deref(), Some("done"));
+        assert_eq!(model.calls, 1, "resume must call the model with the answer");
+        assert!(
+            model.requests[0]
+                .messages
+                .iter()
+                .any(|m| m.role == "tool" && m.content.contains("Chosen")),
+            "model request must include the answer tool result"
+        );
         assert_eq!(
             finished.state.question_current.as_ref().unwrap().state,
             QuestionState::Answered
         );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]
@@ -3355,6 +3527,7 @@ mod tests {
                 }),
             ]),
             calls: 0,
+            requests: Vec::new(),
         };
         let mut dispatch = FakeDispatch {
             outcomes: VecDeque::from([DispatchOutcome::Unconfirmed]),
@@ -3502,6 +3675,7 @@ mod tests {
             schema_version: 1,
             run_id: state.run_id.clone(),
             engine_state: state,
+            pending_effects: Vec::new(),
             settings: ModelSettings {
                 endpoint_id: "personal".to_string(),
                 model_id: "gpt-4o-mini".to_string(),
@@ -3532,6 +3706,87 @@ mod tests {
             assert_eq!(mode & 0o777, 0o600);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn transcript_accumulates_provider_items_across_turns() {
+        fn msg(role: &str, content: &str, tool_call_id: Option<&str>) -> WorkMessage {
+            WorkMessage {
+                role: role.to_string(),
+                content: content.to_string(),
+                tool_call_id: tool_call_id.map(str::to_string),
+            }
+        }
+        fn fc(call_id: &str) -> Value {
+            serde_json::json!({
+                "type": "function_call",
+                "call_id": call_id,
+                "name": "entry.create",
+                "arguments": "{}",
+            })
+        }
+        // Simulate the adapter's commit protocol: stage new engine messages,
+        // send, then append staged items + raw provider output verbatim.
+        let mut items: Vec<Value> = Vec::new();
+        let mut sent = 0usize;
+        let mut commit = |messages: &[WorkMessage], output: Vec<Value>| {
+            let staged = transcript_items(messages, sent);
+            // A rate-limit retry with the same sent count restages identically.
+            assert_eq!(staged, transcript_items(messages, sent));
+            items.extend(staged);
+            items.extend(output);
+            sent = messages.len();
+        };
+
+        let m1 = vec![msg("system", "sys", None), msg("user", "go", None)];
+        commit(&m1, vec![fc("c1")]);
+
+        let mut m2 = m1.clone();
+        m2.push(msg("assistant", "", Some("c1")));
+        m2.push(msg("tool", "{\"status\":\"committed\"}", Some("c1")));
+        commit(&m2, vec![fc("c2")]);
+
+        let mut m3 = m2.clone();
+        m3.push(msg("assistant", "", Some("c2")));
+        m3.push(msg("tool", "{\"status\":\"committed\"}", Some("c2")));
+        commit(&m3, vec![]);
+
+        let sequence: Vec<String> = items
+            .iter()
+            .map(|item| {
+                item.get("type")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        item.get("role")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_string()
+                    })
+            })
+            .collect();
+        assert_eq!(
+            sequence,
+            vec![
+                "system",
+                "user",
+                "function_call",
+                "function_call_output",
+                "function_call",
+                "function_call_output",
+            ],
+            "earlier function_call items must survive into later turns: {items:?}"
+        );
+        assert_eq!(items[2]["call_id"], "c1");
+        assert_eq!(items[4]["call_id"], "c2");
+
+        // Text-only assistant messages (no tool call) are appended as-is.
+        let mut m4 = m3.clone();
+        m4.push(msg("assistant", "working on it", None));
+        assert_eq!(
+            transcript_items(&m4, sent),
+            vec![serde_json::json!({"role": "assistant", "content": "working on it"})]
+        );
     }
 
     #[test]
