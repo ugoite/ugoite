@@ -4667,14 +4667,35 @@ impl UgoiteService {
         actor_principal_id: Option<&str>,
         requested_by_principal_id: Option<&str>,
     ) -> Result<form::FormUpsertOutcome> {
+        self.upsert_form_result_with_actor_and_run_id(
+            space_id,
+            form_def,
+            actor_principal_id,
+            requested_by_principal_id,
+            None,
+        )
+        .await
+    }
+
+    /// [`Self::upsert_form_result_with_actor`] additionally correlating a
+    /// committed Form Change to a caller-supplied Run.
+    pub async fn upsert_form_result_with_actor_and_run_id(
+        &self,
+        space_id: &str,
+        form_def: &Value,
+        actor_principal_id: Option<&str>,
+        requested_by_principal_id: Option<&str>,
+        run_id: Option<RunId>,
+    ) -> Result<form::FormUpsertOutcome> {
         self.ensure_mutation_admitted(space_id).await?;
         self.validate_complete_space(space_id).await?;
-        let outcome = form::upsert_form_result_with_actor(
+        let outcome = form::upsert_form_result_with_run_id(
             &self.operator,
             &self.workspace_path(space_id),
             form_def,
             actor_principal_id,
             requested_by_principal_id,
+            run_id,
         )
         .await?;
         self.schedule_asset_text_refresh(space_id);
@@ -4789,6 +4810,36 @@ impl UgoiteService {
             author,
             principal_ids,
             None,
+        )
+        .await
+    }
+
+    /// [`Self::create_structured_entry_authorized_for_principals_with_optional_id`]
+    /// carrying an existing mutation/Change context (Run grouping).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_structured_entry_authorized_for_principals_with_optional_id_and_change(
+        &self,
+        space_id: &str,
+        entry_id: Option<&str>,
+        form_name: String,
+        tags: Vec<String>,
+        fields: std::collections::BTreeMap<String, Value>,
+        extra_attributes: std::collections::BTreeMap<String, Value>,
+        author: &str,
+        principal_ids: &[Uuid],
+        change: Option<ChangeCommand>,
+    ) -> Result<Value> {
+        let entry_id = canonical_entry_id(entry_id);
+        self.create_structured_entry_authorized_for_principals_with_change(
+            space_id,
+            &entry_id,
+            form_name,
+            tags,
+            fields,
+            extra_attributes,
+            author,
+            principal_ids,
+            change,
         )
         .await
     }
@@ -4966,6 +5017,33 @@ impl UgoiteService {
         extra_attributes: std::collections::BTreeMap<String, Value>,
         author: &str,
     ) -> Result<(Value, crate::CommitReceipt)> {
+        self.create_structured_entry_with_optional_id_and_receipt_and_change(
+            space_id,
+            entry_id,
+            form_name,
+            tags,
+            fields,
+            extra_attributes,
+            author,
+            None,
+        )
+        .await
+    }
+
+    /// [`Self::create_structured_entry_with_optional_id_and_receipt`] carrying
+    /// an existing mutation/Change context (Run grouping).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_structured_entry_with_optional_id_and_receipt_and_change(
+        &self,
+        space_id: &str,
+        entry_id: Option<&str>,
+        form_name: String,
+        tags: Vec<String>,
+        fields: std::collections::BTreeMap<String, Value>,
+        extra_attributes: std::collections::BTreeMap<String, Value>,
+        author: &str,
+        change: Option<ChangeCommand>,
+    ) -> Result<(Value, crate::CommitReceipt)> {
         let entry_id = canonical_entry_id(entry_id);
         self.ensure_mutation_admitted(space_id).await?;
         self.validate_complete_space(space_id).await?;
@@ -4983,7 +5061,7 @@ impl UgoiteService {
             author,
             &integrity,
             None,
-            None,
+            change,
         )
         .await?;
         self.schedule_asset_text_refresh(space_id);
@@ -5068,6 +5146,33 @@ impl UgoiteService {
         parent_revision_id: Option<&str>,
         author: &str,
     ) -> Result<Value> {
+        self.update_structured_entry_with_change(
+            space_id,
+            entry_id,
+            form_name,
+            fields,
+            extra_attributes,
+            parent_revision_id,
+            author,
+            None,
+        )
+        .await
+    }
+
+    /// [`Self::update_structured_entry`] carrying an existing
+    /// mutation/Change context (Run grouping).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_structured_entry_with_change(
+        &self,
+        space_id: &str,
+        entry_id: &str,
+        form_name: Option<String>,
+        fields: std::collections::BTreeMap<String, Value>,
+        extra_attributes: std::collections::BTreeMap<String, Value>,
+        parent_revision_id: Option<&str>,
+        author: &str,
+        change: Option<ChangeCommand>,
+    ) -> Result<Value> {
         self.ensure_mutation_admitted(space_id).await?;
         self.validate_complete_space(space_id).await?;
         validate_storage_id(validate_entry_id(entry_id))?;
@@ -5087,7 +5192,7 @@ impl UgoiteService {
             author,
             &integrity,
             None,
-            None,
+            change,
         )
         .await?;
         self.schedule_asset_text_refresh(space_id);

@@ -962,10 +962,30 @@ pub(crate) fn actor_publication_context<T: Serialize>(
     actor_principal_id: &str,
     requested_by_principal_id: Option<&str>,
 ) -> Result<PublicationContext> {
+    actor_publication_context_with_run_id(
+        command_id,
+        command_kind,
+        payload,
+        actor_principal_id,
+        requested_by_principal_id,
+        None,
+    )
+}
+
+/// [`actor_publication_context`] additionally correlating the Change to a
+/// caller-supplied Run so run-scoped grouping/undo can find it.
+pub(crate) fn actor_publication_context_with_run_id<T: Serialize>(
+    command_id: impl Into<String>,
+    command_kind: impl Into<String>,
+    payload: &T,
+    actor_principal_id: &str,
+    requested_by_principal_id: Option<&str>,
+    run_id: Option<ugoite_domain::change::RunId>,
+) -> Result<PublicationContext> {
     let context = publication_context(command_id, command_kind, payload)?;
     context
         .with_change_descriptor(ChangeDescriptor {
-            run_id: None,
+            run_id,
             actor_principal_id: actor_principal_id.to_owned(),
             requested_by_principal_id: requested_by_principal_id.map(str::to_owned),
             message: None,

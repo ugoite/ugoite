@@ -82,7 +82,8 @@ impl Cli {
             // Konase can fail during a read-only model/tool phase as well as
             // during a write. Its executor emits its own unconfirmed-write
             // diagnostic, so blanket classification here would be false.
-            Commands::Konase(_) => false,
+            // Work likewise returns its own exit codes (0/3/4/130/1).
+            Commands::Konase(_) | Commands::Work(_) => false,
         }
     }
 }
@@ -125,6 +126,8 @@ enum Commands {
     Index(commands::index::IndexCmd),
     /// Start the Konase assistant
     Konase(commands::konase::KonaseCmd),
+    /// Run a one-shot Work task against the selected Space
+    Work(commands::work::WorkCmd),
     /// Publish, open, or export a saved Tool Package
     Tool(commands::tool::ToolCmd),
 }
@@ -184,6 +187,12 @@ async fn run(cli: Cli) -> Result<()> {
         Commands::Index(cmd) => commands::index::run(cmd, explicit_config, explicit_context).await,
         Commands::Konase(cmd) => {
             commands::konase::run(cmd, explicit_config, explicit_context).await
+        }
+        Commands::Work(cmd) => {
+            // Work owns its exit codes (0/3/4/130/1); success paths exit
+            // here directly so no additional projection is printed.
+            let code = commands::work::run(cmd, explicit_config, explicit_context).await?;
+            std::process::exit(code);
         }
         Commands::Tool(cmd) => commands::tool::run(cmd, explicit_config, explicit_context).await,
     }
@@ -274,6 +283,84 @@ mod tests {
                 },
                 ..
             })
+        ));
+    }
+
+    #[test]
+    fn work_prompt_is_not_a_mutation_and_answer_requires_a_payload() {
+        let cli = Cli::try_parse_from(["ugoite", "work", "-p", "make a note"]).unwrap();
+        assert!(!cli.is_mutation_command());
+        assert!(matches!(
+            cli.command,
+            Commands::Work(ref cmd) if cmd.prompt.as_deref() == Some("make a note")
+        ));
+
+        let resume = Cli::try_parse_from(["ugoite", "work", "resume", "run-1"]).unwrap();
+        assert!(!resume.is_mutation_command());
+
+        let answer = Cli::try_parse_from([
+            "ugoite",
+            "work",
+            "answer",
+            "run-1",
+            "q1",
+            "--revision",
+            "2",
+            "--response-id",
+            "r1",
+            "--value-json",
+            "\"hi\"",
+        ])
+        .unwrap();
+        assert!(matches!(answer.command, Commands::Work(_)));
+
+        // The answer payload group is required and mutually exclusive.
+        assert!(Cli::try_parse_from([
+            "ugoite",
+            "work",
+            "answer",
+            "run-1",
+            "q1",
+            "--revision",
+            "2",
+        ])
+        .is_err());
+        assert!(Cli::try_parse_from([
+            "ugoite",
+            "work",
+            "answer",
+            "run-1",
+            "q1",
+            "--revision",
+            "2",
+            "--response-id",
+            "r1",
+            "--value-json",
+            "\"hi\"",
+            "--action",
+            "later",
+        ])
+        .is_err());
+    }
+
+    #[test]
+    fn entry_prompt_scopes_work_and_is_not_a_plain_mutation_path() {
+        let create = Cli::try_parse_from([
+            "ugoite", "entry", "create", "--form", "Note", "-p", "make one",
+        ])
+        .unwrap();
+        assert!(matches!(
+            create.command,
+            Commands::Entry(ref cmd)
+                if matches!(&cmd.sub, commands::entry::EntrySubCmd::Create { prompt: Some(_), .. })
+        ));
+
+        let update =
+            Cli::try_parse_from(["ugoite", "entry", "update", "entry-1", "-p", "fix it"]).unwrap();
+        assert!(matches!(
+            update.command,
+            Commands::Entry(ref cmd)
+                if matches!(&cmd.sub, commands::entry::EntrySubCmd::Update { prompt: Some(_), .. })
         ));
     }
 

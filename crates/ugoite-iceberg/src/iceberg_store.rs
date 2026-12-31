@@ -177,6 +177,27 @@ pub(crate) async fn ensure_form_tables_with_receipt_with_actor(
     actor_principal_id: Option<&str>,
     requested_by_principal_id: Option<&str>,
 ) -> Result<Option<String>> {
+    ensure_form_tables_with_receipt_with_actor_and_run_id(
+        operator,
+        workspace_path,
+        form_definition,
+        actor_principal_id,
+        requested_by_principal_id,
+        None,
+    )
+    .await
+}
+
+/// [`ensure_form_tables_with_receipt_with_actor`] additionally correlating
+/// the creation Change to a caller-supplied Run.
+pub(crate) async fn ensure_form_tables_with_receipt_with_actor_and_run_id(
+    operator: &Operator,
+    workspace_path: &str,
+    form_definition: &Value,
+    actor_principal_id: Option<&str>,
+    requested_by_principal_id: Option<&str>,
+    run_id: Option<ugoite_domain::change::RunId>,
+) -> Result<Option<String>> {
     ensure_form_tables_inner(
         operator,
         workspace_path,
@@ -184,6 +205,7 @@ pub(crate) async fn ensure_form_tables_with_receipt_with_actor(
         false,
         actor_principal_id,
         requested_by_principal_id,
+        run_id,
     )
     .await
 }
@@ -206,9 +228,17 @@ pub(crate) async fn ensure_saved_sql_form_tables(
         )
         .into());
     }
-    ensure_form_tables_inner(operator, workspace_path, form_definition, true, None, None)
-        .await
-        .map(|_| ())
+    ensure_form_tables_inner(
+        operator,
+        workspace_path,
+        form_definition,
+        true,
+        None,
+        None,
+        None,
+    )
+    .await
+    .map(|_| ())
 }
 
 async fn ensure_form_tables_inner(
@@ -218,6 +248,7 @@ async fn ensure_form_tables_inner(
     allow_saved_sql_metadata_form: bool,
     actor_principal_id: Option<&str>,
     requested_by_principal_id: Option<&str>,
+    run_id: Option<ugoite_domain::change::RunId>,
 ) -> Result<Option<String>> {
     crate::authorization::Authorizer::new(operator.clone())
         .ensure_authoritative_mutation_contract()?;
@@ -242,12 +273,13 @@ async fn ensure_form_tables_inner(
     if workspace.has_form(form.id).await? {
         return Ok(None);
     }
-    let command = crate::actor_publication_context(
+    let command = crate::actor_publication_context_with_run_id(
         format!("form-create:{}", form.id),
         "form.create",
         &form,
         actor_principal_id.unwrap_or("system"),
         requested_by_principal_id,
+        run_id,
     )?;
     let change_id = workspace
         .commit(command)?

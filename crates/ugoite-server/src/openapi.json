@@ -14027,6 +14027,14 @@
           },
           "extra_attributes": {
             "type": "object"
+          },
+          "run_id": {
+            "type": "string",
+            "description": "Optional Work Run correlation; when present and valid, the committed Change is grouped under this Run."
+          },
+          "change_id": {
+            "type": "string",
+            "description": "Optional client-chosen Change ID for deterministic correlation; must be non-blank when provided."
           }
         }
       },

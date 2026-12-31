@@ -1,0 +1,59 @@
+---
+title: "Run Work tasks with the CLI"
+description: "Delegate a one-shot model task to the selected Space with ugoite work."
+sidebar:
+  label: "Work"
+  order: 13
+---
+
+`ugoite work` runs a one-shot, model-assisted task against the selected
+Space (local Core or remote context). The model proposes typed operations;
+the host dispatches only permitted ones, serially, and reports only effects
+that were confirmed by a committed Change. Every Change a Work run commits
+carries the run's `run_id`, so `ugoite run show <RUN_ID>` lists them and
+`ugoite run undo <RUN_ID>` can revert them together.
+
+## Start a run
+
+```bash
+ugoite work -p "create a Note titled Weekly review summarizing today's sync" --allow entry.create
+ugoite entry create --form Note -p "create a Note about the sync"
+ugoite entry update <ENTRY_ID> -p "fix the title typo"
+```
+
+In a terminal, model questions are asked interactively (`:later` defers,
+`:skip` dismisses). When stdin is not a terminal, a pending question is
+left waiting — nothing is answered on your behalf — and the run exits
+with code 3 so you can resume it later:
+
+```bash
+ugoite work resume <RUN_ID>
+ugoite work --format json answer <RUN_ID> <QUESTION_ID> --revision <N> --response-id <ID> --value-json '"Chosen"'
+ugoite work answer <RUN_ID> <QUESTION_ID> --revision <N> --response-id <ID> --action later
+```
+
+`answer` only records the response; `resume` continues the model loop.
+Exit codes: `0` succeeded/partial, `3` waiting for input, `4` a write is
+unconfirmed (resume reconciles it by Run inspection before dispatching
+anything else), `130` stopped, `1` failed.
+
+## Options
+
+- `--endpoint NAME` / `--model ID` / `--effort LEVEL` (with `default`
+  meaning "omit") / `--max-output-tokens N`: model settings, falling back
+  to `UGOITE_WORK_ENDPOINT`, `UGOITE_MODEL_NAME`, `UGOITE_MODEL_API_KEY`
+  (or `OPENAI_API_KEY`), and `UGOITE_MODEL_BASE_URL`.
+- `--interaction off|clarify|collaborate` (default `clarify`): dialogue
+  policy for model questions.
+- `--allow op[,op...]` (repeatable): permit write operations such as
+  `entry.create`, `entry.update`, and `form.upsert`. Read operations
+  (`form.list`, `entry.query`, `sql.lint`, `sql.query.plan`, `sql.query`,
+  `sql.query.count`, `tool.packages.revision.manifest`) are always
+  permitted.
+- `--format plain|json` and `--events jsonl`: final outcome output, or one
+  WorkEvent JSON per line.
+
+Run state is persisted beside the CLI configuration (`work/<run_id>.json`,
+overridable with `UGOITE_WORK_STATE_DIR`) after every step, so interrupted
+runs resume safely. The browser Work UI is tracked separately; this page
+documents the CLI only.

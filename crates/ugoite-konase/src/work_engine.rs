@@ -327,6 +327,51 @@ fn finish(
     effects.push(WorkEffectOut::Finish { outcome });
 }
 
+/// Synthesize the outcome a host should report for a state that has not
+/// finished through a `Finish` effect (for example a question left pending
+/// when a non-interactive host stops feeding inputs, or an unconfirmed
+/// write). A `Finished` state synthesizes `Succeeded`/`Partial` from the
+/// skipped list; hosts that observed the real `Finish` effect should prefer
+/// that outcome.
+pub fn outcome_of(state: &WorkState) -> WorkOutcome {
+    let pending = state
+        .pending_question
+        .as_ref()
+        .map(pending_ref)
+        .into_iter()
+        .collect();
+    let (status, unconfirmed) = if state.write_unconfirmed {
+        (
+            WorkOutcomeStatus::Unconfirmed,
+            state
+                .pending_write
+                .as_ref()
+                .map(|pending| pending.change_id.clone())
+                .into_iter()
+                .collect(),
+        )
+    } else if state.pending_question.is_some() {
+        (WorkOutcomeStatus::Waiting, Vec::new())
+    } else if state.stopped {
+        (WorkOutcomeStatus::Stopped, Vec::new())
+    } else if state.skipped.is_empty() {
+        (WorkOutcomeStatus::Succeeded, Vec::new())
+    } else {
+        (WorkOutcomeStatus::Partial, Vec::new())
+    };
+    WorkOutcome {
+        schema_version: 1,
+        run_id: state.run_id.clone(),
+        status,
+        answer_text: None,
+        confirmed: state.confirmed.clone(),
+        pending,
+        skipped: state.skipped.clone(),
+        unconfirmed,
+        sources: Vec::new(),
+    }
+}
+
 fn tool_message(state: &mut WorkState, call_id: Option<String>, value: Value) {
     state.messages.push(WorkMessage {
         role: "tool".to_string(),

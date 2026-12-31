@@ -25,6 +25,7 @@ page. No separate Browser, CLI, or REST hierarchy is maintained here.
 - [Revisions and Recovery](revisions.mdx): history, conflicts, and restore
   overview linking the two focused pages above.
 - [Konase](konase.mdx): ask about explicitly selected Form and Entry resources.
+- [Work](work.mdx): run one-shot model-assisted tasks with `ugoite work`.
 - Auth, device, and step-up:
   [Identity and Access](../operate/identity-access.md).
 - Storage config and test: [Configure](../operate/configure.md) and

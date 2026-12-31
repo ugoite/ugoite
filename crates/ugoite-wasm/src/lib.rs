@@ -155,6 +155,9 @@ pub fn invoke_json(input: &str) -> String {
             if action.starts_with("konase.") {
                 return invoke_konase(request);
             }
+            if action.starts_with("work.") {
+                return invoke_work(request);
+            }
             if is_entry_operation(action) {
                 return invoke_entry(request);
             }
@@ -307,6 +310,91 @@ fn invoke_konase(request: serde_json::Value) -> String {
     };
     if ensure_json_size(&envelope, ugoite_konase::MAX_STATE_JSON_BYTES).is_err() {
         return konase_error("Konase protocol output exceeds the size limit");
+    }
+    envelope.to_string()
+}
+
+fn work_error(message: &str) -> String {
+    serde_json::json!({
+        "ok": false,
+        "error": {"kind": "work_protocol", "message": message},
+    })
+    .to_string()
+}
+
+/// Portable Work protocol (`work.*`), mirroring `konase.*`: pure
+/// state/effect transitions only; hosts execute effects.
+fn invoke_work(request: serde_json::Value) -> String {
+    let result = (|| -> Result<serde_json::Value, String> {
+        let action = request
+            .get("action")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "action is required".to_string())?;
+        let payload = request
+            .get("value")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null);
+        match action {
+            "work.version" => Ok(serde_json::json!({
+                "protocol_version": ugoite_konase::WORK_PROTOCOL_VERSION,
+            })),
+            "work.new" => {
+                if payload.is_null() {
+                    return serde_json::to_value(ugoite_konase::WorkState::default())
+                        .map_err(|error| error.to_string());
+                }
+                let state = payload
+                    .get("state")
+                    .cloned()
+                    .ok_or_else(|| "work.new accepts no value or a state object".to_string())?;
+                ensure_json_size(&state, ugoite_konase::MAX_STATE_JSON_BYTES)?;
+                let state: ugoite_konase::WorkState =
+                    serde_json::from_value(state).map_err(|error| error.to_string())?;
+                serde_json::to_value(state).map_err(|error| error.to_string())
+            }
+            "work.step" => {
+                ensure_json_size(&payload, MAX_PROTOCOL_REQUEST_BYTES)?;
+                let state_value = payload
+                    .get("state")
+                    .ok_or_else(|| "state is required".to_string())?;
+                ensure_json_size(state_value, ugoite_konase::MAX_STATE_JSON_BYTES)?;
+                let state: ugoite_konase::WorkState = serde_json::from_value(state_value.clone())
+                    .map_err(|error| error.to_string())?;
+                let input: ugoite_konase::WorkInput = serde_json::from_value(
+                    payload
+                        .get("input")
+                        .cloned()
+                        .ok_or_else(|| "input is required".to_string())?,
+                )
+                .map_err(|error| error.to_string())?;
+                let result = serde_json::to_value(ugoite_konase::work_step(state, input))
+                    .map_err(|error| error.to_string())?;
+                ensure_json_size(&result, ugoite_konase::MAX_STATE_JSON_BYTES)?;
+                Ok(result)
+            }
+            "work.outcome" => {
+                let state_value = payload
+                    .get("state")
+                    .ok_or_else(|| "state is required".to_string())?;
+                ensure_json_size(state_value, ugoite_konase::MAX_STATE_JSON_BYTES)?;
+                let state: ugoite_konase::WorkState = serde_json::from_value(state_value.clone())
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(ugoite_konase::outcome_of(&state))
+                    .map_err(|error| error.to_string())
+            }
+            _ => Err(format!("unsupported Work action: {action}")),
+        }
+    })();
+
+    let envelope = match result {
+        Ok(value) => serde_json::json!({"ok": true, "value": value}),
+        Err(message) => serde_json::json!({
+            "ok": false,
+            "error": {"kind": "work_protocol", "message": message},
+        }),
+    };
+    if ensure_json_size(&envelope, ugoite_konase::MAX_STATE_JSON_BYTES).is_err() {
+        return work_error("Work protocol output exceeds the size limit");
     }
     envelope.to_string()
 }
@@ -2056,6 +2144,61 @@ mod tests {
                 [0]["uri"],
             "ugoite://form/00000000-0000-0000-0000-0000000000a1"
         );
+    }
+
+    #[test]
+    fn work_protocol_versions_creates_and_steps_without_io() {
+        let version_response =
+            serde_json::from_str::<Value>(&super::invoke_json(r#"{"action":"work.version"}"#))
+                .unwrap();
+        assert_eq!(version_response["ok"], true);
+        assert_eq!(version_response["value"]["protocol_version"], 1);
+
+        let new_response =
+            serde_json::from_str::<Value>(&super::invoke_json(r#"{"action":"work.new"}"#)).unwrap();
+        assert_eq!(new_response["ok"], true, "{new_response}");
+
+        let step_request = serde_json::json!({
+            "action": "work.step",
+            "value": {
+                "state": new_response["value"],
+                "input": {
+                    "kind": "start",
+                    "data": {
+                        "runId": "run-1",
+                        "prompt": "make a note",
+                        "mode": "clarify",
+                        "permit": {
+                            "operations": ["entry.create"],
+                            "forms": ["Note"],
+                            "readOperations": ["form.list"]
+                        }
+                    }
+                }
+            }
+        })
+        .to_string();
+        let first = super::invoke_json(&step_request);
+        let second = super::invoke_json(&step_request);
+        assert_eq!(first, second, "work.step is deterministic");
+        let response: Value = serde_json::from_str(&first).unwrap();
+        assert_eq!(response["ok"], true, "{response}");
+        assert_eq!(response["value"]["state"]["runId"], "run-1");
+        assert_eq!(response["value"]["effects"][0]["kind"], "callModel");
+
+        let outcome_request = serde_json::json!({
+            "action": "work.outcome",
+            "value": { "state": response["value"]["state"] }
+        })
+        .to_string();
+        let outcome: Value = serde_json::from_str(&super::invoke_json(&outcome_request)).unwrap();
+        assert_eq!(outcome["ok"], true, "{outcome}");
+        assert_eq!(outcome["value"]["runId"], "run-1");
+
+        let unknown: Value =
+            serde_json::from_str(&super::invoke_json(r#"{"action":"work.unknown"}"#)).unwrap();
+        assert_eq!(unknown["ok"], false);
+        assert_eq!(unknown["error"]["kind"], "work_protocol");
     }
 
     #[test]
