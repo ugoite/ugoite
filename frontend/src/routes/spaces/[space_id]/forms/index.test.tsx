@@ -20,6 +20,9 @@ vi.mock(
   "@solidjs/router",
   () => ({
     useNavigate: () => navigate,
+    A: (props: { href: string; class?: string; children?: unknown }) => (
+      <a href={props.href} class={props.class}>{props.children}</a>
+    ),
   }),
 );
 vi.mock(

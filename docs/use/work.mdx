@@ -55,5 +55,16 @@ anything else), `130` stopped, `1` failed.
 
 Run state is persisted beside the CLI configuration (`work/<run_id>.json`,
 overridable with `UGOITE_WORK_STATE_DIR`) after every step, so interrupted
-runs resume safely. The browser Work UI is tracked separately; this page
-documents the CLI only.
+runs resume safely.
+
+## In the browser
+
+The Space home carries the same Work surface: a request composer with
+model/effort/output options, a one-screen scope confirmation, a running
+view where questions are answered, deferred, or skipped inline, and a
+result view whose confirmed changes link into Space history for review
+or revert. Entry, Form, and Tool screens offer the same request scoped
+to their target. The browser host keeps run snapshots in IndexedDB
+(never API keys) and executes the same engine protocol as the CLI;
+tool-package publish from a Work effect is not yet driven by the
+browser host and is rejected explicitly instead of being faked.

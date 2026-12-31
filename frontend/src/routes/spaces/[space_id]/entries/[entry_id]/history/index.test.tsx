@@ -29,7 +29,7 @@ vi.mock("@solidjs/router", () => ({
 
 vi.mock("~/lib/ugoite-client", () => ({
   entryApi: { history: vi.fn() },
-  spaceApi: { listMembers: vi.fn() },
+  spaceApi: { listMembers: vi.fn(), listAgents: vi.fn() },
 }));
 
 describe("entry history route", () => {
@@ -37,6 +37,7 @@ describe("entry history route", () => {
     vi.resetAllMocks();
     setLocale("en");
     vi.mocked(spaceApi.listMembers).mockResolvedValue([]);
+    vi.mocked(spaceApi.listAgents).mockResolvedValue([]);
   });
 
   it("renders the backend revision timestamp", async () => {

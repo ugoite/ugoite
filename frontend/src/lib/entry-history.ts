@@ -106,6 +106,28 @@ export const resolveActorDisplayName = (
   return displayName;
 };
 
+/** Minimal agent-directory entry for actor display-name resolution. */
+export type AgentDirectoryEntry = {
+  agent_id: string;
+  display_name: string;
+};
+
+/**
+ * Merge member and agent directory entries into one actor directory.
+ * Agents act as principals (for example Work runs), so their display
+ * names resolve through the same lookup as human members.
+ */
+export const mergeActorDirectory = (
+  members: ActorDirectoryEntry[],
+  agents: AgentDirectoryEntry[],
+): ActorDirectoryEntry[] => [
+  ...members,
+  ...agents.map((agent) => ({
+    principal_id: agent.agent_id,
+    display_name: agent.display_name,
+  })),
+];
+
 /** Build the member-directory lookup for `resolveActorDisplayName`. */
 export const actorDisplayNameLookup = (
   members: ActorDirectoryEntry[],

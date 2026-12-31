@@ -20,6 +20,9 @@ vi.mock("@solidjs/router", () => ({
   useNavigate: () => navigate,
   useParams: () => ({ space_id: "default" }),
   useSearchParams: () => [searchParams, setSearchParams],
+  A: (props: { href: string; class?: string; children?: unknown }) => (
+    <a href={props.href} class={props.class}>{props.children}</a>
+  ),
 }));
 vi.mock("~/components/SpaceShell", () => ({
   SpaceShell: (props: { children: unknown }) => <div>{props.children}</div>,

@@ -1,0 +1,39 @@
+version: "0.1"
+updated: "2026-12-31"
+component_group:
+  id: browser-work-panel
+  title: Browser Work Panel
+components:
+  - id: browser-work-panel
+    type: utility-panel
+    implementation: frontend/src/components/work/WorkPanel.tsx
+    tests: frontend/src/components/work/WorkPanel.test.tsx
+    scope: current-space
+    composer:
+      prompt_label: screen-reader-only
+      options_popover: role-dialog-aria-label; model-search; model-list-aria-pressed; details-reasoning-and-output-with-stepped-effort-slider-aria-valuetext; max-output-tokens-validated-before-submit; mode-toggle-chips
+      effort_default: provider-default-never-sent-until-explicit-interaction
+      effort_reset_visible_only_when_explicit: true
+      close_returns_focus_to_trigger: true
+      mobile: bottom-sheet-at-or-below-899px
+    scope_screen:
+      surface: space-name-target-labels-operation-labels
+      actions: [back-quiet, start-primary]
+      repeat_within_saved_scope: false
+    running:
+      attempts: plain-sections-status-pills-confirmed-count
+      question_card: primary-container-expressive-radius; text-one-many-forms; later-pauses-only-the-question; skip-ends-only-the-question
+      mobile_question_first: css-order-at-or-below-899px
+      live_updates: batched-confirmed-count-and-question-opened
+    results:
+      read_only: sourced-answer-surface-with-source-detail-toggles
+      writes: confirmed-rows-link-to-space-history-change; pending-skipped-unconfirmed-sections; undo-routes-to-history
+    states: [
+      compose,
+      scope,
+      running,
+      waiting-for-answer,
+      paused,
+      finished-read-only,
+      finished-writes,
+    ]

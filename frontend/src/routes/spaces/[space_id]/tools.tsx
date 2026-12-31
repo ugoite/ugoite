@@ -21,6 +21,7 @@ import { t } from "~/lib/i18n";
 import { createResource as createRecoverableResource } from "~/lib/recoverable-resource";
 import { entryApi, formApi, spaceApi } from "~/lib/ugoite-client";
 import {
+  spaceDashboardPath,
   spaceEntriesPath,
   spaceEntryPath,
   spaceFormsPath,
@@ -463,6 +464,17 @@ export default function SpaceToolsRoute() {
           <UiIcon name="play" />
           {t("toolDraft.tryDraft")}
         </button>
+        <Show when={canCreateEntry()}>
+          <A
+            class="ui-button ui-button-text"
+            href={`${
+              spaceDashboardPath(spaceId())
+            }?workTargetKind=tool&workPrompt=`}
+          >
+            <UiIcon name="agent" />
+            {t("work.request")}
+          </A>
+        </Show>
       </div>
       <Show when={formLoading() || toolForms().length > 0}>
         <div class="toolsToolbar">

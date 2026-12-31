@@ -1,0 +1,74 @@
+requirements:
+  REQ-WORK-BROWSER-001:
+    criteria:
+      composer-effort-defaults:
+        statement: The browser composer sends no effort for the provider default; the stepped effort bar shows
+          the middle level as the shown step, becomes explicit only on interaction (input or Enter/Space),
+          resets to default on model switch or the reset action, hides for models without levels and offers
+          an explicit opt-in for single-level models, and out-of-range max output tokens are reported before
+          execution and block submission.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-004#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - frontend/src/components/work/WorkPanel.tsx#symbol=WorkPanel
+        - frontend/src/components/work/WorkPanel.test.tsx
+      model-catalog-validation:
+        statement: Model settings validation accepts an unset effort even when the provider supports no
+          efforts, rejects explicit efforts outside the descriptor levels, enforces integer max output
+          tokens within the provider minimum and model maximum, and rejects protected or non-allow-listed
+          providerOptions keys before any provider call.
+        governed_by:
+        - POL-UI-002#rule.default
+        implements:
+        - frontend/src/lib/work/model-catalog.ts#symbol=validateModelSettings
+        - frontend/src/lib/work/model-catalog.test.ts
+  REQ-WORK-BROWSER-002:
+    criteria:
+      host-loop-writes:
+        statement: The browser host executes engine effects serially with no turn or write cap, persists a
+          credential-free snapshot after every step, reports a change confirmed only after a committed or
+          reconciled write with the frozen change id, and stops an unconfirmed write without blind retry
+          until resume reconciles the same change id.
+        governed_by:
+        - POL-UI-007#rule.default
+        implements:
+        - frontend/src/lib/work/host.ts#symbol=WorkHost
+        - frontend/src/lib/work/host.test.ts
+        - frontend/src/lib/work/model-host.ts#symbol=PiAiModelHost
+        - frontend/src/lib/work/model-host.test.ts
+      subagent-draft-publish:
+        statement: Authoring pseudo-tools run read-only child loops whose strict structured drafts return to
+          the parent engine; only the parent publishes, and a tool draft publishes only when its report binds
+          to the exact package id with package, render, and interaction checks passing.
+        implements:
+        - frontend/src/lib/work/host.ts#symbol=WorkHost
+        - frontend/src/lib/work/host.test.ts
+        - frontend/src/lib/work/tool-verify.ts#symbol=checkToolReport
+  REQ-WORK-BROWSER-003:
+    criteria:
+      questions-later-skip:
+        statement: Text, single-choice, and many-choice questions require a valid answer before continuing;
+          later pauses only the pending question (dependent steps held) and resumes it at the next revision,
+          skip ends only that question, and a stale revision surfaces a refresh alert with the latest
+          question instead of applying the answer.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-003#rule.default
+        - POL-UI-007#rule.default
+        implements:
+        - frontend/src/components/work/WorkPanel.tsx#symbol=WorkPanel
+        - frontend/src/components/work/WorkPanel.test.tsx
+      sourced-answer-and-review-links:
+        statement: A read-only finish leads with the answer, lists sources with toggleable detail and entry
+          links, and offers a follow-up request prefilled from the result; a write finish separates confirmed
+          changes (each linking to its Space history change), waiting, skipped, and unconfirmed entries
+          with reasons, and undo routes to the existing history recovery flow.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-013#rule.default
+        implements:
+        - frontend/src/components/work/WorkPanel.tsx#symbol=WorkPanel
+        - frontend/src/components/work/WorkPanel.test.tsx
+        - frontend/src/routes/spaces/[space_id]/dashboard.tsx#symbol=SpaceDashboardRoute

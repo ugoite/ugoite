@@ -29,7 +29,7 @@ vi.mock("~/lib/ugoite-client", () => ({
   changeApi: { query: vi.fn(), inspect: vi.fn(), affectedEntry: vi.fn(), revert: vi.fn(), undoRun: vi.fn() },
   entryApi: { getRevision: vi.fn() },
   formApi: { list: vi.fn() },
-  spaceApi: { listMembers: vi.fn() },
+  spaceApi: { listMembers: vi.fn(), listAgents: vi.fn() },
 }));
 
 const row = (
@@ -114,6 +114,7 @@ describe("space history list", () => {
       actions: ["read", "create", "update", "delete", "share"],
       is_current: false,
     }]);
+    vi.mocked(spaceApi.listAgents).mockResolvedValue([]);
     vi.mocked(changeApi.query).mockResolvedValue({
       changes: [row("change-1", 100, "run-1"), row("change-2", 40, "run-1")],
       next_cursor: null,

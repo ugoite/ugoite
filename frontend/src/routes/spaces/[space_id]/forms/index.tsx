@@ -1,4 +1,4 @@
-import { useNavigate } from "@solidjs/router";
+import { A, useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { CreateFormDialog, EditFormDialog } from "~/components/create-dialogs";
 import { RowList, RowListButton, RowListItem } from "~/components/RowList";
@@ -9,7 +9,7 @@ import { t } from "~/lib/i18n";
 import { filterCreatableEntryForms } from "~/lib/metadata-forms";
 import { formApi } from "~/lib/ugoite-client";
 import type { Form, FormCreatePayload } from "~/lib/types";
-import { spaceFormEntriesPath } from "~/lib/space-path";
+import { spaceDashboardPath, spaceFormEntriesPath } from "~/lib/space-path";
 import { spaceRoute } from "~/lib/space-shell-route";
 
 export const route = spaceRoute({ navigation: "forms" });
@@ -127,19 +127,33 @@ export default function SpaceFormsIndexPane() {
                       />
                     }
                     actions={
-                      <button
-                        type="button"
-                        class="rowListIconButton formRowEdit"
-                        aria-label={t("formsPage.editFormAria", {
-                          name: form.name,
-                        })}
-                        title={t("formsPage.editFormAria", {
-                          name: form.name,
-                        })}
-                        onClick={() => setEditingForm(form)}
-                      >
-                        <UiIcon name="settings" />
-                      </button>
+                      <>
+                        <A
+                          class="rowListIconButton formRowEdit"
+                          href={`${
+                            spaceDashboardPath(ctx.spaceId())
+                          }?workTargetKind=form&workTargetForm=${
+                            encodeURIComponent(form.name)
+                          }&workPrompt=`}
+                          aria-label={t("work.request")}
+                          title={t("work.request")}
+                        >
+                          <UiIcon name="agent" />
+                        </A>
+                        <button
+                          type="button"
+                          class="rowListIconButton formRowEdit"
+                          aria-label={t("formsPage.editFormAria", {
+                            name: form.name,
+                          })}
+                          title={t("formsPage.editFormAria", {
+                            name: form.name,
+                          })}
+                          onClick={() => setEditingForm(form)}
+                        >
+                          <UiIcon name="settings" />
+                        </button>
+                      </>
                     }
                   />
                 )}

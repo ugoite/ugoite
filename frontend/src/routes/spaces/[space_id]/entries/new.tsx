@@ -1,4 +1,5 @@
-import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
+import { A, useNavigate, useParams, useSearchParams } from "@solidjs/router";
+import { UiIcon } from "~/components/UiIcon";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { EntryDetailPane } from "~/components/EntryDetailPane";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
@@ -7,6 +8,7 @@ import { formApi, spaceApi } from "~/lib/ugoite-client";
 import { createResource } from "~/lib/recoverable-resource";
 import { t } from "~/lib/i18n";
 import {
+  spaceDashboardPath,
   spaceEntryPath,
   spaceFormEntriesPath,
   spaceFormsPath,
@@ -171,30 +173,45 @@ export default function NewEntryRoute() {
             }
           >
             {(form) => (
-              <EntryDetailPane
-                spaceId={spaceId}
-                forms={available}
-                createForm={() => form()}
-                initialToolPackageWork={transferredToolWork()}
-                onCreateFormChange={(name) =>
-                  setSelection({
-                    routeKey: routeSelectionKey(),
-                    formName: name,
-                  })}
-                onDeleted={() =>
-                  navigate(
-                    returnToForms() ? formsHref() : spaceFormsPath(spaceId()),
-                  )}
-                onCreated={({ id: entryId }) => {
-                  if (returnToForms()) {
-                    navigate(formsHref(), { replace: true });
-                    return;
-                  }
-                  navigate(spaceEntryPath(spaceId(), entryId), {
-                    replace: true,
-                  });
-                }}
-              />
+              <>
+                <div class="ui-inline-actions">
+                  <A
+                    class="ui-button ui-button-text"
+                    href={`${
+                      spaceDashboardPath(spaceId())
+                    }?workTargetKind=entry&workTargetForm=${
+                      encodeURIComponent(form().name)
+                    }&workPrompt=`}
+                  >
+                    <UiIcon name="agent" />
+                    {t("work.request")}
+                  </A>
+                </div>
+                <EntryDetailPane
+                  spaceId={spaceId}
+                  forms={available}
+                  createForm={() => form()}
+                  initialToolPackageWork={transferredToolWork()}
+                  onCreateFormChange={(name) =>
+                    setSelection({
+                      routeKey: routeSelectionKey(),
+                      formName: name,
+                    })}
+                  onDeleted={() =>
+                    navigate(
+                      returnToForms() ? formsHref() : spaceFormsPath(spaceId()),
+                    )}
+                  onCreated={({ id: entryId }) => {
+                    if (returnToForms()) {
+                      navigate(formsHref(), { replace: true });
+                      return;
+                    }
+                    navigate(spaceEntryPath(spaceId(), entryId), {
+                      replace: true,
+                    });
+                  }}
+                />
+              </>
             )}
           </Show>
         </Show>

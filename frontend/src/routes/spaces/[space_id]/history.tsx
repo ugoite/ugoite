@@ -19,7 +19,10 @@ import {
   HistoryChangeTable,
 } from "~/components/HistoryChangeTable";
 import { formatDateTimeLabel } from "~/lib/date-format";
-import { actorDisplayNameLookup } from "~/lib/entry-history";
+import {
+  actorDisplayNameLookup,
+  mergeActorDirectory,
+} from "~/lib/entry-history";
 import { t } from "~/lib/i18n";
 import {
   changeApi,
@@ -29,7 +32,7 @@ import {
   type SpaceChangeQueryRow,
   type SpaceChangeSort,
 } from "~/lib/ugoite-client";
-import type { Form, SpaceMember } from "~/lib/types";
+import type { AgentPrincipal, Form, SpaceMember } from "~/lib/types";
 import { spaceRoute } from "~/lib/space-shell-route";
 import { toolPackageReference } from "~/lib/tool-package";
 import { spaceEntryPath } from "~/lib/space-path";
@@ -229,16 +232,24 @@ export default function SpaceHistoryRoute() {
     spaceId,
     (id): Promise<SpaceMember[]> => spaceApi.listMembers(id).catch(() => []),
   );
+  const [agents] = createResource(
+    spaceId,
+    (id): Promise<AgentPrincipal[]> =>
+      spaceApi.listAgents(id).catch(() => []),
+  );
   const [forms] = createResource(
     spaceId,
     (id): Promise<Form[]> => formApi.list(id).catch(() => []),
   );
   const actorLookup = createMemo(() =>
     actorDisplayNameLookup(
-      (members() ?? []).map((member) => ({
-        principal_id: member.principal.principal_id,
-        display_name: member.principal.display_name,
-      })),
+      mergeActorDirectory(
+        (members() ?? []).map((member) => ({
+          principal_id: member.principal.principal_id,
+          display_name: member.principal.display_name,
+        })),
+        agents() ?? [],
+      ),
     )
   );
   const actorDisplayName = (id: string) => {
@@ -251,11 +262,14 @@ export default function SpaceHistoryRoute() {
     actorDisplayName(id) ?? t("entryHistory.unknownActor");
   const actorOptions = () =>
     [
-      ...new Set(
-        (members() ?? [])
+      ...new Set([
+        ...(members() ?? [])
           .filter((member) => actorDisplayName(member.principal.principal_id))
           .map((member) => member.principal.principal_id),
-      ),
+        ...(agents() ?? [])
+          .filter((agent) => actorDisplayName(agent.agent_id))
+          .map((agent) => agent.agent_id),
+      ]),
     ].filter(Boolean);
   const formName = (id: string) => {
     const form = (forms() ?? []).find((candidate) =>

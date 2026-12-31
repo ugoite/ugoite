@@ -87,6 +87,13 @@ components:
       title: "Create New Form"
       trigger: create-first-form
       outcome: save-form-and-refresh-dashboard
+    - id: work-composer
+      type: form
+      reference: ../components/work-panel.yaml
+      implementation: frontend/src/components/work/WorkPanel.tsx
+      tests: frontend/src/components/work/WorkPanel.test.tsx
+      placement: between-hero-and-recent
+      initial_target_from_query: [workPrompt, workTargetKind, workTargetForm, workTargetEntry]
     - id: recent-entries
       type: list
       when: at-least-one-recent-entry-exists
