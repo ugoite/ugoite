@@ -368,10 +368,9 @@ describe("KonasePanel Space authority", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Connect Ugoite MCP" }));
 
-    expect(await screen.findByText("Loading candidates…")).toHaveAttribute(
-      "role",
-      "status",
-    );
+    expect((await screen.findByText("Loading candidates…")).closest(
+      '[role="status"]',
+    )).not.toBeNull();
     expect(
       screen.queryByText("No Forms are available in this Space."),
     ).not.toBeInTheDocument();
@@ -405,10 +404,9 @@ describe("KonasePanel Space authority", () => {
     await screen.findByRole("button", { name: "Search Entries" });
     fireEvent.click(screen.getByRole("button", { name: "Search Entries" }));
 
-    expect(await screen.findByText("Loading candidates…")).toHaveAttribute(
-      "role",
-      "status",
-    );
+    expect((await screen.findByText("Loading candidates…")).closest(
+      '[role="status"]',
+    )).not.toBeNull();
     entriesDeferred.resolve({
       rows: [{
         id: "entry-a",

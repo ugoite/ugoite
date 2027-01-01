@@ -2,6 +2,7 @@ import { createSignal, onMount, Show } from "solid-js";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { PublicBrandArt } from "~/components/PublicBrandArt";
 import { PublicLocaleButton } from "~/components/PublicLocaleButton";
+import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { authApi } from "~/lib/auth-api";
 import { t } from "~/lib/i18n";
 import { protocolFetch, UgoiteApiError } from "~/lib/ugoite-client/protocol";
@@ -179,7 +180,7 @@ export default function StepUpApprovalRoute() {
           </Show>
         </Show>
         <Show when={view() === "loading"}>
-          <p class="ui-muted" role="status">{t("stepUpPage.loading")}</p>
+          <LocalBusyIndicator label={t("stepUpPage.loading")} />
         </Show>
       </section>
     </main>

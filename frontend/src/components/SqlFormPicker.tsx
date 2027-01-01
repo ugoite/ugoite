@@ -6,6 +6,7 @@ import {
   onCleanup,
   Show,
 } from "solid-js";
+import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { t } from "~/lib/i18n";
 import {
   applySqlDocumentSemanticEditTransaction,
@@ -181,7 +182,7 @@ export function SqlFormPicker(props: SqlFormPickerProps) {
   return (
     <div class="sql-form-picker">
       <Show when={loading()}>
-        <p role="status">{t("sqlPage.structure.documentLoading")}</p>
+        <LocalBusyIndicator label={t("sqlPage.structure.documentLoading")} />
       </Show>
       <Show when={targets().length > 1}>
         <label class="ui-field">

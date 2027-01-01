@@ -9,6 +9,8 @@ components:
     implementation: frontend/src/components/AuthGate.tsx
     tests: frontend/src/components/AuthGate.test.tsx
     protected_content: hidden-until-session-authorized
+    session_recheck: admitted-tree-stays-mounted-across-protected-navigation
+    pending: spinner-only-with-screen-reader-label
     unauthenticated: redirect-to-login-with-safe-next-path
     session_check_failure:
       role: alert

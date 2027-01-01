@@ -8,6 +8,7 @@ import {
   Show,
 } from "solid-js";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
+import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { t } from "~/lib/i18n";
 import { UgoiteApiError } from "~/lib/ugoite-client/protocol";
 import { formatUserFacingError } from "~/lib/user-facing-error";
@@ -846,9 +847,7 @@ export function KonasePanel(props: KonasePanelProps) {
           <fieldset class="ui-stack-sm" disabled={running()}>
             <legend>{t("konase.formCandidates")}</legend>
             <Show when={formsLoading()}>
-              <p class="ui-muted" role="status">
-                {t("konase.loadingCandidates")}
-              </p>
+              <LocalBusyIndicator label={t("konase.loadingCandidates")} />
             </Show>
             <Show
               when={formsLoaded() && !formsLoading() && forms().length === 0}
@@ -903,9 +902,7 @@ export function KonasePanel(props: KonasePanelProps) {
             </button>
           </form>
           <Show when={entrySearchLoading()}>
-            <p class="ui-muted" role="status">
-              {t("konase.loadingCandidates")}
-            </p>
+            <LocalBusyIndicator label={t("konase.loadingCandidates")} />
           </Show>
           <Show when={entryRows().length > 0}>
             <fieldset class="ui-stack-sm" disabled={running()}>
