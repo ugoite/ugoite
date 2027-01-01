@@ -97,6 +97,11 @@ const STATUS_KEYS: Record<number, TranslationKey> = {
   503: "errors.unavailable",
 };
 
+/** True for the typed refusal that a fresh Passkey ceremony can clear. */
+export const isRecentPasskeyRequiredError = (error: unknown): boolean =>
+  typeof error === "object" && error !== null &&
+  (error as { code?: unknown }).code === "RECENT_PASSKEY_REQUIRED";
+
 const detailText = (value: unknown): string | null => {
   if (typeof value === "string" && value.trim()) return value.trim();
   if (!value || typeof value !== "object") return null;

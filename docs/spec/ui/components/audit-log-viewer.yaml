@@ -21,7 +21,7 @@ components:
     states: [loading, complete, empty, no-matches, error]
     loading_rows: previous-page-stays-mounted-until-next-page-or-error
     error_recovery:
-      recent_passkey_required: passkey-reauthentication-then-retry-current-query
+      recent_passkey_required: shared-passkey-reauthentication-button-then-retry-current-query
     identifier_visibility:
       primary_rows: human-meaningful-actor-and-target-type
       exact_identifiers: event-details-only

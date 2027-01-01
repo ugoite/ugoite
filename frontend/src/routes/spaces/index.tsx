@@ -2,6 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { GlobalShell } from "~/components/GlobalShell";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PasskeyReauthenticateButton } from "~/components/PasskeyReauthenticateButton";
 import { PageHeader } from "~/components/PageHeader";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { UiIcon } from "~/components/UiIcon";
@@ -13,7 +14,10 @@ import type { Space } from "~/lib/types";
 import { createResource } from "~/lib/recoverable-resource";
 import { t } from "~/lib/i18n";
 import { spaceDisplayLabel } from "~/lib/space-label";
-import { formatUserFacingError } from "~/lib/user-facing-error";
+import {
+  formatUserFacingError,
+  isRecentPasskeyRequiredError,
+} from "~/lib/user-facing-error";
 import { UgoiteApiError } from "~/lib/ugoite-client/protocol";
 
 const localDevAuthGuideUrl = getDocsiteHref(
@@ -174,10 +178,7 @@ export default function SpacesIndexRoute() {
     try {
       await createSpace(name, slug);
     } catch (error) {
-      setRequiresPasskey(
-        typeof error === "object" && error !== null &&
-          (error as { code?: unknown }).code === "RECENT_PASSKEY_REQUIRED",
-      );
+      setRequiresPasskey(isRecentPasskeyRequiredError(error));
       setCreateError(normalizeCreateError(error));
     } finally {
       setIsCreating(false);
@@ -277,14 +278,11 @@ export default function SpacesIndexRoute() {
                 <div class="ui-alert ui-alert-error text-sm" role="alert">
                   <p>{createError()}</p>
                   <Show when={requiresPasskey()}>
-                    <button
-                      type="button"
-                      class="ui-button ui-button-secondary ui-button-sm mt-2"
-                      onClick={() => void reauthenticateAndCreate()}
-                      disabled={isCreating()}
-                    >
-                      {t("spacesPage.authenticate")}
-                    </button>
+                    <PasskeyReauthenticateButton
+                      class="mt-2"
+                      busy={isCreating()}
+                      onActivate={() => void reauthenticateAndCreate()}
+                    />
                   </Show>
                 </div>
               </Show>

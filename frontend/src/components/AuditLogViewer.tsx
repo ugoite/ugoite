@@ -6,8 +6,8 @@ import {
   onCleanup,
   Show,
 } from "solid-js";
-import { ButtonSpinner } from "~/components/ButtonSpinner";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PasskeyReauthenticateButton } from "~/components/PasskeyReauthenticateButton";
 import { authApi, spaceApi } from "~/lib/ugoite-client";
 import { formatDateTimeLabel } from "~/lib/date-format";
 import {
@@ -15,7 +15,10 @@ import {
   shortActorIdentifierForComparison,
 } from "~/lib/entry-history";
 import { t, type TranslationKey } from "~/lib/i18n";
-import { formatUserFacingError } from "~/lib/user-facing-error";
+import {
+  formatUserFacingError,
+  isRecentPasskeyRequiredError,
+} from "~/lib/user-facing-error";
 import type {
   AuditFilters,
   AuditListQuery,
@@ -181,11 +184,9 @@ export function AuditLogViewer(props: AuditLogViewerProps) {
     void runQuery(query);
   });
 
-  const requiresRecentPasskey = createMemo(() => {
-    const cause = error();
-    return typeof cause === "object" && cause !== null &&
-      (cause as { code?: unknown }).code === "RECENT_PASSKEY_REQUIRED";
-  });
+  const requiresRecentPasskey = createMemo(() =>
+    isRecentPasskeyRequiredError(error())
+  );
 
   const reauthenticateAndRetry = async () => {
     if (reauthBusy()) return;
@@ -336,18 +337,10 @@ export function AuditLogViewer(props: AuditLogViewerProps) {
           {formatUserFacingError(error(), failureKey())}
         </p>
         <Show when={requiresRecentPasskey()}>
-          <button
-            type="button"
-            class="ui-button ui-button-secondary ui-button-sm"
-            disabled={reauthBusy()}
-            aria-busy={reauthBusy() || undefined}
-            onClick={() => void reauthenticateAndRetry()}
-          >
-            <Show when={reauthBusy()}>
-              <ButtonSpinner />
-            </Show>
-            {t("spacesPage.authenticate")}
-          </button>
+          <PasskeyReauthenticateButton
+            busy={reauthBusy()}
+            onActivate={() => void reauthenticateAndRetry()}
+          />
         </Show>
       </Show>
       <Show when={!error()}>
