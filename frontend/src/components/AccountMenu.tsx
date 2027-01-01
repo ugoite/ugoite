@@ -26,9 +26,17 @@ export function AccountMenu(props: { settingsHref?: string } = {}) {
     onCleanup(() => document.removeEventListener("pointerdown", closeOutside));
   });
 
+  const [signingOut, setSigningOut] = createSignal(false);
   const signOut = async () => {
+    if (signingOut()) return;
+    setSigningOut(true);
     setOpen(false);
-    await authApi.clearSession();
+    try {
+      await authApi.clearSession();
+    } catch {
+      // The session may already be gone or unreachable; leaving the
+      // workspace is still the requested outcome.
+    }
     navigate("/login", { replace: true });
   };
   const settingsHref = () => props.settingsHref ?? "/settings/security";
@@ -94,10 +102,13 @@ export function AccountMenu(props: { settingsHref?: string } = {}) {
         aria-expanded={open()}
         aria-haspopup="menu"
         onKeyDown={handleTriggerKeyDown}
-        onClick={() => {
+        onClick={(event) => {
           const nextOpen = !open();
           setOpen(nextOpen);
-          if (nextOpen) focusFirstItem();
+          // Keyboard activation (detail 0) moves focus into the menu;
+          // pointer activation keeps focus on the trigger so the
+          // focus/pointer dismissal paths cannot race item activation.
+          if (nextOpen && event.detail === 0) focusFirstItem();
         }}
       >
         <UiIcon name="members" />
@@ -130,6 +141,7 @@ export function AccountMenu(props: { settingsHref?: string } = {}) {
           <button
             type="button"
             role="menuitem"
+            disabled={signingOut()}
             onClick={() => void signOut()}
           >
             <UiIcon name="logout" />
