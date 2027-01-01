@@ -18,8 +18,11 @@ components:
       type: toolbar
       component: ActionIconBar
       reference: ../components/action-icon-bar.yaml
-      description: Download is a named icon-only utility action. Delete keeps its visible label, danger styling, blocked-reference reason using only Form and Field names, and confirmation; successful deletion returns to the inventory.
+      description: Preview (supported media types only) and Download are named icon-only utility actions. Delete keeps its visible label, danger styling, blocked-reference reason using only Form and Field names, and confirmation; successful deletion returns to the inventory.
       actions:
+        - id: preview
+          presentation: icon-only
+          visible_when: supported-preview-kind
         - id: download
           presentation: icon-only
         - id: delete

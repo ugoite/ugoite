@@ -202,7 +202,10 @@ use webauthn_rs::prelude::{PublicKeyCredential, RegisterPublicKeyCredential};
 pub const OPENAPI_JSON: &str = include_str!("openapi.json");
 const OAUTH_RESOURCE_DOCUMENTATION_URL: &str =
     "https://ugoite.github.io/ugoite/docs/operate/identity-access/";
-const SECURITY_HEADERS_CSP: &str = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; frame-src 'self' blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; manifest-src 'self'";
+// `object-src blob:` (and nothing else) exists solely for the browser-native
+// PDF preview, which embeds an app-created blob URL in an <object> element;
+// remote/plugin objects stay blocked.
+const SECURITY_HEADERS_CSP: &str = "default-src 'self'; base-uri 'self'; object-src blob:; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; frame-src 'self' blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; manifest-src 'self'";
 const TOOL_RUNNER_PATH: &str = "/_ugoite/tool-runner";
 const TOOL_RUNNER_CSP: &str = include_str!("../../../frontend/src/lib/tool-runtime/runner-csp.txt");
 const HSTS_VALUE: &str = "max-age=31536000; includeSubDomains";
@@ -12202,8 +12205,13 @@ async fn upload_asset(
         ));
     }
     let name = field.file_name().unwrap_or("asset").to_string();
+    // Some browsers/clients report an empty part Content-Type for formats
+    // they cannot classify (for example JSON on some platforms); that must
+    // not reject the upload, so fall back to the generic type.
     let media_type = field
         .content_type()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
         .unwrap_or("application/octet-stream")
         .to_string();
     if name.len() > ugoite_domain::entry::MAX_ASSET_REFERENCE_NAME_BYTES {
@@ -12583,6 +12591,8 @@ mod security_headers_tests {
         assert!(!SECURITY_HEADERS_CSP.contains("script-src 'unsafe-inline'"));
         assert!(SECURITY_HEADERS_CSP.contains("img-src 'self' blob:"));
         assert!(SECURITY_HEADERS_CSP.contains("frame-src 'self' blob:"));
+        assert!(SECURITY_HEADERS_CSP.contains("object-src blob:;"));
+        assert!(!SECURITY_HEADERS_CSP.contains("object-src 'none'"));
         assert!(SECURITY_HEADERS_CSP.contains("media-src 'self' blob:"));
         assert_eq!(headers.get("x-content-type-options").unwrap(), "nosniff");
         assert_eq!(headers.get("x-frame-options").unwrap(), "DENY");
