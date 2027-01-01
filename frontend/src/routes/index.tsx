@@ -1,5 +1,6 @@
 import { useNavigate } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { PublicBrandArt } from "~/components/PublicBrandArt";
 import { PublicLocaleButton } from "~/components/PublicLocaleButton";
 import { authApi } from "~/lib/ugoite-client";
@@ -33,9 +34,7 @@ export default function IndexRoute() {
           Ugoite
         </h1>
         <Show when={checkingSession()}>
-          <p class="loginStatus" role="status" aria-live="polite">
-            {t("loginPage.checkingSession")}
-          </p>
+          <LocalBusyIndicator label={t("loginPage.checkingSession")} />
         </Show>
         <a
           class="btn primary"

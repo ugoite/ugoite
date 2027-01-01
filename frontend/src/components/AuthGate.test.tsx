@@ -52,7 +52,13 @@ describe("AuthGate", () => {
     ));
 
     expect(screen.queryByText("Protected dashboard")).not.toBeInTheDocument();
-    expect(screen.getByText("Checking session…")).toBeInTheDocument();
+    // Spinner-only pending UI: the label is screen-reader-only.
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Checking session…");
+    expect(status.querySelector(".localspinner")).toBeInTheDocument();
+    expect(status.querySelector(".ui-sr-only")).toHaveTextContent(
+      "Checking session…",
+    );
 
     resolveSession({ authenticated: false });
     await waitFor(() => {
@@ -123,6 +129,41 @@ describe("AuthGate", () => {
 
     resolveSession({ authenticated: false });
     await Promise.resolve();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the admitted tree mounted while a later navigation rechecks", async () => {
+    let resolveRecheck: (value: { authenticated: boolean }) => void = () => {};
+    let calls = 0;
+    vi.mocked(authApi.getSession).mockImplementation(() => {
+      calls += 1;
+      return calls === 1
+        ? Promise.resolve({ authenticated: true })
+        : new Promise((resolve) => {
+          resolveRecheck = resolve;
+        });
+    });
+    const [marker, setMarker] = createSignal("before-navigation");
+
+    render(() => (
+      <AuthGate>
+        <p data-marker={marker()}>{marker()}</p>
+      </AuthGate>
+    ));
+    const admitted = await screen.findByText("before-navigation");
+
+    setMarker("after-navigation");
+    setPathname("/spaces/demo/settings");
+    setSearch("?section=general");
+    await Promise.resolve();
+
+    // The pending recheck must not unmount the admitted tree.
+    expect(screen.getByText("after-navigation")).toBe(admitted);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    resolveRecheck({ authenticated: true });
+    await Promise.resolve();
+    expect(screen.getByText("after-navigation")).toBe(admitted);
     expect(navigateMock).not.toHaveBeenCalled();
   });
 

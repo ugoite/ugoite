@@ -3,6 +3,7 @@ import { createUniqueId, For, Show } from "solid-js";
 import type { SqlResultColumnType } from "~/lib/types";
 import { t } from "~/lib/i18n";
 import { ButtonSpinner } from "./ButtonSpinner";
+import { LocalBusyIndicator } from "./LocalBusyIndicator";
 import { ResultPagination } from "./ResultPagination";
 import { SqlQueryEditor } from "./SqlQueryEditor";
 import { SqlResultTable } from "./SqlResultTable";
@@ -291,9 +292,7 @@ export function SQLWorkspace(props: SQLWorkspaceProps) {
       </div>
 
       <Show when={props.preview.status === "loading"}>
-        <p class="sql-workspace__status" role="status">
-          {t("sqlPage.loadingResults")}
-        </p>
+        <LocalBusyIndicator label={t("sqlPage.loadingResults")} />
       </Show>
       <Show when={props.preview.status === "error"}>
         <p class="sql-workspace__error" role="alert">
