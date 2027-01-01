@@ -19,7 +19,7 @@ import type { NodeAuditEvent, SpaceAuditEvent } from "~/lib/types";
 import { authApi, spaceApi } from "~/lib/ugoite-client";
 
 vi.mock("~/lib/ugoite-client", () => ({
-  authApi: { listAudit: vi.fn() },
+  authApi: { listAudit: vi.fn(), loginWithPasskey: vi.fn() },
   spaceApi: { listAudit: vi.fn(), listMembers: vi.fn() },
 }));
 
