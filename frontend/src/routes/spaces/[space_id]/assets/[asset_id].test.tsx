@@ -186,6 +186,51 @@ describe("/spaces/:space_id/assets/:asset_id", () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  it("previews a referenced PDF inline through the shared asset preview", async () => {
+    vi.mocked(assetApi.list).mockResolvedValue([item()]);
+    vi.mocked(assetApi.read).mockResolvedValue(
+      new Blob(["%PDF"], { type: "application/octet-stream" }),
+    );
+    const originalCreateObjectURL = URL.createObjectURL;
+    const createObjectURL = vi.fn((blob: Blob) => {
+      expect(blob.type).toBe("application/pdf");
+      return "blob:asset-preview";
+    });
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: createObjectURL,
+    });
+    try {
+      const { container } = render(() => <SpaceAssetDetailRoute />);
+      expect(await screen.findByRole("heading", { name: "report.pdf" }))
+        .toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Preview report.pdf" }),
+      );
+
+      const frame = await waitFor(() => {
+        const element = container.querySelector(
+          'object[data="blob:asset-preview"]',
+        );
+        if (!element) throw new Error("PDF preview frame not rendered");
+        return element;
+      });
+      expect(frame).toHaveAttribute("type", "application/pdf");
+      expect(assetApi.read).toHaveBeenCalledWith(
+        "default",
+        "01900000-0000-7000-8000-000000000001",
+        "Reports",
+        "entry-1",
+      );
+    } finally {
+      Object.defineProperty(URL, "createObjectURL", {
+        configurable: true,
+        value: originalCreateObjectURL,
+      });
+    }
+  });
+
   it("PR6: deletes an unreferenced asset behind a confirmation", async () => {
     vi.mocked(assetApi.list).mockResolvedValue([]);
     vi.mocked(assetApi.delete).mockResolvedValue({

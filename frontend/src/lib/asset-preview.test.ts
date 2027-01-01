@@ -100,14 +100,24 @@ describe("asset preview resolution", () => {
     );
   });
 
+  it("uses the extension when no media type was reported", () => {
+    expect(resolvePreviewKind(reference("data.json", ""))).toBe("json");
+    expect(previewMediaType(reference("data.json", ""))).toBe(
+      "application/json",
+    );
+    expect(resolvePreviewKind(reference("photo.png", ""))).toBe("image");
+    expect(previewMediaType(reference("photo.png", ""))).toBe("image/png");
+    expect(resolvePreviewKind(reference("notes.md", ""))).toBe("markdown");
+    expect(resolvePreviewKind(reference("table.csv", ""))).toBe("csv");
+    expect(resolvePreviewKind(reference("script.rs", ""))).toBe("text");
+    expect(resolvePreviewKind(reference("song.mp3", ""))).toBe("audio");
+  });
+
   it("still rejects conflicting or active types for .pdf names", () => {
     expect(resolvePreviewKind(reference("report.pdf", "text/html"))).toBe(
       "unsupported",
     );
     expect(resolvePreviewKind(reference("report.pdf", "image/png"))).toBe(
-      "unsupported",
-    );
-    expect(resolvePreviewKind(reference("photo.png", ""))).toBe(
       "unsupported",
     );
   });

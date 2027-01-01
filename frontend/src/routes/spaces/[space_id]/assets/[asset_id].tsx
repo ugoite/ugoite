@@ -1,11 +1,13 @@
 import { useNavigate, useParams } from "@solidjs/router";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { ActionIconBar } from "~/components/ActionIconBar";
+import { AssetPreview } from "~/components/AssetPreview";
 import { ConfirmDestructiveAction } from "~/components/ConfirmDestructiveAction";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { PageHeader } from "~/components/PageHeader";
 import { RowList, RowListItem, RowListLink } from "~/components/RowList";
 import { formatAssetSize } from "~/lib/asset-reference";
+import { previewMediaType, resolvePreviewKind } from "~/lib/asset-preview";
 import { intlLocale, t } from "~/lib/i18n";
 import { createResource } from "~/lib/recoverable-resource";
 import { assetApi, type AssetListItem } from "~/lib/ugoite-client";
@@ -26,7 +28,14 @@ export default function SpaceAssetDetailRoute() {
   const assetId = () => params.asset_id;
   const [items] = createResource(spaceId, (id) => assetApi.list(id));
   const [actionError, setActionError] = createSignal<string | null>(null);
-  const [busy, setBusy] = createSignal<"download" | "delete" | null>(null);
+  const [busy, setBusy] = createSignal<"download" | "delete" | "preview" | null>(
+    null,
+  );
+  const [preview, setPreview] = createSignal<{ url: string; blob: Blob }>();
+  onCleanup(() => {
+    const current = preview();
+    if (current) URL.revokeObjectURL(current.url);
+  });
 
   const occurrences = createMemo(() =>
     groupOccurrences(items() ?? [], assetId())
@@ -67,6 +76,35 @@ export default function SpaceAssetDetailRoute() {
       } finally {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+    } catch (error) {
+      setActionError(
+        formatUserFacingError(error, "assetDetail.failedLoad"),
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const togglePreview = async () => {
+    const first = head();
+    if (!first || busy() !== null) return;
+    const current = preview();
+    if (current) {
+      URL.revokeObjectURL(current.url);
+      setPreview(undefined);
+      return;
+    }
+    setBusy("preview");
+    setActionError(null);
+    try {
+      const bytes = await assetApi.read(
+        spaceId(),
+        assetId(),
+        first.form,
+        first.entry_id,
+      );
+      const blob = new Blob([bytes], { type: previewMediaType(first) });
+      setPreview({ url: URL.createObjectURL(blob), blob });
     } catch (error) {
       setActionError(
         formatUserFacingError(error, "assetDetail.failedLoad"),
@@ -188,6 +226,17 @@ export default function SpaceAssetDetailRoute() {
               label={t("assetDetail.heading")}
               presentation="icon-label"
               actions={[
+                ...(resolvePreviewKind(asset()) !== "unsupported"
+                  ? [{
+                    icon: "preview" as const,
+                    label: t("assetField.action.preview"),
+                    accessibleName: `${t("assetField.action.preview")} ${asset().name}`,
+                    presentation: "icon-only" as const,
+                    busy: busy() === "preview",
+                    disabled: busy() !== null,
+                    onClick: () => void togglePreview(),
+                  }]
+                  : []),
                 {
                   icon: "download",
                   label: t("assetDetail.download"),
@@ -211,6 +260,15 @@ export default function SpaceAssetDetailRoute() {
                 },
               ]}
             />
+            <Show when={preview()}>
+              {(current) => (
+                <AssetPreview
+                  reference={asset()}
+                  blob={current().blob}
+                  url={current().url}
+                />
+              )}
+            </Show>
             <Show when={isReferenced()}>
               <p class="ui-alert ui-alert-warning text-sm" role="note">
                 {t("assetDetail.deleteBlocked", {

@@ -125,6 +125,10 @@ const isTextMediaType = (mediaType: string) =>
 const isGenericMediaType = (mediaType: string) =>
   mediaType === "application/octet-stream";
 
+/** No reported type carries no evidence against the name extension. */
+const isGenericOrUnknownMediaType = (mediaType: string) =>
+  mediaType === "" || isGenericMediaType(mediaType);
+
 /** A `.pdf` name stays a PDF preview even when storage reports a generic,
  *  missing, or plain-text MIME type; only an explicit conflicting type
  *  (e.g. `application/pdf` on a `.png`) falls through to unsupported. */
@@ -160,7 +164,7 @@ export function resolvePreviewKind(
   if (isPdfPreview(extension, mediaType)) return "pdf";
   if (
     IMAGE_EXTENSIONS.has(extension) &&
-    (mediaType.startsWith("image/") || isGenericMediaType(mediaType))
+    (mediaType.startsWith("image/") || isGenericOrUnknownMediaType(mediaType))
   ) {
     return "image";
   }
@@ -169,35 +173,38 @@ export function resolvePreviewKind(
     (mediaType === "application/json" ||
       mediaType === "text/json" ||
       mediaType.endsWith("+json") ||
-      mediaType === "application/octet-stream" ||
+      isGenericOrUnknownMediaType(mediaType) ||
       mediaType === "text/plain")
   ) {
     return "json";
   }
   if (
     (extension === "md" || extension === "markdown" || extension === "mdown") &&
-    isTextMediaType(mediaType)
+    (isTextMediaType(mediaType) || mediaType === "")
   ) {
     return "markdown";
   }
   if (
     (extension === "csv" || extension === "tsv") &&
-    isTextMediaType(mediaType)
+    (isTextMediaType(mediaType) || mediaType === "")
   ) {
     return "csv";
   }
-  if (SOURCE_EXTENSIONS.has(extension) && isTextMediaType(mediaType)) {
+  if (
+    SOURCE_EXTENSIONS.has(extension) &&
+    (isTextMediaType(mediaType) || mediaType === "")
+  ) {
     return "text";
   }
   if (
     AUDIO_EXTENSIONS.has(extension) &&
-    (mediaType.startsWith("audio/") || isGenericMediaType(mediaType))
+    (mediaType.startsWith("audio/") || isGenericOrUnknownMediaType(mediaType))
   ) {
     return "audio";
   }
   if (
     VIDEO_EXTENSIONS.has(extension) &&
-    (mediaType.startsWith("video/") || isGenericMediaType(mediaType))
+    (mediaType.startsWith("video/") || isGenericOrUnknownMediaType(mediaType))
   ) {
     return "video";
   }
@@ -214,7 +221,9 @@ export function previewMediaType(
   // `application/pdf` even when the stored type is generic or missing,
   // otherwise the document frame renders blank.
   if (isPdfPreview(extension, mediaType)) return "application/pdf";
-  if (mediaType !== "application/octet-stream") return reference.media_type;
+  if (mediaType !== "" && mediaType !== "application/octet-stream") {
+    return reference.media_type;
+  }
 
   const kind = resolvePreviewKind(reference);
   if (kind === "pdf") return "application/pdf";
