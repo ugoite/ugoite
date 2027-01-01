@@ -7,6 +7,7 @@ import {
   Show,
 } from "solid-js";
 import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
+import { PasskeyReauthenticateButton } from "~/components/PasskeyReauthenticateButton";
 import { authApi, spaceApi } from "~/lib/ugoite-client";
 import { formatDateTimeLabel } from "~/lib/date-format";
 import {
@@ -14,7 +15,10 @@ import {
   shortActorIdentifierForComparison,
 } from "~/lib/entry-history";
 import { t, type TranslationKey } from "~/lib/i18n";
-import { formatUserFacingError } from "~/lib/user-facing-error";
+import {
+  formatUserFacingError,
+  isRecentPasskeyRequiredError,
+} from "~/lib/user-facing-error";
 import type {
   AuditFilters,
   AuditListQuery,
@@ -135,6 +139,8 @@ export function AuditLogViewer(props: AuditLogViewerProps) {
   const [page, setPage] = createSignal<AuditPage>();
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal<unknown>();
+  const [activeQuery, setActiveQuery] = createSignal<AuditQuery>();
+  const [reauthBusy, setReauthBusy] = createSignal(false);
   let requestVersion = 0;
 
   const filters = createMemo<AuditFilters>(() => ({
@@ -172,9 +178,30 @@ export function AuditLogViewer(props: AuditLogViewerProps) {
       limit: PAGE_SIZE,
       filters: filters(),
     };
-    setPage(undefined);
+    setActiveQuery(query);
+    // Previous rows stay mounted while the next page loads; a failed
+    // query still replaces them with the error below.
     void runQuery(query);
   });
+
+  const requiresRecentPasskey = createMemo(() =>
+    isRecentPasskeyRequiredError(error())
+  );
+
+  const reauthenticateAndRetry = async () => {
+    if (reauthBusy()) return;
+    setReauthBusy(true);
+    try {
+      await authApi.loginWithPasskey();
+    } catch {
+      // Keep the original error visible so the action can be retried.
+      return;
+    } finally {
+      setReauthBusy(false);
+    }
+    const query = activeQuery();
+    if (query) void runQuery(query);
+  };
 
   const changeFilter = (
     setter: (value: string) => void,
@@ -194,7 +221,6 @@ export function AuditLogViewer(props: AuditLogViewerProps) {
   const selectPage = (nextPage: number) => {
     const nextIndex = Math.max(0, Math.min(nextPage, totalPages() - 1));
     if (nextIndex === pageIndex()) return;
-    setPage(undefined);
     setPageIndex(nextIndex);
   };
 
@@ -310,6 +336,12 @@ export function AuditLogViewer(props: AuditLogViewerProps) {
         <p class="ui-alert ui-alert-error" role="alert">
           {formatUserFacingError(error(), failureKey())}
         </p>
+        <Show when={requiresRecentPasskey()}>
+          <PasskeyReauthenticateButton
+            busy={reauthBusy()}
+            onActivate={() => void reauthenticateAndRetry()}
+          />
+        </Show>
       </Show>
       <Show when={!error()}>
         <Show

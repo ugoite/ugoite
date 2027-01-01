@@ -7,6 +7,7 @@ export { IconLink } from "./IconLink";
 export { UiIcon } from "./UiIcon";
 export { EntryBrowser } from "./EntryBrowser";
 export { LocalBusyIndicator } from "./LocalBusyIndicator";
+export { PasskeyReauthenticateButton } from "./PasskeyReauthenticateButton";
 export { SpaceSelector } from "./SpaceSelector";
 export { SearchBar } from "./SearchBar";
 export { SpaceSettings } from "./SpaceSettings";

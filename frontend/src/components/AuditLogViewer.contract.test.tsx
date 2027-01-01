@@ -9,11 +9,12 @@ import {
 } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuditLogViewer } from "./AuditLogViewer";
+import { authApi } from "~/lib/ugoite-client";
 import { setLocale } from "~/lib/i18n";
 import type { NodeAuditEvent, SpaceAuditEvent } from "~/lib/types";
 
 vi.mock("~/lib/ugoite-client", () => ({
-  authApi: { listAudit: vi.fn() },
+  authApi: { listAudit: vi.fn(), loginWithPasskey: vi.fn() },
   spaceApi: { listAudit: vi.fn(), listMembers: vi.fn() },
 }));
 
@@ -109,6 +110,29 @@ describe("AuditLogViewer component contract", () => {
       "Failed to load node audit events.",
     );
     expect(screen.queryByText("authorization.denied")).not.toBeInTheDocument();
+  });
+
+  it("offers Passkey re-authentication after a recent-Passkey refusal", async () => {
+    const refused = Object.assign(
+      new Error("repeat Passkey authentication within five minutes"),
+      { code: "RECENT_PASSKEY_REQUIRED" },
+    );
+    const load = vi.fn()
+      .mockRejectedValueOnce(refused)
+      .mockResolvedValue(page([event]));
+    vi.mocked(authApi.loginWithPasskey).mockResolvedValue(undefined);
+    render(() => <AuditLogViewer source="node" load={load} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "repeat Passkey authentication within five minutes",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Authenticate with Passkey" }),
+    );
+
+    expect(await screen.findByText("authorization.denied")).toBeInTheDocument();
+    expect(authApi.loginWithPasskey).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("updates the page count through previous and next controls", async () => {
