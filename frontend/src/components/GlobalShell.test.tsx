@@ -172,6 +172,26 @@ describe("GlobalShell account menu", () => {
     expect(navigate).toHaveBeenCalledOnce();
   });
 
+  it("still leaves for login when clearing the session fails", async () => {
+    vi.mocked(authApi.clearSession).mockRejectedValue(new Error("offline"));
+    render(() => (
+      <GlobalShell>
+        <p>Content</p>
+      </GlobalShell>
+    ));
+
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    const signOut = screen.getByRole("menuitem", { name: "Sign out" });
+    // A pointer press inside the menu must not cancel item activation.
+    fireEvent.pointerDown(signOut);
+    fireEvent.click(signOut);
+
+    expect(authApi.clearSession).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith("/login", { replace: true })
+    );
+  });
+
   it("shows a sign-in link when used for a public route", () => {
     render(() => (
       <GlobalShell authenticated={false}>

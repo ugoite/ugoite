@@ -104,7 +104,7 @@ components:
         escape_focus: account-trigger
       sign_out:
         trigger: explicit-menu-action
-        session: clear-before-navigation
+        session: clear-attempted-before-navigation-even-on-failure
         destination: /login
   - id: about-redirect
     type: redirect-fallback
