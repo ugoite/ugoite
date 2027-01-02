@@ -20452,11 +20452,38 @@ mod authentication_regression_tests {
             .await?;
         assert_eq!(valid.status(), StatusCode::OK);
 
+        let work_valid = route
+            .clone()
+            .oneshot(
+                Request::patch("/preferences/me")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "work_enabled": true,
+                            "work_profile": {
+                                "id": "personal",
+                                "provider": "openai",
+                                "base_url": "https://api.openai.com/v1",
+                                "model_id": "gpt-5.4-mini",
+                                "generation": 1
+                            }
+                        })
+                        .to_string(),
+                    ))?,
+            )
+            .await?;
+        assert_eq!(work_valid.status(), StatusCode::OK);
+        let work_body = axum::body::to_bytes(work_valid.into_body(), usize::MAX).await?;
+        let work_body: Value = serde_json::from_slice(&work_body)?;
+        assert_eq!(work_body["work_profile"]["model_id"], "gpt-5.4-mini");
+        assert_eq!(work_body["locale"], "ja");
+
         for payload in [
             json!({"locale": "fr"}),
             json!({"unknown_key": "value"}),
             json!(["ja"]),
             json!({"locale": 42}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "http://api.openai.com/v1", "model_id": "m", "generation": 1}}),
         ] {
             let response = route
                 .clone()

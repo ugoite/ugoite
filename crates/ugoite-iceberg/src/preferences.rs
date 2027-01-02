@@ -17,14 +17,72 @@ pub enum LocalePreference {
     Ja,
 }
 
+/// A saved model connection profile. The API key is never stored here:
+/// browsers keep it in session memory and the CLI in its credential store.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkProfile {
+    pub id: String,
+    pub provider: String,
+    pub base_url: String,
+    pub model_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_output_tokens: Option<u32>,
+    pub generation: u64,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct UserPreferences {
     pub selected_space_id: Option<String>,
     pub locale: Option<LocalePreference>,
+    /// Work request availability for this account. Unset means enabled.
+    pub work_enabled: Option<bool>,
+    /// Saved model connection profile (metadata only, never the API key).
+    pub work_profile: Option<WorkProfile>,
 }
 
-const USER_PREFERENCE_FIELDS: &[&str] = &["selected_space_id", "locale"];
+const USER_PREFERENCE_FIELDS: &[&str] = &[
+    "selected_space_id",
+    "locale",
+    "work_enabled",
+    "work_profile",
+];
+
+fn validate_work_profile(profile: &WorkProfile) -> Result<()> {
+    let invalid = |message: &str| invalid_patch_error(format!("work_profile: {message}"));
+    if profile.id.trim().is_empty() {
+        return Err(invalid("id must not be empty"));
+    }
+    if profile.provider.trim().is_empty() {
+        return Err(invalid("provider must not be empty"));
+    }
+    if profile.model_id.trim().is_empty() {
+        return Err(invalid("model_id must not be empty"));
+    }
+    let url = profile.base_url.trim();
+    let (scheme, rest) = url
+        .split_once("://")
+        .ok_or_else(|| invalid("base_url must be an absolute URL"))?;
+    let host = rest.split('/').next().unwrap_or_default();
+    let well_formed = !host.is_empty()
+        && !rest.contains('@')
+        && !rest.contains(['?', '#'])
+        && (scheme == "https"
+            || (scheme == "http"
+                && (host == "localhost"
+                    || host.starts_with("localhost:")
+                    || host == "[::1]"
+                    || host.starts_with("[::1]:"))));
+    if !well_formed {
+        return Err(invalid(
+            "base_url must be an https URL (http only for loopback) without credentials, query, or fragment",
+        ));
+    }
+    Ok(())
+}
 
 fn invalid_patch_error(message: impl std::fmt::Display) -> anyhow::Error {
     AppError::invalid_input(
@@ -74,8 +132,12 @@ fn apply_patch(current: UserPreferences, patch: &Value) -> Result<UserPreference
     for (key, value) in patch_obj {
         merged_obj.insert(key.clone(), value.clone());
     }
-    serde_json::from_value(merged)
-        .map_err(|error| invalid_patch_error(format!("invalid field value: {error}")))
+    let preferences: UserPreferences = serde_json::from_value(merged)
+        .map_err(|error| invalid_patch_error(format!("invalid field value: {error}")))?;
+    if let Some(profile) = &preferences.work_profile {
+        validate_work_profile(profile)?;
+    }
+    Ok(preferences)
 }
 
 async fn get_user_preferences_with_storage<S: StorageBackend + ?Sized>(
@@ -210,10 +272,51 @@ mod tests {
         let current = UserPreferences {
             selected_space_id: Some("space-a".to_string()),
             locale: Some(LocalePreference::En),
+            ..UserPreferences::default()
         };
         let updated =
             apply_patch(current, &json!({"locale": "ja"})).expect("valid patch should be accepted");
         assert_eq!(updated.selected_space_id.as_deref(), Some("space-a"));
         assert_eq!(updated.locale, Some(LocalePreference::Ja));
+    }
+
+    #[test]
+    fn work_profile_patches_merge_and_validate() {
+        let profile = json!({
+            "id": "personal",
+            "provider": "openai",
+            "base_url": "https://api.openai.com/v1",
+            "model_id": "gpt-5.4-mini",
+            "generation": 1
+        });
+        let updated = apply_patch(
+            UserPreferences::default(),
+            &json!({"work_profile": profile.clone(), "work_enabled": false}),
+        )
+        .expect("valid work profile should be accepted");
+        assert_eq!(updated.work_enabled, Some(false));
+        let saved = updated.work_profile.clone().expect("profile saved");
+        assert_eq!(saved.model_id, "gpt-5.4-mini");
+        assert_eq!(saved.generation, 1);
+        // Clearing the profile keeps the enabled flag.
+        let cleared = apply_patch(updated, &json!({"work_profile": null}))
+            .expect("clearing the profile should be accepted");
+        assert_eq!(cleared.work_profile, None);
+        assert_eq!(cleared.work_enabled, Some(false));
+        for patch in [
+            json!({"work_enabled": "yes"}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "http://api.openai.com/v1", "model_id": "m", "generation": 1}}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://api.openai.com/v1?key=x", "model_id": "m", "generation": 1}}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://user:pw@api.openai.com/v1", "model_id": "m", "generation": 1}}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://api.openai.com/v1", "model_id": " ", "generation": 1}}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://api.openai.com/v1", "model_id": "m", "generation": 1, "api_key": "secret"}}),
+        ] {
+            let error = apply_patch(UserPreferences::default(), &patch)
+                .expect_err("invalid work patch should be rejected");
+            let app_error = error
+                .downcast_ref::<AppError>()
+                .expect("validation should preserve its application error");
+            assert_eq!(app_error.kind(), ErrorKind::InvalidInput);
+        }
     }
 }
