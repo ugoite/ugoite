@@ -62,20 +62,39 @@ fn validate_work_profile(profile: &WorkProfile) -> Result<()> {
     if profile.model_id.trim().is_empty() {
         return Err(invalid("model_id must not be empty"));
     }
+    if profile.generation == 0 {
+        return Err(invalid("generation must be at least 1"));
+    }
+    if profile
+        .effort
+        .as_deref()
+        .is_some_and(|effort| effort.trim().is_empty())
+    {
+        return Err(invalid("effort must not be empty when set"));
+    }
+    if profile.max_output_tokens == Some(0) {
+        return Err(invalid("max_output_tokens must be positive when set"));
+    }
     let url = profile.base_url.trim();
     let (scheme, rest) = url
         .split_once("://")
         .ok_or_else(|| invalid("base_url must be an absolute URL"))?;
-    let host = rest.split('/').next().unwrap_or_default();
-    let well_formed = !host.is_empty()
+    let authority = rest.split('/').next().unwrap_or_default();
+    let bare_host = if let Some(end) = authority.strip_prefix('[').and_then(|a| a.find(']')) {
+        &authority[1..=end]
+    } else {
+        authority.split(':').next().unwrap_or_default()
+    };
+    let is_loopback = bare_host == "localhost"
+        || bare_host == "::1"
+        || (bare_host.starts_with("127.")
+            && bare_host
+                .split('.')
+                .all(|octet| !octet.is_empty() && octet.bytes().all(|b| b.is_ascii_digit())));
+    let well_formed = !authority.is_empty()
         && !rest.contains('@')
         && !rest.contains(['?', '#'])
-        && (scheme == "https"
-            || (scheme == "http"
-                && (host == "localhost"
-                    || host.starts_with("localhost:")
-                    || host == "[::1]"
-                    || host.starts_with("[::1]:"))));
+        && (scheme == "https" || (scheme == "http" && is_loopback));
     if !well_formed {
         return Err(invalid(
             "base_url must be an https URL (http only for loopback) without credentials, query, or fragment",
@@ -298,6 +317,16 @@ mod tests {
         let saved = updated.work_profile.clone().expect("profile saved");
         assert_eq!(saved.model_id, "gpt-5.4-mini");
         assert_eq!(saved.generation, 1);
+        // Loopback http is accepted for local endpoints.
+        let local = apply_patch(
+            UserPreferences::default(),
+            &json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "http://127.0.0.1:11434/v1", "model_id": "local", "generation": 1}}),
+        )
+        .expect("loopback base_url should be accepted");
+        assert_eq!(
+            local.work_profile.expect("profile saved").base_url,
+            "http://127.0.0.1:11434/v1"
+        );
         // Clearing the profile keeps the enabled flag.
         let cleared = apply_patch(updated, &json!({"work_profile": null}))
             .expect("clearing the profile should be accepted");
@@ -310,6 +339,8 @@ mod tests {
             json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://user:pw@api.openai.com/v1", "model_id": "m", "generation": 1}}),
             json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://api.openai.com/v1", "model_id": " ", "generation": 1}}),
             json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://api.openai.com/v1", "model_id": "m", "generation": 1, "api_key": "secret"}}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://api.openai.com/v1", "model_id": "m", "generation": 0}}),
+            json!({"work_profile": {"id": "personal", "provider": "openai", "base_url": "https://api.openai.com/v1", "model_id": "m", "generation": 1, "effort": " "}}),
         ] {
             let error = apply_patch(UserPreferences::default(), &patch)
                 .expect_err("invalid work patch should be rejected");
