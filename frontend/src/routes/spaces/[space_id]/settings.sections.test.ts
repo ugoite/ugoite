@@ -11,6 +11,7 @@ describe("Space settings coverage", () => {
       "storage",
       "audit",
       "history",
+      "work",
     ]);
     expect(t("settings.language")).toBe("Language");
   });

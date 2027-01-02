@@ -4,6 +4,7 @@ import { UiIcon } from "~/components/UiIcon";
 import { authApi } from "~/lib/ugoite-client";
 import { getDocsiteHref } from "~/lib/docsite-links";
 import { t } from "~/lib/i18n";
+import { resetWorkConnectionState } from "~/lib/work/connection-store";
 
 const docsHref = getDocsiteHref(
   "/docs/get-started",
@@ -37,6 +38,9 @@ export function AccountMenu(props: { settingsHref?: string } = {}) {
       // The session may already be gone or unreachable; leaving the
       // workspace is still the requested outcome.
     }
+    // Session Work credentials and probe proofs never carry across
+    // accounts, even when the server sign-out itself failed.
+    resetWorkConnectionState();
     navigate("/login", { replace: true });
   };
   const settingsHref = () => props.settingsHref ?? "/settings/security";

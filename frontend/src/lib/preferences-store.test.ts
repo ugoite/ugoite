@@ -95,6 +95,8 @@ describe("preferencesStore", () => {
     expect(portablePreferences()).toEqual({
       selected_space_id: null,
       locale: null,
+      work_enabled: null,
+      work_profile: null,
     });
     expect(localStorage.getItem("ugoite-selected-space")).toBeNull();
     expect(localStorage.getItem("ugoite-locale")).toBeNull();

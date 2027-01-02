@@ -7,7 +7,8 @@ export type SettingsSectionId =
   | "credentials"
   | "storage"
   | "audit"
-  | "history";
+  | "history"
+  | "work";
 
 export const settingsSections: Array<{
   id: SettingsSectionId;
@@ -24,4 +25,5 @@ export const settingsSections: Array<{
   { id: "storage", icon: "storage", key: "settings.section.storage" },
   { id: "audit", icon: "history", key: "settings.section.audit" },
   { id: "history", icon: "history", key: "settings.section.history" },
+  { id: "work", icon: "agent", key: "settings.section.work" },
 ];

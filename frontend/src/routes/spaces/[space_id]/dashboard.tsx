@@ -7,7 +7,7 @@ import { LocalBusyIndicator } from "~/components/LocalBusyIndicator";
 import { useSpaceShellContext } from "~/components/space-shell-context";
 import { UiIcon } from "~/components/UiIcon";
 import { getDocsiteHref } from "~/lib/docsite-links";
-import { t } from "~/lib/i18n";
+import { t, type TranslationKey } from "~/lib/i18n";
 import { createResource } from "~/lib/recoverable-resource";
 import { filterCreatableEntryForms } from "~/lib/metadata-forms";
 import { spaceUid } from "~/lib/space-list";
@@ -17,8 +17,16 @@ import type { FormCreatePayload } from "~/lib/types";
 import {
   spaceEntriesPath,
   spaceEntryPath,
+  spaceSettingsPath,
   spaceToolsPath,
 } from "~/lib/space-path";
+import {
+  loadWorkConnection,
+  workConnectionApiKey,
+  workConnectionLease,
+  workConnectionProfile,
+  workConnectionState,
+} from "~/lib/work/connection-store";
 import { spaceRoute } from "~/lib/space-shell-route";
 
 export const route = spaceRoute({ navigation: "home" });
@@ -53,6 +61,57 @@ export default function SpaceDashboardRoute() {
       entryId: workSearchParam("workTargetEntry") || undefined,
     };
   })();
+  // A scoped request that arrives while the connection is not ready is
+  // kept in session storage (never the URL) and handed to the composer
+  // once the connection is ready.
+  const handoffKey = `ugoite-work-handoff:${spaceId()}`;
+  const readHandoff = (): {
+    prompt?: string;
+    target?: WorkInitialTarget;
+  } => {
+    try {
+      const raw = sessionStorage.getItem(handoffKey);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw) as {
+        prompt?: string;
+        target?: WorkInitialTarget;
+      };
+      return {
+        prompt: typeof parsed.prompt === "string" ? parsed.prompt : undefined,
+        target: parsed.target,
+      };
+    } catch {
+      return {};
+    }
+  };
+  if (initialWorkPrompt || initialWorkTarget) {
+    try {
+      sessionStorage.setItem(
+        handoffKey,
+        JSON.stringify({
+          prompt: initialWorkPrompt || undefined,
+          target: initialWorkTarget,
+        }),
+      );
+    } catch {
+      // The URL-consumed values below still seed this mount.
+    }
+  }
+  const storedHandoff = readHandoff();
+  const effectiveWorkPrompt = initialWorkPrompt || storedHandoff.prompt || "";
+  const effectiveWorkTarget = initialWorkTarget ?? storedHandoff.target;
+  createEffect(() => {
+    void loadWorkConnection();
+  });
+  createEffect(() => {
+    if (workConnectionState().kind === "ready") {
+      try {
+        sessionStorage.removeItem(handoffKey);
+      } catch {
+        // Session storage is best-effort only.
+      }
+    }
+  });
   createEffect(() => {
     if (
       searchParams.workPrompt !== undefined ||
@@ -140,6 +199,71 @@ export default function SpaceDashboardRoute() {
     }
   };
 
+  const connectionErrorKeys: Record<string, TranslationKey> = {
+    authentication: "work.connection.error.authentication",
+    endpoint_or_model: "work.connection.error.endpoint_or_model",
+    limited: "work.connection.error.limited",
+    provider: "work.connection.error.provider",
+    network: "work.connection.error.network",
+    incompatible: "work.connection.error.incompatible",
+    settings_unavailable: "work.connection.error.settings_unavailable",
+  };
+  const workSettingsHref = () => spaceSettingsPath(spaceId(), "?section=work");
+  const connectionFallback = () => {
+    const current = workConnectionState();
+    if (current.kind === "loading" || current.kind === "checking") {
+      return (
+        <section class="surface emptyState" aria-busy="true">
+          <LocalBusyIndicator label={t("work.connection.checking")} />
+        </section>
+      );
+    }
+    if (current.kind === "off") return <></>;
+    if (current.kind === "unconfigured") {
+      return (
+        <section class="surface emptyState" role="alert">
+          <UiIcon name="warning" />
+          <h2>{t("work.connection.notConfigured")}</h2>
+          <A class="ui-button ui-button-primary" href={workSettingsHref()}>
+            {t("work.connection.configure")}
+          </A>
+        </section>
+      );
+    }
+    if (current.kind === "error") {
+      return (
+        <section class="surface emptyState" role="alert">
+          <UiIcon name="warning" />
+          <h2>{t("work.connection.checkFailed")}</h2>
+          <p>
+            {t(
+              connectionErrorKeys[current.reason] ??
+                "work.connection.error.provider",
+            )}
+          </p>
+          <Show
+            when={current.reason === "settings_unavailable"}
+            fallback={
+              <A class="ui-button ui-button-primary" href={workSettingsHref()}>
+                {t("work.connection.review")}
+              </A>
+            }
+          >
+            <button
+              class="btn"
+              type="button"
+              onClick={() => void loadWorkConnection()}
+            >
+              <UiIcon name="refresh" />
+              {t("dashboard.retry")}
+            </button>
+          </Show>
+        </section>
+      );
+    }
+    return <></>;
+  };
+
   return (
     <>
       <h1 class="ui-sr-only">{t("dashboard.home")}</h1>
@@ -198,11 +322,22 @@ export default function SpaceDashboardRoute() {
           <PublicBrandArt />
         </section>
 
-        <WorkPanel
-          spaceId={spaceId()}
-          initialPrompt={initialWorkPrompt || undefined}
-          initialTarget={initialWorkTarget}
-        />
+        <Show
+          when={workConnectionState().kind === "ready"}
+          fallback={connectionFallback()}
+        >
+          <WorkPanel
+            spaceId={spaceId()}
+            initialPrompt={effectiveWorkPrompt || undefined}
+            initialTarget={effectiveWorkTarget}
+            connection={{
+              apiKey: () => workConnectionApiKey(),
+              baseUrl: () => workConnectionProfile()?.base_url,
+              modelId: () => workConnectionProfile()?.model_id,
+              lease: () => workConnectionLease(),
+            }}
+          />
+        </Show>
 
         <Show when={forms.error}>
           <section class="surface emptyState" role="alert">

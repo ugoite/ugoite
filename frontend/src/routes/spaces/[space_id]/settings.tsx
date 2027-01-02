@@ -13,6 +13,7 @@ import { UiIcon } from "~/components/UiIcon";
 import { SpaceSettings } from "~/components/SpaceSettings";
 import { SpaceAuditLogViewer } from "~/components/AuditLogViewer";
 import { CredentialSettings } from "~/routes/settings/security";
+import { WorkConnectionSettings } from "~/components/work/WorkConnectionSettings";
 import { locale, t, type TranslationKey } from "~/lib/i18n";
 import { setLocalePreference } from "~/lib/preferences-store";
 import { spaceApi } from "~/lib/ugoite-client";
@@ -834,6 +835,9 @@ export default function SpaceSettingsRoute() {
             <section class="settingsMain surface">
               <CredentialSettings />
             </section>
+          </Show>
+          <Show when={active() === "work"}>
+            <WorkConnectionSettings />
           </Show>
           <Show when={active() === "audit"}>
             <section class="settingsMain surface">

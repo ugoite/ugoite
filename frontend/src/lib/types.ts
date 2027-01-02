@@ -46,9 +46,22 @@ export interface SpacePatchPayload {
   settings?: Record<string, unknown>;
 }
 
+/** Saved model connection profile (metadata only; never carries an API key). */
+export interface WorkProfile {
+  id: string;
+  provider: string;
+  base_url: string;
+  model_id: string;
+  effort?: string | null;
+  max_output_tokens?: number | null;
+  generation: number;
+}
+
 export interface UserPreferences {
   selected_space_id: string | null;
   locale: "en" | "ja" | null;
+  work_enabled: boolean | null;
+  work_profile: WorkProfile | null;
 }
 
 export type UserPreferencesPatchPayload = Partial<UserPreferences>;

@@ -10,6 +10,7 @@ import {
 } from "~/lib/auth-api";
 import { clearPendingLoginPath, getSafeNextPath } from "~/lib/auth-route";
 import { t } from "~/lib/i18n";
+import { resetWorkConnectionState } from "~/lib/work/connection-store";
 
 type LoginState =
   | { kind: "loading" }
@@ -107,6 +108,7 @@ export default function LoginRoute() {
     try {
       clearPendingLoginPath();
       await authApi.loginWithPasskey();
+      resetWorkConnectionState();
       navigate(
         config()?.status === "uninitialized"
           ? `/setup${nextQuery()}`
@@ -132,6 +134,7 @@ export default function LoginRoute() {
     setProviderErrorDetail("");
     setState({ kind: "authenticating", method: "oidc" });
     try {
+      resetWorkConnectionState();
       authApi.loginWithOidc(
         provider.provider_id,
         undefined,

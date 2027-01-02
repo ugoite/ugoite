@@ -22,6 +22,12 @@ const mergePreferences = (
   preferences.locale = primary?.locale !== undefined
     ? primary.locale
     : fallback?.locale ?? null;
+  preferences.work_enabled = primary?.work_enabled !== undefined
+    ? primary.work_enabled
+    : fallback?.work_enabled ?? null;
+  preferences.work_profile = primary?.work_profile !== undefined
+    ? primary.work_profile
+    : fallback?.work_profile ?? null;
   return preferences;
 };
 
@@ -36,6 +42,12 @@ const applyPatch = (
   preferences.locale = patch.locale !== undefined
     ? patch.locale
     : current.locale;
+  preferences.work_enabled = patch.work_enabled !== undefined
+    ? patch.work_enabled
+    : current.work_enabled;
+  preferences.work_profile = patch.work_profile !== undefined
+    ? patch.work_profile
+    : current.work_profile;
   return preferences;
 };
 

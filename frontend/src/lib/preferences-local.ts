@@ -63,6 +63,8 @@ export const emptyUserPreferences = (): UserPreferences => {
   const preferences = {} as UserPreferences;
   preferences.selected_space_id = null;
   preferences.locale = null;
+  preferences.work_enabled = null;
+  preferences.work_profile = null;
   return preferences;
 };
 
