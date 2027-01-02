@@ -69,11 +69,14 @@ pub struct WorkQuestion {
     pub actions: Vec<QuestionAction>,
 }
 
+/// An answer value on the wire is a JSON string (a free-text answer, or the
+/// single selected option id) or an array of strings (many-choice option
+/// ids). The pending question's kind — not the value's shape alone — decides
+/// how a string is validated; see `normalize_answer`.
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum WorkAnswerValue {
     Text(String),
-    One(String),
     Many(Vec<String>),
 }
 
@@ -272,11 +275,11 @@ fn normalize_answer(
                 (QuestionKind::Text, _) => {
                     Err("text question requires a text answer value".to_string())
                 }
-                (QuestionKind::One, WorkAnswerValue::One(id)) => {
+                (QuestionKind::One, WorkAnswerValue::Text(id)) => {
                     if !question.options.iter().any(|option| &option.id == id) {
                         return Err(format!("option {id} is not offered by this question"));
                     }
-                    Ok(Some(WorkAnswerValue::One(id.clone())))
+                    Ok(Some(WorkAnswerValue::Text(id.clone())))
                 }
                 (QuestionKind::One, _) => {
                     Err("single-choice question requires a one answer value".to_string())
@@ -828,7 +831,7 @@ mod tests {
             .apply(response(
                 &q,
                 QuestionAction::Answer,
-                Some(WorkAnswerValue::One("nope".into()))
+                Some(WorkAnswerValue::Text("nope".into()))
             ))
             .is_err());
         let mut inbox = QuestionInbox::new(q.clone());
@@ -836,10 +839,58 @@ mod tests {
             .apply(response(
                 &q,
                 QuestionAction::Answer,
-                Some(WorkAnswerValue::One("b".into())),
+                Some(WorkAnswerValue::Text("b".into())),
             ))
             .unwrap();
-        assert_eq!(decision.value, Some(WorkAnswerValue::One("b".into())));
+        assert_eq!(decision.value, Some(WorkAnswerValue::Text("b".into())));
+    }
+
+    #[test]
+    fn json_string_answer_validates_against_pending_question_kind() {
+        // The Wasm/JSON boundary carries a bare string for both text and
+        // single-choice answers; it must validate against the pending
+        // question's kind (and offered options), not be misread as text.
+        let mut q = many_question();
+        q.kind = QuestionKind::One;
+        let later = serde_json::from_value::<QuestionResponse>(serde_json::json!({
+            "runId": q.run_id, "questionId": q.question_id, "revision": q.revision,
+            "responseId": "r-later", "action": "later"
+        }))
+        .unwrap();
+        let mut inbox = QuestionInbox::new(q.clone());
+        inbox.apply(later).unwrap();
+        let latest_revision = inbox.current().revision;
+        assert_eq!(latest_revision, q.revision + 1);
+        let answer = serde_json::from_value::<QuestionResponse>(serde_json::json!({
+            "runId": q.run_id, "questionId": q.question_id, "revision": latest_revision,
+            "responseId": "r-one", "action": "answer", "value": "b"
+        }))
+        .unwrap();
+        let decision = inbox.apply(answer).unwrap();
+        assert_eq!(decision.state, QuestionState::Answered);
+        assert_eq!(decision.value, Some(WorkAnswerValue::Text("b".into())));
+        // A stale revision is rejected with the freshness wording, and an
+        // array answer to a one-choice question is a format error.
+        let mut stale_q = many_question();
+        stale_q.kind = QuestionKind::One;
+        let mut stale_inbox = QuestionInbox::new(stale_q.clone());
+        let stale = serde_json::from_value::<QuestionResponse>(serde_json::json!({
+            "runId": stale_q.run_id, "questionId": stale_q.question_id, "revision": 99,
+            "responseId": "r-stale", "action": "answer", "value": "b"
+        }))
+        .unwrap();
+        let stale_error = stale_inbox.apply(stale).unwrap_err();
+        assert!(stale_error.contains("refresh"), "{stale_error}");
+        let mut fmt_q = many_question();
+        fmt_q.kind = QuestionKind::One;
+        let mut fmt_inbox = QuestionInbox::new(fmt_q.clone());
+        let bad_shape = serde_json::from_value::<QuestionResponse>(serde_json::json!({
+            "runId": fmt_q.run_id, "questionId": fmt_q.question_id, "revision": fmt_q.revision,
+            "responseId": "r-shape", "action": "answer", "value": ["a"]
+        }))
+        .unwrap();
+        let shape_error = fmt_inbox.apply(bad_shape).unwrap_err();
+        assert!(shape_error.contains("one answer value"), "{shape_error}");
     }
 
     #[test]
@@ -995,7 +1046,7 @@ mod tests {
             serde_json::json!("x")
         );
         assert_eq!(
-            serde_json::to_value(WorkAnswerValue::One("a".into())).unwrap(),
+            serde_json::to_value(WorkAnswerValue::Text("a".into())).unwrap(),
             serde_json::json!("a")
         );
         assert_eq!(

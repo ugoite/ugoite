@@ -2567,7 +2567,9 @@ pub(crate) fn parse_terminal_answer(
                 .ok_or_else(|| {
                     format!("enter a number between 1 and {}", question.options.len())
                 })?;
-            Ok(ParsedAnswer::Value(WorkAnswerValue::One(option.id.clone())))
+            Ok(ParsedAnswer::Value(WorkAnswerValue::Text(
+                option.id.clone(),
+            )))
         }
         QuestionKind::Many => {
             let mut ids = Vec::new();
@@ -3111,7 +3113,7 @@ fn parse_value_json(kind: QuestionKind, raw: &str) -> Result<WorkAnswerValue> {
         .map_err(|error| UsageError(format!("--value-json is not valid JSON: {error}")))?;
     match (kind, parsed) {
         (QuestionKind::Text, Value::String(text)) => Ok(WorkAnswerValue::Text(text)),
-        (QuestionKind::One, Value::String(id)) => Ok(WorkAnswerValue::One(id)),
+        (QuestionKind::One, Value::String(id)) => Ok(WorkAnswerValue::Text(id)),
         (QuestionKind::Many, Value::Array(items)) => {
             let mut ids = Vec::new();
             for item in items {
@@ -3577,7 +3579,7 @@ mod tests {
         ];
         assert_eq!(
             parse_terminal_answer(&q, "2").unwrap(),
-            ParsedAnswer::Value(WorkAnswerValue::One("b".to_string()))
+            ParsedAnswer::Value(WorkAnswerValue::Text("b".to_string()))
         );
         assert!(parse_terminal_answer(&q, "3").is_err());
         assert!(parse_terminal_answer(&q, "0").is_err());
@@ -3622,7 +3624,7 @@ mod tests {
         );
         assert_eq!(
             parse_value_json(QuestionKind::One, "\"b\"").unwrap(),
-            WorkAnswerValue::One("b".to_string())
+            WorkAnswerValue::Text("b".to_string())
         );
         assert_eq!(
             parse_value_json(QuestionKind::Many, "[\"a\",\"b\"]").unwrap(),
