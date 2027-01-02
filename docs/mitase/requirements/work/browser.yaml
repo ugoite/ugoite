@@ -38,6 +38,28 @@ requirements:
         - frontend/src/lib/work/host.test.ts
         - frontend/src/lib/work/model-host.ts#symbol=PiAiModelHost
         - frontend/src/lib/work/model-host.test.ts
+      targeted-entry-permit:
+        statement: A browser run scoped to a verified Entry binds its permit to that Entry id and expected
+          version (when read), so update proposals for another Entry or a stale version, and entry creation
+          in a targeted run, are rejected before dispatch; create-scoped runs do not carry update permission.
+        governed_by:
+        - POL-UI-007#rule.default
+        implements:
+        - frontend/src/lib/work/host.ts#symbol=buildWorkPermit
+        - frontend/src/lib/work/host.ts#symbol=WorkHost
+        - frontend/src/lib/work/host.test.ts
+        - crates/ugoite-konase/src/work_engine.rs#symbol=step_model_turn
+      form-write-receipt:
+        statement: A browser Form write carries the Run id and is reported confirmed only when the server
+          receipt reports it applied with its real Change ID; a no-op Form save is not confirmed and a
+          missing or inconsistent receipt leaves the write unconfirmed for reconciliation.
+        governed_by:
+        - POL-UI-007#rule.default
+        implements:
+        - frontend/src/lib/work/host.ts#symbol=WorkHost
+        - frontend/src/lib/work/host.test.ts
+        - frontend/src/lib/form-api.ts#symbol=parseFormUpsertReceipt
+        - frontend/src/lib/form-api.test.ts
       subagent-draft-publish:
         statement: Authoring pseudo-tools run read-only child loops whose strict structured drafts return to
           the parent engine; only the parent publishes, and a tool draft publishes only when its report binds

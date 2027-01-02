@@ -52,3 +52,12 @@ requirements:
         - crates/ugoite-server/src/lib.rs#symbol=EntryCreate
         - crates/ugoite-iceberg/src/service.rs#symbol=create_structured_entry_authorized_for_principals_with_optional_id_and_change
         verifies: crates/ugoite-server/src/lib.rs#test=work_run_id_tests%3A%3Avalidated_run_and_change_id_round_trip
+      form-receipt-and-targeted-permit:
+        statement: CLI Form writes carry the Run id and confirm only from an applied server receipt with its
+          Change ID (a no-op is rejected as unchanged, a missing receipt stays unconfirmed); a scoped CLI run
+          binds its permit to the target Entry so other-entry or version-stale updates never dispatch.
+        implements:
+        - crates/ugoite-cli/src/commands/work.rs#symbol=write_form_upsert
+        - crates/ugoite-cli/src/commands/work.rs#symbol=run_start
+        - crates/ugoite-konase/src/work_engine.rs#symbol=step_model_turn
+        verifies: crates/ugoite-konase/src/work_engine.rs#test=work_engine%3A%3Atests%3A%3Atargeted_entry_permit_rejects_other_entries_versions_and_create

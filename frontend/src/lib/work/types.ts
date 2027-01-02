@@ -149,6 +149,10 @@ export type WorkPermit = {
   operations: string[];
   forms: string[];
   readOperations: string[];
+  /** Entry verified against canonical state that this run is scoped to. */
+  targetEntryId?: string;
+  /** Expected entry version for the scoped update. */
+  targetEntryVersion?: number;
 };
 
 export type WorkMessage = {

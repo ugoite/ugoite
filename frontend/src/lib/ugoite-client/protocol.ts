@@ -942,6 +942,31 @@ export const protocolFetch = async <T>(
   return await decodeApiResponse<T>(operation, response);
 };
 
+/**
+ * Like protocolFetch, but also returns the raw response headers. Used
+ * where receipt headers (for example a committed Form Change ID) are part
+ * of the operation contract and must not be discarded.
+ */
+export const protocolFetchWithHeaders = async <T>(
+  operation: UgoiteApiOperation,
+  argumentsValue: Record<string, unknown> = {},
+  body?: unknown,
+  options: ProtocolFetchOptions = {},
+): Promise<{ value: T; headers: ProtocolHeader[] }> => {
+  const response = await executeProtocolRequest(
+    operation,
+    argumentsValue,
+    body,
+    options,
+  );
+  const headers = [...response.headers.entries()].map(([name, value]) => ({
+    name,
+    value,
+  }));
+  const value = await decodeApiResponse<T>(operation, response);
+  return { value, headers };
+};
+
 /** Execute an operation whose successful response is not JSON (for example asset bytes). */
 export const protocolFetchResponse = async (
   operation: UgoiteApiOperation,

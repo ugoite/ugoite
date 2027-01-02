@@ -594,6 +594,24 @@ const makeHost = (overrides: {
       name: payload.name,
       version: 2,
     })),
+    saveWithReceipt: vi.fn(async (payload: { name: string }) => ({
+      form: { name: payload.name, version: 2 },
+      receipt: {
+        formId: "form-1",
+        formVersion: 2,
+        applied: true,
+        changeId: "change-form-1",
+      },
+    })),
+    createWithReceipt: vi.fn(async (payload: { name: string }) => ({
+      form: { name: payload.name, version: 1 },
+      receipt: {
+        formId: "form-1",
+        formVersion: 1,
+        applied: true,
+        changeId: "change-form-1",
+      },
+    })),
     listTypes: vi.fn(async () => []),
   };
   const sqlApi = {
@@ -663,6 +681,122 @@ describe("WorkHost loop", () => {
     >;
     expect(firstPayload.run_id).toBe(outcome.runId);
     expect(typeof firstPayload.change_id).toBe("string");
+  });
+
+  const formUpsertTurns = (model: ScriptedModelHost) => {
+    model.turns = [
+      {
+        calls: [{
+          id: "c1",
+          name: "form.upsert",
+          args: {
+            name: "Note",
+            description: "notes",
+            columns: [{ name: "title", type: "string", required: true }],
+          },
+        }],
+      },
+      { text: "done" },
+    ];
+  };
+
+  it("confirms a Form write only from an applied receipt and sends run_id", async () => {
+    const model = new ScriptedModelHost();
+    formUpsertTurns(model);
+    const stepper = new FakeStepper();
+    const { host, formApi } = makeHost({ model, stepper });
+
+    const outcome = await host.start({
+      prompt: "upsert the form",
+      mode: "off",
+      permit: permit({ operations: ["form.upsert"] }),
+    });
+
+    expect(outcome.status).toBe("succeeded");
+    expect(outcome.confirmed).toHaveLength(1);
+    expect(outcome.confirmed[0].resource).toBe("form");
+    expect(outcome.confirmed[0].revisionId).toBe("change-form-1");
+    const payload = formApi.saveWithReceipt.mock.calls[0][1] as Record<
+      string,
+      unknown
+    >;
+    expect(payload.run_id).toBe(outcome.runId);
+  });
+
+  it("does not confirm a no-op Form save", async () => {
+    const model = new ScriptedModelHost();
+    formUpsertTurns(model);
+    const stepper = new FakeStepper();
+    const { host, formApi } = makeHost({ model, stepper });
+    formApi.saveWithReceipt.mockImplementation(async (
+      payload: { name: string },
+    ) => ({
+      form: { name: payload.name, version: 2 },
+      receipt: { formId: "form-1", formVersion: 2, applied: false },
+    }));
+
+    const outcome = await host.start({
+      prompt: "upsert the form",
+      mode: "off",
+      permit: permit({ operations: ["form.upsert"] }),
+    });
+
+    expect(outcome.confirmed).toHaveLength(0);
+  });
+
+  it("leaves a Form save without receipt headers unconfirmed", async () => {
+    const model = new ScriptedModelHost();
+    formUpsertTurns(model);
+    const stepper = new FakeStepper();
+    const { host, formApi } = makeHost({ model, stepper });
+    formApi.saveWithReceipt.mockImplementation(async (
+      payload: { name: string },
+    ) => ({
+      form: { name: payload.name, version: 2 },
+      receipt: undefined,
+    }));
+
+    const outcome = await host.start({
+      prompt: "upsert the form",
+      mode: "off",
+      permit: permit({ operations: ["form.upsert"] }),
+    });
+
+    expect(outcome.status).toBe("unconfirmed");
+    expect(outcome.confirmed).toHaveLength(0);
+  });
+
+  it("rejects an update to a different entry than the permit bound", async () => {
+    const model = new ScriptedModelHost();
+    model.turns = [
+      {
+        calls: [{
+          id: "c1",
+          name: "entry.update",
+          args: {
+            entry_id: "entry-2",
+            revision: 3,
+            values: { title: "x" },
+          },
+        }],
+      },
+      { text: "done" },
+    ];
+    const stepper = new FakeStepper();
+    const { host, entryApi } = makeHost({ model, stepper });
+
+    const outcome = await host.start({
+      prompt: "update entry-1",
+      mode: "off",
+      permit: permit({
+        operations: ["entry.update"],
+        targetEntryId: "entry-1",
+        targetEntryVersion: 3,
+      }),
+    });
+
+    expect(outcome.confirmed).toHaveLength(0);
+    expect(entryApi.update).not.toHaveBeenCalled();
   });
 
   it("stops cleanly when stopped while a write is pending", async () => {

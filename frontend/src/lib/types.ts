@@ -333,6 +333,8 @@ export interface FormCreatePayload {
   tool_package_profile?: number;
   defaults?: Record<string, unknown>;
   allow_extra_attributes?: FormExtraAttributesPolicy;
+  /** Work Run correlation; stripped by the server before storage. */
+  run_id?: string;
 }
 
 /** Query request */
