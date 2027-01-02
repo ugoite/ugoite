@@ -63,7 +63,8 @@ export function availability(
   }
   const probe = input.probe;
   if (
-    !probe || probe.generation !== input.generation ||
+    !probe || probe.accountId !== input.accountId ||
+    probe.generation !== input.generation ||
     probe.id !== input.probeId
   ) {
     return { kind: "unconfigured", reason: "unverified" };

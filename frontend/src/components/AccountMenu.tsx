@@ -34,11 +34,13 @@ export function AccountMenu(props: { settingsHref?: string } = {}) {
     setOpen(false);
     try {
       await authApi.clearSession();
-      resetWorkConnectionState();
     } catch {
       // The session may already be gone or unreachable; leaving the
       // workspace is still the requested outcome.
     }
+    // Session Work credentials and probe proofs never carry across
+    // accounts, even when the server sign-out itself failed.
+    resetWorkConnectionState();
     navigate("/login", { replace: true });
   };
   const settingsHref = () => props.settingsHref ?? "/settings/security";

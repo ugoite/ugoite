@@ -56,8 +56,10 @@ const connectionStore = createRoot(() => {
   const load = (): Promise<void> => {
     if (loadingPromise) return loadingPromise;
     loadingPromise = (async () => {
+      const ordinalAtStart = sessionOrdinal();
       try {
         const preferences = await preferencesApi.getMe();
+        if (sessionOrdinal() !== ordinalAtStart) return;
         const savedProfile = preferences.work_profile ?? null;
         setProfile(savedProfile);
         setInput((current) => ({
@@ -68,12 +70,21 @@ const connectionStore = createRoot(() => {
           accountId: accountId(),
           profileId: savedProfile?.id,
           generation: savedProfile?.generation ?? current.generation,
-          // A saved probe never survives a reload: without a session key
-          // the connection is unverified again by construction.
-          probe: credentialPresent() ? current.probe : undefined,
-          probeId: credentialPresent() ? current.probeId : undefined,
+          // A probe proof survives a reload only with a session key for
+          // this same account and the loaded profile generation.
+          probe: credentialPresent() && current.probe?.accountId ===
+              accountId() &&
+              current.probe.generation === savedProfile?.generation
+            ? current.probe
+            : undefined,
+          probeId: credentialPresent() && current.probe?.accountId ===
+              accountId() &&
+              current.probe.generation === savedProfile?.generation
+            ? current.probeId
+            : undefined,
         }));
       } catch {
+        if (sessionOrdinal() !== ordinalAtStart) return;
         setInput((current) => ({
           ...current,
           policyLoaded: true,
@@ -92,14 +103,16 @@ const connectionStore = createRoot(() => {
   const setApiKey = (key: string) => {
     const trimmed = key.trim();
     const next = trimmed ? trimmed : undefined;
-    if (next === sessionApiKey) return;
+    const changed = next !== sessionApiKey;
     sessionApiKey = next;
-    // A different key invalidates any earlier probe proof.
+    // A different key invalidates any earlier probe proof. Re-setting the
+    // same key (profile re-save) restores presence without a proof: the
+    // caller re-probes before readiness returns.
     setInput((current) => ({
       ...current,
       credentialPresent: next !== undefined,
-      probe: undefined,
-      probeId: undefined,
+      probe: changed ? undefined : current.probe,
+      probeId: changed ? undefined : current.probeId,
       accountId: accountId(),
     }));
   };
@@ -255,6 +268,16 @@ const connectionStore = createRoot(() => {
   const reset = () => {
     sessionApiKey = undefined;
     loadingPromise = null;
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key?.startsWith("ugoite-work-handoff:")) {
+          sessionStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Session storage is best-effort only.
+    }
     setSessionOrdinal((ordinal) => ordinal + 1);
     setProfile(null);
     setInput({

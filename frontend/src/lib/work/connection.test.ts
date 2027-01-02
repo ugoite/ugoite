@@ -82,6 +82,22 @@ describe("work connection readiness", () => {
     expect(acceptProbe(switched, proof)).toBe(switched);
   });
 
+  it("a probe from another account never becomes ready here", () => {
+    const foreign = {
+      ...configured,
+      probe: {
+        accountId: "other",
+        generation: 1,
+        id: "probe-1",
+        kind: "ok" as const,
+      },
+    };
+    expect(availability(foreign)).toEqual({
+      kind: "unconfigured",
+      reason: "unverified",
+    });
+  });
+
   it("turn-off, removal and changing profile invalidate a signed-in lease", () => {
     const ready = acceptProbe(configured, staged(configured, "ok"));
     const lease = { accountId: "a", profileId: "personal", generation: 1 };
