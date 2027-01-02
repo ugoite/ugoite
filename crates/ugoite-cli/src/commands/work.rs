@@ -3217,6 +3217,7 @@ mod tests {
                 .iter()
                 .map(|op| op.to_string())
                 .collect(),
+            ..WorkPermit::default()
         };
         let result = step(
             WorkState::default(),

@@ -1508,7 +1508,7 @@ export class WorkHost implements WorkHostLike {
       return {
         kind: "committed",
         targetId: saved.name || mapped.name,
-        revisionId: String(receipt.formVersion),
+        revisionId: receipt.changeId ?? String(receipt.formVersion),
         resource: "form",
       };
     } catch (error) {

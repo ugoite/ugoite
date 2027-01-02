@@ -715,6 +715,7 @@ describe("WorkHost loop", () => {
     expect(outcome.status).toBe("succeeded");
     expect(outcome.confirmed).toHaveLength(1);
     expect(outcome.confirmed[0].resource).toBe("form");
+    expect(outcome.confirmed[0].revisionId).toBe("change-form-1");
     const payload = formApi.saveWithReceipt.mock.calls[0][1] as Record<
       string,
       unknown
