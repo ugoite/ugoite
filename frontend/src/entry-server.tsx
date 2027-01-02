@@ -1,5 +1,5 @@
 // @refresh reload
-import { createHandler, StartServer } from "~/runtime/start-server";
+import { createHandler, StartServer } from "@solidjs/start/server";
 import { BRAND_ICON_LINKS } from "~/lib/brand-icon-links";
 
 export default createHandler(() => (
@@ -9,7 +9,11 @@ export default createHandler(() => (
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          {BRAND_ICON_LINKS.map((link) => <link key={link.href} {...link} />)}
+          <title>Ugoite</title>
+          {
+            // deno-lint-ignore jsx-key -- static Solid list; key is not a DOM attribute
+            BRAND_ICON_LINKS.map((link) => <link {...link} />)
+          }
           {assets}
         </head>
         <body>

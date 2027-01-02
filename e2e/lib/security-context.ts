@@ -131,10 +131,9 @@ const NEVER_RETRY_PATTERNS = [
   "[application]",
 ];
 
-/** Static frontend chunk/asset failure markers (/_build/ JS, manifest). */
+/** Static frontend chunk/asset failure markers (/_build/ JS). */
 const STATIC_ASSET_PATTERNS = [
   "/_build/",
-  "ugoite-manifest.js",
   "Loading chunk",
   "Loading CSS chunk",
   "Dynamically imported module",

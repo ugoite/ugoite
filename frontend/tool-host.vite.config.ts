@@ -23,7 +23,7 @@ export default defineConfig({
     outDir: resolve(root, outputDirectory),
     emptyOutDir: true,
     sourcemap: false,
-    minify: "esbuild",
+    minify: "oxc",
     rollupOptions: {
       input: resolve(root, "tool-host.html"),
       output: {

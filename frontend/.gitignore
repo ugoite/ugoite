@@ -4,8 +4,6 @@ src/lib/generated/ugoite_wasm.wasm
 .output
 .vercel
 .netlify
-.vinxi
-app.config.timestamp_*.js
 
 # Environment
 .env

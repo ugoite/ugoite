@@ -20,7 +20,6 @@ spaces/
 .vscode/mcp.json
 backend/.coverage
 frontend/coverage/
-frontend/.vinxi/
 frontend/.output/
 frontend/public/build-info.json
 frontend/dist/

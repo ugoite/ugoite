@@ -24,12 +24,11 @@ COPY crates ./crates
 COPY vendor ./vendor
 COPY shared ./shared
 COPY docs/brand/assets ./docs/brand/assets
-RUN cd frontend && deno install --frozen --allow-scripts=npm:@tailwindcss/oxide,npm:esbuild,npm:sharp
+RUN cd frontend && deno install --frozen --allow-scripts=npm:@tailwindcss/oxide,npm:sharp
 RUN bash scripts/build-ugoite-wasm.sh release target/wasm/ugoite_wasm.release.wasm
 RUN bash scripts/activate-ugoite-wasm.sh release
 RUN UGOITE_STATIC_SPA=true deno task frontend:build
 RUN deno run -A frontend/scripts/generate-static-index.ts \
-  frontend/.output/public/_build/.vite/manifest.json \
   frontend/.output/public/index.html
 
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS rust-build

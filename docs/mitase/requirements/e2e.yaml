@@ -183,13 +183,11 @@ requirements:
         - POL-006#rule.default
         - POL-014#rule.default
         implements: spec:FEAT-E2E-001#target.pwa-update-policy
-      root-scoped-worker-header:
-        statement: The generated service worker can request root scope through the server response header.
+      root-scoped-worker:
+        statement: The generated service worker is served at the origin root, so its default scope is / and open
+          clients keep lazy navigation on the current client.
         governed_by:
         - POL-006#rule.default
         - POL-014#rule.default
         implements:
-        - spec:FEAT-E2E-001#target.pwa-worker-scope-header
         - spec:FEAT-E2E-001#target.static-pwa-bootstrap
-        verifies: crates/ugoite-server/tests/api_contract.rs#test=req_e2e_010_allows_root_scope_only_for_the_generated_service_worker
-        contract: spec:FEAT-E2E-001#contract.pwa-root-scope

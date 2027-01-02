@@ -6,19 +6,19 @@ requirements:
           removes the frontend prefix before forwarding.
         governed_by:
         - POL-005#rule.default
-        implements: frontend/app.config.ts
+        implements: frontend/vite.config.ts
       canonical-root-workflow:
         statement: Frontend-only development with no backend URL directs contributors to the auth-aware root workflow
           and describes the explicit alternative.
         governed_by:
         - POL-005#rule.default
         - POL-008#rule.default
-        implements: frontend/app.config.ts
+        implements: frontend/vite.config.ts
       production-proxy-disabled:
         statement: A non-development frontend import without an explicit backend URL leaves the API proxy disabled.
         governed_by:
         - POL-005#rule.default
-        implements: frontend/app.config.ts
+        implements: frontend/vite.config.ts
   REQ-OPS-015:
     criteria:
       ssr-auth-context:

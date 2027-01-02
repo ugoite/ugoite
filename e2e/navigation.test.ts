@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { join } from "node:path";
 import {
 	ensureDefaultForm,
@@ -199,10 +199,7 @@ test.describe("Manifest-discovered route chunk recovery", () => {
 		test.setTimeout(60_000);
 		await page.goto(`/spaces/${spaceId}/forms`, { waitUntil: "load" });
 
-		const routeChunkUrl = await findRouteChunkUrl(
-			page,
-			"src/routes/spaces/[space_id]/forms/[form_ref]/entries.tsx",
-		);
+		const routeChunkUrl = await findRouteChunkUrl(page, spaceId);
 		let chunkRequests = 0;
 		await page.route(routeChunkUrl, async (route) => {
 			chunkRequests += 1;
@@ -228,10 +225,7 @@ test.describe("Manifest-discovered route chunk recovery", () => {
 		test.setTimeout(60_000);
 		await page.goto(`/spaces/${spaceId}/forms`, { waitUntil: "load" });
 
-		const routeChunkUrl = await findRouteChunkUrl(
-			page,
-			"src/routes/spaces/[space_id]/forms/[form_ref]/entries.tsx",
-		);
+		const routeChunkUrl = await findRouteChunkUrl(page, spaceId);
 		let chunkRequests = 0;
 		await page.route(routeChunkUrl, async (route) => {
 			chunkRequests += 1;
@@ -292,7 +286,7 @@ test.describe("PWA update lifecycle", () => {
 			};
 		});
 		expect(new URL(activeClient.scope).pathname).toBe("/");
-		expect(new URL(activeClient.activeScript).pathname).toBe("/_build/sw.js");
+		expect(new URL(activeClient.activeScript).pathname).toBe("/sw.js");
 		expect(activeClient.controllerScript).toBe(activeClient.activeScript);
 
 		const targetPath = `/spaces/${spaceId}/forms/Entry/entries`;
@@ -367,10 +361,7 @@ test.describe("PWA update lifecycle", () => {
 			await restoreWorker();
 		}
 
-		const routeChunkUrl = await findRouteChunkUrl(
-			page,
-			"src/routes/spaces/[space_id]/forms/[form_ref]/entries.tsx",
-		);
+		const routeChunkUrl = await findRouteChunkUrl(page, spaceId);
 		const chunkIsPrecached = await page.evaluate(async (url) =>
 			!!(await caches.match(url, { ignoreSearch: true })), routeChunkUrl);
 		expect(chunkIsPrecached).toBe(true);
@@ -411,7 +402,7 @@ test.describe("PWA update lifecycle", () => {
 });
 
 async function findProductionWorkerScriptPath(): Promise<string> {
-	const registerScript = await fetch(getFrontendUrl("/_build/registerSW.js"));
+	const registerScript = await fetch(getFrontendUrl("/registerSW.js"));
 	if (!registerScript.ok) {
 		throw new Error("Production service worker registration script is unavailable");
 	}
@@ -422,9 +413,9 @@ async function findProductionWorkerScriptPath(): Promise<string> {
 	const workerUrl = new URL(match[1], getFrontendUrl("/"));
 	if (
 		workerUrl.origin !== new URL(getFrontendUrl("/")).origin ||
-		!workerUrl.pathname.startsWith("/_build/")
+		workerUrl.pathname !== "/sw.js"
 	) {
-		throw new Error("Generated production worker URL is outside the expected build path");
+		throw new Error("Generated production worker URL is not the root service worker");
 	}
 	return workerUrl.pathname;
 }
@@ -434,8 +425,11 @@ async function replaceServedStaticAsset(
 	updatedSource: string,
 	originalSource: string,
 ): Promise<() => Promise<void>> {
-	if (!assetPath.startsWith("/_build/") || assetPath.includes("..")) {
-		throw new Error("E2E static asset path is outside the generated build directory");
+	if (
+		!(assetPath === "/sw.js" || assetPath.startsWith("/_build/")) ||
+		assetPath.includes("..")
+	) {
+		throw new Error("E2E static asset path is outside the generated build assets");
 	}
 	const localStaticDirectory = Deno.env.get("E2E_STATIC_DIR");
 	const staticContainerId = Deno.env.get("E2E_STATIC_CONTAINER_ID");
@@ -511,18 +505,39 @@ function escapeRegExp(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-async function findRouteChunkUrl(page: Page, manifestKeyPart: string): Promise<string> {
-	const output = await page.evaluate((keyPart) => {
-		const manifest = (window as Window & {
-			manifest?: Record<string, { output?: string }>;
-		}).manifest;
-		return Object.entries(manifest ?? {}).find(([key, asset]) =>
-			key.includes(keyPart) && asset.output?.endsWith(".js")
-		)?.[1].output ?? null;
-	}, manifestKeyPart);
-
-	expect(output, `the build manifest contains ${manifestKeyPart}`).toBeTruthy();
-	return new URL(output!, page.url()).href;
+async function findRouteChunkUrl(page: Page, spaceId: string): Promise<string> {
+	const targetPath = `/spaces/${spaceId}/forms/Entry/entries`;
+	const routeChunkPattern = /\/entries-(?!route-context)[A-Za-z0-9_-]+\.js$/;
+	let routeChunkUrl: string | null = null;
+	const onRequest = (request: Request) => {
+		if (routeChunkPattern.test(new URL(request.url()).pathname)) {
+			routeChunkUrl = request.url();
+		}
+	};
+	page.on("request", onRequest);
+	try {
+		await page.getByRole("button", { name: "Entry", exact: true }).click();
+		await expect(page).toHaveURL(new RegExp(`${escapeRegExp(targetPath)}$`));
+		await expect(page.locator(".entriesPage h1")).toHaveText("Entry");
+	} finally {
+		page.off("request", onRequest);
+	}
+	if (!routeChunkUrl) {
+		routeChunkUrl = await page.evaluate((patternSource) => {
+			const pattern = new RegExp(patternSource);
+			const resources = performance
+				.getEntriesByType("resource")
+				.map((entry) => entry.name)
+				.filter((url) => pattern.test(new URL(url).pathname));
+			return resources.at(-1) ?? null;
+		}, routeChunkPattern.source);
+	}
+	expect(routeChunkUrl, "the entries route chunk was requested").toBeTruthy();
+	await page.goBack();
+	await expect(page).toHaveURL(
+		new RegExp(`/spaces/${escapeRegExp(spaceId)}/forms$`),
+	);
+	return routeChunkUrl!;
 }
 
 async function collectInternalLinks(page: Page, currentSpaceId: string): Promise<InternalLink[]> {

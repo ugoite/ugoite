@@ -176,7 +176,6 @@ if [ "$FRONTEND_MODE" = "static" ]; then
   cd "$ROOT_DIR"
   UGOITE_STATIC_SPA=true deno task frontend:build
   deno run -A frontend/scripts/generate-static-index.ts \
-    frontend/.output/public/_build/.vite/manifest.json \
     frontend/.output/public/index.html
   STATIC_DIR="$ROOT_DIR/frontend/.output/public"
   export E2E_STATIC_DIR="$STATIC_DIR"

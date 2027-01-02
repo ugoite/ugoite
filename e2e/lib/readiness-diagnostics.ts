@@ -25,7 +25,6 @@ const SAFE_DIAGNOSTIC_PATHS = new Set([
   "/login",
   "/spaces",
   "/settings/security",
-  "/ugoite-manifest.js",
 ]);
 
 export function createSetupReadinessDiagnostics(): SetupReadinessDiagnostics {
@@ -59,8 +58,7 @@ function remember(target: string[], value: string): void {
 }
 
 function isFrontendAsset(path: string): boolean {
-  return path === "/ugoite-manifest.js" ||
-    (path.startsWith("/_build/") && /\.(?:m?js|css)$/.test(path));
+  return path.startsWith("/_build/") && /\.(?:m?js|css)$/.test(path);
 }
 
 function failureCode(value: string | undefined): string {

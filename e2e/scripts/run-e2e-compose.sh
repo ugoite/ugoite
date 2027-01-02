@@ -437,9 +437,9 @@ for i in $(seq 1 "$readiness_timeout"); do
 done
 
 # The shipped frontend entrypoint always renders <div id="app"> plus a built
-# asset reference (/_build/ script + ugoite-manifest.js). Sources:
+# asset reference (/_build/ script). Sources:
 # frontend/scripts/generate-static-index.ts, frontend/src/entry-server.tsx,
-# frontend/src/runtime/start-server.ts. A 2xx /setup without these is the
+# frontend/src/middleware.ts. A 2xx /setup without these is the
 # blank-page bootstrap failure from #2910, not a ready product.
 echo "  [3/4] /setup serves shipped frontend entrypoint..."
 for i in $(seq 1 "$readiness_timeout"); do
