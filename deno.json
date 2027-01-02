@@ -89,9 +89,7 @@
     "./frontend/": {
       "@solidjs/start": "npm:@solidjs/start@2.2.6",
       "@testing-library/jest-dom": "npm:@testing-library/jest-dom@^8.0.0",
-      "@vinxi/server-components": "npm:@vinxi/server-components@^0.5.1",
       "msw": "npm:msw@^3.0.13",
-      "vinxi": "npm:vinxi@^0.5.11",
       "vitest/config": "npm:vitest@^5.1.2/config"
     },
     "./tools/": {

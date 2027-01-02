@@ -31,7 +31,7 @@ run = [
 
 [tasks."deps:deno:verify"]
 description = "Verify the shared Deno workspace lockfile"
-run = "deno install --frozen --allow-scripts=npm:@tailwindcss/oxide,npm:esbuild,npm:sharp"
+run = "deno install --frozen --allow-scripts=npm:@tailwindcss/oxide,npm:sharp"
 
 [tasks.dev]
 description = "Run the current backend, frontend, and docsite development servers"
@@ -140,8 +140,8 @@ sources = [
   "deno.json",
   "deno.lock",
   "frontend/deno.json",
-  "frontend/app.config.ts",
-  "frontend/error-handler.ts",
+  "frontend/vite.config.ts",
+  "frontend/src/error-handler.ts",
   "frontend/vitest.config.ts",
   "frontend/tool-host.html",
   "frontend/tool-host.tsx",
@@ -158,7 +158,6 @@ sources = [
 ]
 outputs = [
   "frontend/.output/public/index.html",
-  "frontend/.output/public/_build/ugoite-manifest.js",
   "frontend/.output/public/build-info.json",
   "crates/ugoite-cli/assets/tool-host/tool-host.html",
   "crates/ugoite-cli/assets/tool-host/tool-host.js",
@@ -170,7 +169,7 @@ outputs = [
 run = [
   "bash scripts/activate-ugoite-wasm.sh release",
   "UGOITE_STATIC_SPA=true deno task frontend:build",
-  "deno run -A frontend/scripts/generate-static-index.ts frontend/.output/public/_build/.vite/manifest.json frontend/.output/public/index.html",
+  "deno run -A frontend/scripts/generate-static-index.ts frontend/.output/public/index.html",
 ]
 
 [tasks."build:docsite"]

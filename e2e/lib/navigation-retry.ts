@@ -50,8 +50,7 @@ export type NavigationRetryResult = {
 function isFrontendAsset(url: string): boolean {
   try {
     const path = new URL(url).pathname;
-    return path === "/ugoite-manifest.js" ||
-      (path.startsWith("/_build/") && /\.m?js$/.test(path));
+    return path.startsWith("/_build/") && /\.m?js$/.test(path);
   } catch {
     return false;
   }
@@ -277,9 +276,8 @@ export async function gotoPageWithOneEnvironmentRetry(
   page.on("requestfailed", (request) => {
     if (!observingNavigation) return;
     const pathname = new URL(request.url()).pathname;
-    const isFrontendAsset =
-      (pathname.startsWith("/_build/") && /\.(?:m?js|css)$/.test(pathname)) ||
-      pathname.endsWith("/ugoite-manifest.js");
+    const isFrontendAsset = pathname.startsWith("/_build/") &&
+      /\.(?:m?js|css)$/.test(pathname);
     const failure = request.failure()?.errorText ?? "requestfailed";
     if (isFrontendAsset && isEnvironmentFailure(failure)) {
       assetErrors.push(`${request.url()} :: ${failure}`);

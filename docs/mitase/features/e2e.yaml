@@ -5,20 +5,12 @@ features:
     targets:
       app-boundary-route-chunk-recovery: frontend/src/components/AppErrorBoundary.tsx
       entry-route: frontend/src/routes/spaces/[space_id]/entries/[entry_id].tsx
-      pwa-update-lifecycle: frontend/app.config.ts
+      pwa-update-lifecycle: frontend/vite.config.ts
       pwa-update-policy: frontend/src/lib/pwa-update-policy.ts
-      pwa-worker-scope-header: crates/ugoite-server/src/lib.rs#symbol=add_service_worker_scope_header
       root-route: frontend/src/routes/index.tsx
       route-module-recovery: frontend/src/lib/vite-preload-recovery.ts
       spaces-route: frontend/src/routes/spaces/index.tsx
       static-pwa-bootstrap: frontend/scripts/generate-static-index.ts
-    contracts:
-      pwa-root-scope:
-        source: docs/mitase/requirements/e2e.yaml
-        participants:
-          client-shell: spec:FEAT-E2E-001#target.static-pwa-bootstrap
-          server-delivery: spec:FEAT-E2E-001#target.pwa-worker-scope-header
-        kind: custom
   FEAT-E2E-002:
     description: Connect Material Design 3 semantic color roles, operating system color mode, Starlight docsite shell,
       repository documentation sources, and exact browser/unit evidence.

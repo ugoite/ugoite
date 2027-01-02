@@ -1,39 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setResponseHeader, setResponseStatus } from "vinxi/http";
 import errorHandler from "./error-handler";
-
-vi.mock("vinxi/http", () => ({
-  setResponseHeader: vi.fn(),
-  setResponseStatus: vi.fn(),
-}));
 
 describe("server error fallback", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("returns a compact Material 3 503 page without exposing diagnostics", () => {
-    const response = {
-      headersSent: false,
-      writableEnded: false,
-      end: vi.fn(),
-    };
-    const event = { node: { res: response } };
+  it("returns a compact Material 3 503 page without exposing diagnostics", async () => {
+    const response = errorHandler(new Error("private failure details"), {
+      request: new Request("http://localhost/"),
+    } as never, { defaultHandler: vi.fn() });
 
-    errorHandler(new Error("private failure details"), event);
-
-    expect(setResponseStatus).toHaveBeenCalledWith(
-      event,
-      503,
-      "Service Unavailable",
-    );
-    expect(setResponseHeader).toHaveBeenCalledWith(
-      event,
-      "Content-Type",
+    expect(response).toBeInstanceOf(Response);
+    const resolved = await response;
+    expect(resolved?.status).toBe(503);
+    expect(resolved?.statusText).toBe("Service Unavailable");
+    expect(resolved?.headers.get("Content-Type")).toBe(
       "text/html; charset=UTF-8",
     );
-    const html = response.end.mock.calls[0]?.[0];
+    expect(resolved?.headers.get("Cache-Control")).toBe(
+      "no-cache, no-store, must-revalidate",
+    );
+    const html = await resolved?.text();
     expect(html).toContain("--md-sys-color-background: #f9f9ff");
     expect(html).toContain("@media (prefers-color-scheme: dark)");
     expect(html).toContain("font-weight: 500");

@@ -1,47 +1,26 @@
 /* @vitest-environment node */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-type LoadedConfig = Awaited<typeof import("../app.config.ts")>;
-type ViteUserConfig = {
-  server?: {
-    proxy?: Record<
-      string,
-      {
-        target?: string;
-        changeOrigin?: boolean;
-        secure?: boolean;
-        rewrite?: (path: string) => string;
-      }
-    >;
-  };
-};
-type ConfigPlugin = {
-  name?: string;
-  config?: () => Promise<ViteUserConfig> | ViteUserConfig;
+type LoadedConfig = Awaited<typeof import("../vite.config.ts")>;
+type ProxyRule = {
+  target?: string;
+  changeOrigin?: boolean;
+  secure?: boolean;
+  rewrite?: (path: string) => string;
 };
 
 const loadConfig = async (): Promise<LoadedConfig["default"]> =>
-  (await import("../app.config.ts")).default;
+  (await import("../vite.config.ts")).default;
 
-const loadClientUserConfig = async (): Promise<ViteUserConfig> => {
-  const app = await loadConfig();
-  const plugins = (await app.getRouter("client").plugins()) as ConfigPlugin[];
-  const userPlugin = plugins.find((plugin) =>
-    plugin.name === "vinxi:config:user"
-  );
-  if (!userPlugin?.config) {
-    throw new Error("Expected vinxi user config plugin for the client router");
-  }
-
-  return await userPlugin.config();
-};
+const proxyOf = (config: Awaited<ReturnType<typeof loadConfig>>) =>
+  config.server?.proxy as Record<string, ProxyRule> | undefined;
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
-describe("frontend app config", () => {
+describe("frontend vite config", () => {
   it("REQ-OPS-010: missing BACKEND_URL points contributors to the canonical root dev workflow", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("VITE_API_PROXY", "false");
@@ -65,8 +44,8 @@ describe("frontend app config", () => {
     vi.stubEnv("VITE_API_PROXY", "true");
     vi.stubEnv("BACKEND_URL", "http://localhost:8000");
 
-    const config = await loadClientUserConfig();
-    const apiProxy = config.server?.proxy?.["/api"];
+    const config = await loadConfig();
+    const apiProxy = proxyOf(config)?.["/api"];
     if (!apiProxy) {
       throw new Error("Expected /api proxy rule to be configured");
     }
@@ -82,8 +61,8 @@ describe("frontend app config", () => {
     vi.stubEnv("VITE_API_PROXY", "false");
     vi.stubEnv("BACKEND_URL", "");
 
-    const config = await loadClientUserConfig();
-    expect(Object.keys(config.server?.proxy ?? {})).toHaveLength(0);
+    const config = await loadConfig();
+    expect(Object.keys(proxyOf(config) ?? {})).toHaveLength(0);
   });
 
   it("REQ-OPS-010: config falls back to an empty env object when process.env is unavailable", async () => {
@@ -107,8 +86,8 @@ describe("frontend app config", () => {
     });
 
     try {
-      const config = await loadClientUserConfig();
-      expect(Object.keys(config.server?.proxy ?? {})).toHaveLength(0);
+      const config = await loadConfig();
+      expect(Object.keys(proxyOf(config) ?? {})).toHaveLength(0);
     } finally {
       if (originalEnvDescriptor) {
         Object.defineProperty(process, "env", originalEnvDescriptor);

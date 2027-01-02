@@ -1,30 +1,10 @@
 import { defineConfig } from "vitest/config";
 import solidPlugin from "vite-plugin-solid";
-import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const frontendRoot = fileURLToPath(new URL(".", import.meta.url));
 const frontendTestOrigin = process.env.FRONTEND_TEST_ORIGIN ??
   "http://localhost:3000";
-const materializedSolidJs = fileURLToPath(
-  new URL("./node_modules/solid-js/dist/dev.js", import.meta.url),
-);
-const materializedSolidJsWeb = fileURLToPath(
-  new URL("./node_modules/solid-js/web/dist/dev.js", import.meta.url),
-);
-const materializedSolidJsStore = fileURLToPath(
-  new URL("./node_modules/solid-js/store/dist/dev.js", import.meta.url),
-);
-
-// The production build materializes Solid under frontend/node_modules. Keep
-// npm dependencies on that same runtime when tests run after the build.
-const solidAliases = existsSync(materializedSolidJs)
-  ? [
-    { find: "solid-js/web", replacement: materializedSolidJsWeb },
-    { find: "solid-js/store", replacement: materializedSolidJsStore },
-    { find: "solid-js", replacement: materializedSolidJs },
-  ]
-  : [];
 
 export default defineConfig({
   root: frontendRoot,
@@ -86,7 +66,7 @@ export default defineConfig({
   },
   resolve: {
     conditions: ["development", "browser"],
-    alias: [{ find: "~", replacement: "/src" }, ...solidAliases],
+    alias: [{ find: "~", replacement: "/src" }],
     dedupe: [
       "@solidjs/router",
       "@solidjs/start",

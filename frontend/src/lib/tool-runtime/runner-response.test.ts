@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { toolRunnerResponse } from "./start-server";
+import { toolRunnerResponse } from "./runner-response";
 
 const runnerHtml = readFileSync(
-  join(__dirname, "../../public/tool-runner.html"),
+  join(__dirname, "../../../public/tool-runner.html"),
   "utf8",
 );
 
+const requestFor = (path: string, method = "GET") =>
+  new Request(`http://ugoite.invalid${path}`, { method });
+
 describe("fixed Tool runner response", () => {
   it("serves the trusted runner with its isolated policy", async () => {
-    const response = toolRunnerResponse({
-      req: { url: "/_ugoite/tool-runner?cache=0", method: "GET" },
-    });
+    const response = toolRunnerResponse(
+      requestFor("/_ugoite/tool-runner?cache=0"),
+    );
 
     expect(response).toBeInstanceOf(Response);
     expect(response?.status).toBe(200);
@@ -28,20 +31,19 @@ describe("fixed Tool runner response", () => {
   });
 
   it("supports HEAD and leaves every other path to the app", () => {
-    const head = toolRunnerResponse({
-      req: { url: "/_ugoite/tool-runner", method: "HEAD" },
-    });
+    const head = toolRunnerResponse(
+      requestFor("/_ugoite/tool-runner", "HEAD"),
+    );
     expect(head?.status).toBe(200);
     expect(head?.body).toBeNull();
 
-    expect(toolRunnerResponse({ req: { url: "/spaces", method: "GET" } }))
-      .toBeUndefined();
+    expect(toolRunnerResponse(requestFor("/spaces"))).toBeUndefined();
   });
 
   it("rejects methods that could mutate or navigate the fixed shell", () => {
-    const response = toolRunnerResponse({
-      req: { url: "/_ugoite/tool-runner", method: "POST" },
-    });
+    const response = toolRunnerResponse(
+      requestFor("/_ugoite/tool-runner", "POST"),
+    );
     expect(response?.status).toBe(405);
     expect(response?.headers.get("allow")).toBe("GET, HEAD");
   });

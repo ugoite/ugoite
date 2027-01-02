@@ -13,7 +13,7 @@ const runnerCsp = readFileSync(
   "utf8",
 ).trim();
 const appConfig = readFileSync(
-  join(__dirname, "../../../app.config.ts"),
+  join(__dirname, "../../../vite.config.ts"),
   "utf8",
 );
 

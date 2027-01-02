@@ -1,47 +1,23 @@
-import { setResponseHeader, setResponseStatus } from "vinxi/http";
+import type { NitroErrorHandler } from "nitro/types";
 
-/**
- * Fundamental solution for SolidStart/Vinxi ERR_HTTP_HEADERS_SENT
- * This error handler checks if headers have already been sent before attempting to set them.
- */
-// biome-ignore lint/style/noDefaultExport: Nitro requires default export for error handler
-// biome-ignore lint/suspicious/noExplicitAny: handler for Nitro/Vinxi
-export default function errorHandler(error: any, event: any) {
-  // 1. Check if headers are already sent
-  if (event.node?.res?.headersSent || event.res?.headersSent) {
-    // biome-ignore lint/suspicious/noConsole: Error handler should log to console
-    console.error(
-      "[ugoite-error-handler] Error occurring after headers sent:",
-      error,
-    );
-    if (event.node?.res && !event.node.res.writableEnded) {
-      event.node.res.end();
-    }
-    return;
-  }
-
-  // 2. Clear out any state if possible (though we can't easily reset headers)
+// Nitro requires a default-exported error handler. It receives the thrown
+// error and may answer with a Response; the built-in Nitro handler remains
+// the fallback for anything this handler does not answer.
+const errorHandler: NitroErrorHandler = (error) => {
+  // biome-ignore lint/style/noDefaultExport: Nitro requires default export for error handler
   // biome-ignore lint/suspicious/noConsole: Error handler should log to console
   console.error("[ugoite-error-handler] Server Error:", error);
 
-  try {
-    setResponseStatus(event, 503, "Service Unavailable");
-    setResponseHeader(event, "Content-Type", "text/html; charset=UTF-8");
-    setResponseHeader(
-      event,
-      "Cache-Control",
-      "no-cache, no-store, must-revalidate",
-    );
-
-    const isDev = process.env.NODE_ENV === "development";
-    const stack = isDev
-      ? `<details>
+  const isDev = process.env.NODE_ENV === "development";
+  const stack = isDev
+    ? `<details>
   <summary>Technical details</summary>
   <pre>${escapeHtml(error?.stack || error)}</pre>
 </details>`
-      : "";
+    : "";
 
-    event.node.res.end(`<!DOCTYPE html>
+  return new Response(
+    `<!DOCTYPE html>
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -121,15 +97,19 @@ export default function errorHandler(error: any, event: any) {
       ${stack}
     </main>
 </body>
-</html>`);
-  } catch (e) {
-    // biome-ignore lint/suspicious/noConsole: Error handler should log to console
-    console.error("[ugoite-error-handler] Fatal error in error handler:", e);
-    if (event.node?.res && !event.node.res.writableEnded) {
-      event.node.res.end("Internal Server Error");
-    }
-  }
-}
+</html>`,
+    {
+      status: 503,
+      statusText: "Service Unavailable",
+      headers: {
+        "Content-Type": "text/html; charset=UTF-8",
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+      },
+    },
+  );
+};
+
+export default errorHandler;
 
 function escapeHtml(value: unknown): string {
   return String(value).replace(/[&<>"']/g, (character) => {

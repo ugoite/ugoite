@@ -4,9 +4,6 @@
 
 interface ImportMetaEnv {
   readonly DEV?: boolean;
-  readonly MANIFEST?: Record<string, unknown>;
-  readonly START_APP?: string;
-  readonly START_ISLANDS?: boolean;
   readonly [key: string]: unknown;
 }
 
@@ -18,3 +15,4 @@ declare module "*?raw" {
   const content: string;
   export default content;
 }
+
