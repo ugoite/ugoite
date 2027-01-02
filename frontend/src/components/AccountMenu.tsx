@@ -4,6 +4,7 @@ import { UiIcon } from "~/components/UiIcon";
 import { authApi } from "~/lib/ugoite-client";
 import { getDocsiteHref } from "~/lib/docsite-links";
 import { t } from "~/lib/i18n";
+import { resetWorkConnectionState } from "~/lib/work/connection-store";
 
 const docsHref = getDocsiteHref(
   "/docs/get-started",
@@ -33,6 +34,7 @@ export function AccountMenu(props: { settingsHref?: string } = {}) {
     setOpen(false);
     try {
       await authApi.clearSession();
+      resetWorkConnectionState();
     } catch {
       // The session may already be gone or unreachable; leaving the
       // workspace is still the requested outcome.

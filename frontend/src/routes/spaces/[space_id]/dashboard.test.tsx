@@ -9,7 +9,11 @@ import {
 import { createMemo, type JSX, Show } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "~/lib/i18n";
-import { entryApi, formApi } from "~/lib/ugoite-client";
+import { entryApi, formApi, preferencesApi } from "~/lib/ugoite-client";
+import {
+  resetWorkConnectionState,
+  seedReadyWorkConnectionForTests,
+} from "~/lib/work/connection-store";
 import type { Form } from "~/lib/types";
 import SpaceDashboardRoute from "./dashboard";
 
@@ -46,8 +50,17 @@ vi.mock(
   () => ({
     entryApi: { query: vi.fn() },
     formApi: { list: vi.fn(), listTypes: vi.fn(), create: vi.fn() },
+    preferencesApi: { getMe: vi.fn(), patchMe: vi.fn() },
   }),
 );
+
+const readyProfile = {
+  id: "personal",
+  provider: "openai",
+  base_url: "https://api.openai.com/v1",
+  model_id: "gpt-5.4-mini",
+  generation: 1,
+};
 
 describe("v5 space Home", () => {
   const emptyPage = { rows: [], has_more: false };
@@ -55,6 +68,14 @@ describe("v5 space Home", () => {
     navigate.mockReset();
     spaceShellState.spaces = [];
     setLocale("en");
+    resetWorkConnectionState();
+    seedReadyWorkConnectionForTests(readyProfile, "fixture-key");
+    vi.mocked(preferencesApi.getMe).mockResolvedValue({
+      selected_space_id: null,
+      locale: null,
+      work_enabled: true,
+      work_profile: readyProfile,
+    });
     vi.mocked(entryApi.query).mockResolvedValue(emptyPage);
     vi.mocked(formApi.list).mockResolvedValue([]);
     vi.mocked(formApi.listTypes).mockResolvedValue([]);
@@ -328,5 +349,39 @@ describe("v5 space Home", () => {
     expect(await screen.findByRole("heading", { name: "最近" }))
       .toBeInTheDocument();
     expect(screen.getByText("会議メモ")).toBeInTheDocument();
+  });
+  it("shows the connection error instead of the composer when not configured", async () => {
+    resetWorkConnectionState();
+    vi.mocked(preferencesApi.getMe).mockResolvedValue({
+      selected_space_id: null,
+      locale: null,
+      work_enabled: true,
+      work_profile: null,
+    });
+    render(() => <SpaceDashboardRoute />);
+    expect(
+      await screen.findByRole("alert"),
+    ).toHaveTextContent("AI connection is not set up");
+    expect(screen.getByRole("link", { name: "Set up connection" }))
+      .toHaveAttribute("href", "/spaces/default/settings?section=work");
+    expect(document.querySelector(".workComposer")).toBeNull();
+  });
+  it("hides the request position entirely when Work is off", async () => {
+    resetWorkConnectionState();
+    vi.mocked(preferencesApi.getMe).mockResolvedValue({
+      selected_space_id: null,
+      locale: null,
+      work_enabled: false,
+      work_profile: readyProfile,
+    });
+    render(() => <SpaceDashboardRoute />);
+    expect(
+      await screen.findByRole("heading", { name: "Home" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector(".workComposer")).toBeNull()
+    );
+    expect(screen.queryByText("AI connection is not set up"))
+      .not.toBeInTheDocument();
   });
 });

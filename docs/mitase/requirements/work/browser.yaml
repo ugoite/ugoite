@@ -72,3 +72,25 @@ requirements:
         - frontend/src/components/work/WorkPanel.tsx#symbol=WorkPanel
         - frontend/src/components/work/WorkPanel.test.tsx
         - frontend/src/routes/spaces/[space_id]/dashboard.tsx#symbol=SpaceDashboardRoute
+  REQ-WORK-BROWSER-004:
+    criteria:
+      connection-readiness-gates-work:
+        statement: Every browser Work entry point shares one account-level connection state. While settings
+          load, are off, unconfigured, unverified, or failed, no scope transition or model request starts;
+          the home request position shows loading, nothing (off), or a linked error instead. A connection is
+          ready only with an enabled saved profile, a session credential, and a probe bound to the same
+          account and profile generation; turning off, removing, or replacing the profile revokes that
+          readiness before the next model or write effect.
+        governed_by:
+        - POL-UI-002#rule.default
+        - POL-UI-004#rule.default
+        - POL-UI-007#rule.default
+        - POL-UI-009#rule.default
+        implements:
+        - frontend/src/lib/work/connection.ts#symbol=availability
+        - frontend/src/lib/work/connection.ts#symbol=canDispatch
+        - frontend/src/lib/work/connection.test.ts
+        - frontend/src/lib/work/connection-store.ts#symbol=workConnectionState
+        - frontend/src/components/work/WorkConnectionSettings.tsx#symbol=WorkConnectionSettings
+        - frontend/src/routes/spaces/[space_id]/dashboard.tsx#symbol=SpaceDashboardRoute
+        - frontend/src/components/work/WorkPanel.tsx#symbol=WorkPanel

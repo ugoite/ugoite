@@ -28,6 +28,8 @@ import type {
   QuestionResponse,
   WorkOutcomeSource,
 } from "~/lib/work/types";
+import type { ConnectionLease } from "~/lib/work/connection";
+import { canDispatchWork } from "~/lib/work/connection-store";
 
 /**
  * Browser Work surface: composer with execution options, one-screen
@@ -52,12 +54,20 @@ export type WorkHostFactoryContext = {
   maxOutputTokens?: number;
 };
 
+export type WorkConnectionContext = {
+  apiKey: () => string | undefined;
+  baseUrl?: () => string | undefined;
+  modelId?: () => string | undefined;
+  lease?: () => ConnectionLease | undefined;
+};
+
 export type WorkPanelProps = {
   spaceId: string;
   initialPrompt?: string;
   initialTarget?: WorkInitialTarget;
   catalogLoader?: ModelCatalogLoader;
   hostFactory?: (context: WorkHostFactoryContext) => WorkHostLike;
+  connection?: WorkConnectionContext;
 };
 
 type Phase = "compose" | "scope" | "running" | "finished";
@@ -154,8 +164,14 @@ export function WorkPanel(props: WorkPanelProps) {
   const [explicitEffort, setExplicitEffort] = createSignal(false);
   const [maxTokensText, setMaxTokensText] = createSignal("");
   const [mode, setMode] = createSignal<DialogueMode>("clarify");
-  const [apiKey, setApiKey] = createSignal("");
-  const [apiKeyError, setApiKeyError] = createSignal(false);
+  // The API key lives in the shared connection store (session memory);
+  // the composer never collects or displays it.
+  const apiKey = () => props.connection?.apiKey() ?? "";
+  const connectionReady = (): boolean => {
+    if (!props.connection) return true;
+    const lease = props.connection.lease?.();
+    return lease !== undefined && canDispatchWork(lease);
+  };
   const [spaceName, setSpaceName] = createSignal<string>();
   const [runPrompt, setRunPrompt] = createSignal("");
 
@@ -193,7 +209,9 @@ export function WorkPanel(props: WorkPanelProps) {
       modelsLoaded = true;
       setModels(descriptors);
       setModelsError(undefined);
-      const first = descriptors[0];
+      const preferredId = props.connection?.modelId?.();
+      const first = descriptors.find((model) => model.id === preferredId) ??
+        descriptors[0];
       if (first && !selectedModelId()) {
         selectModel(first);
       }
@@ -355,6 +373,9 @@ export function WorkPanel(props: WorkPanelProps) {
   };
 
   const ensureHost = async (): Promise<WorkHostLike | undefined> => {
+    // Re-checked at Host startup: turning the feature off, removing the
+    // profile, or switching account since render stops the launch here.
+    if (!connectionReady()) return undefined;
     if (props.hostFactory) {
       const key = hostSettingsKey(selectedModel());
       if (host && hostKey === key) return host;
@@ -370,11 +391,7 @@ export function WorkPanel(props: WorkPanelProps) {
       hostKey = key;
       return host;
     }
-    if (!apiKey().trim()) {
-      setApiKeyError(true);
-      return undefined;
-    }
-    setApiKeyError(false);
+    if (!apiKey().trim()) return undefined;
     await loadModels();
     const descriptor = selectedModel() ?? models()?.[0];
     if (!descriptor) {
@@ -397,6 +414,7 @@ export function WorkPanel(props: WorkPanelProps) {
       profile: {
         providerId: OPENAI_PROVIDER_ID,
         modelId: descriptor.id,
+        baseUrl: props.connection?.baseUrl?.(),
         supportsVerbosity: descriptor.api === "openai-responses" ||
           descriptor.api === "openai-completions",
       },
@@ -494,7 +512,7 @@ export function WorkPanel(props: WorkPanelProps) {
 
   const submitPrompt = () => {
     if (!prompt().trim() || maxTokensInvalid()) return;
-    setApiKeyError(false);
+    if (!connectionReady()) return;
     if (!scopeMatchesSaved()) {
       setPhase("scope");
       queueMicrotask(() => scopeTitleEl?.focus());
@@ -504,6 +522,7 @@ export function WorkPanel(props: WorkPanelProps) {
   };
 
   const confirmScope = () => {
+    if (!connectionReady()) return;
     saveScope();
     void beginRun();
   };
@@ -684,7 +703,7 @@ export function WorkPanel(props: WorkPanelProps) {
   };
 
   const submitDisabled = createMemo(() =>
-    prompt().trim().length === 0 || maxTokensInvalid()
+    prompt().trim().length === 0 || maxTokensInvalid() || !connectionReady()
   );
 
   return (
@@ -712,11 +731,6 @@ export function WorkPanel(props: WorkPanelProps) {
             placeholder={t("work.promptPlaceholder")}
             onInput={(event) => setPrompt(event.currentTarget.value)}
           />
-          <Show when={apiKeyError()}>
-            <p class="workOptionsError" role="alert">
-              {t("work.apiKeyRequired")}
-            </p>
-          </Show>
           <div class="workComposerActions">
             <div class="workOptionsAnchor">
               <button
@@ -906,22 +920,6 @@ export function WorkPanel(props: WorkPanelProps) {
                       )}
                     </For>
                   </div>
-                  <Show when={!props.hostFactory}>
-                    <label class="ui-stack-sm">
-                      <span class="ui-label">{t("work.apiKeyLabel")}</span>
-                      <input
-                        class="ui-input"
-                        type="password"
-                        autocomplete="off"
-                        spellcheck={false}
-                        value={apiKey()}
-                        onInput={(event) => {
-                          setApiKey(event.currentTarget.value);
-                          setApiKeyError(false);
-                        }}
-                      />
-                    </label>
-                  </Show>
                 </div>
               </Show>
             </div>
