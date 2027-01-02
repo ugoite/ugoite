@@ -219,11 +219,17 @@ export const buildWorkPermit = (input: {
   targetKind?: "entry" | "form" | "tool";
   formName?: string;
   forms?: readonly string[];
+  entryId?: string;
+  entryVersion?: number;
 }): WorkPermit => {
   const operations = input.targetKind === "form"
     ? ["form.upsert"]
     : input.targetKind === "tool"
     ? ["tool.packages.publish.prepare", "tool.packages.publish.finalize"]
+    : input.entryId
+    ? ["entry.update"]
+    : input.targetKind === "entry"
+    ? ["entry.create"]
     : ["entry.create", "entry.update"];
   const readOperations = [...WORK_READ_OPERATIONS];
   if (operations.includes("entry.create")) readOperations.push(AUTHOR_ENTRY);
@@ -235,6 +241,10 @@ export const buildWorkPermit = (input: {
     operations,
     forms: input.formName ? [input.formName] : [...(input.forms ?? [])],
     readOperations,
+    ...(input.entryId ? { targetEntryId: input.entryId } : {}),
+    ...(input.entryId && input.entryVersion !== undefined
+      ? { targetEntryVersion: input.entryVersion }
+      : {}),
   };
 };
 
@@ -1334,6 +1344,12 @@ export class WorkHost implements WorkHostLike {
     changeId: string,
     effect: WorkEffect,
   ): Promise<WorkDispatchResult> {
+    if (this.state?.permit.targetEntryId) {
+      return {
+        kind: "rejected",
+        reason: "entry.create is not permitted for a targeted entry run",
+      };
+    }
     const form = effect.form ??
       stringField(effect.fields, "form", "form_ref", "formRef");
     if (!form) {
@@ -1370,6 +1386,23 @@ export class WorkHost implements WorkHostLike {
       return {
         kind: "rejected",
         reason: "entry.update requires a target entry",
+      };
+    }
+    const boundEntryId = this.state?.permit.targetEntryId;
+    if (boundEntryId && boundEntryId !== entryId) {
+      return {
+        kind: "rejected",
+        reason: "entry.update target is not the permitted entry",
+      };
+    }
+    const boundVersion = this.state?.permit.targetEntryVersion;
+    if (
+      boundEntryId && boundVersion !== undefined &&
+      effect.expectedRevision !== boundVersion
+    ) {
+      return {
+        kind: "rejected",
+        reason: "entry.update revision does not match the permitted revision",
       };
     }
     const entryApi = this.deps.entryApi ?? defaultEntryApi;
@@ -1439,19 +1472,43 @@ export class WorkHost implements WorkHostLike {
       return { kind: "rejected", reason: "form.upsert requires a form name" };
     }
     const formApi = this.deps.formApi ?? defaultFormApi;
+    const payload = {
+      ...mapped.payload,
+      ...(this.state?.runId ? { run_id: this.state.runId } : {}),
+    };
     try {
       const existing = await formApi.list(this.deps.spaceId)
         .then((forms) => forms.some((form) => form.name === mapped.name))
         .catch(() => false);
-      const saved = existing
-        ? await formApi.save(this.deps.spaceId, mapped.payload)
-        : await formApi.create(this.deps.spaceId, mapped.payload);
+      // Confirmation comes from the server receipt (applied flag + real
+      // Change ID), never from the save response alone. A test double or
+      // older client without receipt support cannot confirm either.
+      const withReceipt = existing
+        ? formApi.saveWithReceipt?.bind(formApi)
+        : formApi.createWithReceipt?.bind(formApi);
+      if (!withReceipt) {
+        if (existing) {
+          await formApi.save(this.deps.spaceId, payload);
+        } else {
+          await formApi.create(this.deps.spaceId, payload);
+        }
+        return { kind: "unconfirmed" };
+      }
+      const { form: saved, receipt } = await withReceipt(
+        this.deps.spaceId,
+        payload,
+      );
+      if (!receipt) return { kind: "unconfirmed" };
+      if (!receipt.applied) {
+        return {
+          kind: "rejected",
+          reason: "form.upsert no-op: form unchanged",
+        };
+      }
       return {
         kind: "committed",
-        targetId: saved.name,
-        revisionId: saved.version !== undefined
-          ? String(saved.version)
-          : undefined,
+        targetId: saved.name || mapped.name,
+        revisionId: String(receipt.formVersion),
         resource: "form",
       };
     } catch (error) {

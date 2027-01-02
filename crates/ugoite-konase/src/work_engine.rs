@@ -109,6 +109,15 @@ pub struct WorkPermit {
     pub forms: BTreeSet<String>,
     #[serde(default)]
     pub read_operations: BTreeSet<String>,
+    /// Entry this run is scoped to, verified against the Space canonical
+    /// state by the host before the run starts. When set, entry updates
+    /// must target exactly this entry (and version, when also set), and
+    /// entry creation is not permitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_entry_id: Option<String>,
+    /// Expected entry version for the scoped entry update.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_entry_version: Option<i64>,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
@@ -966,6 +975,40 @@ fn step_model_turn(
                 );
             }
         }
+        if let Some(bound_entry_id) = &state.permit.target_entry_id {
+            match operation.as_str() {
+                "entry.update" => {
+                    if target.as_deref() != Some(bound_entry_id.as_str()) {
+                        return reject(
+                            &mut state,
+                            &mut effects,
+                            &mut events,
+                            "entry.update target is not the permitted entry".to_string(),
+                        );
+                    }
+                    if let Some(bound_version) = state.permit.target_entry_version {
+                        if expected_revision != Some(bound_version) {
+                            return reject(
+                                &mut state,
+                                &mut effects,
+                                &mut events,
+                                "entry.update revision does not match the permitted revision"
+                                    .to_string(),
+                            );
+                        }
+                    }
+                }
+                "entry.create" => {
+                    return reject(
+                        &mut state,
+                        &mut effects,
+                        &mut events,
+                        "entry.create is not permitted for a targeted entry run".to_string(),
+                    );
+                }
+                _ => {}
+            }
+        }
     }
     let effect = WorkEffect {
         operation: operation.clone(),
@@ -1304,6 +1347,7 @@ mod tests {
             read_operations: ["entry.get".into(), "form.list".into()]
                 .into_iter()
                 .collect(),
+            ..WorkPermit::default()
         }
     }
 
@@ -1558,6 +1602,86 @@ mod tests {
         };
         assert_eq!(outcome.status, WorkOutcomeStatus::Succeeded);
         assert!(outcome.confirmed.is_empty());
+    }
+
+    #[test]
+    fn targeted_entry_permit_rejects_other_entries_versions_and_create() {
+        let mut bound = permit();
+        bound.target_entry_id = Some("entry-1".into());
+        bound.target_entry_version = Some(3);
+        let started = step(
+            WorkState::default(),
+            WorkInput::Start {
+                run_id: "run-bound".into(),
+                prompt: "update the entry".into(),
+                mode: DialogueMode::Off,
+                permit: bound,
+            },
+        );
+        assert!(started.error.is_none(), "{:?}", started.error);
+        let mut state = started.state;
+
+        // A different entry is rejected back to the model, never frozen.
+        let result = call_model(
+            state.clone(),
+            "call-1",
+            "entry.update",
+            serde_json::json!({"entry_id": "entry-2", "revision": 3, "values": {"title": "x"}}),
+        );
+        assert!(result.state.pending_write.is_none());
+        assert!(result
+            .state
+            .messages
+            .last()
+            .unwrap()
+            .content
+            .contains("not the permitted entry"));
+        state = result.state;
+
+        // The bound entry at a stale revision is rejected.
+        let result = call_model(
+            state.clone(),
+            "call-2",
+            "entry.update",
+            serde_json::json!({"entry_id": "entry-1", "revision": 2, "values": {"title": "x"}}),
+        );
+        assert!(result.state.pending_write.is_none());
+        assert!(result
+            .state
+            .messages
+            .last()
+            .unwrap()
+            .content
+            .contains("does not match the permitted revision"));
+        state = result.state;
+
+        // Creation is not permitted in a targeted run.
+        let result = call_model(
+            state.clone(),
+            "call-3",
+            "entry.create",
+            write_call("call-3"),
+        );
+        assert!(result.state.pending_write.is_none());
+        assert!(result
+            .state
+            .messages
+            .last()
+            .unwrap()
+            .content
+            .contains("not permitted for a targeted entry run"));
+        state = result.state;
+
+        // The bound entry at the bound revision freezes exactly one write.
+        let result = call_model(
+            state,
+            "call-4",
+            "entry.update",
+            serde_json::json!({"entry_id": "entry-1", "revision": 3, "values": {"title": "x"}}),
+        );
+        let pending = result.state.pending_write.expect("bound update freezes");
+        assert_eq!(pending.effect.target.as_deref(), Some("entry-1"));
+        assert_eq!(pending.effect.expected_revision, Some(3));
     }
 
     #[test]

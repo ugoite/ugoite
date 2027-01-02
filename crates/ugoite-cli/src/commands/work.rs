@@ -1924,7 +1924,7 @@ impl TargetDispatch {
                 reason: "form.upsert requires a form name".to_string(),
             };
         };
-        let result: Result<(String, Option<String>)> = async {
+        let result: Result<DispatchOutcome> = async {
             match &self.target {
                 SpaceTarget::Remote { .. } => {
                     let mut remote_payload = payload.clone();
@@ -1943,10 +1943,22 @@ impl TargetDispatch {
                         .unwrap_or(&name)
                         .to_string();
                     let _ = change_id;
-                    Ok((
-                        returned_name,
-                        metadata.map(|m| m.change_id.unwrap_or_else(|| m.form_version.to_string())),
-                    ))
+                    // Confirmation comes from the server receipt only: a
+                    // no-op is not a confirmed change, and a response
+                    // without receipt headers cannot be confirmed here.
+                    Ok(match metadata {
+                        Some(receipt) if receipt.applied => DispatchOutcome::Committed {
+                            target_id: returned_name,
+                            revision_id: receipt
+                                .change_id
+                                .or_else(|| Some(receipt.form_version.to_string())),
+                            resource: "form".to_string(),
+                        },
+                        Some(_) => DispatchOutcome::Rejected {
+                            reason: "form.upsert no-op: form unchanged".to_string(),
+                        },
+                        None => DispatchOutcome::Unconfirmed,
+                    })
                 }
                 SpaceTarget::Core { .. } => {
                     let run_id = RunId::new(self.run_id.clone()).ok();
@@ -1960,22 +1972,22 @@ impl TargetDispatch {
                             run_id,
                         )
                         .await?;
-                    Ok((
-                        outcome.form_name,
-                        outcome
-                            .change_id
-                            .or_else(|| Some(outcome.form_version.get().to_string())),
-                    ))
+                    Ok(match outcome.change_id.clone() {
+                        Some(change_id) => DispatchOutcome::Committed {
+                            target_id: outcome.form_name.clone(),
+                            revision_id: Some(change_id),
+                            resource: "form".to_string(),
+                        },
+                        None => DispatchOutcome::Rejected {
+                            reason: "form.upsert no-op: form unchanged".to_string(),
+                        },
+                    })
                 }
             }
         }
         .await;
         match result {
-            Ok((returned_name, revision_id)) => DispatchOutcome::Committed {
-                target_id: returned_name,
-                revision_id,
-                resource: "form".to_string(),
-            },
+            Ok(outcome) => outcome,
             Err(error) => match classify_write_error(&error) {
                 WriteClass::Rejected(reason) => DispatchOutcome::Rejected { reason },
                 WriteClass::Unconfirmed => DispatchOutcome::Unconfirmed,
@@ -2784,6 +2796,10 @@ async fn run_start(
         operations: request.operations.clone(),
         forms: permit_forms,
         read_operations,
+        // The scoped entry path binds the permit to its verified target;
+        // the prompt text below is context, not the enforcement.
+        target_entry_id: request.target_entry_id.clone(),
+        target_entry_version: None,
     };
     let prompt = match &request.target_entry_id {
         Some(entry_id) => format!(

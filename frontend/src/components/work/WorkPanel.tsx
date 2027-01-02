@@ -127,6 +127,10 @@ const scopeOperationsFor = (
     ? ["form.upsert"]
     : target?.kind === "tool"
     ? ["tool.packages.publish.prepare", "tool.packages.publish.finalize"]
+    : target?.entryId
+    ? ["entry.update"]
+    : target?.kind === "entry"
+    ? ["entry.create"]
     : ["entry.create", "entry.update"];
 
 const idleSnapshot = (): WorkHostSnapshot => ({
@@ -486,9 +490,24 @@ export function WorkPanel(props: WorkPanelProps) {
 
   const permitForRun = async () => {
     const { buildWorkPermit } = await import("~/lib/work/host");
+    const entryId = props.initialTarget?.entryId;
+    let entryVersion: number | undefined;
+    if (entryId) {
+      // Bind the permit to the entry's canonical version as read now;
+      // a human edit after this point surfaces as a version conflict.
+      try {
+        const { entryApi } = await import("~/lib/ugoite-client");
+        const entry = await entryApi.get(props.spaceId, entryId);
+        entryVersion = entry.entry_version;
+      } catch {
+        entryVersion = undefined;
+      }
+    }
     return buildWorkPermit({
       targetKind: props.initialTarget?.kind,
       formName: props.initialTarget?.formName,
+      entryId,
+      entryVersion,
     });
   };
 
